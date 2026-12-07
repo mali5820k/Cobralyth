@@ -1,0 +1,3 @@
+clythroutine change(view<Vector<int32>> v) -> int32 { v[0]=42; return v[0]; }
+int32 main() { Vector<int32> values=[1]; Routine<int32> h=run change(values);
+    int32 result=h.join(); return result-values[0]; }

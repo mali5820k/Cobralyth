@@ -1,0 +1,55 @@
+int64 configs_destroyed = 0
+int64 connections_destroyed = 0
+int64 sockets_destroyed = 0
+int64 streams_destroyed = 0
+
+struct Config {
+    int64 weight
+    on_free() { configs_destroyed += 1 }
+}
+struct Socket {
+    Connection* connection
+    on_free() { sockets_destroyed += 1 }
+}
+struct Connection {
+    Socket* socket
+    Config* config
+    Stream* stream
+    on_free() { connections_destroyed += 1 }
+}
+struct Stream {
+    Connection* connection
+    on_free() { streams_destroyed += 1 }
+}
+
+void incoming(Connection* connection) {
+    Stream* stream = new Stream()
+    stream.connection = connection
+    connection.stream = stream
+}
+
+void accept(Socket* socket, Config* config) {
+    Connection* connection = new Connection()
+    connection.socket = socket
+    connection.config = config
+    socket.connection = connection
+    incoming(connection)
+}
+
+int32 main() {
+    {
+        Config* config = new Config()
+        config.weight = 7
+        {
+            Socket* socket = new Socket()
+            accept(socket, config)
+            Connection* connection = socket.connection
+            if connection == null || connection.socket != socket || connection.config != config { return 1 }
+            if connection.stream == null || connection.stream.connection != connection { return 2 }
+        }
+        if sockets_destroyed != 1 || connections_destroyed != 1 || streams_destroyed != 1 { return 3 }
+        if configs_destroyed != 0 || config.weight != 7 { return 4 }
+    }
+    if configs_destroyed != 1 { return 5 }
+    return 0
+}

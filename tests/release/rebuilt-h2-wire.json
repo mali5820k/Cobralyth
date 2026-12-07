@@ -1,0 +1,44 @@
+{
+  "protocol": "HTTP/2 prior knowledge, plaintext GET /, 13 bytes, one connection, pipeline 16",
+  "binaries": {
+    "Clyth H2O": "4af03a12ca286e9c41b2164034078858102d2aa9a7567c4a7aa721bec2e5a437",
+    "C H2O": "35b66b1787806bf0a863475e773b3ef437be39c818047550250e666dd69629a8",
+    "C H2O inline": "6091ee4977c30ef98359a51fb26876ef1cd3a5d237f8683c73f9e1c2cbef0adb"
+  },
+  "correctness": {
+    "Clyth H2O": {
+      "status": "PASS",
+      "command": [
+        "taskset",
+        "-c",
+        "2",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/bench-platform/h2/clyth-server",
+        "40863"
+      ],
+      "audit": null
+    },
+    "C H2O": {
+      "status": "PASS",
+      "command": [
+        "taskset",
+        "-c",
+        "2",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/bench-platform/h2/c-file",
+        "-c",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-preparation/h2-wire-controls/check-upstream.yaml"
+      ],
+      "audit": null
+    },
+    "C H2O inline": {
+      "status": "PASS",
+      "command": [
+        "taskset",
+        "-c",
+        "2",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/bench-platform/h2/c-inline",
+        "39799"
+      ],
+      "audit": null
+    }
+  }
+}

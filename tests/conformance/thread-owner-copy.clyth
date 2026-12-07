@@ -1,0 +1,2 @@
+int32 work(int32 n) { return n; }
+int32 main() { PosixThread owner=new PosixThread(work,0); PosixThread another=owner; return another.join(); }

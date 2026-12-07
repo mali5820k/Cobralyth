@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cobralyth performance publication v1",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "machines",
+    "builds",
+    "history",
+    "records",
+    "methodology",
+    "availability",
+    "workloads"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "methodology": {
+      "type": "string"
+    },
+    "machines": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "cpu"
+        ]
+      }
+    },
+    "builds": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "flags",
+          "sources",
+          "version",
+          "frontend_sha256",
+          "executable_sha256"
+        ]
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "run",
+          "measured_at",
+          "file",
+          "qualification"
+        ],
+        "properties": {
+          "qualification": {
+            "enum": [
+              "qualified",
+              "exploratory"
+            ]
+          }
+        }
+      }
+    },
+    "availability": {
+      "type": "array"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "run",
+          "workload",
+          "category",
+          "operation",
+          "size",
+          "element_type",
+          "semantics",
+          "phase",
+          "track",
+          "language",
+          "implementation",
+          "release",
+          "machine",
+          "build_id",
+          "executable_sha256",
+          "unit",
+          "comparison_group",
+          "statistics",
+          "observations",
+          "raw",
+          "status",
+          "measured_at"
+        ],
+        "properties": {
+          "run": {
+            "$ref": "#/$defs/hash"
+          },
+          "comparison_group": {
+            "$ref": "#/$defs/hash"
+          },
+          "machine": {
+            "$ref": "#/$defs/hash"
+          },
+          "build_id": {
+            "$ref": "#/$defs/hash"
+          },
+          "executable_sha256": {
+            "$ref": "#/$defs/hash"
+          },
+          "status": {
+            "const": "validated"
+          },
+          "raw": {
+            "pattern": "^raw/[a-f0-9]{64}\\.json\\.gz$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "statistics": {
+            "$ref": "#/$defs/stats"
+          },
+          "paired_ratio": {
+            "$ref": "#/$defs/stats"
+          },
+          "throughput_ops_s": {
+            "$ref": "#/$defs/stats"
+          },
+          "unit": {
+            "enum": [
+              "ns/op",
+              "req/s",
+              "us",
+              "ns/request",
+              "KiB"
+            ]
+          }
+        }
+      }
+    },
+    "workloads": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "category",
+          "operation",
+          "element_type",
+          "semantics"
+        ]
+      }
+    },
+    "application_portfolio": {
+      "type": "array",
+      "description": "Independently fetchable concurrent and sustained runs. One sustained time series is one process trial.",
+      "items": {
+        "type": "object",
+        "required": [
+          "run",
+          "kind",
+          "file",
+          "cells",
+          "measured_at"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "http-concurrent",
+              "runtime-efficiency"
+            ]
+          },
+          "run": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "file": {
+            "type": "string"
+          },
+          "cells": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "measured_at": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "stats": {
+      "type": "object",
+      "required": [
+        "n",
+        "median",
+        "min",
+        "max",
+        "stdev",
+        "cv",
+        "iqr",
+        "median_ci95"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "median": {
+          "type": "number"
+        },
+        "median_ci95": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        }
+      }
+    }
+  }
+}

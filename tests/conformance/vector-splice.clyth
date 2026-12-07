@@ -1,0 +1,14 @@
+struct Bytes { view<Vector<uint8>> input; constructor(view<Vector<uint8>> source) { this.input=source; } }
+int32 main() {
+    Vector<int32> data=[0,1,2]; if (!data.insert_all(1,data) || data.size()!=6) { return 1; }
+    if (data[0]!=0 || data[1]!=0 || data[2]!=1 || data[3]!=2 || data[4]!=1 || data[5]!=2) { return 2; }
+    array<int32> suffix=[7,9]; if (!data.append_all(suffix) || !data.remove_range(1,3) || !data.insert(1,8)) { return 3; }
+    if (data.size()!=6 || data[1]!=8 || data[2]!=1 || data[4]!=7 || data[5]!=9) { return 4; }
+    if (data.remove_range(3,12) || data.remove_index(-1) || data.insert(12,0) || !data.remove_range(6,0)) { return 5; }
+    Vector<string> words=new Vector<string>(); string s="x"+"\0z"; words.push(s); words.push("two");
+    if (!words.insert_all(0,words) || !words.remove_index(1) || !words.insert(1,s)) { return 6; }
+    words[0][0]='a';
+    if (words.size()!=4 || words[0]!="a\0z" || words[1]!=s || words[2]!=s || words[3]!="two") { return 7; }
+    Vector<uint8> a=[2,4]; Bytes ref=new Bytes(a); if (!a.append_all(ref.input) || a[2]!=2 || a[3]!=4) { return 8; }
+    return 0;
+}

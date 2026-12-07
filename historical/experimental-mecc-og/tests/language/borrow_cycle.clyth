@@ -1,0 +1,4 @@
+int64 destroyed=0
+struct Node {int64 id;Node* next;on_free(){destroyed+=1}}
+void work(){Node* first=new Node();Node* second=new Node();first.id=17;second.id=29;first.next=second;second.next=first}
+int32 main(){work();if destroyed!=2{return 1};return 0}

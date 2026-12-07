@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import cdb
+// One execution consumes two external inputs. Replay reads both from the
+// source recording, even when a changed first input alters intervening events.
+CdbEvent observation(string kind,int32 line,string name) {
+    CdbEvent event=cdbEvent(kind,1,1,"tape.clyth",line,1); event.name=name; return event;
+}
+int32 run() {
+    ProcessControl process=new ProcessControl();
+    string path=cdbArg(process,1); string source=cdbArg(process,3);
+    if (path.length==0 || path==source) { return 2; }
+    CdbTrace trace=new CdbTrace();
+    CdbEvent enter=observation("enter",15,"calculate");
+    CdbEvent first=observation("input",16,"initial");
+    CdbEvent extra=observation("line",17,"optional");
+    CdbEvent second=observation("input",18,"increase");
+    CdbEvent total=observation("local",19,"sum");
+    CdbEvent leave=observation("leave",20,"calculate");
+    if (source.length==0) {
+        trace.record(enter);
+        first.value="0"; trace.record(first);
+        second.value="7"; trace.record(second);
+        total.value="7"; trace.record(total); trace.record(leave);
+    } else {
+        CdbTrace previous=cdbLoad(source);
+        string branchArg=cdbArg(process,4); int32 branch= -1;
+        if (branchArg.length>0) { branch=cdbNumber(branchArg); }
+        CdbReplay replay=new CdbReplay(previous,branch,cdbArg(process,2));
+        replay.observe(previous,trace,enter);
+        string input=replay.input(previous,trace,first);
+        int32 initial=cdbNumber(input);
+        if (initial>0) { replay.observe(previous,trace,extra); }
+        string increment=replay.input(previous,trace,second);
+        total.value=cdbDecimal(initial+cdbNumber(increment));
+        replay.observe(previous,trace,total); replay.observe(previous,trace,leave);
+        replay.finish(previous,trace);
+    }
+    trace.save(path); return 0;
+}
+int32 main() {
+    try { return run(); } catch (Exception error) { emitText(error.message); emitByte(10); return 1; }
+}

@@ -1,0 +1,30 @@
+import string
+struct ReaderState {int64 position;int64 limit}
+int64 read_then_write(string text,char* output){int64 result=text.length+text[0];output[0]=cast<char>(90);return result}
+int64 write_then_read(string text,char* output){output[0]=cast<char>(90);return text.length+text[0]}
+int64 loop_alias(string text,char* output){int64 result=0;for int64 i=0;i<text.length;i+=1{result+=text[0];output[0]=cast<char>(90)};return result}
+int64 branch_before(string text,char* output,bool mutate){if mutate{output[0]=cast<char>(90)};return text[0]}
+int64 branch_after(string text,char* output,bool mutate){int64 result=text[0];if mutate{output[0]=cast<char>(90)};return result}
+int64 loop_read_then_write(string text,char* output){int64 result=0;for int64 i=0;i<text.length;i+=1{result+=text[i]};output[0]=cast<char>(90);return result}
+bool match_advance(ReaderState* state,string text){if text.length>state.limit-state.position{return false};for int64 i=0;i<text.length;i+=1{if text[i]!=cast<char>(97){return false}};state.position+=text.length;return true}
+int64 array_then_write(int64[] values,int64* output){int64 result=values[0]+cast<int64>(values.length);output[0]=99;return result}
+int64 array_write_then_read(int64[] values,int64* output){output[0]=99;return values[0]}
+extern C int32 puts(char* text)
+int64 unknown_then_read(string text,char* output){puts(output);return text[0]}
+int64 escaping(string text){char* p=cast<char*>(&text[0]);return cast<int64>(p)}
+extern C char* memset(char* output,int32 byte,uint64 size)
+int64 foreign_write_then_read(string text,char* output){memset(output,90,1);return text[0]}
+int32 main(){
+ string a="abc";if read_then_write(a,cast<char*>(&a[0]))!=100||a[0]!='Z'{return 1}
+ a="abc";if write_then_read(a,cast<char*>(&a[0]))!=100||a[0]!='Z'{return 2}
+ a="abc";if loop_alias(a,cast<char*>(&a[0]))!=291||a[0]!='Z'{return 3}
+ a="abc";if branch_before(a,cast<char*>(&a[0]),true)!=97||a[0]!='Z'{return 4}
+ a="abc";if branch_after(a,cast<char*>(&a[0]),true)!=97||a[0]!='Z'{return 5}
+ a="abc";if loop_read_then_write(a,cast<char*>(&a[0]))!=294||a[0]!='Z'{return 6}
+ ReaderState state;state.limit=12;if !match_advance(&state,"aaa")||state.position!=3{return 7}
+ if match_advance(&state,"aba")||state.position!=3{return 8}
+ int64[] values=array<int64>(2);values[0]=7;if array_then_write(values,&values[0])!=9||values[0]!=99{return 9}
+ values[0]=7;if array_write_then_read(values,&values[0])!=7||values[0]!=99{return 10}
+ a="abc";if foreign_write_then_read(a,cast<char*>(&a[0]))!=97||a[0]!='Z'{return 11}
+ return 0
+}

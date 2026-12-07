@@ -1,0 +1,4 @@
+int64 destroyed=0
+struct Item {on_free(){destroyed+=1}}
+struct Resource {Item* item constructor(){this.item=new Item()} on_free(){raise IOException("destructor")}}
+int32 main(){try{Resource value=Resource()}catch(IOException e){if destroyed!=1{return 1};return 0};return 2}

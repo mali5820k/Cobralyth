@@ -1,0 +1,4 @@
+// Both directions of a forward cycle have a total scalar contract.
+int32 first(int32 n) { if (n==0) { return 0; } return second(n-1); }
+int32 second(int32 n) { if (n==0) { return 7; } return first(n-1); }
+int32 main() { if (first(4)!=0 || first(3)!=7) { return 2; } return 0; }

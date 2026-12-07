@@ -1,0 +1,45 @@
+struct Key : Protocols(Copyable<Key>,Hashable,Equalable) {
+    int64 id; string bytes;
+    uintptr hash() { return hash_value(this.id); }
+    bool equals(auto other) { return this.id==other.id && this.bytes==other.bytes; }
+    Key deepCopy() { Key out=new Key(); out.id=this.id; out.bytes=this.bytes; return out; }
+}
+void sample(string label,uint64 start,int32 operations,int32 checksum) {
+    uint64 elapsed=monotonicNanos()-start;
+    emitText(label); emitByte(32); emitUnsigned(elapsed); emitByte(32);
+    emitNumber(operations); emitByte(32); emitNumber(checksum); emitByte(10);
+}
+int32 measure(int32 n) {
+    Key key=new Key(); key.bytes="r".repeat(32); key.bytes[12]='\0';
+    Set<Key> original=new Set<Key>(); original.reserve(n);
+    int32 i=0; uint64 t=monotonicNanos();
+    while (i<n) { key.id=cast<int64>(i); if (!original.add(key)) { return 1; } i=i+1; }
+    sample("insert",t,n,original.size());
+    t=monotonicNanos(); Set<Key> copy=original; sample("copy",t,n,copy.size());
+    i=0; int32 hits=0; t=monotonicNanos();
+    while (i<n*2) {
+        key.id=cast<int64>(bit_and(i*40503,2*n-1));
+        if (copy.contains(key)) { hits=hits+1; } i=i+1;
+    }
+    sample("mixed",t,2*n,hits);
+    key.id=0; if (!copy.contains(key)) { return 2; }
+    key.bytes[13]='x'; if (copy.contains(key)) { return 2; } key.bytes[13]='r';
+    i=0; int32 removed=0; t=monotonicNanos();
+    while (i<n) { key.id=cast<int64>(i); if (copy.remove(key)) { removed=removed+1; } i=i+1; }
+    sample("remove",t,n,removed);
+    if (!copy.empty() || original.size()!=n || !original.contains(key)) { return 3; }
+    copy.clear(); original.clear();
+    Map<int64,Key> table=new Map<int64,Key>(); table.reserve(n); i=0; t=monotonicNanos();
+    while (i<n) { key.id=cast<int64>(i); table.putCopy(key.id,key); i=i+1; }
+    sample("map_insert",t,n,table.size());
+    t=monotonicNanos(); Map<int64,Key> cloned=table; sample("map_copy",t,n,cloned.size());
+    i=0; hits=0; t=monotonicNanos();
+    while (i<n) {
+        Key value=cloned.get(cast<int64>(i));
+        if (value.id==cast<int64>(i) && value.bytes[12]==0) { hits=hits+1; } i=i+1;
+    }
+    sample("map_get_copy",t,n,hits);
+    Key changed=cloned.transfer(0); changed.bytes[0]='x';
+    Key separate=table.get(0); if (separate.bytes[0]!='r') { return 4; } return 0;
+}
+int32 main() { int32 status=measure(2048); if (status!=0) { return status; } return measure(16384); }

@@ -1,0 +1,3 @@
+struct Item {int64 value}
+int64 work(){Item* owner=new Item();owner.value=29;Item* view=owner;return view.value}
+int32 main(){if work()!=29{return 1};return 0}

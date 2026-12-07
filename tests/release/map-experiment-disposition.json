@@ -1,0 +1,119 @@
+{
+  "timestamp_utc": "2026-11-28T01:22:36.482922+00:00",
+  "decision": "Keep pinned production. End managed Map insertion experiment.",
+  "parent_checkpoint_sha256": "c374b8fde330e1415bead43fe227cfef854aba72e34f0cb59174353d7a27d496",
+  "production_receipt_sha256": "76cd9a32c1f2c1959a8d8c9ba1825fe23e650c94bbbe2519bb5ef91780afd9bf",
+  "production_canonical_source_files_verified": 37,
+  "production_compiler": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+  "production_prelude_sha256": "c2829dcab972921b0c4d1f66a67dd8eeb764463fb4f1cc0c5c7219aca36b260c",
+  "workload_source_sha256": "005fd1e1d1e884b175c416c38cf709df4c31fab830cfa5872ce34c638656eb4f",
+  "cc_source_sha256": "07e9efbd7979a4e028491a5cfd1013a6e777060d3cb5bb26462c485e6ab0e07b",
+  "cc_executable": "e9aabbe84a4ea06cbb8d0e423cb8bc475c3d5b388937da24e49e9d51cb8263d4",
+  "release_workload": "a735fa055e624b2c27d9cc595f84f05cfb6a7dbe4154601f5ea73daf70128d65",
+  "comparisons": [
+    {
+      "lane": "vacancy",
+      "run": "screen",
+      "rounds": 24,
+      "ns_per_op": {
+        "cc": 59.507951736450195,
+        "production": 59.87344741821289,
+        "vacancy": 61.90495681762695
+      },
+      "ratio_cc": 1.0402804165028676,
+      "ratio_production": 1.0339300555924913
+    },
+    {
+      "lane": "vacancy",
+      "run": "confirm",
+      "rounds": 60,
+      "ns_per_op": {
+        "cc": 62.67859649658203,
+        "production": 63.87540626525879,
+        "vacancy": 63.73607635498047
+      },
+      "ratio_cc": 1.016871466776639,
+      "ratio_production": 0.9978187236931266,
+      "paired_cc": [
+        1.0196789717800288,
+        1.0019643654184782,
+        1.0399039404912958
+      ],
+      "paired_production": [
+        1.002172409446255,
+        0.9840393179198011,
+        1.0173786019598758
+      ]
+    },
+    {
+      "lane": "staged",
+      "run": "screen",
+      "rounds": 24,
+      "ns_per_op": {
+        "cc": 60.453392028808594,
+        "production": 63.33157539367676,
+        "staged": 62.63995933532715
+      },
+      "ratio_cc": 1.036169472599264,
+      "ratio_production": 0.9890794433258538
+    },
+    {
+      "lane": "staged",
+      "run": "confirm",
+      "rounds": 60,
+      "ns_per_op": {
+        "cc": 60.72091102600098,
+        "production": 61.61232376098633,
+        "staged": 62.202049255371094
+      },
+      "ratio_cc": 1.0243925561119445,
+      "ratio_production": 1.0095715509233592,
+      "paired_cc": [
+        1.0213736127157058,
+        1.0128839788357138,
+        1.033478504488764
+      ],
+      "paired_production": [
+        1.0037322692783426,
+        0.9937480019175975,
+        1.0126551513318987
+      ]
+    },
+    {
+      "lane": "destination",
+      "run": "screen",
+      "rounds": 24,
+      "ns_per_op": {
+        "cc": 62.039480209350586,
+        "production": 62.31409454345703,
+        "destination": 64.42740249633789
+      },
+      "ratio_cc": 1.0384903657949636,
+      "ratio_production": 1.0339138034238315
+    },
+    {
+      "lane": "destination",
+      "run": "confirm",
+      "rounds": 60,
+      "ns_per_op": {
+        "cc": 59.624406814575195,
+        "production": 61.54251289367676,
+        "destination": 61.58343315124512
+      },
+      "ratio_cc": 1.0328561144895287,
+      "ratio_production": 1.0006649104114265,
+      "paired_cc": [
+        1.0272993910839978,
+        1.010984275567138,
+        1.0342318652933573
+      ],
+      "paired_production": [
+        0.997501785600776,
+        0.981701845351351,
+        1.0071338378490429
+      ]
+    }
+  ],
+  "generation_receipt_sha256": "f13d1214aab4bc0b0c8ae44ae6edfa0bb3afd047f88cae3c50c8361b9b8469c5",
+  "generation_llvm_archive": "canonical-ir/<llvm sha256>.ll.zst"
+}

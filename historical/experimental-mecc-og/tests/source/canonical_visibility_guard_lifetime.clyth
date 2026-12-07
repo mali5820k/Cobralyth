@@ -1,0 +1,17 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/core/canonical_visibility.clyth"
+
+int32 main() {
+    CanonicalVisibilityUnit* unit = new CanonicalVisibilityUnit()
+    unit.ir = "define i32 @leaf() {\nentry:\n  ret i32 7\n}\n"
+    unit.witness = unit.ir
+    unit.validated = true
+    CanonicalVisibilityUnit*[] units = array<CanonicalVisibilityUnit*>(1)
+    units[0] = unit
+    NativeScalarObserver*[] native
+    Map<string,int64> definitions
+
+    canonical_visibility_objects(null, units, native, definitions)
+    if unit.abis["leaf"] != "i32()" { return 1 }
+    if unit.functions.length != 0 { return 2 }
+    return 0
+}

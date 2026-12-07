@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "seed": "0xC171",
+  "profile": "strict JSON + YYJSON_READ_NUMBER_AS_RAW",
+  "cases": 9943,
+  "accepted_by_upstream": 3780,
+  "rejected_by_upstream": 6163,
+  "failures": [],
+  "seconds": 6.98026567499619,
+  "binary_sha256": {
+    "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-final/yyjson-oracle": "93d818a432a085a7cbea30f7ed2327f5e06e58c2400dc7c274c1f45c6f2425a6",
+    "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/json-cli": "dc04824947e932e9cd5af39f65b223621df3062ec4bcae263325a46d8318d553"
+  }
+}

@@ -1,0 +1,9 @@
+struct Data {int64 value}
+struct View {Data* data}
+struct Root {View view}
+Root* left
+Root* right
+View produce(){View value;value.data=new Data();value.data.value=73;return value}
+View relay(View value){return value}
+void install(){left=new Root();right=new Root();left.view=produce();right.view=relay(left.view)}
+int32 main(){install();if left.view.data!=right.view.data||right.view.data.value!=73{return 1};left=null;if right.view.data.value!=73{return 2};right=null;return 0}

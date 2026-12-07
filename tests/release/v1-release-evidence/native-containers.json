@@ -1,0 +1,57 @@
+{
+  "release": "clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47",
+  "frontend_sha256": "1257233ab7b67b617aa58616dff2b5263f4e735bf863b19acc93a2a463cfabc0",
+  "program": "9f1b992276996456b3fbf90a27785931bf3b2e9bdcb55f789244f73c6c4bf0cb",
+  "llvm": "c58b6da15576e26ee1632db225c46e58e73d6085c4722a652ff5931883164b99",
+  "source": "benchmarks/clyth/collections.clyth",
+  "public_link": [
+    "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/releases/clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47/libexec/zig-c.sh",
+    "-g0",
+    "-s",
+    "-Wno-override-module",
+    "-Wl,--gc-sections",
+    "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/containers/.build/clythc/build.fkxk0vDM/program.ll",
+    "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/releases/clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47/lib/platform.o",
+    "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/releases/clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47/lib/standard.o",
+    "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/releases/clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47/lib/allocator.o",
+    "-o",
+    "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/containers/.build/clythc/build.fkxk0vDM/program"
+  ],
+  "link_inputs": [
+    "program.ll",
+    "platform.o",
+    "standard.o",
+    "allocator.o"
+  ],
+  "driver_trace_sha256": "cf8abb0f9c799e656dd1e5a7c7e493da315b304b13f1163e207ca935e4c225bc",
+  "standard_object": "17678966ddf131c0ba5bdcad7a87a925f75f770aa952674933f6cf1e2053aacd",
+  "platform_object": "22608a5d0b8a742ea212ca39c2282388a6b2d74630578b7b08886e44b6e2fba0",
+  "sealed_native_inputs": [
+    "production.c",
+    "platform.h",
+    "rapidhash.h"
+  ],
+  "bootstrap_receipt_sha256": "7ef611efc6967e2a807be163938eaa7b850b9d14305909c368ca58130bb81139",
+  "native_sources": {
+    "collections/buckets.clyth": "94cb2e361c77154faeb74288901c12e654f52706672b088a9a50ead868a83da9",
+    "collections/list.clyth": "86caf407b117d4c531aea2a44f5dc00258470cc4ec6335f5a895ca1f31935ebc",
+    "collections/map.clyth": "a5d750f406ae241039ee81a9a80012e3288bc03a6f3e66e8f0591a77b703c641",
+    "collections/set.clyth": "3cf82e2685cd9abf2b1bb9e848997a3eec2fe4d852d3ee5465365558695955de",
+    "collections/vector.clyth": "ef66e2d5337d0a16c0c8315852f457e7c7570a17738c23a8d25769125ac85a71",
+    "strings.clyth": "4545ca812202cd570f2c7fef100603aab24fe962b7d0bebd2d62ff5932c779cc"
+  },
+  "native_hash_dependency": "Pinned rapidhash.h compiled into standard.o for native hash/FFI adapters.",
+  "notice_sha256": "9734ef601072b84d6bee721c6d71b914026b14cdbdb6300823f1d4530626dcac",
+  "notice_fields": [
+    "components",
+    "policy",
+    "schemaVersion"
+  ],
+  "checked_cases": [
+    "Vector",
+    "List",
+    "Map",
+    "Set",
+    "string"
+  ]
+}

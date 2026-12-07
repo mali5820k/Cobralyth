@@ -1,0 +1,9 @@
+int32 byteAt(string s,int32 i) { return cast<int32>(s[i]); }
+bool nonzeroByte(string s,int32 i) { return byteAt(s,i)!=0; }
+int32 main() {
+    NativeCell guard=new NativeCell();
+    if (nonzeroByte("\0x",0) || !nonzeroByte("\0x",1)) { emitText("incorrect scalar value"); return 1; }
+    bool result=nonzeroByte("\0x",2);
+    emitText("continued after failure");
+    return 0;
+}

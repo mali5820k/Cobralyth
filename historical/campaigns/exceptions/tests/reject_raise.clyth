@@ -1,0 +1,2 @@
+struct Ordinary {int64 value}
+int32 main(){raise Ordinary();return 0}

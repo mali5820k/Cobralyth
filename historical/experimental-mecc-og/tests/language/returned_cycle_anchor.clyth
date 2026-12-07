@@ -1,0 +1,38 @@
+int64 connections_destroyed = 0
+int64 streams_destroyed = 0
+
+struct Connection {
+    Stream* first
+    on_free() { connections_destroyed += 1 }
+}
+
+struct Stream {
+    Connection* connection
+    int64 id
+    on_free() { streams_destroyed += 1 }
+}
+
+Stream* open_stream(Connection* connection, int64 id) {
+    Stream* stream = new Stream()
+    stream.connection = connection
+    stream.id = id
+    connection.first = stream
+    return stream
+}
+
+int32 main() {
+    {
+        Connection* left = new Connection()
+        Stream* first = open_stream(left, 73)
+        {
+            Connection* right = new Connection()
+            Stream* second = open_stream(right, 91)
+            if first == second || first != left.first || second != right.first { return 1 }
+            if first.connection != left || second.connection != right { return 2 }
+        }
+        if connections_destroyed != 1 || streams_destroyed != 1 { return 3 }
+        if first.id != 73 || left.first != first { return 4 }
+    }
+    if connections_destroyed != 2 || streams_destroyed != 2 { return 5 }
+    return 0
+}

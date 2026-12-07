@@ -1,0 +1,13 @@
+{
+  "tlsProvider": "OpenSSL 3.5.9, static x86_64-linux-musl",
+  "executableSha256": "bb65fc2305ba7f0458cef8b28237d4215b262d299a1d224992c76bba2d19ff60",
+  "outcomes": {
+    "complete DNS chain": "accepted",
+    "IP subject alternative name": "accepted",
+    "missing intermediate": "rejected",
+    "wrong DNS name": "rejected",
+    "client-only EKU": "rejected",
+    "expired leaf": "rejected",
+    "future-dated leaf": "rejected"
+  }
+}

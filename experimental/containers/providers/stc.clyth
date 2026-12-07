@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Tyge Løvset, copyright (c) 2026
+// Provenance (stc): hashmap.h and hashset.h. Robin Hood probing, packed fragments and distances, backward-shift erase and growth. Saturated distance recovery and preallocated scratch storage are Clyth adaptations.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Derived portions: STC, copyright (c) 2026 Tyge Løvset (MIT). See /ExternalLicenses.json for file and operation boundaries.
+    // STC hashmap.h: 6-bit hash fragment, Robin Hood displacement, backward-shift deletion.
+    private uint64 rowWidth(uint64 width) { return width; }
+    private uint64 rowBytes(int32 n) { return (cast<uint64>(n)+2)*this.width(); }
+    private uint64 metaBytes(int32 n) { return cast<uint64>(n)*2; }
+    private void resetTopology() {}
+    private uint64 address(uint64 base,uint64 tags,int32 i) { return intrinsic_SpanOffset(base,cast<uint64>(i),this.width()); }
+    private bool live(uint64 tags,int32 i) { return intrinsic_TagLoad(tags,cast<uint64>(i))!=0; }
+    private uint64 residentHash(uint64 tags,int32 i,uint64 row) { return this.hashAddress(row+this.keyOffset()); }
+    private int32 distance(int32 slot,uint16 tag) {
+        int32 d=cast<int32>(tag)/64;
+        if (d<1023) { return d; }
+        // STC's ten-bit distance can saturate for adversarial equal hashes.
+        uint64 h=this.hashAddress(this.address(this.data,this.tags,slot)+this.keyOffset());
+        int32 home=cast<int32>(bit_and(h,cast<uint64>(this.cap-1)));
+        return bit_and(slot-home,this.cap-1)+1;
+    }
+    private uint16 encode(int32 d,uint16 fragment) {
+        if (d>1023) { d=1023; } return bit_or(cast<uint16>(d*64),fragment);
+    }
+    private int32 find(Q key,uint64 hash) {
+        if (this.count==0) { return -1; }
+        int32 mask=this.cap-1; int32 i=bit_and(cast<int32>(hash),mask);
+        uint16 fragment=cast<uint16>(bit_and(hash/16777216,63)); int32 d=1;
+        while (true) {
+            uint16 tag=intrinsic_TagLoad(this.tags,cast<uint64>(i));
+            if (d>this.distance(i,tag)) { return -1; }
+            if (bit_and(tag,63)==fragment && this.matches(this.address(this.data,this.tags,i),key,hash)) { return i; }
+            d=d+1; i=bit_and(i+1,mask);
+        } return -1;
+    }
+    private int32 claim(uint64 hash) {
+        int32 mask=this.cap-1; int32 i=bit_and(cast<int32>(hash),mask); int32 d=1;
+        uint16 frag=cast<uint16>(bit_and(hash/16777216,63));
+        int32 first=-1; uint64 width=this.width();
+        uint64 carry=this.address(this.data,this.tags,this.cap); uint64 next=carry+width;
+        while (true) {
+            uint16 tag=intrinsic_TagLoad(this.tags,cast<uint64>(i)); int32 resident=this.distance(i,tag);
+            if (resident<d) {
+                uint64 dst=this.address(this.data,this.tags,i);
+                intrinsic_TagWrite(this.tags,cast<uint64>(i),this.encode(d,frag));
+                if (resident!=0) { intrinsic_SpanClone(next,dst,width); }
+                if (first>=0) { intrinsic_SpanClone(dst,carry,width); } else { first=i; }
+                if (resident==0) { return first; }
+                uint64 swap=carry; carry=next; next=swap; frag=bit_and(tag,63); d=resident;
+            }
+            i=bit_and(i+1,mask); d=d+1;
+        } return -1;
+    }
+    void reserve(int32 wanted) {
+        if (cast<int64>(wanted)*5<=cast<int64>(this.cap)*4) { return; }
+        int64 need=cast<int64>(wanted)*5/4+4; int32 n=1;
+        while (cast<int64>(n)<need) { n=tableDouble(n); }
+        this.rehash(n);
+    }
+    private void room(uint64 hash) {
+        if (cast<int64>(this.count+1)*5>cast<int64>(this.cap)*4) { this.reserve(this.count+this.count/2+2); }
+    }
+    private void erase(int32 hole) {
+        int32 i=bit_and(hole+1,this.cap-1);
+        while (true) {
+            uint16 tag=intrinsic_TagLoad(this.tags,cast<uint64>(i)); int32 d=this.distance(i,tag);
+            if (d<2) { break; }
+            intrinsic_SpanClone(this.address(this.data,this.tags,hole),this.address(this.data,this.tags,i),this.width());
+            intrinsic_TagWrite(this.tags,cast<uint64>(hole),this.encode(d-1,bit_and(tag,63)));
+            hole=i; i=bit_and(i+1,this.cap-1);
+        }
+        intrinsic_TagWrite(this.tags,cast<uint64>(hole),0);
+    }
+    private int32 beforeErase(int32 slot) { return slot; }
+    // STC clone retains the probe topology and iteration order. Publish
+    // the source metadata only after both fallible independent copies.
+    private void reserveClone(view<intrinsic_Buckets<K,Q,V,S>> out) {
+        if (this.cap>0) { out.rehash(this.cap); }
+    }
+    private int32 clonePosition(view<intrinsic_Buckets<K,Q,V,S>> out,int32 i,uint64 hash) {
+        intrinsic_TagWrite(out.tags,cast<uint64>(i),intrinsic_TagLoad(this.tags,cast<uint64>(i)));
+        return i;
+    }

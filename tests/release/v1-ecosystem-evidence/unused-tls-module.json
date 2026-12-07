@@ -1,0 +1,12 @@
+{
+  "scope": "vector-methods compiled with and without an unused tlsrecords import",
+  "applicationDelta": [
+    "-     d60:      \tretq",
+    "+     d60:      \tjmp\t0xd65 <clyth_globals_drop+0x5>",
+    "+\t\t0000000000000d61:  R_X86_64_PLT32\tmodule.tlsrecords.cleanup-0x4"
+  ],
+  "importedCleanup": "0:      \tretq",
+  "ordinaryLinkedTextBytes": 162751,
+  "comparison": "identical application instructions and relocation targets outside clyth_globals_drop; unconditional tail jump to empty module finalizer at process exit",
+  "completeExecutableIdentical": false
+}

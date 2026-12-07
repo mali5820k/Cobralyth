@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Item : Protocols(Copyable<Item>) {
+    int64 id; string text;
+    Item deepCopy() { Item v=new Item(); v.id=this.id; v.text=this.text; return v; }
+}
+int32 closed(view<Map<int64,Item>> source) {
+    Map<int64,Item> local=source;
+    Vector<int64> expected=source.snapshotKeys(); Vector<int64> keys=local.snapshotKeys();
+    Vector<Item> vals=local.snapshotValues(); int32 n=keys.size(); int32 i=0;
+    while (i<n) {
+        if (keys[i]!=expected[i] || keys[i]!=vals[i].id || vals[i].text[4]!=0) { return 1; }
+        i=i+1;
+    }
+    Item moved=local.transfer(19); view<Item> viewOfMoved=moved;
+    if (!local.remove(23)) { return 2; } local.clear(); moved.text[4]='!';
+    Item original=source.get(19);
+    if (viewOfMoved.text[4]!='!' || original.text[4]!=0 || original.id!=19) { return 3; }
+    return 0;
+}
+void opaque(view<Map<int64,Item>> map) { map.remove(23); }
+int32 aliasUse(view<Map<int64,Item>> source) {
+    Map<int64,Item> local=source; view<Map<int64,Item>> alias=local; opaque(alias);
+    if(local.contains_key(23)) {return 4;} return 0;
+}
+Map<int64,Item> moveWhole(view<Map<int64,Item>> source) {
+    Map<int64,Item> local=source; return local.transfer();
+}
+int32 newKey(view<Map<int64,Item>> source) {
+    Map<int64,Item> local=source; Item v=new Item(); v.id= -1; local.putCopy(-1,v);
+    if(source.contains_key(-1) || !local.contains_key(-1)) {return 5;} return 0;
+}
+int32 main() {
+    Map<int64,Item> source=new Map<int64,Item>(); source.reserve(8192);
+    Item value=new Item(); value.text="data\0inside".repeat(3);
+    int32 i=0; while(i<8192) { value.id=cast<int64>(i); source.putCopy(value.id,value); i=i+1; }
+    if(closed(source)!=0 || aliasUse(source)!=0 || newKey(source)!=0) {return 6;}
+    Map<int64,Item> whole=moveWhole(source);
+    if(whole.size()!=8192 || !whole.contains_key(23)) {return 7;}
+    source.remove(8191); value.id=9000001; source.putCopy(value.id,value);
+    return closed(source);
+}

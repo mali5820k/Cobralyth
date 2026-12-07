@@ -1,0 +1,22 @@
+// Clear unrelated topology between copy and source-clear without losing owner.
+struct Queue {int64[] values}
+struct Node {Queue* queue;Node* child;Node* sibling}
+struct Roots {Node* source;Node* destination}
+void relocate(Node* destination,Node* source){
+ destination.queue=source.queue
+ source.child=null
+ source.sibling=null
+ source.queue=null
+}
+int64 work(){
+ Roots* roots=new Roots();Node* source=new Node();Node* destination=new Node()
+ Node* child=new Node();Node* sibling=new Node();Queue* queue=new Queue()
+ roots.source=source;roots.destination=destination
+ source.queue=queue;source.child=child;source.sibling=sibling
+ queue.values=array<int64>(1);queue.values[0]=19
+ relocate(destination,source)
+ roots.source=null
+ if destination.queue!=queue{return -1}
+ return destination.queue.values[0]
+}
+int32 main(){if work()!=19{return 1};return 0}

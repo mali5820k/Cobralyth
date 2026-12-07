@@ -1,0 +1,4 @@
+struct Holder {int64* view}
+Holder* saved
+void setup(){int64[] backing=array<int64>(1);saved=new Holder();saved.view=&backing[0]}
+int32 main(){setup();saved.view=null;saved=null;return 0}

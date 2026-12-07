@@ -1,0 +1,444 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Typed native completion entries share the normal language-call ABI.
+bool routineFunction(int32 fn) {
+    if (fn<0) { return false; }
+    int32 n=declName[fn];
+    if (n==0) { return false; }
+    return named(n-1,"clythroutine");
+}
+bool routineHandle(int32 t) {
+    if (!ordinary(t)) { return false; }
+    int32 name=resourceName[(backingType(t)-100)/4];
+    if (starts[name]>=trustedLength()) { return false; }
+    return named(name,"Routine");
+}
+// Keep the descriptor in lexical cleanup even when short-circuiting skips
+// a join. Losing access to the handle must never discard the native join.
+vector<int32> joinedRoutine=new vector<int32>();
+int32 observeJoin(int32 local) {
+    while (joinedRoutine.size()<=local) { joinedRoutine.push(0); }
+    joinedRoutine[local]=1; return 0;
+}
+
+// The checked result ABI carries both the scalar value and its failure edge.
+// Evaluate the target's argument while outgoing locals are alive, join/drop
+// those locals, then forward the target's outcome on the same native thread.
+int32 replaceRoutineExecution() {
+    if (!routineFunction(activeFunction)) { return error("run as requires a routine execution context"); }
+    cursor=cursor+2;
+    int32 name=need(1);
+    int32 target=top(name);
+    if (findLocal(name)>=0) { return error("local binding hides the replacement target"); }
+    if (!routineFunction(target)) { return error("run as requires a declared routine target"); }
+    int32 t=declType[target]; require(t,declType[activeFunction]);
+    need(40);
+    int32 before=liveLocals;
+    vector<int32> values=new vector<int32>();
+    prepareRoutineArguments(target,name+1,true,values);
+    accept(59);
+    recordCall(target,0); emittedFailure=true;
+    failureNext.push(failureUsers[target]); failureCaller.push(activeFunction);
+    failureUsers[target]=failureCaller.size()-1;
+    // Staged arguments own independent storage. If an outgoing join fails,
+    // destroy those staged owners; a successor never started on that edge.
+    int32 withArgs=liveLocals; liveLocals=before;
+    stagedRunBegin=before; stagedRunEnd=withArgs;
+    dropChecked(0,emptySite,0); stagedRunEnd=0;
+    bool texts=false; int32 j=0;
+    while (j<values.size()) {
+        if (paramType[paramBase[target]+j]==textType) { takeText(values[j]); texts=true; }
+        j=j+1;
+    }
+    drainTextTemps(textStatementBegin); endBlock();
+    int32 reply=fresh(); result(reply);
+    if (texts) { emitText("call "); } else { emitText("tail call "); }
+    if (scalarOutcome(t)) { outcomeType(t); emitText(" @k.result."); }
+    else { if (t==voidType) { emitText("i1 @k.status."); } else { emitText("ptr @f."); } }
+    methodSymbol(target); emitText("(");
+    if (owns(t)) { emitText("ptr %output"); }
+    j=0;
+    while (j<values.size()) {
+        if (j>0) { emitText(","); } else { if (owns(t)) { emitText(","); } }
+        int32 pt=paramType[paramBase[target]+j]; llvmType(pt); emitText(" ");
+        if (owns(pt)) { managedAddress(values[j]); } else { reg(values[j]); }
+        j=j+1;
+    }
+    emitText(")\n");
+    j=values.size(); while (j>0) { j=j-1;
+        if (paramType[paramBase[target]+j]==textType) {
+            emitText("  call void @text.drop(ptr "); reg(values[j]); emitText(")\n");
+        }
+    }
+    emitText("  ret "); if (scalarOutcome(t)) { outcomeType(t); } else { if (t==voidType) { emitText("i1"); } else { emitText("ptr"); } }
+    emitText(" "); reg(reply); emitText("\n");
+    return 1;
+}
+
+// Inventory each callable body once. Nested bodies receive their own work item.
+// A nested callable gets a fresh local environment; concurrent captures must
+// have an explicit lifetime and effect contract before they can be admitted.
+int32 collectNestedRoutines(int32 fn) {
+    int32 first=bodyBegin[fn]; int32 end=bodyEnd[fn];
+    int32 i=first+1; int32 blockStart=first;
+    vector<int32> enclosing=new vector<int32>(); int32 levels=0;
+    while (i<end-1) {
+        if (named(i,"clythroutine")) {
+            cursor=i; collectingScope=blockStart;
+            int32 child=declName.size(); declaration(); collectingScope=0;
+            int32 endDecl=cursor;
+            int32 limit=endDecl; int32 depth=1;
+            while (depth>0) {
+                if (limit>=end) { return error("unterminated lexical routine scope"); }
+                if (kinds[limit]==123) { depth=depth+1; }
+                if (kinds[limit]==125) { depth=depth-1; }
+                limit=limit+1;
+            }
+            while (routineScope.size()<=child) { routineScope.push( -1); routineLimit.push(0); }
+            routineScope[child]=blockStart; routineLimit[child]=limit-1;
+            i=endDecl;
+        } else {
+            if (kinds[i]==123) { if (enclosing.size()==levels) { enclosing.push(blockStart); } else { enclosing[levels]=blockStart; } levels=levels+1; blockStart=i; }
+            if (kinds[i]==125) { levels=levels-1; blockStart=enclosing[levels]; }
+            i=i+1;
+        }
+    }
+    return 0;
+}
+
+int32 joinOwner(int32 name,int32 site) {
+    int32 local=findLocal(name);
+    if (local<scopeBegin) { return error("join requires a local owning handle in this scope"); }
+    if (!owns(localType[local])) { return error("join requires a local owning handle"); }
+    if (localStorage[local]!=site) { return error("join requires a local owning handle"); }
+    return local;
+}
+// A dynamic subscript selects one actual owning slot. The directory retains
+// its handle for destruction. Only the selected frame can yield its result.
+bool ownedRoutineDirectory(int32 name,int32 site,int32 item) {
+    if (!owns(item)) { return false; }
+    if (!routineHandle(item)) { return false; }
+    int32 local=findLocal(name); if (local<0) { return false; }
+    if (!directory(localType[local])) { return false; }
+    if (!owns(localType[local])) { return false; }
+    return localStorage[local]==site;
+}
+bool isRoutineJoin(int32 f) {
+    if (!routineHandle(methodOwner[f])) { return false; }
+    return named(declName[f],"join");
+}
+// A native resource may have thread-affine destruction. Admit plain data and
+// recursively owned graphs; a borrowed field needs its own concurrent contract.
+bool independentRoutineType(int32 kind) {
+    if (kind==voidType) { return true; }
+    vector<int32> pending=new vector<int32>(); pending.push(kind); int32 i=0;
+    while (i<pending.size()) {
+        int32 t=pending[i]; int32 j=0; bool seen=false;
+        while (j<i) { if (pending[j]==t) { seen=true; } j=j+1; }
+        if (!seen) {
+            if (isBorrow(t)) { return false; }
+            if (directory(t)) { pending.push(element(t)); }
+            else { if (ordinary(t)) {
+                int32 idx=(t-100)/4;
+                if (starts[resourceName[idx]]<trustedLength()) { return false; }
+                int32 f=fieldStart(t); int32 end=f+recordFields(t);
+                while (f<end) { pending.push(fieldType[f]); f=f+1; }
+            } else { if (!denseVector(t)) { if (t!=textType) {
+                if (!scalarOutcome(t)) { return false; }
+            } } } }
+        }
+        i=i+1;
+    }
+    return true;
+}
+int32 routineValueType(int32 t) {
+    if (owns(t)) { return storageType(t); }
+    return llvmType(t);
+}
+// Evaluate left to right. Until launch commits, each argument is held in the
+// caller's ordinary exceptional-cleanup frame. Text temporaries have their
+// own statement leases. The worker receives ownership only on success.
+int32 prepareRoutineArguments(int32 fn,int32 site,bool replacing,view<vector<int32>> values) {
+    int32 j=0; vector<int32> loanLocals=new vector<int32>(); vector<int32> loanSites=new vector<int32>();
+    while (j<paramCount[fn]) {
+        if (j>0) { need(44); }
+        int32 t=paramType[paramBase[fn]+j]; int32 value=0;
+        if (!admittedRoutineInput(t)) { return error("routine argument needs a concurrent lifetime and access contract"); }
+        if (isBorrow(t)) {
+            if (replacing) { return error("replacement cannot carry a loan past outgoing cleanup"); }
+            int32 local=findLocal(cursor); if (local<0) { return error("routine view requires a local owner"); }
+            require(localType[local],backingType(t));
+            value=liveSite(local); loanLocals.push(local); loanSites.push(value); need(1);
+        } else { if (owns(t)) {
+            value=ownedInit(t); bindLocal(site,t); localStorage[liveLocals-1]=value;
+            stableAddress(value); retireFrame(value);
+        } else {
+            value=expression(1); value=contextual(value,currentType,t);
+            if (t==textType) { value=cloneText(value); }
+        } }
+        values.push(value); j=j+1;
+    }
+    need(41);
+    if (loanLocals.size()>0) {
+        // A later argument may consume or replace an earlier argument's
+        // owner. Recheck the actual descriptor at the launch commit point.
+        j=0; while (j<loanLocals.size()) {
+            if (localStorage[loanLocals[j]]!=loanSites[j]) { return error("routine loan owner changed during argument evaluation"); }
+            j=j+1;
+        }
+        requireAdjacentJoin(site,cursor);
+    }
+    return 0;
+}
+int32 launchRoutine(int32 site,int32 kind,int32 fn) {
+    int32 member=0; int32 j=0;
+    while (j<declName.size()) { if (methodOwner[j]==kind) { if (named(declName[j],"join")) { member=j; } } j=j+1; }
+    require(declType[fn],declType[member]);
+    if (!independentRoutineType(declType[fn])) { return error("routine result contains a borrow or thread-affine resource"); }
+    need(1); need(40);
+    int32 locals=liveLocals; vector<int32> values=new vector<int32>();
+    prepareRoutineArguments(fn,site,false,values); newStorage(site,kind);
+    int32 handle=fresh(); result(handle); emitText("call ptr @routine.launch."); emitNumber(fn); emitText("(");
+    j=0; while (j<values.size()) {
+        if (j>0) { emitText(","); }
+        int32 t=paramType[paramBase[fn]+j]; llvmType(t); emitText(" ");
+        if (managedType(t)) { managedAddress(values[j]); } else { reg(values[j]); } j=j+1;
+    }
+    emitText(")\n");
+    int32 ready=fresh(); result(ready); emitText("icmp ne ptr "); reg(handle); emitText(",null\n");
+    constructionResult(ready,site);
+    j=0; while (j<values.size()) {
+        int32 t=paramType[paramBase[fn]+j];
+        if (owns(t)) { endLifetime(values[j],t); }
+        if (t==textType) { takeText(values[j]); } j=j+1;
+    }
+    liveLocals=locals;
+    emitText("  store ptr "); reg(handle); emitText(",ptr "); managedAddress(site); emitText("\n"); return site;
+}
+int32 routineArgName(int32 j) { emitText("%p"); return emitNumber(j); }
+int32 emitRoutineEntries() {
+    emitText("declare ptr @clyth_routine_start(ptr,ptr,i64,ptr,i64)\ndeclare ptr @clyth_routine_result(ptr)\ndeclare void @clyth_routine_release(i64)\n");
+    int32 f=0;
+    while (f<declName.size()) {
+        if (routineFunction(f)) {
+            cursor=declName[f]; int32 output=declType[f]; int32 count=paramCount[f]; int32 j=0;
+            if (!independentRoutineType(output)) { return error("routine result contains a borrow or thread-affine resource"); }
+            emitText("define internal ptr @routine.launch."); emitNumber(f); emitText("(");
+            while (j<count) {
+                int32 t=paramType[paramBase[f]+j];
+                if (!admittedRoutineInput(t)) { return error("routine argument needs a concurrent lifetime and access contract"); }
+                if (j>0) { emitText(","); } llvmType(t); emitText(" "); routineArgName(j); j=j+1;
+            }
+            emitText(") {\n");
+            if (count>1) { emitText("  %pack = alloca ptr,i32 "); emitNumber(count); emitText("\n"); }
+            j=0; while (j<count) {
+                int32 t=paramType[paramBase[f]+j]; emitText("  %a"); emitNumber(j);
+                bool ptr=managedType(t); if (t==textType) { ptr=true; }
+                if (ptr) { emitText(" = getelementptr i8,ptr "); routineArgName(j); emitText(",i64 0\n"); }
+                else { emitText(" = inttoptr "); llvmType(t); emitText(" "); routineArgName(j); emitText(" to ptr\n"); }
+                if (count>1) {
+                    emitText("  %s"); emitNumber(j); emitText(" = getelementptr ptr,ptr %pack,i32 "); emitNumber(j);
+                    emitText("\n  store ptr %a"); emitNumber(j); emitText(",ptr %s"); emitNumber(j); emitText("\n");
+                }
+                j=j+1;
+            }
+            emitText("  %h = call ptr @clyth_routine_start(ptr @routine.entry."); emitNumber(f); emitText(",ptr ");
+            if (count==0) { emitText("null"); } else { if (count==1) { emitText("%a0"); } else { emitText("%pack"); } }
+            if (output==voidType) { emitText(",i64 0,ptr "); }
+            else { emitText(",i64 ptrtoint (ptr getelementptr ("); routineValueType(output); emitText(",ptr null,i32 1) to i64),ptr "); }
+            if (owns(output)) { emitText("@routine.discard."); emitNumber(f); }
+            else { if (output==textType) { emitText("@text.reset"); } else { emitText("null"); } }
+            emitText(",i64 "); if (count>1) { emitNumber(count); } else { emitNumber(0); }
+            emitText(")\n  ret ptr %h\n}\n");
+            emitText("define internal void @routine.entry."); emitNumber(f); emitText("(ptr %arg,ptr %out) {\n");
+            j=0; while (j<count) {
+                int32 t=paramType[paramBase[f]+j];
+                if (count>1) {
+                    emitText("  %s"); emitNumber(j); emitText(" = getelementptr ptr,ptr %arg,i32 "); emitNumber(j);
+                    emitText("\n  %a"); emitNumber(j); emitText(" = load ptr,ptr %s"); emitNumber(j); emitText(",align 1\n");
+                } else { emitText("  %a0 = getelementptr i8,ptr %arg,i64 0\n"); }
+                emitText("  "); routineArgName(j);
+                bool ptr=managedType(t); if (t==textType) { ptr=true; }
+                if (ptr) { emitText(" = getelementptr i8,ptr %a"); emitNumber(j); emitText(",i64 0\n"); }
+                else { emitText(" = ptrtoint ptr %a"); emitNumber(j); emitText(" to "); llvmType(t); emitText("\n"); }
+                j=j+1;
+            }
+            if (output==voidType) { emitText("  call "); } else { emitText("  %v = call "); } llvmType(output); emitText(" @f."); methodSymbol(f); emitText("(");
+            if (owns(output)) { emitText("ptr %out"); }
+            j=0; while (j<count) {
+                if (j>0) { emitText(","); } else { if (owns(output)) { emitText(","); } }
+                llvmType(paramType[paramBase[f]+j]); emitText(" "); routineArgName(j); j=j+1;
+            }
+            emitText(")\n");
+            if (output!=voidType) { if (!owns(output)) { emitText("  store "); llvmType(output); emitText(" %v,ptr %out\n"); } }
+            while (j>0) { j=j-1; if (paramType[paramBase[f]+j]==textType) {
+                emitText("  call void @text.drop(ptr "); routineArgName(j); emitText(")\n");
+            } }
+            emitText("  ret void\n}\n");
+            if (owns(output)) {
+                emitText("define internal void @routine.discard."); emitNumber(f); emitText("(ptr %value) {\n");
+                if (directory(output)) {
+                    emitText("  call void @dir.cleanup."); emitNumber(output); emitText("(ptr %value)\n  call void @storage.drop");
+                } else { emitText("  call void @"); copyElementDrop(output); }
+                emitText("(ptr %value)\n  ret void\n}\n");
+            }
+        }
+        f=f+1;
+    }
+    return 0;
+}
+int32 emitRoutineJoin(int32 f) {
+    int32 t=declType[f]; failureSource[f]=1;
+    // Native result storage is aligned for this specialization. pthread_join
+    // publishes it; the successful edge alone transfers its cleanup obligation.
+    if (t==voidType) {
+        emitText("define internal i1 @k.status."); methodSymbol(f);
+        emitText("(ptr %self) {\n  %job = load ptr,ptr %self\n  %slot = call ptr @clyth_routine_result(ptr %job)\n  %ok = icmp ne ptr %slot,null\n  ret i1 %ok\n}\n");
+        return 0;
+    }
+    emitText("define internal ");
+    if (scalarOutcome(t)) { outcomeType(t); emitText(" @k.result."); } else { emitText("ptr @f."); }
+    methodSymbol(f); emitText("(");
+    if (owns(t)) { emitText("ptr %out,"); }
+    emitText("ptr %self) {\n  %job = load ptr,ptr %self\n  %slot = call ptr @clyth_routine_result(ptr %job)\n  %ok = icmp ne ptr %slot,null\n  br i1 %ok,label %take,label %fail\nfail:\n  ret ");
+    if (scalarOutcome(t)) { outcomeType(t); emitText(" zeroinitializer\n"); } else { emitText("ptr null\n"); }
+    emitText("take:\n  %v = load "); routineValueType(t); emitText(",ptr %slot\n");
+    if (owns(t)) { emitText("  store "); storageType(t); emitText(" %v,ptr %out\n  ret ptr %out\n}\n"); }
+    else { if (t==textType) { emitText("  ret ptr %v\n}\n"); } else {
+        emitText("  %reply = insertvalue "); outcomeType(t); emitText(" {"); llvmType(t); emitText(" poison,i1 true},");
+        llvmType(t); emitText(" %v,0\n  ret "); outcomeType(t); emitText(" %reply\n}\n");
+    } }
+    return 0;
+}
+
+bool admittedRoutineInput(int32 kind) {
+    if (isBorrow(kind)) {
+        int32 backing=backingType(kind);
+        if (denseVector(backing)) { return true; }
+        if (!ordinary(backing)) { return false; }
+        int32 idx=(backing-100)/4;
+        if (starts[resourceName[idx]]<trustedLength()) { return false; }
+        // Mutating a scalar field cannot retire a projected allocation seen
+        // by the caller. Owned children need a post-join replacement summary.
+        int32 f=fieldStart(backing); int32 end=f+recordFields(backing);
+        while (f<end) { if (!scalarOutcome(fieldType[f])) { return false; } f=f+1; }
+        return true;
+    }
+    return independentRoutineType(kind);
+}
+// An immediate observation prevents concurrent parent access, even by another
+// alias. Only a named owner of dense storage may lend its backing. A worker
+// cannot publish this loan through a result, global, or unchecked callback.
+int32 loanLaunchToken=0;
+// While a worker holds a loan, its parent may still compute exclusively on
+// activation-local scalars. Calls, global loads, projections and indirect
+// stores require effects beyond this proof and terminate the admitted prefix.
+int32 independentScalarStatement(int32 start) {
+    int32 i=start; int32 kind=simpleType(i);
+    if (kind!=0) { if (!scalarOutcome(kind)) { return start; } i=i+1; }
+    if (kinds[i]!=1) { return start; }
+    if (kind==0) {
+        int32 dest=findLocal(i); if (dest<0) { return start; }
+        if (!scalarOutcome(localType[dest])) { return start; }
+    }
+    i=i+1; if (kinds[i]!=61) { return start; } i=i+1;
+    while (kinds[i]!=59) {
+        int32 k=kinds[i]; bool allowed=false;
+        if (k==1) {
+            int32 local=findLocal(i); if (local>=0) { allowed=scalarOutcome(localType[local]); }
+            if (named(i,"true")) { allowed=true; } if (named(i,"false")) { allowed=true; }
+            if (kinds[i+1]==40) { return start; }
+        }
+        if (k==2) { allowed=true; }
+        if (k==40) { allowed=true; } if (k==41) { allowed=true; }
+        if (k==43) { allowed=true; } if (k==45) { allowed=true; } if (k==42) { allowed=true; }
+        if (!allowed) { return start; }
+        i=i+1;
+    }
+    return i+1;
+}
+int32 loanInterference(int32 handle,int32 next) {
+    diagnosticSpan(handle,"loan-handle"); diagnosticSpan(next,"loan-access");
+    return sourceError(starts[next],"routine view requires immediate join before an unverified access");
+}
+int32 requireAdjacentJoin(int32 runToken,int32 next) {
+    if (runToken!=loanLaunchToken) { return error("routine view requires a freshly bound owning handle"); }
+    if (runToken<2) { return error("routine view requires immediate join"); }
+    if (kinds[runToken-1]!=61) { return error("routine view requires immediate join"); }
+    int32 handle=runToken-2;
+    if (kinds[next]==59) { next=next+1; }
+    // With no remaining user operation in this block, reverse lexical
+    // destruction joins the new handle before any earlier lender can die.
+    // An outer lender survives the block. dropChecked propagates join failure.
+    int32 after=independentScalarStatement(next);
+    while (after!=next) { next=after; after=independentScalarStatement(next); }
+    if (kinds[next]==125) { return 0; }
+    if (named(next,"return")) { next=next+1; }
+    else { if (simpleType(next)!=0) {
+        if (kinds[next+1]!=1) { return loanInterference(handle,next); }
+        if (kinds[next+2]!=61) { return loanInterference(handle,next); }
+        next=next+3;
+    } }
+    if (!sameName(next,handle)) { return loanInterference(handle,next); }
+    if (kinds[next+1]!=46) { return loanInterference(handle,next); }
+    if (!named(next+2,"join")) { return loanInterference(handle,next); }
+    if (kinds[next+3]!=40) { return loanInterference(handle,next); }
+    if (kinds[next+4]!=41) { return loanInterference(handle,next); }
+    return 0;
+}
+// Types that own completion handles may report worker failure during lexical
+// destruction. Propagate only after all retiring owners were released. Preserve
+// the pending return's ownership on both edges.
+bool joinsOnDrop(int32 kind) {
+    if (!owns(kind)) { return false; }
+    if (denseVector(kind)) { return false; }
+    vector<int32> work=new vector<int32>(); work.push(kind);
+    int32 i=0; while (i<work.size()) {
+        int32 t=work[i]; int32 j=0; bool seen=false;
+        while (j<i) { if (work[j]==t) { seen=true; } j=j+1; }
+        if (!seen) { if (routineHandle(t)) { return true; }
+            if (directory(t)) { if (owns(element(t))) { work.push(element(t)); } }
+            else { if (ordinary(t)) {
+                int32 k=fieldStart(t); int32 end=k+recordFields(t);
+                while (k<end) { if (owns(fieldType[k])) { work.push(fieldType[k]); } k=k+1; }
+            } }
+        }
+        i=i+1;
+    }
+    return false;
+}
+int32 returnOwnerSlot=0;
+int32 stagedRunBegin=0;
+int32 stagedRunEnd=0;
+int32 dropChecked(int32 base,int32 held,int32 kind) {
+    if (catchDepth>0) { if (base<handlerBase()) {
+        int32 limit=handlerBase(); int32 total=liveLocals;
+        dropChecked(limit,held,kind);
+        liveLocals=limit; catchDepth=catchDepth-1;
+        dropChecked(base,held,kind);
+        catchDepth=catchDepth+1; liveLocals=total; return 0;
+    } }
+    bool check=false; int32 i=base;
+    while (i<liveLocals) { if (localStorage[i]!=emptySite) {
+        if (joinsOnDrop(localType[i])) { check=true; }
+    } i=i+1; }
+    dropLocals(base);
+    if (check) {
+        int32 state=fresh(); result(state); emitText("call i32 @clyth_failed()\n");
+        int32 ok=fresh(); result(ok); emitText("icmp eq i32 "); reg(state); emitText(",0\n");
+        int32 pass=fresh(); int32 fail=fresh(); conditional(ok,pass,fail); label(fail);
+        if (stagedRunEnd>stagedRunBegin) {
+            int32 previous=liveLocals; liveLocals=stagedRunEnd;
+            dropLocals(stagedRunBegin); liveLocals=previous;
+        }
+        bool dispose=held!=emptySite;
+        if (returnOwnerSlot>0) { if (returnOwnerSlot<=handlerBase()) { dispose=false; } }
+        if (dispose) {
+            if (kind==textType) { emitText("  call void @text.drop(ptr "); reg(held); emitText(")\n"); }
+            else { releaseSite(held,kind); }
+        }
+        int32 locals=liveLocals; liveLocals=base; emitFailureExit( -1); liveLocals=locals;
+        label(pass);
+    }
+    return 0;
+}

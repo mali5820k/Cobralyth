@@ -1,0 +1,13 @@
+// Overflow raises before storage allocation. Packet cleanup owns the message
+// and closes its region exactly once; catching must not change the receiver.
+int32 main() {
+    string value="abc"
+    bool caught=false
+    try { string impossible=value.repeat(9223372036854775807) }
+    catch(Exception error) {
+        caught=error.message=="string repetition exceeds addressable size"
+    }
+    if !caught || value!="abc" { return 1 }
+    if value.repeat(2)!="abcabc" { return 2 }
+    return 0
+}

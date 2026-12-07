@@ -1,0 +1,7 @@
+struct Data {int64 value}
+struct View {Data* data}
+struct Root {View view}
+Root* saved
+View create(){View result;result.data=new Data();return result}
+int64 inspect(int64* values,uintptr mask){return bit_and(cast<int64>(cast<uint64>(values[0])),cast<int64>(mask))}
+int32 main(){saved=new Root();saved.view=create();int64[] values=array<int64>(1);values[0]=29;int64 answer=inspect(&values[0],cast<uintptr>(15));saved=null;if answer!=13{return 1};return 0}

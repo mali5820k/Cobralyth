@@ -1,0 +1,6 @@
+Time budget reached. Keeping committed trials for independent publication.
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.567s
+
+OK

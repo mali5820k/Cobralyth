@@ -1,0 +1,336 @@
+{
+  "release": "clyth-v1.0.0-b287340fe089b5ad152a63db4bd5dc15a9c0f47cdf25b883587c22fda4d9c492",
+  "publicRelease": "clyth-v1.0.0-279e0fc7fe94264be4dab25f141e9f27df39dac1fbd3ed9211a53453c7b4675b",
+  "developmentOnly": true,
+  "cleanBootstrap": {
+    "enclosing_filesystem_sandbox": true,
+    "source_files": 452,
+    "stage2": "c8284d072c3797b60f6579af3f6ce1bdb86667406584f1ba9e4d93713f9134e1",
+    "stage3": "c8284d072c3797b60f6579af3f6ce1bdb86667406584f1ba9e4d93713f9134e1",
+    "stage3_llvm": "6c3764433b73ab87f679aaf1624d9350c946190eb97de871bf4d0a40fee1be06",
+    "release": "clyth-v1.0.0-b287340fe089b5ad152a63db4bd5dc15a9c0f47cdf25b883587c22fda4d9c492",
+    "matches_current_package": true
+  },
+  "productionSourceOnly": {
+    "enclosing_filesystem_sandbox": true,
+    "source_files": 430,
+    "stage2": "bec0916f94898061f798c7ef3816fb6f022517812b0b2b74541dadefbc6818e2",
+    "stage3": "bec0916f94898061f798c7ef3816fb6f022517812b0b2b74541dadefbc6818e2",
+    "stage3_llvm": "9d4f31cd6bfaa8f93a4f64bb0c76aaf10bea5376e5b2120d9e88cc5e8836cd32",
+    "release": "clyth-v1.0.0-279e0fc7fe94264be4dab25f141e9f27df39dac1fbd3ed9211a53453c7b4675b",
+    "matches_current_package": true
+  },
+  "stageChecks": {
+    "stage2": {
+      "nativeCases": 126,
+      "expectedRejections": 48,
+      "launcher": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-15w87gfg/stage2-launcher/bin/clythc"
+    },
+    "stage3": {
+      "nativeCases": 126,
+      "expectedRejections": 48,
+      "launcher": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-15w87gfg/stage3-launcher/bin/clythc"
+    }
+  },
+  "differential": {
+    "status": "PASS",
+    "seed": "0xC171",
+    "profile": "strict JSON + YYJSON_READ_NUMBER_AS_RAW",
+    "cases": 9943,
+    "accepted_by_upstream": 3780,
+    "rejected_by_upstream": 6163,
+    "failures": [],
+    "seconds": 11.807467958002235,
+    "binary_sha256": {
+      ".build/release-final/yyjson-oracle": "93d818a432a085a7cbea30f7ed2327f5e06e58c2400dc7c274c1f45c6f2425a6",
+      ".build/release-final/json-qualified": "37212c92262005527ffcb41134098c15ba12c9b806604c776e2f2578a30f5771"
+    }
+  },
+  "cleanup": {
+    "paths": 15,
+    "executions": 433,
+    "zeroLive": true
+  },
+  "pthread": {
+    "unit": "ns per create, execute and join",
+    "cpu": 0,
+    "native_threads_per_sample": 1024,
+    "warmup_blocks": 1,
+    "seed": 3377,
+    "compiler": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/releases/clyth-v1.0.0-b287340fe089b5ad152a63db4bd5dc15a9c0f47cdf25b883587c22fda4d9c492/bin/clythc",
+    "binary_sha256": {
+      "language": "ac231a95c08e2d55c9cee8515c4e4620b6c8472e80b1550f140de6da2c921cf7",
+      "posix": "c50c0150a6c4804ec62098b3adec47fdd3adbaebe2a432c3ea65e07fdac54055",
+      "pthread": "8a4d653b9652172a3f210bfe372bef25ce3bd62f43e1f206b474f6dc87448711"
+    },
+    "medians": {
+      "language": 13787.14306640625,
+      "posix": 13595.79248046875,
+      "pthread": 13738.72314453125
+    },
+    "paired_language_over_posix_median": 1.009478123662677,
+    "paired_median_percentile_bootstrap_95": [
+      0.9979538122494015,
+      1.0298567679723345
+    ]
+  },
+  "h2": {
+    "binary": {
+      "Clyth H2O": "c06940a5e26e55c7f456fcb9301708bf580788bcc3d9528d50029e73cd4ca3a9",
+      "Clyth H2O baseline": "09e1caf3756c4d177930389c968df1267097a1c61fc1384d585d0369ff815940"
+    },
+    "trials": 16,
+    "summary": {
+      "Clyth H2O": {
+        "requests_per_second": {
+          "median": 428434.217843988,
+          "min": 332774.3763730193,
+          "max": 430757.6075621517
+        },
+        "p50_us": {
+          "median": 31.0405,
+          "min": 30.898,
+          "max": 32.311
+        },
+        "p95_us": {
+          "median": 36.036,
+          "min": 35.848,
+          "max": 54.985
+        },
+        "p99_us": {
+          "median": 37.195499999999996,
+          "min": 36.719,
+          "max": 124.477
+        },
+        "server_cpu_ns_per_request": {
+          "median": 578.3962673611111,
+          "min": 567.7083333333334,
+          "max": 671.7664930555554
+        }
+      },
+      "Clyth H2O baseline": {
+        "requests_per_second": {
+          "median": 428927.05003502255,
+          "min": 381097.472331007,
+          "max": 430809.2566773331
+        },
+        "p50_us": {
+          "median": 31.0135,
+          "min": 30.891,
+          "max": 32.04
+        },
+        "p95_us": {
+          "median": 35.998999999999995,
+          "min": 35.85,
+          "max": 40.19
+        },
+        "p99_us": {
+          "median": 37.104,
+          "min": 36.652,
+          "max": 65.329
+        },
+        "server_cpu_ns_per_request": {
+          "median": 567.6540798611111,
+          "min": 556.640625,
+          "max": 642.1440972222222
+        }
+      }
+    }
+  },
+  "collections": {
+    "array.owned_copy_lifecycle": 0.998914223669924,
+    "array.preallocated_copy": 0.9991319444444444,
+    "array.scatter": 1.0015580206905148,
+    "array.sort": 1.0025076961441888,
+    "list.append": 0.9982679572083546,
+    "list.prepend": 0.9990813514341125,
+    "map.collision_insert": 0.9997010620988805,
+    "map.replace": 0.9959189658121747,
+    "scalar.recurrence": 0.9998293741824179,
+    "set.miss": 1.0025774165631938,
+    "string.counted_search": 0.9998783568821933,
+    "string.find": 0.999975738951114,
+    "vector.growth": 0.9983119513841998
+  },
+  "signals": [
+    {
+      "signal": "SIGTERM",
+      "exit": 0
+    },
+    {
+      "signal": "SIGINT",
+      "exit": 0
+    }
+  ],
+  "editor": {
+    "diagnostic": {
+      "code": "CLY2101",
+      "data": {
+        "hints": [
+          "Keep the owner alive through this access.",
+          "An independent copy would keep its own value and mutations would no longer affect the original."
+        ]
+      },
+      "message": "This view refers to an element or object whose owner has ended its lifetime.",
+      "range": {
+        "end": {
+          "character": 30,
+          "line": 9
+        },
+        "start": {
+          "character": 24,
+          "line": 9
+        }
+      },
+      "relatedInformation": [
+        {
+          "location": {
+            "range": {
+              "end": {
+                "character": 23,
+                "line": 7
+              },
+              "start": {
+                "character": 17,
+                "line": 7
+              }
+            },
+            "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-final/editor/unsaved.clyth"
+          },
+          "message": "View bound here."
+        },
+        {
+          "location": {
+            "range": {
+              "end": {
+                "character": 16,
+                "line": 8
+              },
+              "start": {
+                "character": 11,
+                "line": 8
+              }
+            },
+            "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-final/editor/unsaved.clyth"
+          },
+          "message": "Backing lifetime ended here."
+        }
+      ],
+      "severity": 1,
+      "source": "clythc",
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-final/editor/unsaved.clyth"
+    },
+    "action": {
+      "edit": {
+        "documentChanges": [
+          {
+            "edits": [
+              {
+                "newText": "Person",
+                "range": {
+                  "start": {
+                    "line": 7,
+                    "character": 4
+                  },
+                  "end": {
+                    "line": 7,
+                    "character": 16
+                  }
+                }
+              }
+            ],
+            "textDocument": {
+              "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-final/editor/unsaved.clyth",
+              "version": 1
+            }
+          }
+        ]
+      },
+      "kind": "quickfix",
+      "title": "Create an independent copy (mutations affect the copy)"
+    },
+    "compiler": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/releases/clyth-v1.0.0-b287340fe089b5ad152a63db4bd5dc15a9c0f47cdf25b883587c22fda4d9c492/bin/clythc",
+    "server": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/lsp/bin/linux-x64/clyth-lsp",
+    "unsavedProjectPeerRechecked": true
+  },
+  "remaining": {
+    "exception-scope": {
+      "schemaVersion": 1,
+      "diagnostics": [
+        {
+          "severity": 1,
+          "source": "clythc",
+          "code": "CLY1000",
+          "message": "expected type",
+          "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/tests/release/requirements/exception-scope.clyth",
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 0
+            },
+            "end": {
+              "line": 2,
+              "character": 1
+            }
+          }
+        }
+      ]
+    },
+    "exception-worker": {
+      "schemaVersion": 1,
+      "diagnostics": [
+        {
+          "severity": 1,
+          "source": "clythc",
+          "code": "CLY1000",
+          "message": "expected type",
+          "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/tests/release/requirements/exception-worker.clyth",
+          "range": {
+            "start": {
+              "line": 1,
+              "character": 0
+            },
+            "end": {
+              "line": 1,
+              "character": 1
+            }
+          }
+        }
+      ]
+    },
+    "json-iteration": {
+      "schemaVersion": 1,
+      "diagnostics": [
+        {
+          "severity": 1,
+          "source": "clythc",
+          "code": "CLY1000",
+          "message": "type mismatch",
+          "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/tests/release/requirements/json-iteration.clyth",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 16
+            },
+            "end": {
+              "line": 4,
+              "character": 17
+            }
+          }
+        }
+      ]
+    }
+  },
+  "smokeCampaign": {
+    "active_seconds": 0.06403038700227626,
+    "campaign_bytes": 126976,
+    "disk_end": 3844055040,
+    "disk_start": 3843960832,
+    "elapsed_wall_seconds": 0.4000427722930908,
+    "finished": "2026-11-28T12:52:16.546857+00:00",
+    "first_started": "2026-11-28T12:52:16.146822+00:00",
+    "prepare_seconds": 4.270872207998764,
+    "publication": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/benchmark-campaigns/v1-candidate-readiness-nov28/preview",
+    "raw": 1
+  }
+}

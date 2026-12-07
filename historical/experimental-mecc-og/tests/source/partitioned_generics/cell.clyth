@@ -1,0 +1,6 @@
+// No module-owned state: each complete specialization can live in one shard.
+struct Cell<T> {
+    T value
+    constructor(T input) { value = input }
+    T get() { return value }
+}

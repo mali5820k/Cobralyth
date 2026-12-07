@@ -1,0 +1,3 @@
+import concurrency
+int64 answer(){return 42}
+int32 main(){Thread<int64>* t=new Thread<int64>(answer);if !t.launch(){return 1};Promise<int64>* p=t.async_join();if p==null{return 2};if t.join()!=42{return 3};if p.get()!=42{return 4};return 0}

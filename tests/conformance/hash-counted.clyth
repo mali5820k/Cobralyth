@@ -1,0 +1,14 @@
+string overwrite(string a) { a[0]='z'; return a; }
+int32 main() {
+    string prefix="\xff\0AB"; string word=prefix+"\x80\x01\x02\x03";
+    if (word.readLE32(1)!=2151825664 || word.readLE64(0)!=216737382446203135) { return 1; }
+    if (overwrite(prefix)!="z\0AB" || prefix!="\xff\0AB") { return 2; }
+    string sample=word.repeat(41);
+    int32 i=0;
+    while (i<=327) {
+        string part=sample.slice(0,i); Vector<uint8> bytes=string_to_bytes(part);
+        if (hash_native_rapidhash(part,cast<uint64>(i))!=rapidHashBytes(bytes,cast<uint64>(i))) { return 3; }
+        i=i+1;
+    }
+    return 0;
+}

@@ -1,0 +1,6 @@
+int64 destroyed=0
+struct Item {int64 id;on_free(){destroyed+=1}}
+struct Inner {Item*[] values}
+struct Outer {Inner* inner}
+int32 work(){Outer* owner=new Outer();owner.inner=new Inner();owner.inner.values=array<Item*>(2);owner.inner.values[0]=new Item();owner.inner.values[0].id=17;owner.inner.values[1]=new Item();owner.inner.values[1].id=29;Item* view=owner.inner.values[0];if view.id!=17||owner.inner.values[1].id!=29{return 1};return 0}
+int32 main(){if work()!=0{return 1};if destroyed!=2{return 2};return 0}

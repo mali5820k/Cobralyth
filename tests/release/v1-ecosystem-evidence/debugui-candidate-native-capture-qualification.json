@@ -1,0 +1,15 @@
+{
+  "identicalNativeRuns": true,
+  "watchedSites": 2,
+  "watchedLocalsPerSite": 2,
+  "stops": 4,
+  "changedProcessArgumentDetected": true,
+  "watchValues": [
+    "0x28",
+    "0x29",
+    "0x41"
+  ],
+  "traceSha256": "0f261fab761c5fd74410141b20dbd55b1956f72090adece7d1a081d45ad3c00d",
+  "partialAndStaleRejected": true,
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7"
+}

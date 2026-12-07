@@ -1,0 +1,38 @@
+// V1 port of ecosystem/tests/yyjson_bench.clyth. The number-as-raw profile,
+// file input, document lifetime per parse, and timed write loop are preserved.
+import json
+string jsonArgument(view<ProcessControl> process,int32 index) {
+    Vector<uint8> bytes=new Vector<uint8>(); int32 i=0; int32 c=process.argumentByte(index,i);
+    while (c>=0) { bytes.push(cast<uint8>(c)); i=i+1; c=process.argumentByte(index,i); }
+    return string_from_bytes(bytes);
+}
+int32 main() {
+    ProcessControl process=new ProcessControl(); string mode=jsonArgument(process,1);
+    string countText=jsonArgument(process,2); string path=jsonArgument(process,3);
+    if (path.length==0) { return 2; }
+    int32 count=0; int32 i=0;
+    while (cast<int64>(i)<countText.length) {
+        int32 n=textByte(countText,i)-48;
+        if (n<0 || n>9 || count>(2147483647-n)/10) { return 2; }
+        count=count*10+n; i=i+1;
+    }
+    if (count<1) { return 2; }
+    Vector<uint8> file=new Vector<uint8>(); readBytes(path,file); string input=string_from_bytes(file);
+    uint64 elapsed=0; uint64 sum=0;
+    if (mode=="parse") {
+        uint64 start=monotonicNanos(); i=0;
+        while (i<count) { JsonDocument doc=new JsonDocument(); if (!doc.parse(input)) { return 1; }
+            sum=sum+cast<uint64>(doc.rootKind()); i=i+1; }
+        elapsed=monotonicNanos()-start;
+    } else {
+        JsonDocument doc=new JsonDocument(); if (!doc.parse(input)) { return 1; }
+        if (mode=="check") { emitText(doc.write()); emitByte(10); return 0; }
+        if (mode!="write") { return 2; }
+        string text=""; uint64 start=monotonicNanos(); i=0;
+        while (i<count) { text=""; text=doc.write(); sum=sum+cast<uint64>(text.length); i=i+1; }
+        elapsed=monotonicNanos()-start;
+    }
+    emitText("{\"elapsed_ns\":"); emitUnsigned(elapsed); emitText(",\"operations\":"); emitNumber(count);
+    emitText(",\"bytes\":"); emitUnsigned(cast<uint64>(input.length)*cast<uint64>(count));
+    emitText(",\"checksum\":"); emitUnsigned(sum); emitText("}\n"); return 0;
+}

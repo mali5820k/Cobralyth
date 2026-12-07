@@ -1,0 +1,214 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Summaries for checked native code. Only scalar operations and direct reads
+// or writes of scalar fields through borrowed formals are admitted. The proof
+// describes every path. Recursion by itself implies neither a write nor totality.
+vector<int32> storageEffect=new vector<int32>();
+// -1 denotes no writes and -2 denotes writes to multiple projections.
+vector<int32> writtenProjection=new vector<int32>();
+int32 mergeProjection(int32 a,int32 b) {
+    if (b== -1 || a==b) { return a; } if (a== -1) { return b; } return -2;
+}
+vector<int32> effectFirstUser=new vector<int32>();
+vector<int32> effectNextUser=new vector<int32>();
+vector<int32> effectUser=new vector<int32>();
+int32 effectNone=0;
+int32 effectRead=1;
+int32 effectWrite=2;
+int32 effectUnknown=3;
+
+int32 storageFormal(int32 fn,int32 name) {
+    if (named(name,"this")) { if (methodOwner[fn]!=0) { return paramBase[fn]; } }
+    int32 i=0;
+    if (methodOwner[fn]!=0) { i=1; }
+    while (i<paramCount[fn]) {
+        int32 p=paramBase[fn]+i; if (sameName(paramName[p],name)) { return p; } i=i+1;
+    }
+    return -1;
+}
+bool effectScalar(int32 t) { if (t==truth) { return true; } return integerBits(t)>0; }
+int32 directStorageCall(int32 fn,int32 target) {
+    if (target<0) { return effectUnknown; }
+    effectNextUser.push(effectFirstUser[target]); effectUser.push(fn);
+    effectFirstUser[target]=effectUser.size()-1; return effectNone;
+}
+bool scalarSyntax(int32 k) {
+    if (k==2) { return true; } if (k==4) { return true; }
+    if (k==40) { return true; } if (k==41) { return true; }
+    if (k==123 || k==125) { return true; }
+    if (k==43) { return true; } if (k==45) { return true; }
+    if (k==42) { return true; } if (k==44) { return true; }
+    if (k==60) { return true; } if (k==62) { return true; }
+    if (k==33) { return true; } if (k==59) { return true; }
+    if (k==361) { return true; } if (k==333) { return true; }
+    return false;
+}
+int32 localStorageEffect(int32 fn) {
+    if (declKind[fn]!=1) { return effectUnknown; }
+    if (modulePrototype(fn)) { return effectUnknown; }
+    if (buildingModule) { return effectUnknown; }
+    if (routineFunction(fn)) { return effectUnknown; }
+    if (isRoutineJoin(fn)) { return effectUnknown; }
+    if (declType[fn]!=voidType) { if (!effectScalar(declType[fn])) { return effectUnknown; } }
+    int32 i=0;
+    while (i<paramCount[fn]) {
+        int32 t=paramType[paramBase[fn]+i];
+        if (!effectScalar(t)) {
+            if (!isBorrow(t)) { return effectUnknown; }
+            if (!ordinary(backingType(t))) { return effectUnknown; }
+        }
+        i=i+1;
+    }
+    int32 effect=effectNone;
+    int32 end=bodyEnd[fn]-1; i=bodyBegin[fn]+1;
+    while (i<end) {
+        int32 k=kinds[i];
+        if (k==1) {
+            int32 formal=storageFormal(fn,i);
+            if (formal>=0) {
+                if (kinds[i+1]==40) { return effectUnknown; }
+                if (kinds[i+1]==46) {
+                    int32 kind=backingType(paramType[formal]);
+                    if (!ordinary(kind)) { return effectUnknown; }
+                    if (kinds[i+2]!=1) { return effectUnknown; }
+                    if (kinds[i+3]==40) {
+                        if (directStorageCall(fn,methodLookup(kind,i+2))==effectUnknown) { return effectUnknown; }
+                        i=i+2;
+                    } else {
+                        int32 field=scalarMember(kind,i+2);
+                        if (field<0) { return effectUnknown; }
+                        if (!effectScalar(fieldType[field])) { return effectUnknown; }
+                        if (effect==effectNone) { effect=effectRead; }
+                        i=i+2;
+                        if (kinds[i+1]==61) { writtenProjection[fn]=mergeProjection(writtenProjection[fn],field); effect=effectWrite; i=i+1; }
+                    }
+                } else { if (isBorrow(paramType[formal])) {
+                    // Only a typed call may receive a whole borrowed formal.
+                    // Reject comparisons, rebinding, and address arithmetic.
+                    bool start=kinds[i-1]==40; if (kinds[i-1]==44) { start=true; }
+                    bool stop=kinds[i+1]==41; if (kinds[i+1]==44) { stop=true; }
+                    if (!start || !stop) { return effectUnknown; }
+                } }
+            } else {
+                bool simple=named(i,"return");
+                if (named(i,"if") || named(i,"else")) { simple=true; }
+                if (named(i,"true")) { simple=true; } if (named(i,"false")) { simple=true; }
+                if (!simple) {
+                    if (kinds[i+1]!=40) { return effectUnknown; }
+                    int32 io=ioKind(i);
+                    if (io==0) {
+                        if (reserved(i)) { return effectUnknown; }
+                        if (directStorageCall(fn,top(i))==effectUnknown) { return effectUnknown; }
+                    } else {
+                        if (io<16) { return effectUnknown; } if (io>18) { return effectUnknown; }
+                    }
+                }
+            }
+        } else { if (!scalarSyntax(k)) { return effectUnknown; } }
+        i=i+1;
+    }
+    return effect;
+}
+int32 prepareStorageEffects() {
+    int32 n=declName.size(); int32 i=0;
+    while (i<n) { effectFirstUser.push( -1); writtenProjection.push( -1); i=i+1; }
+    vector<int32> work=new vector<int32>();
+    i=0; while (i<n) {
+        int32 effect=localStorageEffect(i); storageEffect.push(effect);
+        if (effect!=effectNone) { work.push(i); } i=i+1;
+    }
+    i=0; while (i<work.size()) {
+        int32 callee=work[i]; int32 edge=effectFirstUser[callee];
+        while (edge>=0) {
+            int32 caller=effectUser[edge];
+            int32 merged=mergeProjection(writtenProjection[caller],writtenProjection[callee]);
+            bool changed=merged!=writtenProjection[caller]; writtenProjection[caller]=merged;
+            if (storageEffect[caller]<storageEffect[callee]) {
+                storageEffect[caller]=storageEffect[callee]; changed=true;
+            } if (changed) { work.push(caller); }
+            edge=effectNextUser[edge];
+        }
+        i=i+1;
+    }
+    return 0;
+}
+int32 storageAttributes(int32 fn) {
+    int32 e=storageEffect[fn]; if (e==effectUnknown) { return 0; }
+    emitText(" nofree nosync");
+    if (e==effectNone) { return emitText(" memory(none)"); }
+    if (e==effectRead) { return emitText(" memory(argmem: read)"); }
+    return emitText(" memory(argmem: readwrite)");
+}
+// The projection ID comes from typed place lowering. It is never inferred
+// from a field spelling. A whole-value replacement has an unknown summary.
+int32 selectedPlace= -1;
+int32 selectedProjection= -1;
+bool preservesPlace(int32 fn,int32 field) {
+    if (storageEffect[fn]<=effectRead) { return true; }
+    if (field<0 || storageEffect[fn]!=effectWrite) { return false; }
+    int32 w=writtenProjection[fn]; return w>=0 && w!=field;
+}
+bool preservingOperandMethod(int32 name,int32 field) {
+    if (name<3) { return false; } if (kinds[name-1]!=46) { return false; } if (kinds[name-2]!=1) { return false; }
+    if (kinds[name-3]==46) { return false; }
+    int32 local=findLocal(name-2); if (local<0) { return false; }
+    int32 owner=backingType(localType[local]);
+    if (!ordinary(owner)) { return false; } int32 f=methodLookup(owner,name);
+    if (f<0) { return false; } return preservesPlace(f,field);
+}
+
+// The emitted call graph is independent of the recognition grammar. Check
+// implicit calls and exceptional exits before accepting the generated module.
+int32 verifyStorageEffects() {
+    int32 f=0;
+    while (f<declName.size()) {
+        int32 e=storageEffect[f];
+        if (e!=effectUnknown) {
+            if (failureSource[f]!=0) { return error("storage effect omitted exceptional exit"); }
+            int32 edge=callHead[f];
+            while (edge>=0) {
+                if (storageEffect[callTarget[edge]]>e) { return error("storage effect omitted typed callee"); }
+                edge=callNext[edge];
+            }
+        }
+        f=f+1;
+    }
+    return 0;
+}
+
+// A fresh primitive array used only by subscript or extent has an immutable
+// descriptor even across opaque calls: no other activation receives it. Data
+// remains mutable. SSA values are published only on the successful init edge.
+vector<int32> fixedData=new vector<int32>();
+vector<int32> fixedLength=new vector<int32>();
+int32 rememberFixedArray(int32 site,int32 kind,int32 size) {
+    if (denseItem(kind)==textType) { return 0; }
+    if (site<bodyBegin[activeFunction]+4) { return 0; }
+    if (kinds[site-1]!=61 || kinds[site-3]!=62 || kinds[site-2]!=1) { return 0; }
+    if (kinds[cursor]!=59) { return 0; }
+    indexShapeScopes(); if (shapeScope(site)!=bodyBegin[activeFunction]) { return 0; }
+    int32 p=cursor+1;
+    while (p<bodyEnd[activeFunction]) {
+        if (kinds[p]==1) { if (sameName(p,site-2)) {
+            if (kinds[p+1]!=91) {
+                if (kinds[p+1]!=46) { return 0; }
+                if (!named(p+2,"length")) {
+                    if (!named(p+2,"size") || kinds[p+3]!=40 || kinds[p+4]!=41) { return 0; }
+                }
+            }
+        } } p=p+1;
+    }
+    int32 slot=storageIndex(site); if (slot<0) { return 0; }
+    int32 data=fresh(); result(data); emitText("load ptr,ptr "); managedAddress(site); emitText("\n");
+    int32 length=fresh(); result(length); emitText("trunc i64 "); reg(size); emitText(" to i32\n");
+    fixedData[slot]=data; fixedLength[slot]=length; return 0;
+}
+int32 stableFixedSlot(int32 site,int32 kind,int32 ix) {
+    if (!fixedArray(kind)) { return 0; }
+    int32 s=storageIndex(site); if (s<0) { return 0; } if (fixedData[s]==0) { return 0; }
+    int32 item=denseItem(kind);
+    if (item==scalar) { kiteCheckIndex(ix,fixedLength[s],scalar,"@vector.bounds"); }
+    else { kiteCheckIndex(ix,fixedLength[s],scalar,"@dense.bounds"); }
+    int32 slot=fresh(); result(slot); emitText("getelementptr "); llvmType(item);
+    emitText(", ptr "); reg(fixedData[s]); emitText(", i32 "); reg(ix); emitText("\n"); return slot;
+}

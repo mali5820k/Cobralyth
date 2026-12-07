@@ -1,0 +1,89 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Return the existing i32 trip-bound token of a direct, unit-stride traversal.
+// This is a profitability witness only. The layout, ownership and full-key proofs
+// are independent. A normal completion must execute the query in each iteration.
+int32 layoutReadLimit= -1;
+bool localLayoutContract(int32 token) {
+    return named(token,"intrinsic_AcceptsLocalLayout") || named(token,"intrinsic_IndexedLayoutRead");
+}
+bool layoutIndexExpression(int32 first,int32 end,int32 index,int32 derived) {
+    bool depends=false;
+    while (first<end) {
+        if (sameName(first,index)) { depends=true; }
+        if (derived>=0) { if (sameName(first,derived)) { depends=true; } }
+        first=first+1;
+    }
+    return depends;
+}
+int32 traversalBound(int32 site,int32 kind) {
+    int32 end=bodyEnd[activeFunction]; int32 head=site+2;
+    while (head+8<end && !named(head,"while")) {
+        // A later conditional region, early exit or sibling scope cannot justify
+        // selecting the alternative in the copy's unconditional continuation.
+        if (kinds[head]==123 || kinds[head]==125 || named(head,"return") || named(head,"raise")) { return -1; }
+        head=head+1;
+    }
+    if (head+8>=end || kinds[head+1]!=40 || kinds[head+2]!=1 || kinds[head+3]!=60 || kinds[head+5]!=41 || kinds[head+6]!=123) { return -1; }
+    int32 index=head+2; int32 bound=head+4;
+    if (kinds[bound]==2) {
+        if (!fitsNumber(bound,scalar,false)) { return -1; }
+        if (checkedNumber(bound)<4096) { return -1; }
+    } else {
+        if (kinds[bound]!=1) { return -1; }
+        int32 local=findLocal(bound); if (local<0) { return -1; }
+        if (localType[local]!=scalar || sameName(index,bound)) { return -1; }
+    }
+    bool zero=false; int32 i=site+2;
+    while (i<head) {
+        if (sameName(i,bound)) {
+            if (kinds[i+1]==61 || kinds[i-1]==38 || kinds[i-1]==1) { return -1; }
+        }
+        if (sameName(i,index)) {
+            if (kinds[i+1]!=61 || kinds[i+2]!=2 || kinds[i+3]!=59) { return -1; }
+            if (!fitsNumber(i+2,scalar,false)) { return -1; }
+            zero=checkedNumber(i+2)==0;
+        }
+        i=i+1;
+    }
+    if (!zero) { return -1; }
+    i=head+7; int32 depth=1; bool read=false; int32 derived= -1;
+    while (i+3<end && depth>0) {
+        if (named(i,"break") || named(i,"continue") || named(i,"return") || named(i,"raise")) { return -1; }
+        if (kinds[i]==123) { depth=depth+1; }
+        if (kinds[i]==125) { depth=depth-1; }
+        if (sameName(i,bound) && kinds[bound]==1) {
+            if (kinds[i+1]==61 || kinds[i-1]==38 || kinds[i-1]==1) { return -1; }
+        }
+        if (sameName(i,index) && kinds[i+1]==61) {
+            if (depth!=1 || !endsWithUnitStep(i,index)) { return -1; }
+            if (read) { return bound; } return -1;
+        }
+        // A derived integer index can be read through a local, e.g. a permutation.
+        if (depth==1 && simpleType(i)==scalar && kinds[i+1]==1 && kinds[i+2]==61) {
+            int32 stop=i+3;
+            while (stop<end && kinds[stop]!=59 && totalAppendOperand(stop)) { stop=stop+1; }
+            if (stop<end && kinds[stop]==59 && layoutIndexExpression(i+3,stop,index,-1)) { derived=i+1; }
+        }
+        if (derived>=0) {
+            if (i!=derived && sameName(i,derived) && kinds[i+1]==61) { derived= -1; }
+        }
+        if (depth==1 && sameName(i,copyBinding) && kinds[i+1]==46 && kinds[i+3]==40) {
+            // Require an unconditional initializer. Short circuit or conditional
+            // expressions before a call do not establish one read per iteration.
+            if (kinds[i-1]==61 && kinds[i-2]==1 && kinds[i-3]==1) {
+                int32 target=methodLookup(kind,i+2);
+                if (target>=0) {
+                    if (starts[declName[target]]<trustedLength() && named(bodyBegin[target]+1,"intrinsic_IndexedLayoutRead")) {
+                        int32 last=i+4; int32 nest=1;
+                        while (last<end && nest>0) {
+                            if (kinds[last]==40) { nest=nest+1; } if (kinds[last]==41) { nest=nest-1; } last=last+1;
+                        }
+                        if (layoutIndexExpression(i+4,last-1,index,derived)) { read=true; }
+                    }
+                }
+            }
+        }
+        i=i+1;
+    } return -1;
+}

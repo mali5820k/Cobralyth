@@ -1,0 +1,54 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/driver/build.clyth"
+
+int32 analysis_view_self_test() {
+    AnalysisResult* result = new AnalysisResult()
+    Namespace* space = new Namespace()
+    StructInfo* structure = new StructInfo()
+    SemanticType* type = new SemanticType()
+    Symbol* field = new Symbol()
+    structure.name = "SessionNode"
+    type.structure = structure
+    field.type_info = type
+    structure.fields["next"] = field
+    space.structs[structure.name] = structure
+    space.open_imports = array<Namespace*>(1)
+    space.open_imports[0] = space
+    result.namespaces["test"] = space
+    result.og_program = new OGSourceProgram()
+    result.og_program.input = result
+    EstatePlan* plan = new_estate_plan()
+    EstateCall* call = new EstateCall()
+    call.callee = plan
+    call.callbacks = array<EstateCallbackEffect>(1)
+    call.callbacks[0].callee = plan
+    plan.calls.append(call)
+    result.estate_plans = array<EstatePlan*>(1)
+    result.estate_plans[0] = plan
+    end_build_analysis_views(result)
+    if call.callee != null || call.callbacks.length != 0 || plan.calls.length != 0 { return 2 }
+    if structure.fields.length != 0 || space.open_imports.length != 0 || result.og_program.input != null { return 1 }
+    end_build_analysis_views(result)
+    return 0
+}
+
+int32 main(string[] args) {
+    if args.length == 2 && args[1] == "--analysis-view-self-test" { return analysis_view_self_test() }
+    if args.length == 5 && args[1] == "--repeat-build" {
+        for int64 i=0; i<2; i+=1 {
+            string[] options = array<string>(5)
+            options[0] = args[2]
+            options[1] = "--mecc=true"
+            options[2] = "-j1"
+            options[3] = "-o"
+            options[4] = args[3+i]
+            string error = RunBuild(options)
+            if error != "" { println(error); return 2 }
+        }
+        return 0
+    }
+    string[] options = array<string>(args.length-1)
+    for int64 i=1; i<args.length; i+=1 { options[i-1] = args[i] }
+    string error = RunBuild(options)
+    if error != "" { println(error); return 2 }
+    return 0
+}

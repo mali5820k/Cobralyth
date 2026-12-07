@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int64 sum(int64 accumulated,int64 value) { return accumulated+value; }
+void report(string phase,uint64 elapsed,int32 n) {
+    emitText(phase); emitByte(32); emitUnsigned(elapsed); emitByte(32); emitNumber(n); emitByte(32); emitNumber(n); emitByte(10);
+}
+int32 main() {
+    int32 n=65536; Map<int64,int64> m=new Map<int64,int64>(); Set<int64> s=new Set<int64>();
+    int32 i=0; while (i<n) { m.put(cast<int64>(i),cast<int64>(i)); s.add(cast<int64>(i)); i=i+1; }
+    int64 wanted=cast<int64>(n)*cast<int64>(n-1)/2;
+    uint64 t=monotonicNanos(); int64 msum=m.reduceValues(0,sum);
+    if (msum!=wanted) { return 1; } report("map_iter",monotonicNanos()-t,n);
+    t=monotonicNanos(); int64 ssum=s.reduce(0,sum);
+    if (ssum!=wanted) { return 2; } report("set_iter",monotonicNanos()-t,n);
+    return 0;
+}

@@ -1,0 +1,16 @@
+{
+  "sourceModule": "production-Clyth-generated LLVM for x25519",
+  "staticTarget": "aarch64-linux-musl",
+  "emulator": "qemu-aarch64 version 10.2.2 (qemu-10.2.2-1.fc44)",
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "differentialRandomCases": 32,
+  "rfc7748AliceBob": true,
+  "lowOrderRejected": true,
+  "elfSha256": "19fe6eeda7a6885132b1313a73e26c7de5571e232acf9e928fd8023b2616b52b",
+  "runtimeObjects": {
+    "platform.o": "2e17d894305408792e6b9fbdcacf601f98b11533ff4c7a31c2e06be20a09819e",
+    "standard.o": "c7383898af9b4f02455531291f78999bc53d1fc0dd5487ba75125941ed2f8252",
+    "allocator.o": "1804eb9e6ee75f825d067f378224ec2f5e94f7aa0465b94bbcb9fd500cdd85a1"
+  },
+  "qualification": "Cross-compiled application addresses and outputs under QEMU user mode. No ARM host SDK, physical ARM, or ARM side-channel assessment."
+}

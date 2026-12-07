@@ -1,0 +1,14 @@
+// A plain frame has no fallible field setup. Its constructor still inherits
+// the exceptional result of a forward-declared helper.
+struct Slot {
+    int32 field;
+    constructor(int32 divisor) { this.field=checkedValue(divisor); }
+}
+int32 checkedValue(int32 divisor) { return 9/divisor; }
+int32 caller(int32 divisor) { Slot slot=new Slot(divisor); return slot.field; }
+int32 main() {
+    NativeCell live=new NativeCell();
+    if (caller(3)!=3) { return 2; }
+    caller(0);
+    return 3;
+}

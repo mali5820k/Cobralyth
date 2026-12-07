@@ -1,0 +1,3 @@
+int32 even(int32 n) { if (n == 0) { return 1; } return odd(n - 1); }
+int32 odd(int32 n) { if (n == 0) { return 0; } return even(n - 1); }
+int32 main() { if (even(42) == 1) { return 0; } return 3; }

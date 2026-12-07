@@ -1,0 +1,394 @@
+{
+  "cases": [
+    {
+      "name": "owned_queue_relocation",
+      "features": [
+        "native field transfer carries queue ownership past source retirement",
+        "borrowed backlink and queue allocation identity survive relocation",
+        "resolved child membership selects transfer or destruction",
+        "exceptional scope cleanup after transfer and source retirement",
+        "balanced native cleanup after a transfer"
+      ],
+      "requireStaticFunctions": [
+        "relocate",
+        "retire_leaf",
+        "relocate_queue",
+        "fail_after_transfer"
+      ],
+      "maximumFunctionCalls": {
+        "relocate": {
+          "relink": 0
+        },
+        "retire_leaf": {
+          "dispose_or_relink": 0
+        },
+        "relocate_queue": {
+          "dispose_or_relink": 0
+        },
+        "fail_after_transfer": {
+          "dispose_or_relink": 0
+        }
+      },
+      "requireFunctionCalls": {
+        "generic_relink": {
+          "relink": 1
+        }
+      },
+      "requireDynamicFunctions": [
+        "relink"
+      ]
+    },
+    {
+      "name": "owned_queue_relocation_live_source",
+      "features": [
+        "a live borrow prevents native retirement of the source generation"
+      ],
+      "requireDynamicFunctions": [
+        "relocate_with_live_source"
+      ],
+      "requireFunctionCalls": {
+        "relocate_with_live_source": {
+          "transfer_queue": 1
+        }
+      }
+    },
+    {
+      "name": "owned_cycle",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "owned_replacement",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "escaping_descendant",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "old_generation_borrow",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "returned_cross_region",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ],
+      "rejectedCandidateRequiredFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 1
+        }
+      },
+      "requireDynamicFunctions": [
+        "make"
+      ],
+      "exactFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 0
+        }
+      }
+    },
+    {
+      "name": "reverse_containment",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ],
+      "rejectedCandidateRequiredFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 1
+        }
+      },
+      "requireDynamicFunctions": [
+        "make"
+      ],
+      "exactFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 0
+        }
+      }
+    },
+    {
+      "name": "returned_replacement",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ],
+      "rejectedCandidateRequiredFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 1
+        }
+      },
+      "requireDynamicFunctions": [
+        "make"
+      ],
+      "exactFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 0
+        }
+      }
+    },
+    {
+      "name": "prepublication_fallback",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "owned_exception",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "factory_field_lineage",
+      "features": [
+        "fresh source result into owning field",
+        "nested child lineage across calls"
+      ],
+      "exactFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 0
+        }
+      },
+      "rejectedCandidateRequiredFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 1
+        }
+      },
+      "requireDynamicFunctions": [
+        "make"
+      ]
+    },
+    {
+      "name": "factory_generations",
+      "features": [
+        "distinct calls to one allocation site",
+        "published old generation remains borrow"
+      ],
+      "exactFunctionCalls": {
+        "work": {
+          "og_move_to_slot": 0
+        }
+      },
+      "rejectedCandidateRequiredFunctionCalls": {
+        "work": {
+          "og_move_to_slot": 1
+        }
+      },
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "factory_publication",
+      "features": [
+        "producer publication prevents fresh-result contract"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ],
+      "exactFunctionCalls": {
+        "work": {
+          "og_move_to_slot": 0
+        }
+      }
+    },
+    {
+      "name": "owned_backing",
+      "features": [
+        "nested native string and array backing",
+        "element stores and bounds cleanup"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "same_site_fallback",
+      "features": [
+        "call generations remain distinct",
+        "allocation-site global graph cannot authorize self owner"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ],
+      "exactFunctionCalls": {
+        "work": {
+          "og_move_to_slot": 0
+        }
+      }
+    },
+    {
+      "name": "function_initializer_fallback",
+      "features": [
+        "effectful record-returning function executes exactly once, not treated as a default constructor",
+        "scalar and string result preserved through the guarded entry"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "lvalue_effect_fallback",
+      "features": [
+        "LHS effects are part of closure",
+        "publication from computed destination"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "direct_factory_field",
+      "features": [
+        "direct first publication into owning field"
+      ],
+      "exactFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 0
+        }
+      },
+      "rejectedCandidateRequiredFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 1
+        }
+      },
+      "requireDynamicFunctions": [
+        "make"
+      ]
+    },
+    {
+      "name": "direct_new_field",
+      "features": [
+        "direct first publication into owning field"
+      ],
+      "exactFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 0
+        }
+      },
+      "rejectedCandidateRequiredFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 1
+        }
+      },
+      "requireDynamicFunctions": [
+        "make"
+      ]
+    },
+    {
+      "name": "nested_constructor_fallback",
+      "features": [
+        "default value field constructor effects remain conservative"
+      ],
+      "requireDynamicFunctions": [
+        "work",
+        "direct"
+      ],
+      "exactFunctionCalls": {
+        "work": {
+          "og_move_to_slot": 0
+        },
+        "direct": {
+          "og_move_to_slot": 0
+        }
+      }
+    },
+    {
+      "name": "owned_helper_interleave",
+      "features": [
+        "source cleanup schedule regression"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "owned_partial_exception",
+      "features": [
+        "source cleanup schedule regression"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "direct_return_factory",
+      "features": [
+        "source cleanup schedule regression"
+      ],
+      "exactFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 0
+        }
+      },
+      "rejectedCandidateRequiredFunctionCalls": {
+        "make": {
+          "og_move_to_slot": 1
+        }
+      },
+      "requireDynamicFunctions": [
+        "make"
+      ]
+    },
+    {
+      "name": "independent_escape_order",
+      "features": [
+        "independently escaping descendant must not delay unrelated destructor"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ],
+      "exactFunctionCalls": {
+        "work": {
+          "og_move_to_slot": 0
+        }
+      }
+    },
+    {
+      "name": "function_initializer_native",
+      "features": [
+        "pure record-returning initializer preserves returned scalar value",
+        "native returned ownership has balanced allocation cleanup"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireNativeAllocationBalance": true
+    }
+  ]
+}

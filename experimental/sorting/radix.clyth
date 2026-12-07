@@ -1,0 +1,41 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// The data and independent sorted oracle are little-endian signed 32-bit words.
+array<int32> loadWords(string name) {
+    Vector<int32> bytes = new Vector<int32>();
+    int32 n = readFile(name, bytes);
+    array<int32> words = new array<int32>(n/4);
+    int32 i = 0;
+    while (i<n/4) {
+        int32 p = i*4;
+        words[i] = bytes[p]+bytes[p+1]*256+bytes[p+2]*65536+bytes[p+3]*16777216;
+        i = i+1;
+    }
+    return words.transfer();
+}
+int32 main() {
+    array<int32> keys = loadWords("keys.bin");
+    array<int32> expected = loadWords("expected.bin");
+    array<int32> config = loadWords("config.bin");
+    if (keys.size() != expected.size()) {
+        return 2;
+    }
+    int32 rep = 0;
+    while (rep<config[0]) {
+        array<int32> a = keys;
+        uint64 start = monotonicNanos();
+        sortInt32<array<int32>>(a);
+        uint64 elapsed = monotonicNanos()-start;
+        int32 i = 0;
+        while (i<a.size()) {
+            if (a[i] != expected[i]) {
+                return 1;
+            }
+            i = i+1;
+        }
+        emitUnsigned(elapsed);
+        emitByte(10);
+        rep = rep+1;
+    }
+    return 0;
+}

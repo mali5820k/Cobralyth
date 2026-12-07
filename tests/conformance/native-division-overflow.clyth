@@ -1,0 +1,6 @@
+int64 divide(int64 a,int64 b) { return a/b; }
+int32 main() {
+    NativeCell cleanup=new NativeCell();
+    int64 value=divide(-9223372036854775808,-1);
+    return cast<int32>(value);
+}

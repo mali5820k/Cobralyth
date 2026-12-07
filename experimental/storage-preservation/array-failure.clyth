@@ -1,0 +1,4 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 last(int32 n) { array<int32> a=new array<int32>(n); return a[n]; }
+int32 main() { return last(0); }

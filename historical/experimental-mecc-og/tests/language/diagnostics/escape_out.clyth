@@ -1,0 +1,4 @@
+struct Record {int64 value}
+struct Output {Record* value}
+void escape(Output* output){Record local;local.value=71;output.value=&local}
+int32 main(){Output output;escape(&output);return cast<int32>(output.value.value)}

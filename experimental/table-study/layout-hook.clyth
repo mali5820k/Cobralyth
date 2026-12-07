@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+exception CopyError { Interrupted }
+int32 remaining=0;
+struct HookValue : Protocols(Copyable<HookValue>) {
+    string bytes;
+    HookValue deepCopy() {
+        HookValue v=new HookValue(); v.bytes=this.bytes;
+        if (remaining>0) {
+            remaining=remaining-1;
+            if (remaining==0) { raise CopyError.Interrupted("third copy"); }
+        }
+        return v;
+    }
+}
+int32 main() {
+    Map<int32,HookValue> table=new Map<int32,HookValue>(); HookValue v=new HookValue();
+    v.bytes="x".repeat(32); v.bytes[11]='\0';
+    int32 i=0; while (i<6) { table.putCopy(i,v); i=i+1; }
+    bool caught=false; remaining=3;
+    try { Map<int32,HookValue> partial=table; }
+    catch (CopyError.Interrupted err) { caught=err.message=="third copy"; }
+    if (!caught || remaining!=0 || table.size()!=6) { return 1; }
+    Map<int32,HookValue> fresh=table; table.clear(); HookValue independent=fresh.transfer(2);
+    if (fresh.size()!=5 || independent.bytes!=v.bytes) { return 2; }
+    return 0;
+}

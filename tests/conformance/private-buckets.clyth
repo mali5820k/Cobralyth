@@ -1,0 +1,5 @@
+struct Other { int64 unrelated; }
+int32 main() {
+    intrinsic_Buckets<string,view<Other>,uint64,bool> forged=new intrinsic_Buckets<string,view<Other>,uint64,bool>();
+    return forged.size();
+}

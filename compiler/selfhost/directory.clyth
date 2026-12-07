@@ -1,0 +1,507 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Directory facts live only during compilation. Admission requires the mutated
+// owner to be in the same lexical control-flow scope as the commit.
+vector<int32> directoryElements = new vector<int32>();
+vector<int32> parentSite = new vector<int32>();
+vector<int32> childSite = new vector<int32>();
+int32 memberships = 0;
+vector<int32> fixedDirectories = new vector<int32>();
+bool fixedDirectory(int32 t) {
+    if (!directory(t)) { return false; }
+    return fixedDirectories[(t-102)/4]!=0;
+}
+int32 internDirectory(int32 t,bool fixed) {
+    int32 shape=0; if (fixed) { shape=1; }
+    int32 referent = backingType(t);
+    if (!denseVector(referent)) {
+        if (referent < 100) { return error("unsupported element type"); }
+        if (directory(referent)) { return error("nested directories need escaping element storage"); }
+    }
+    int32 i = 0;
+    while (i < directoryElements.size()) {
+        if (directoryElements[i] == t) {
+            if (fixedDirectories[i]==shape) { return 102 + 4 * i; }
+        }
+        i = i + 1;
+    }
+    fixedDirectories.push(shape); directoryElements.push(t);
+    return 102 + 4 * i;
+}
+
+bool directory(int32 t) {
+    if (t < 100) {
+        return false;
+    }
+    return t % 4 == 2;
+}
+
+int32 element(int32 t) {
+    return directoryElements[(t - 102) / 4];
+}
+
+int32 localDirectory(int32 name) {
+    int32 i = findLocal(name);
+    if (i < scopeBegin) {
+        return error("directory mutation crosses a control-flow scope");
+    }
+    if (!directory(localType[i])) {
+        return error("expected directory owner");
+    }
+    return liveSite(i);
+}
+
+int32 memberCount(int32 site) {
+    int32 i = 0;
+    int32 count = 0;
+    while (i < memberships) {
+        if (parentSite[i] == site) {
+            count = count + 1;
+        }
+        i = i + 1;
+    }
+    return count;
+}
+
+int32 memberIndex(int32 site, int32 number) {
+    int32 i = 0;
+    while (i < memberships) {
+        if (parentSite[i] == site) {
+            if (number == 0) {
+                return i;
+            }
+            number = number - 1;
+        }
+        i = i + 1;
+    }
+    return error("directory index has no live element");
+}
+
+vector<int32> memberBorrowed = new vector<int32>();
+vector<int32> memberExpired = new vector<int32>();
+int32 requireMembersLive(int32 dir) {
+    int32 i = 0;
+    while (i < memberships) {
+        if (parentSite[i] != emptySite) {
+            if (hasOrigin(dir, parentSite[i])) {
+                if (memberExpired[i] != 0) { return error("container holds an expired view"); }
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+int32 addMember(int32 dir, int32 child, int32 kind) {
+    if (memberships == parentSite.size()) {
+        memberBorrowed.push(0); memberExpired.push(0);
+        parentSite.push(dir);
+        childSite.push(child);
+    }
+    else {
+        parentSite[memberships] = dir;
+        childSite[memberships] = child;
+    }
+    memberBorrowed[memberships] = 0; memberExpired[memberships] = 0;
+    if (isBorrow(kind)) { memberBorrowed[memberships] = 1; }
+    memberships = memberships + 1;
+    return 0;
+}
+
+// On normal completion the runtime-selected pointer becomes the owner. The
+// exceptional predecessor still has the complete original directory.
+int32 readMember(int32 token, int32 dir, int32 item, bool remove) {
+    bool literal = false;
+    int32 ix = 0;
+    if (kinds[cursor] == 2) {
+        int32 close = 93;
+        if (remove) { close = 41; }
+        if (kinds[cursor + 1] == close) {
+            literal = true;
+            ix = checkedNumber(cursor);
+        }
+    }
+    int32 index = expression(1);
+    require(currentType, scalar);
+    if (remove) { need(41); } else { need(93); }
+    int32 slotAddress=0;
+    if (token==admittedBracket) { slotAddress=directorySlotAddress(dir,index,item); }
+    else { slotAddress=kiteDirectorySlot(dir,index,item,"@directory.bounds"); }
+    int32 value=nativeLoad(item,slotAddress);
+    if (remove) {
+        // The same descriptor and checked index reach the native shift.
+        // There is no user operation or suspension between check and commit.
+        emitText("  call void @d_remove(ptr "); managedAddress(dir);
+        emitText(",i32 "); reg(index); emitText(")\n");
+    }
+    int32 count = memberCount(dir);
+    if (imprecise(dir)) { literal = false; }
+    if (literal) {
+        if (ix >= count) { literal = false; }
+    }
+    if (literal) {
+        int32 slot = memberIndex(dir, ix);
+        if (memberExpired[slot] != 0) { return error("container holds an expired view"); }
+        includeOrigins(token, childSite[slot]);
+        if (remove) { parentSite[slot] = emptySite; }
+    } else {
+        requireMembersLive(dir);
+        includeMembers(token, dir);
+        if (remove) {
+            if (!imprecise(dir)) {
+            // Slot k retains old k or shifts old k+1. Intersections between
+            // possible origins are conservative; emitted destruction visits
+            // only actual remaining elements in reverse insertion order.
+            int32 k = 0;
+            while (k + 1 < count) {
+                int32 slot = memberIndex(dir, k);
+                int32 merged = symbolicSite();
+                includeOrigins(merged, childSite[slot]);
+                includeOrigins(merged, childSite[memberIndex(dir, k + 1)]);
+                childSite[slot] = merged;
+                k = k + 1;
+            }
+            if (count > 0) { parentSite[memberIndex(dir, count - 1)] = emptySite; }
+            }
+            // A lexical commit in a loop can represent many dynamic commits.
+            // Borrow directories can also hold the very same pointer twice.
+            if (breakTarget == 0) {
+                if (owns(item)) {
+                    int32 witness = symbolicSite();
+                    markSide(token,witness);
+                    int32 j = 0;
+                    while (j < memberships) {
+                        if (parentSite[j] == dir) {
+                            int32 remaining = symbolicSite();
+                            includeOrigins(remaining,childSite[j]);
+                            markSide(remaining,0 - witness);
+                            childSite[j] = remaining;
+                        }
+                        j = j + 1;
+                    }
+                }
+            }
+        }
+    }
+    return viewAddress(token, value);
+}
+int32 removeElement(int32 name) {
+    int32 dir = localDirectory(name);
+    if (fixedDirectory(localType[findLocal(name)])) { return error("fixed array length cannot change"); }
+    need(40);
+    return readMember(name, dir, element(localType[findLocal(name)]), true);
+}
+
+int32 tempType = 0;
+int32 tempSite = 0;
+int32 pushElement(int32 name, int32 t) {
+    if (fixedDirectory(t)) { return error("fixed array length cannot change"); }
+    int32 owner = findLocal(name);
+    if (owner < 0) { return error("push requires a directory owner"); }
+    if (!directory(localType[owner])) { return error("push requires a directory owner"); }
+    int32 dir = liveSite(owner);
+    int32 kind = element(t);
+    if (owner < scopeBegin) {
+        if (!owns(kind)) { return error("borrowed insertion crosses a control-flow scope"); }
+        openDirectory(dir);
+    }
+    need(40);
+    int32 namedOwner = -1;
+    int32 site = 0;
+    bool consumeBinding = false;
+    if (owns(kind)) {
+        if (kinds[cursor] == 1) {
+            if (kinds[cursor + 1] == 41) { consumeBinding = true; }
+        }
+    }
+    if (consumeBinding) {
+        int32 source = need(1);
+        namedOwner = findLocal(source);
+        if (namedOwner < scopeBegin) { return error("push requires a live local owner"); }
+        require(localType[namedOwner], kind);
+        site = liveSite(namedOwner);
+    } else {
+        site = placeInit(kind,true);
+    }
+    need(41);
+    if (owns(kind)) { stableAddress(site); }
+    checkCaptures(site, kind, owner < scopeBegin);
+    int32 committed=fresh(); result(committed); emitText("call i1 @dir.append(ptr ");
+    managedAddress(dir);
+    emitText(", ptr ");
+    managedAddress(site);
+    emitText(")\n");
+    if (namedOwner < 0) {
+        if (owns(kind)) { tempType = kind; }
+        tempSite = site;
+    }
+    kiteRequire(committed,"");
+    tempType = 0;
+    if (namedOwner >= 0) {
+        localStorage[namedOwner] = emptySite;
+    }
+    addMember(dir, site, kind);
+    return site;
+}
+
+int32 destroyMembers(int32 site, int32 t) {
+    if (isBorrow(element(t))) { return 0; }
+    emitText("  call void @dir.cleanup.");
+    emitNumber(t);
+    emitText("(ptr ");
+    managedAddress(site);
+    return emitText(")\n");
+}
+
+int32 directoryExpr(int32 name, int32 site, int32 t) {
+    if (kinds[cursor]==91) {
+        int32 item=element(t);
+        if (ownedRoutineDirectory(name,site,item)) {
+            int32 child=kiteIndexedPlace(site,item);
+            enterPlace(child); int32 v=recordOperationAt(item+1,child,true); leavePlace();
+            return v;
+        }
+        return kiteElementOperation(site,t);
+    }
+    need(46);
+    if (keyword("push")) {
+        pushElement(name, t);
+        currentType = 0;
+        return 0;
+    }
+    if (keyword("size")) {
+        need(40);
+        need(41);
+        int32 id = fresh();
+        result(id);
+        emitText("call i32 @dir.size(ptr ");
+        managedAddress(site);
+        emitText(")\n");
+        currentType = scalar;
+        return id;
+    }
+    if (keyword("applyOrder")) {
+        // Reordering may destroy exact positional facts. Only an owning local
+        // can publish it, so no unseen caller keeps an old slot association.
+        int32 local=findLocal(name);
+        if (local<0) { return error("managed reordering requires a local owner"); }
+        if (localType[local]!=t) { return error("managed reordering requires a local owner"); }
+        if (localStorage[local]!=site) { return error("managed reordering requires a local owner"); }
+        requireMembersLive(site); openDirectory(site); return applySlotOrder(site,8);
+    }
+    if (keyword("clear")) {
+        int32 invalidator=cursor-1;
+        if (fixedDirectory(t)) { return error("fixed array length cannot change"); }
+        localDirectory(name);
+        need(40);
+        need(41);
+        destructionToken=invalidator;
+        destroyMembers(site, t);
+        int32 i = 0;
+        while (i < memberships) {
+            if (parentSite[i] == site) {
+                if (owns(element(t))) { endLifetime(childSite[i], element(t)); }
+                parentSite[i] = emptySite;
+            }
+            i = i + 1;
+        }
+        destructionToken=0;
+        emitText("  call void @d_clear(ptr ");
+        managedAddress(site);
+        emitText(")\n");
+        currentType = 0;
+        return 0;
+    }
+    return error("unknown directory operation");
+}
+
+int32 directoryDefinitions() {
+    emitText("declare ptr @malloc(i64)\ndeclare void @free(ptr)\n");
+    emitText("declare void @llvm.memmove.p0.p0.i64(ptr,ptr,i64,i1 immarg)\n");
+    // Directory and primitive vector descriptors have the same storage ABI.
+    // Native cleanup can see empty buffers and dead resets after inlining.
+    emitText("define internal void @storage.drop(ptr %v) {\n  %data = load ptr,ptr %v\n");
+    emitText("  %empty = icmp eq ptr %data,null\n  br i1 %empty,label %clear,label %release\nrelease:\n");
+    emitText("  call void @free(ptr %data)\n  br label %clear\nclear:\n");
+    emitText("  store {ptr,i32,i32} zeroinitializer,ptr %v\n  ret void\n}\n");
+    emitText("define internal i32 @dense.take(ptr %vec, i32 %i) {\n %v = call i32 @v_get(ptr %vec, i32 %i)\n %e = call i32 @clyth_failed()\n %ok = icmp eq i32 %e, 0\n br i1 %ok, label %commit, label %exit\ncommit:\n %data = load ptr, ptr %vec\n %len = getelementptr {ptr,i32,i32}, ptr %vec, i32 0, i32 1\n %n = load i32, ptr %len\n %last = sub i32 %n, 1\n %tail = sub i32 %last, %i\n %wide = zext i32 %tail to i64\n %bytes = shl i64 %wide, 2\n %dst = getelementptr i32, ptr %data, i32 %i\n %src = getelementptr i32, ptr %dst, i32 1\n call void @llvm.memmove.p0.p0.i64(ptr %dst, ptr %src, i64 %bytes, i1 false)\n store i32 %last, ptr %len\n br label %exit\nexit:\n ret i32 %v\n}\n");
+    emitText("define internal i32 @dir.size(ptr %d) {\n %p = getelementptr {ptr,i32,i32}, ptr %d, i32 0, i32 1\n %n = load i32, ptr %p, !tbaa !10\n ret i32 %n\n}\n");
+    // A spare slot cannot allocate. The slow path uses the same capacity
+    // policy and diagnostic as the native adapter. Its only commit is size++.
+    emitText("define internal i1 @dir.append(ptr %d,ptr %item) {\n  %len = getelementptr {ptr,i32,i32},ptr %d,i32 0,i32 1\n  %cap = getelementptr {ptr,i32,i32},ptr %d,i32 0,i32 2\n");
+    emitText("  %n = load i32,ptr %len\n  %capacity = load i32,ptr %cap\n  %full = icmp eq i32 %n,%capacity\n  br i1 %full,label %grow,label %insert\ngrow:\n");
+    emitText("  call void @d_push(ptr %d,ptr %item)\n  %after = load i32,ptr %len\n  %committed = icmp ne i32 %after,%n\n  ret i1 %committed\ninsert:\n");
+    emitText("  %data = load ptr,ptr %d\n  %slot = getelementptr ptr,ptr %data,i32 %n\n  store ptr %item,ptr %slot\n  %next = add i32 %n,1\n  store i32 %next,ptr %len\n  ret i1 true\n}\n");
+    return emitText("@directory.bounds = private constant [29 x i8] c\"directory index out of range\\00\"\n");
+}
+int32 directoryDestructors() {
+    int32 i = 0;
+    while (i < directoryElements.size()) {
+        if (owns(directoryElements[i])) {
+        emitText("define internal void @dir.cleanup.");
+        emitNumber(102 + 4 * i);
+        emitText("(ptr %d) {\nentry:\n %n = call i32 @dir.size(ptr %d)\n %data = load ptr, ptr %d\n br label %test\ntest:\n %j = phi i32 [%n,%entry], [%k,%drop]\n %ok = icmp ne i32 %j, 0\n br i1 %ok, label %drop, label %exit\ndrop:\n %k = sub i32 %j, 1\n %slot = getelementptr ptr, ptr %data, i32 %k\n %item = load ptr, ptr %slot\n call void @");
+        if (denseVector(directoryElements[i])) { denseDropSymbol(directoryElements[i]); }
+        else { emitText("drop."); nativeName(directoryElements[i]); }
+        emitText("(ptr %item)\n call void @free(ptr %item)\n br label %test\nexit:\n ret void\n}\n");
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+int32 freeDescriptor(int32 site) {
+    emitText("  call void @free(ptr ");
+    managedAddress(site);
+    return emitText(")\n");
+}
+vector<int32> openSites = new vector<int32>();
+int32 openCount = 0;
+bool imprecise(int32 site) {
+    int32 i = 0;
+    while (i < openCount) {
+        if (hasOrigin(site, openSites[i])) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+int32 openDirectory(int32 site) {
+    if (!imprecise(site)) {
+        if (openCount == openSites.size()) { openSites.push(site); } else { openSites[openCount] = site; }
+        openCount = openCount + 1;
+    }
+    return 0;
+}
+
+vector<int32> directoryCopyType = new vector<int32>();
+vector<int32> directoryCopyMode = new vector<int32>();
+vector<int32> directoryCopyMethod = new vector<int32>();
+int32 directoryCopyHelper(int32 t, int32 mode) {
+    int32 e = element(t);
+    int32 method = -1;
+    if (owns(e)) {
+        if (!denseVector(e)) {
+            if (!ordinary(e)) { return error("directory element does not implement Copyable"); }
+            method = copyStrategy(e, mode == 2);
+            if (mode == 0) { if (method < 0) { method = copyStrategy(e, true); } }
+            if (method < 0) { return error("directory element lacks requested Copyable method"); }
+            recordCall(method, 0);
+        }
+    }
+    int32 i = 0;
+    while (i < directoryCopyType.size()) {
+        if (directoryCopyType[i] == t) {
+            if (directoryCopyMode[i] == mode) { return i; }
+        }
+        i = i + 1;
+    }
+    directoryCopyType.push(t); directoryCopyMode.push(mode); directoryCopyMethod.push(method);
+    return i;
+}
+int32 copyDirectory(int32 dst, int32 src, int32 t, int32 mode) {
+    int32 helper = directoryCopyHelper(t, mode);
+    requireMembersLive(src);
+    newStorage(dst, t);
+    int32 copied=fresh(); result(copied); emitText("call i1 @dir.copy."); emitNumber(helper); emitText("(ptr ");
+    managedAddress(dst); emitText(", ptr "); managedAddress(src); emitText(")\n");
+    constructionResult(copied,dst);
+    int32 e = element(t);
+    int32 count = memberCount(src);
+    bool unknown = imprecise(src);
+    if (count == 0) {
+        // An incoming borrow or call result can contain any number of values.
+        unknown = true;
+    }
+    if (unknown) {
+        openDirectory(dst);
+        int32 representative = symbolicSite();
+        if (isBorrow(e)) { includeMembers(representative, src); }
+        else {
+            if (carriesViews(e)) {
+                int32 possible = symbolicSite();
+                includeMembers(possible, src);
+                checkCaptures(possible,e,false);
+                composeCapturedCopy(representative,e,possible);
+            }
+        }
+        addMember(dst, representative, e);
+    } else {
+        int32 i = 0;
+        while (i < count) {
+            int32 member = symbolicSite();
+            int32 original = childSite[memberIndex(src,i)];
+            if (isBorrow(e)) { includeOrigins(member, original); }
+            else { checkCaptures(original,e,false); composeCapturedCopy(member,e,original); }
+            addMember(dst, member, e);
+            i = i + 1;
+        }
+    }
+    return dst;
+}
+int32 copyElementDrop(int32 e) {
+    if (denseVector(e)) { return denseDropSymbol(e); }
+    emitText("drop."); return nativeName(e);
+}
+int32 emitDirectoryCopies() {
+    int32 i = 0;
+    while (i < directoryCopyType.size()) {
+        int32 t = directoryCopyType[i];
+        int32 e = element(t);
+        emitText("define internal i1 @dir.copy."); emitNumber(i);
+        emitText("(ptr %dst,ptr %src) {\nentry:\n  %n = call i32 @dir.size(ptr %src)\n");
+        emitText("  %length = getelementptr {ptr,i32,i32},ptr %dst,i32 0,i32 1\n");
+        emitText("  %data = load ptr,ptr %src\n  %empty = icmp eq i32 %n,0\n");
+        if (!owns(e)) {
+            // Copying a directory of views copies only the ordered addresses;
+            // the caller has verified that every backing outlives its views.
+            emitText("  br i1 %empty,label %done,label %reserve\nreserve:\n");
+            emitText("  %space = call i1 @dense.reserve(ptr %dst,i32 %n,i64 8)\n  br i1 %space,label %copy,label %fail\n");
+            emitText("copy:\n  %out = load ptr,ptr %dst\n  %count = zext i32 %n to i64\n  %bytes = shl i64 %count,3\n");
+            emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %out,ptr %data,i64 %bytes,i1 false)\n");
+            emitText("  store i32 %n,ptr %length\n  br label %done\nfail:\n  ret i1 false\ndone:\n  ret i1 true\n}\n");
+        } else {
+            emitText("  br i1 %empty,label %exit,label %copy\ncopy:\n  %ix = phi i32 [0,%entry],[%next,%commit]\n");
+            emitText("  %slot = getelementptr ptr,ptr %data,i32 %ix\n  %original = load ptr,ptr %slot\n");
+            emitText("  %new = call ptr @malloc(i64 ptrtoint (ptr getelementptr ("); storageType(e);
+            emitText(",ptr null,i32 1) to i64))\n  %null = icmp eq ptr %new,null\n  br i1 %null,label %oom,label %init\n");
+            emitText("oom:\n  call void @clyth_acquire_failed()\n  br label %rollback\ninit:\n");
+            if (denseVector(e)) {
+                emitText("  store {ptr,i32,i32} zeroinitializer,ptr %new\n  call void @"); denseSymbol(e,"v_copy","copy");
+                emitText("(ptr %new,ptr %original)\n  %err = call i32 @clyth_failed()\n  %ok = icmp eq i32 %err,0\n");
+            } else {
+                emitText("  %result = call ptr @f."); methodSymbol(directoryCopyMethod[i]);
+                emitText("(ptr %new,ptr %original)\n  %ok = icmp ne ptr %result,null\n");
+            }
+            emitText("  br i1 %ok,label %append,label %discard\ndiscard:\n  call void @free(ptr %new)\n  br label %rollback\n");
+            // Preserve the first copy hook before attempting to allocate the
+            // destination directory. No user code observes the unpublished
+            // count. On failure ix is exactly the committed prefix to destroy.
+            emitText("append:\n  %first = icmp eq i32 %ix,0\n  br i1 %first,label %reserve,label %commit\n");
+            emitText("reserve:\n  %space = call i1 @dense.reserve(ptr %dst,i32 %n,i64 8)\n  br i1 %space,label %commit,label %reject\n");
+            emitText("reject:\n  call void @"); copyElementDrop(e); emitText("(ptr %new)\n  call void @free(ptr %new)\n  br label %rollback\n");
+            emitText("commit:\n  %out = load ptr,ptr %dst\n  %pos = getelementptr ptr,ptr %out,i32 %ix\n");
+            emitText("  store ptr %new,ptr %pos\n  %next = add i32 %ix,1\n  %full = icmp eq i32 %next,%n\n");
+            emitText("  br i1 %full,label %publish,label %copy\npublish:\n  store i32 %n,ptr %length\n  br label %exit\n");
+            emitText("rollback:\n  store i32 %ix,ptr %length\n  call void @dir.cleanup."); emitNumber(t);
+            emitText("(ptr %dst)\n  call void @storage.drop(ptr %dst)\n  ret i1 false\nexit:\n  ret i1 true\n}\n");
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Directory returns move the native descriptor through the regular output
+// operand. Members were placed independently when inserted and preserve
+// their addresses. A wholly owned result needs no caller backing contract.
+int32 verifyDirectoryResults() {
+    int32 f=0;
+    while (f<declType.size()) {
+        int32 t=declType[f];
+        if (declKind[f]==1) { if (directory(t)) {
+            int32 item=element(t); cursor=declName[f];
+            if (isBorrow(item)) { return error("returned directory needs an element backing contract"); }
+            if (carriesViews(item)) { return error("returned directory needs a captured element contract"); }
+        } }
+        f=f+1;
+    }
+    return 0;
+}

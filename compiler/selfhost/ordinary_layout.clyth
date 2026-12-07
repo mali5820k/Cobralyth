@@ -1,0 +1,71 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A token-level dispatch fact is specific to the owning local and emitted body.
+// It specializes a trusted operation only if all receiver uses preserve ordinary
+// representation. Unknown calls, alias creation and whole-owner moves fail closed.
+vector<int32> localLayoutCalls=new vector<int32>();
+vector<int32> layoutCallEpoch=new vector<int32>();
+int32 ordinaryAlternate(int32 kind,int32 method) {
+    int32 i=0;
+    while (i<methodOwner.size()) {
+        if (methodOwner[i]==kind) { if (privateMethod[i]!=0) { if (starts[declName[i]]<trustedLength()) {
+            int32 p=bodyBegin[i]+1;
+            if (named(p,"intrinsic_AlternateFor")) { if (sameName(p+2,declName[method])) {
+                if (declType[i]!=declType[method]) { return -1; }
+                if (paramCount[i]!=paramCount[method]) { return -1; }
+                int32 j=0; while(j<paramCount[i]) {
+                    if (paramType[paramBase[i]+j]!=paramType[paramBase[method]+j]) { return -1; } j=j+1;
+                }
+                return i;
+            } }
+        } } } i=i+1;
+    } return -1;
+}
+int32 proveOrdinaryLayout(int32 kind,int32 site) {
+    if (site!=copyExpression) { return 0; }
+    if (copyBinding<0) { return 0; }
+    if (kind<100) { return 0; }
+    if (kinds[site]!=1) { return 0; }
+    if (kinds[site+1]!=59) { return 0; }
+    int32 index=(kind-100)/4;
+    if (index>=localLayoutCopy.size()) { return 0; } if (localLayoutCopy[index]<0) { return 0; }
+    int32 t=site+2;
+    while(t<bodyEnd[activeFunction]) {
+        if (kinds[t]==1) { if (sameName(t,copyBinding)) {
+            if (kinds[t-1]==46) { return 0; }
+            if (t+4>=bodyEnd[activeFunction]) { return 0; }
+            if (kinds[t+1]!=46) { return 0; }
+            if (kinds[t+3]!=40) { return 0; }
+            int32 fn=methodLookup(kind,t+2); if (fn<0) { return 0; }
+            if (starts[declName[fn]]>=trustedLength()) { return 0; }
+            if (modulePrototype(fn)) { return 0; }
+            if (paramCount[fn]>1) { if (kinds[t+4]==41) { return 0; } }
+            int32 p=bodyBegin[fn]+1;
+            if (!localLayoutContract(p)) { if (!named(p,"intrinsic_PreservesOrdinaryLayout")) { return 0; } }
+        } } t=t+1;
+    }
+    t=site+2;
+    while(t<bodyEnd[activeFunction]) {
+        if (kinds[t]==1) { if (sameName(t,copyBinding)) {
+            int32 fn=methodLookup(kind,t+2);
+            int32 alternate=ordinaryAlternate(kind,fn);
+            if (alternate>=0) {
+                int32 offset=t+2-bodyBegin[activeFunction];
+                while(localLayoutCalls.size()<=offset) { localLayoutCalls.push(0); layoutCallEpoch.push(0); }
+                localLayoutCalls[offset]=alternate+1; layoutCallEpoch[offset]=epoch;
+            }
+        } } t=t+1;
+    } return 0;
+}
+int32 knownLayoutMethod(int32 member,int32 declared) {
+    if (declared<0) { return declared; }
+    int32 at=member-bodyBegin[activeFunction];
+    if (at<0) { return declared; }
+    if (at>=localLayoutCalls.size()) { return declared; }
+    if (layoutCallEpoch[at]!=epoch) { return declared; }
+    int32 f=localLayoutCalls[at]-1;
+    if (f<0) { return declared; }
+    if (methodOwner[f]!=methodOwner[declared]) { return declared; }
+    if (!sameName(bodyBegin[f]+3,declName[declared])) { return declared; }
+    return f;
+}

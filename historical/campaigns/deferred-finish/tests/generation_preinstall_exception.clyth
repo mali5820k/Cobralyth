@@ -1,0 +1,7 @@
+int64 destroyed=0
+struct Child {on_free(){destroyed+=1}}
+struct Batch {Child* child;int64[] backing}
+struct Socket {Batch* pending}
+void install(Socket* socket,bool fail){Batch* batch=new Batch();batch.child=new Child();batch.backing=array<int64>(2);if fail{raise IOException("before install")};socket.pending=batch}
+void clear(Socket* socket){socket.pending=null}
+int32 main(){Socket* socket=new Socket();try{install(socket,true);return 1}catch(IOException e){};if destroyed!=1{return 2};install(socket,false);clear(socket);if destroyed!=2{return 3};return 0}

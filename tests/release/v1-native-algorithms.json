@@ -1,0 +1,104 @@
+{
+  "release": "clyth-v1.0.0-57ee75718de667ac792f4d2b010745b15d1a0909f36c6c7dc4cac5faa93a433e",
+  "previous": "clyth-v1.0.0-72561301e69937bc3f069f31b2ff8aba7230f332f9ac5b8f1053539d2423710c",
+  "source_only": "v1-native-algorithms-source-only.json",
+  "bootstrap_receipt": "v1-native-algorithms-bootstrap.json.gz",
+  "bootstrap_sha256": "b610f4bac3bb90740d6d3b6cf06c76d9492f47ea6de4660d0de7a0888f80600f",
+  "validation_receipt": "v1-native-algorithms-validation.json.gz",
+  "validation_sha256": "748812391e197f7ca195de575b1aab6d0c038ec20a05bf8ecbe87c89a8c2ac48",
+  "frontend_sha256": "8f6c2de00a9074f1623df68d122c7469ac484232a83134b1e4802003f964c964",
+  "llvm_sha256": "d03e37e9b7cf79d2cd67b783d423dc55a56ed4e4268bbb5048dace77e436aa79",
+  "source_sha256": "78a92d6e75e00286967a6c43711fdc0cfb6b6e43f5170091afe73ac0df658990",
+  "prelude_sha256": "2f194cacb3dbba3ed4aebecd8d543c6af80e0ff0d1b0cc868a4649d08dde9d1e",
+  "allocator_sha256": "b480921298dc2a0e157bbd9e0f07acacd916bf5ff98fc46188d99d38ccf0a255",
+  "assets": {
+    "ExternalLicenses.json": "a9a078891a20fbb89460fc0a35a2e4ff7fa2ac76b38755d8a291b87832f1a671",
+    "LICENSE": "5a70de71ec2ec82a2a16789b5814fe8d35897d2129a5ad659bf3c2c0d6b525bf",
+    "THIRD_PARTY_PROVENANCE.md": "2fafab403c4b7e8e2dc02fa9e31aaf0ebefc9dbb5c62f66ea292778b34524861",
+    "bin/clythc": "f2400b060919d8e4f6f4770acabd0be7591b1771d7f7f7ddbd56157d43ee7b22",
+    "lib/allocator.o": "b480921298dc2a0e157bbd9e0f07acacd916bf5ff98fc46188d99d38ccf0a255",
+    "lib/platform.o": "49d0488c923951bdefe3fc69a4f6a011607927c6f522ed1aa9ee59f0cf885c7b",
+    "lib/standard.o": "17678966ddf131c0ba5bdcad7a87a925f75f770aa952674933f6cf1e2053aacd",
+    "libexec/audit_no_gnu_abi.sh": "1dcabe1a9b45c71ae60619890d485a70dcec483899f215fda4720579b4a7d21e",
+    "libexec/diagnostics.py": "3e2fdb975293c8a3e97366d6c35b7350f1ce0f94e5306e610289a19c06e34e8b",
+    "libexec/frontend": "8f6c2de00a9074f1623df68d122c7469ac484232a83134b1e4802003f964c964",
+    "libexec/notices.py": "de4e35f4715edd5e5ab4e3bd2d0c07c18518006dfda5f229dde296b2308f3512",
+    "libexec/resolve-zig.sh": "aca5d90a60bc7346b40453e53254591e258de856e71dafa51bd546342781c520",
+    "libexec/zig-c++.sh": "063d0c62a85e393bec452af92864d373efa0b61e3bbb141618aa2f8911c2fb80",
+    "libexec/zig-c.sh": "c03777a37e4116eda24fab86fb924118c185dd65e5654d92c17a4752075a0516",
+    "licenses/CC-LICENSE": "f2770af6d82d2edf52f94855f84468ca5effc3d48e546a076d78e76c29aa6b16",
+    "licenses/rapidhash-LICENSE": "66bd64605a9dd4830c15ecdbef51ad0af49e467958e543fcd712c330646e7bfd",
+    "licenses/zig-embedded/Clang-LICENSE.txt": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+    "licenses/zig-embedded/LLD-LICENSE.txt": "f7891568956e34643eb6a0db1462db30820d40d7266e2a78063f2fe233ece5a0",
+    "licenses/zig-embedded/LLVM-LICENSE.txt": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+    "licenses/zig-embedded/sources.json": "f7e4ced6e199fbf79ab8d39f9b6b74ee977d4a6d7f50c612dfd2e3203cfd74aa",
+    "licenses/zig-embedded/zlib-LICENSE.txt": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243",
+    "licenses/zig-embedded/zstd-LICENSE.txt": "2c1a7fa704df8f3a606f6fc010b8b5aaebf403f3aeec339a12048f1ba7331a0b"
+  },
+  "flags": [
+    "-O2",
+    "-g0",
+    "-static",
+    "-s",
+    "-Wl,--gc-sections"
+  ],
+  "native_target": "x86_64-linux-musl",
+  "native_executions_per_generation": 140,
+  "rejections_per_generation": 51,
+  "lifecycle_audits": 521,
+  "focused_diagnostics_ns_per_operation": [
+    {
+      "map.replace": {
+        "clyth": 4.99737548828125,
+        "candidate": 4.696746826171875,
+        "cpp": 2.012786865234375,
+        "c": 3.988677978515625
+      },
+      "string.counted_search": {
+        "cpp": 9.539306640625,
+        "candidate": 10.286163330078125,
+        "clyth": 13.1966552734375
+      },
+      "string.find": {
+        "c": 0.557861328125,
+        "candidate": 1.569305419921875,
+        "clyth": 6.693023681640625
+      },
+      "array.sort": {
+        "clyth": 56.78668212890625,
+        "candidate": 7.227325439453125,
+        "rust": 6.719207763671875,
+        "cpp": 28.433258056640625
+      }
+    },
+    {
+      "map.replace": {
+        "candidate": 4.70623779296875,
+        "cpp": 2.01934814453125,
+        "c": 3.96343994140625,
+        "clyth": 4.977386474609375
+      },
+      "string.counted_search": {
+        "cpp": 9.56304931640625,
+        "candidate": 10.28765869140625,
+        "clyth": 13.19989013671875
+      },
+      "string.find": {
+        "clyth": 6.666015625,
+        "candidate": 1.5693359375,
+        "c": 0.55718994140625
+      },
+      "array.sort": {
+        "cpp": 28.47088623046875,
+        "clyth": 56.81915283203125,
+        "rust": 6.66473388671875,
+        "candidate": 7.224151611328125
+      }
+    }
+  ],
+  "previous_benchmark_source_archive": "v1-native-algorithms-previous-workload.clyth.gz",
+  "previous_benchmark_source_sha256": "a0e93c0c084579ab6bf9322c860e3b1f4feb4f65fa46f26596b7eb3a50d94993",
+  "h2o_binary_sha256": "d9b3a76f0fbd51ca35657e520b01c57748510b0282ea9170cee76546cf744c27",
+  "h2o_wire_passed": true,
+  "full_benchmark_run": false
+}

@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct CellData : Protocols(Copyable<CellData>) {
+    int64 id; string label;
+    CellData deepCopy() {
+        CellData other=new CellData(); other.id=this.id; other.label=this.label; return other;
+    }
+}
+int32 main() {
+    Map<int32,CellData> m=new Map<int32,CellData>();
+    CellData v=new CellData(); v.label="x".repeat(32); v.label[3]='\0';
+    int32 i=0; while (i<16) { v.id=cast<int64>(i); m.putCopy(i,v); i=i+1; }
+    if (!m.remove(3) || !m.remove(7)) { return 1; }
+    CellData detached=m.transfer(1); view<CellData> survivor=detached;
+    Map<int32,CellData> clone=m; m.clear();
+    v.id=55; clone.putCopy(77,v); v.id=88; clone.putCopy(78,v);
+    clone.reserve(128); v.id=99; clone.putCopy(77,v);
+    CellData after=clone.get(77);
+    if (after.id!=99 || clone.size()!=15 || clone.contains_key(3)) { return 2; }
+    after.label[3]='z'; CellData fresh=clone.get(77);
+    clone.clear(); if (fresh.label[3]!=0 || survivor.id!=1) { return 3; }
+    return 0;
+}

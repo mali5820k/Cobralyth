@@ -1,0 +1,2 @@
+string work(string text){string copy=text;if copy.length==3{int64 index=copy.length;if index>=copy.length{raise(bounds_error,"native string bounds")}};return copy}
+int32 main(){int64 digit=3;string original=`ab${digit}`;try{work(original);return 1}catch(Exception e){if original!="ab3"{return 2}};int64 suffix=71;string input=`alpha-${suffix}`;string output=work(input);input[0]=cast<char>(122);if output!="alpha-71"{return 3};return 0}

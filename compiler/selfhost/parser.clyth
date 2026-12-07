@@ -1,0 +1,1047 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 currentType = 0;
+int32 require(int32 actual, int32 expected) {
+    if (actual != expected) {
+        return typeMismatch(actual,expected);
+    }
+    return 0;
+}
+
+vector<int32> argValues = new vector<int32>();
+int32 argDepth = 0;
+int32 callCount(int32 fn, int32 io) {
+    if (io == 23) { return 0; }
+    if (io >= 19) { return 2; }
+    if (io == 15) {
+        return 3;
+    }
+    if (io == 13) {
+        return 2;
+    }
+    if (io == 14) {
+        return 2;
+    }
+    if (io == 0) {
+        return paramCount[fn];
+    }
+    if (io == 7) {
+        return 0;
+    }
+    if (io == 9) {
+        return 0;
+    }
+    if (io == 10) {
+        return 3;
+    }
+    if (io == 5) {
+        return 2;
+    }
+    if (io == 6) {
+        return 2;
+    }
+    return 1;
+}
+
+int32 callType(int32 fn, int32 io, int32 i) {
+    if (io == 21) { if (i == 0) { return byteVector+1; } return wide; }
+    if (io >= 19) { if (i == 0) { return textType; } return byteVector+1; }
+    if (io == 15) {
+        if (i == 0) {
+            return viewType;
+        }
+        if (i == 1) {
+            return callbackType;
+        }
+        return scalar;
+    }
+    if (io == 11) {
+        return textType;
+    }
+    if (io == 12) {
+        return wide;
+    }
+    if (io == 13) {
+        return textType;
+    }
+    if (io == 14) {
+        if (i == 0) {
+            return textType;
+        }
+        return viewType;
+    }
+    if (io == 0) {
+        return paramType[paramBase[fn] + i];
+    }
+    if (io == 3) {
+        return textType;
+    }
+    if (io == 5) {
+        if (i == 1) {
+            return textType;
+        }
+    }
+    if (io == 6) {
+        if (i == 0) {
+            return textType;
+        }
+    }
+    return scalar;
+}
+
+bool separator(int32 i, bool leading) {
+    if (leading) { return true; }
+    return i > 0;
+}
+int32 call(int32 name) {
+    int32 io = ioKind(name);
+    if (io == 6) { return textPeek(); }
+    if (io == 24) { return unsignedMultiplyHigh(); }
+    if (io == 22) { return hashScalar(); }
+    if (io >= 16) { if (io <= 18) { return bitwiseValue(io); } }
+    int32 fn=top(name);
+    if (routineFunction(fn)) { return error("start a routine with run"); }
+    return invoke(name, fn, io, false, 0);
+}
+int32 verifyInputBorrow(int32 fn,int32 expected,int32 value,bool receiver) {
+    if (!isBorrow(expected)) { return 0; }
+    bool live=true; if (receiver) { if (fn==constructorOf(expected)) { live=false; } }
+    if (live) { checkCaptures(value,expected,false); }
+    if (directory(backingType(expected))) {
+        requireMembersLive(value);
+        if (carriesViews(element(backingType(expected)))) {
+            int32 possible=symbolicSite(); includeMembers(possible,value);
+            checkCaptures(possible,element(backingType(expected)),false);
+        }
+    }
+    return 0;
+}
+int32 readCallArguments(int32 fn, int32 io, int32 count, bool method, int32 receiver, bool launching) {
+    return readArguments(fn,io,count,method,receiver,launching,0);
+}
+int32 readArguments(int32 fn,int32 io,int32 count,bool method,int32 receiver,bool launching,int32 indexMode) {
+    int32 i = 0;
+    while (i < count) {
+        if (i > 0) {
+            if (!method) { need(44); }
+            else { if (i > 1) { if (launching) { need(40); } else { if (indexMode==2) { need(93); need(61); } else { need(44); } } } }
+        }
+        int32 expected = callType(fn, io, i);
+        int32 v = 0;
+        int32 consumed = -1;
+        bool implicit = false;
+        if (method) { if (i == 0) { implicit = true; } }
+        if (implicit) { v = receiver; } else {
+        if (owns(expected)) {
+            if (fn==constructorOf(methodOwner[fn])) {
+                consumed=consumingArgument(expected); v=liveSite(consumed);
+            } else {
+                // An Indexable value parameter is a normal independent value.
+                // Keep its descriptor in lexical unwind until the method starts.
+                int32 mark=cursor-1; v=ownedInit(expected); bindLocal(mark,expected);
+                localStorage[liveLocals-1]=v; stableAddress(v); retireFrame(v);
+            }
+        } else { if (checkedCallback(expected)) {
+            v = callbackReference(need(1),expected);
+        }
+        else {
+            if (isBorrow(expected)) {
+                v = ownedInit(expected);
+            }
+            else {
+                bool borrow=false; if (expected==textType) { borrow=kiteBorrowBindingArgument(); }
+                if (borrow) { v=loadTextArgument(); } else {
+                    int32 savedFactory=argumentFactorySite; argumentFactorySite=0;
+                    int32 savedEnd=argumentPlaceEnd; int32 savedFn=argumentPlaceCallee;
+                    bool savedPrivate=privateArgumentPlace; privateArgumentPlace=false; argumentPlaceEnd=0;
+                    if (expected==textType) { if (io==0) { argumentPlaceEnd=placeArgumentEnd(fn); argumentPlaceCallee=fn; argumentFactorySite=directByteArgument(fn); } }
+                    v=expression(1); argumentFactorySite=savedFactory; argumentPlaceEnd=savedEnd; argumentPlaceCallee=savedFn; privateArgumentPlace=savedPrivate;
+                }
+                v = contextual(v,currentType,expected);
+            }
+        }
+        }
+        }
+        verifyInputBorrow(fn,expected,v,implicit);
+        if (io!=0) { if (expected==textType) { v=rawText(v); } }
+        planPut(argumentOwner,argDepth,consumed);
+        if (argDepth == argValues.size()) {
+            argValues.push(v);
+        }
+        else {
+            argValues[argDepth] = v;
+        }
+        argDepth = argDepth + 1;
+        i = i + 1;
+    }
+    if (indexMode==1) { need(93); } else { if (indexMode==0) { need(41); } }
+    return 0;
+}
+int32 emitCallArguments(int32 fn, int32 io, int32 count, int32 base, int32 i, bool leading) {
+    while (i < count) {
+        if (separator(i, leading)) {
+            emitText(", ");
+        }
+        int32 expected = callType(fn, io, i);
+        llvmType(expected);
+        emitText(" ");
+        if (managedType(expected)) {
+            managedAddress(argValues[base + i]);
+        }
+        else {
+            reg(argValues[base + i]);
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+int32 invoke(int32 name, int32 fn, int32 io, bool method, int32 receiver) {
+    return invokeSyntax(name,fn,io,method,receiver,0);
+}
+int32 invokeSyntax(int32 name,int32 fn,int32 io,bool method,int32 receiver,int32 indexMode) {
+    int32 t = scalar;
+    if (io == 23) { t = wide; }
+    if (io == 21) { t = wide; }
+    if (io == 11) {
+        t = wide;
+    }
+    if (io == 0) {
+        if (fn < 0) {
+            return unresolvedName(name,true);
+        }
+        if (declKind[fn] != 1) {
+            return error("called a variable");
+        }
+        if (privateMethod[fn] != 0) {
+            if (methodOwner[fn] != methodOwner[activeFunction]) { return error("private method is inaccessible"); }
+        }
+        if (method) { if (indexMode==0) { fn=knownLayoutMethod(name,fn); } }
+        t = declType[fn];
+    }
+    recordCall(fn, io);
+    int32 count = callCount(fn, io);
+    int32 base = argDepth;
+    bool scratch=false; if (io==0) { if (argumentFactorySite==name) { scratch=byteFactories[fn]!=0; } }
+    int32 localsBeforeArgs=liveLocals;
+    if (indexMode==3) {
+        verifyInputBorrow(fn,callType(fn,io,0),receiver,method);
+        planPut(argValues,argDepth,receiver); planPut(argumentOwner,argDepth, -1); argDepth=argDepth+1;
+        if (count==2) { verifyInputBorrow(fn,callType(fn,io,1),suppliedArgument,false); planPut(argValues,argDepth,suppliedArgument); planPut(argumentOwner,argDepth, -1); argDepth=argDepth+1; }
+    } else { readArguments(fn,io,count,method,receiver,false,indexMode); }
+    if (method) { if (io==0) { if (indexMode==0) { if (liveLocals==localsBeforeArgs) {
+        int32 fused=reuseProbe(name,fn,receiver,base); if (fused>=0) { diagnosticSpan(name,"lookup-fusion"); return fused; }
+    } } } }
+    if (scratch) { int32 slot=byteArgumentSlot(base); if (slot>=0) { return emitByteArgument(base,slot); } }
+    int32 callee=fn; int32 constantFlag=0; int32 outer=0;
+    // Owned forwarders retain their verified result and cleanup edges.
+    // LLVM can inline them once the complete value outcome is available.
+    if (method) { if (io==0) { if (delegateTarget[fn]>=0) { if (!owns(t)) {
+        callee=delegateTarget[fn]; constantFlag=delegateFlag[fn]; outer=argValues[base];
+        argValues[base]=delegatedReceiver(fn,outer);
+    } } } }
+    bool handoff=false; if (io==0) { handoff=detachedResults[fn]!=0; }
+    bool output=owns(t); if (handoff) { output=false; }
+    if (output) { newStorage(name, t); }
+    int32 id = fresh();
+    bool status=false; bool pair=false;
+    if (io==0) { status=t==voidType; pair=scalarOutcome(t); }
+    int32 targetKind=t; if (callee!=fn) { targetKind=declType[callee]; }
+    bool returnedPair=pair; if (callee!=fn) { returnedPair=scalarOutcome(targetKind); }
+    int32 reply=id; if (returnedPair) { reply=fresh(); }
+    if (t!=voidType) { result(reply); } else { if (status) { result(reply); } else { emitText("  "); } }
+    emitText("call ");
+    if (returnedPair) { outcomeType(targetKind); emitText(" @k.result."); methodSymbol(callee); }
+    else {
+        if (status) { emitText("i1 @k.status."); methodSymbol(callee); }
+        else {
+            llvmType(t);
+            if (io==0) { if (handoff) { emitText(" @k.owner."); } else { emitText(" @f."); } methodSymbol(callee); }
+            else { emitText(" @clyth_"); spelling(name); }
+        }
+    }
+    emitText("(");
+    if (output) { emitText("ptr "); managedAddress(name); }
+    emitCallArguments(fn,io,count,base,0,output);
+    if (constantFlag==1) { emitText(",i1 true"); } if (constantFlag==2) { emitText(",i1 false"); }
+    emitText(")");
+    if (io==0) { if (exposeLoopWindow(callee)) { emitText(" alwaysinline"); } }
+    emitText("\n");
+    if (liveLocals>localsBeforeArgs) {
+        // The callee owns its by-value parameters on both return edges.
+        int32 arg=localsBeforeArgs;
+        while (arg<liveLocals) { endLifetime(localStorage[arg],localType[arg]); arg=arg+1; }
+        liveLocals=localsBeforeArgs;
+    }
+    if (callee!=fn) { argValues[base]=outer; }
+    if (returnedPair) {
+        result(id); emitText("extractvalue "); outcomeType(targetKind); emitText(" "); reg(reply);
+        if (pair) { emitText(",0\n"); } else { emitText(",1\n"); }
+    }
+    if (isBorrow(t)) { callBacking(name, backingType(t), base, fn, io, count); }
+    if (owns(t)) {
+        if (carriesViews(t)) {
+            int32 f = fieldStart(t);
+            int32 end = f + recordFields(t);
+            while (f < end) {
+                if (isBorrow(fieldType[f])) {
+                    int32 anchor = symbolicSite();
+                    callBacking(anchor, backingType(fieldType[f]), base, fn, io, count);
+                    setCapture(name, f, anchor);
+                }
+                f = f + 1;
+            }
+        }
+    }
+    argDepth = base;
+    bool canFail=true;
+    if (io==0) { if (noFailureExit[fn]!=0) { canFail=false; } }
+    if (io==0) { if (scalarObservers[fn]!=0) { setCeiling(id,returnedCeiling[fn]); } }
+    if (io==0) { if (rangeReaders[fn]!=0) { rangeMask(id,returnedGlobal[fn],returnedSubtract[fn],false); } }
+    if (canFail) {
+        if (pair) {
+            int32 ok=fresh(); result(ok); emitText("extractvalue "); outcomeType(t); emitText(" "); reg(reply); emitText(",1\n");
+            requireCalleeResult(fn,ok, -1);
+        } else { if (status) { requireCalleeResult(fn,id, -1); } else { if (handoff) { propagatedPointer(fn,id, -1); } else { checkCallOutcome(id,t,name,fn,io); } } }
+    }
+    if (handoff) { viewAddress(name,id); }
+    if (directory(t)) {
+        openDirectory(name); addMember(name,symbolicSite(),element(t));
+    }
+    currentType = t;
+    if (t==textType) { return ownText(id); }
+    return id;
+}
+
+int32 writeDense(int32 b, int32 kind) {
+    int32 ix = storageIndexExpression(); need(93);
+    if (accept(91)) {
+        require(denseItem(kind),textType);
+        int32 index=textIndex64(); int32 byte=textWriteOperand();
+        int32 slot=checkedDenseSlot(b,kind,ix); return emitTextWrite(slot,slot,index,byte);
+    }
+    need(61);
+    int32 v = expression(1); v = contextual(v,currentType,denseItem(kind));
+    int32 slot=checkedDenseSlot(b,kind,ix);
+    if (denseItem(kind)==textType) { takeText(v); emitText("  call void @text.reset(ptr "); reg(slot); emitText(")\n"); }
+    emitText("  store "); llvmType(denseItem(kind)); emitText(" "); reg(v);
+    emitText(", ptr "); reg(slot); return emitText(", !tbaa !11\n");
+}
+int32 vectorExpr(int32 b, int32 kind) {
+    int32 id = fresh();
+    int32 readAt=cursor; bool indexed = accept(91);
+    if (!indexed) { need(46); }
+    if (!indexed) {
+        if (keyword("length")) {
+            int32 n=fresh(); result(n); emitText("call i32 @dir.size(ptr ");
+            managedAddress(b); emitText(")\n"); result(id); emitText("zext i32 "); reg(n);
+            emitText(" to i64\n"); currentType=i64Type; return id;
+        }
+        if (keyword("size")) {
+            need(40); need(41); result(id); emitText("call i32 @dir.size(ptr ");
+            managedAddress(b); emitText(")\n"); currentType = scalar; return id;
+        }
+        if (keyword("capacity")) {
+            if (accept(40)) { need(41); }
+            int32 cap=denseHeaderField(b,2); currentType=scalar; return nativeLoad(scalar,cap);
+        }
+        if (keyword("swapElement")) {
+            // Evaluate all operands before taking addresses: a later index
+            // expression can resize either vector. Both slots must be valid
+            // before either owner is exchanged.
+            need(40); int32 a=storageIndexExpression(); need(44);
+            int32 other=ownedInit(kind+1); need(44); int32 c=storageIndexExpression(); need(41);
+            int32 left=checkedDenseSlot(b,kind,a); int32 right=checkedDenseSlot(other,kind,c);
+            denseSwapElements(left,right,denseItem(kind)); mayChangeBacking[activeFunction]=1;
+            currentType=voidType; return 0;
+        }
+        if (keyword("swapWith")) { return exchangeLocal(b,kind); }
+        if (keyword("hashAt")) {
+            need(40); int32 at=storageIndexExpression(); need(41);
+            int32 slot=checkedDenseSlot(b,kind,at); int32 item=denseItem(kind);
+            result(id); emitText("load "); llvmType(item); emitText(",ptr "); reg(slot); emitText("\n");
+            return hashTypedValue(id,item);
+        }
+        if (keyword("defaultElement")) {
+            need(40); need(41); int32 t=denseItem(kind); currentType=t; result(id);
+            if (t==textType) { emitText("getelementptr i8,ptr @empty.text,i64 0\n"); }
+            else { emitText("add "); llvmType(t); emitText(" 0,0\n"); } return id;
+        }
+        if (keyword("nextNonzero")) {
+            require(denseItem(kind),u16Type); need(40); int32 at=storageIndexExpression(); need(41);
+            result(id); emitText("call i32 @dense.next16(ptr "); managedAddress(b); emitText(",i32 "); reg(at); emitText(")\n");
+            currentType=scalar; return id;
+        }
+        if (keyword("resetAt")) {
+            need(40); int32 at=storageIndexExpression(); need(41);
+            int32 p=checkedDenseSlot(b,kind,at); int32 t=denseItem(kind);
+            if (t==textType) { emitText("  call void @text.reset(ptr "); reg(p); emitText(")\n"); }
+            emitText("  store "); llvmType(t); emitText(" "); denseDefault(t); emitText(",ptr "); reg(p); emitText("\n");
+            currentType=voidType; return 0;
+        }
+        if (keyword("applyOrder")) { return applySlotOrder(b,denseWidth(denseItem(kind))); }
+        if (keyword("swapAt")) {
+            need(40); int32 first=storageIndexExpression(); need(44); int32 second=storageIndexExpression(); need(41);
+            int32 a=checkedDenseSlot(b,kind,first); int32 c=checkedDenseSlot(b,kind,second);
+            denseSwapElements(a,c,denseItem(kind)); currentType=voidType; return 0;
+        }
+        if (keyword("copyRange")) {
+            need(40); int32 at=expression(1); require(currentType,scalar);
+            need(44); int32 source=ownedInit(kind+1);
+            need(44); int32 from=expression(1); require(currentType,scalar);
+            need(44); int32 count=expression(1); require(currentType,scalar); need(41);
+            result(id); emitText("call i1 @dense.copyrange(ptr "); managedAddress(b); emitText(", i32 "); reg(at);
+            emitText(", ptr "); managedAddress(source); emitText(", i32 "); reg(from);
+            emitText(", i32 "); reg(count); emitText(", i64 "); emitNumber(denseWidth(denseItem(kind)));
+            if (denseItem(kind)==textType) { emitText(",i1 true"); } else { emitText(",i1 false"); }
+            emitText(")\n"); kiteRequire(id,""); currentType=voidType; return id;
+        }
+        if (fixedArray(kind)) { return error("fixed array length cannot change"); }
+        if (keyword("shrink_to_fit")) {
+            need(40); need(41); emitText("  call void @dense.shrink(ptr "); managedAddress(b);
+            emitText(",i64 "); emitNumber(denseWidth(denseItem(kind))); emitText(")\n");
+            failureEdge(); currentType=voidType; return 0;
+        }
+        if (keyword("insert_all")) { return editDenseRange(b,kind,true,false,true); }
+        if (keyword("append_all")) { return editDenseRange(b,kind,true,true,true); }
+        if (keyword("insert")) { return editDenseRange(b,kind,true,false,false); }
+        if (keyword("remove_range")) { return editDenseRange(b,kind,false,false,true); }
+        if (keyword("remove_index")) { return editDenseRange(b,kind,false,false,false); }
+        if (keyword("resize")) {
+            need(40); int32 count=expression(1); require(currentType,scalar); need(41);
+            result(id); emitText("call i1 @dense.resize(ptr "); managedAddress(b); emitText(", i32 "); reg(count);
+            emitText(", i64 "); emitNumber(denseWidth(denseItem(kind)));
+            if (denseItem(kind)==textType) { emitText(", i1 true)\n"); } else { emitText(", i1 false)\n"); }
+            kiteRequire(id,""); currentType=voidType; return id;
+        }
+        if (keyword("reserve")) {
+            need(40); int32 count=expression(1); require(currentType,scalar); need(41);
+            result(id); emitText("call i1 @dense.reserve(ptr "); managedAddress(b);
+            emitText(", i32 "); reg(count); emitText(", i64 "); emitNumber(denseWidth(denseItem(kind)));
+            emitText(")\n"); kiteRequire(id,""); currentType=voidType; return id;
+        }
+        if (keyword("swap")) {
+            need(40); int32 other=ownedInit(kind+1); need(41);
+            emitText("  call void @dense.swap(ptr "); managedAddress(b); emitText(", ptr "); managedAddress(other);
+            emitText(")\n"); currentType=0; return id;
+        }
+        if (keyword("push")) {
+            need(40); int32 value = expression(1);
+            value = contextual(value,currentType,denseItem(kind)); need(41);
+            appendDense(b,kind,value); if (denseItem(kind)==textType) { takeText(value); } currentType=0; return id;
+        }
+        if (!named(cursor,"transfer")) {
+            int32 member=need(1); int32 fn=denseExtension(member,kind);
+            if (fn<0) { return error("unknown vector operation"); }
+            need(40); return invoke(member,fn,0,true,b);
+        }
+        need(1);
+        need(40);
+    }
+    int32 ix = storageIndexExpression();
+    if (indexed) { need(93); } else { need(41); }
+    if (indexed) {
+        currentRead=readAt; int32 slot=checkedDenseSlot(b,kind,ix); currentRead= -1;
+        if (denseItem(kind)==textType) {
+            int32 literal=immutableTextElement(ix,readAt,b); if (literal!=0) { return literal; }
+        }
+        return kiteLoadPlace(denseItem(kind),placeElement,slot);
+    }
+    int32 value=takeDense(b,kind,ix); currentType=denseItem(kind); if (currentType==textType) { return ownText(value); } return value;
+}
+
+int32 atom() {
+    int32 token=cursor; int32 text = primaryValue();
+    int32 extent= -1;
+    if (kinds[token]==3) {
+        bool observed=kinds[cursor]==46; if (kinds[cursor]==91) { observed=true; }
+        if (observed) { extent=literalByteCount(token); }
+    }
+    while (currentType==textType) {
+        if (kinds[cursor]!=46) { if (kinds[cursor]!=91) { return text; } }
+        text=textPostfixExtent(text,extent); extent= -1;
+    }
+    return text;
+}
+int32 textPostfix(int32 text) { return textPostfixExtent(text, -1); }
+int32 textPostfixExtent(int32 text,int32 extent) {
+    if (accept(46)) {
+        if (keyword("readLE32")) { return readTextWord(text,false,extent); }
+        if (keyword("readLE64")) { return readTextWord(text,true,extent); }
+        if (keyword("repeat")) {
+            need(40); int32 count=textIndex64(); need(41); int32 value=fresh();
+            result(value); emitText("call ptr @text.repeat(ptr "); reg(text); emitText(",i64 "); reg(count); emitText(")\n");
+            kiteRequirePointer(value); return ownText(value);
+        }
+        if (keyword("slice")) {
+            need(40); int32 at=textIndex64(); need(44); int32 length=textIndex64(); need(41);
+            bool fixed=false; if (numberKnown(length)) {
+                int32 width=unsignedCeiling(length); if (width>0) { if (width<=256) { fixed=true; } }
+            }
+            int32 value=fresh(); result(value); emitText("call ptr @text.slice"); if (fixed) { emitText(".fixed"); } emitText("(ptr "); reg(text);
+            emitText(",i64 "); reg(at); emitText(",i64 "); reg(length); emitText(")\n"); kiteRequirePointer(value); return ownText(value);
+        }
+        if (!keyword("length")) {
+            int32 member=need(1); int32 fn=stringExtension(member); if (fn<0) { return error("unknown string property"); }
+            if (owns(declType[fn])) { return error("owning string method result requires a destination"); }
+            need(40); return invoke(member,fn,0,true,text);
+        }
+        int32 length = fresh();
+        result(length); emitText("call i64 @text.length(ptr "); reg(text); emitText(")\n");
+        currentType = i64Type;
+        return length;
+    }
+    int32 readAt=cursor;
+    if (accept(91)) {
+        int32 ix=textIndex64(); need(93);
+        if (!provenTextRange(extent,ix,1)) {
+            int32 length=fresh(); result(length); emitText("call i64 @text.length(ptr "); reg(text); emitText(")\n");
+            currentRead=readAt;
+            if (!directoryCoversText(readAt,ix)) { kiteCheckIndex(ix,length,i64Type,"@text.bounds"); }
+        }
+        currentRead= -1;
+        int32 data=fresh(); result(data); emitText("call ptr @text.bytes(ptr "); reg(text); emitText(")\n");
+        int32 slot=fresh(); result(slot); emitText("getelementptr i8,ptr "); reg(data); emitText(",i64 "); reg(ix); emitText("\n");
+        currentType=charType; return nativeLoad(charType,slot);
+    }
+    return text;
+}
+
+int32 primaryValue() {
+    int32 token = cursor;
+    if (named(cursor,"new")) { return error("new constructs a managed owner and requires an owning destination"); }
+    if (accept(38)) { return error("raw address formation requires a trusted native operation"); }
+    if (accept(40)) {
+        int32 v = expression(1);
+        need(41);
+        return v;
+    }
+    if (keyword("cast")) { need(60); int32 dest = parseType(); need(62); return integerCast(dest); }
+    if (accept(45)) {
+        if (kinds[cursor] == 2) { return defaultNumber(fresh(),need(2),true); }
+        int32 v = atom();
+        if (integerBits(currentType) == 0) { return error("negation requires an integer"); }
+        int32 id = fresh();
+        result(id);
+        emitText("sub "); llvmType(currentType); emitText(" 0, ");
+        reg(v);
+        emitText("\n");
+        return id;
+    }
+    if (accept(33)) {
+        int32 v = atom();
+        require(currentType, truth);
+        int32 id = fresh();
+        result(id);
+        emitText("xor i1 true, ");
+        reg(v);
+        emitText("\n");
+        return id;
+    }
+    int32 id = fresh();
+    if (accept(2)) {
+        currentType = scalar;
+        return defaultNumber(id,token,false);
+    }
+    if (accept(4)) {
+        currentType = charType;
+        result(id); emitText("add i8 0, "); emitNumber(characterAt(starts[token])); emitText("\n");
+        return recordValue(id,charType);
+    }
+    if (accept(3)) {
+        result(id);
+        emitText("getelementptr i8, ptr @lit");
+        emitNumber(token);
+        emitText(", i64 0\n");
+        currentType = textType;
+        return id;
+    }
+    if (keyword("true")) {
+        result(id);
+        emitText("or i1 true, false\n");
+        currentType = truth;
+        return id;
+    }
+    if (keyword("false")) {
+        result(id);
+        emitText("or i1 false, false\n");
+        currentType = truth;
+        return id;
+    }
+    if (reserved(token)) {
+        if (named(token,"intrinsic_RoutineRelease")) {
+            trusted(); need(1); need(40);
+            int32 handle=expression(1); require(currentType,wide); need(41);
+            emitText("  call void @clyth_routine_release(i64 "); reg(handle); emitText(")\n");
+            currentType=voidType; return 0;
+        }
+        if (named(token,"intrinsic_TextMatchesAt")) { return textRangeOperation(token,false); }
+        if (named(token,"intrinsic_TextJoinSlices")) { return textJoinSlices(token); }
+        if (named(token,"intrinsic_TextFromBytes")) { return textFromBytes(token); }
+        if (named(token,"intrinsic_TextWriteBytes")) { return textWriteBytes(token); }
+        if (named(token,"intrinsic_TextFindWindow")) { return lowerTextFindWindow(token); }
+        if (named(token,"intrinsic_TextFindByte")) { return textRangeOperation(token,true); }
+        if (kinds[token+1]==40) {
+            cursor=token+2;
+            if (routineHandle(methodOwner[activeFunction])) {
+                int32 op=nativeAdapter(token);
+                if (op>=1) { if (op<=4) {
+                    // The private routine handle is confined to its owner.
+                    // A child receives a scalar and a separately verified entry.
+                    checkTrustedStorage(token); mayChangeBacking[activeFunction]=1;
+                    return emitNativeAdapter(op);
+                } }
+            }
+            return intrinsicStorageCall(token);
+        }
+    }
+    need(1);
+    if (accept(40)) {
+        int32 local=findLocal(token);
+        if (local>=0) { if (checkedCallback(localType[local])) { return invokeCallback(token,localType[local]); } }
+        int32 fn = top(token);
+        if (fn >= 0) {
+            if (owns(declType[fn])) { call(token); return membershipResult(token,declType[fn]); }
+        }
+        return call(token);
+    }
+    int32 b = binding(token);
+    currentType = bindingType;
+    if (directory(backingType(currentType))) {
+        return directoryExpr(token, b, backingType(currentType));
+    }
+    if (ordinary(currentType)) {
+        return recordOperation(currentType, b);
+    }
+    if (currentType >= 100) {
+        return error("native fields are private");
+    }
+    if (owns(currentType)) {
+        return vectorExpr(b,backingType(currentType));
+    }
+    if (isBorrow(currentType)) {
+        return vectorExpr(b,backingType(currentType));
+    }
+    return kiteLoadPlace(currentType,placeBinding,b);
+}
+
+int32 precedence(int32 k) {
+    if (k==1) { if (named(cursor,"in")) { return 4; } }
+    if (k == 401) { return 1; }
+    if (k == 400) { return 2; }
+    if (k == 361) {
+        return 3;
+    }
+    if (k == 333) {
+        return 3;
+    }
+    if (k == 60) {
+        return 4;
+    }
+    if (k == 62) {
+        return 4;
+    }
+    if (k == 360) {
+        return 4;
+    }
+    if (k == 362) {
+        return 4;
+    }
+    if (k == 43) {
+        return 5;
+    }
+    if (k == 45) {
+        return 5;
+    }
+    if (k == 42) {
+        return 6;
+    }
+    if (k == 47) {
+        return 6;
+    }
+    if (k == 37) {
+        return 6;
+    }
+    return 0;
+}
+
+int32 opcode(int32 k) {
+    if (k == 361) {
+        return emitText("icmp eq");
+    }
+    if (k == 333) {
+        return emitText("icmp ne");
+    }
+    if (k == 60) {
+        return emitText("icmp slt");
+    }
+    if (k == 62) {
+        return emitText("icmp sgt");
+    }
+    if (k == 360) {
+        return emitText("icmp sle");
+    }
+    if (k == 362) {
+        return emitText("icmp sge");
+    }
+    if (k == 43) {
+        return emitText("add");
+    }
+    if (k == 45) {
+        return emitText("sub");
+    }
+    if (k == 42) {
+        return emitText("mul");
+    }
+    if (k == 47) {
+        return emitText("sdiv");
+    }
+    return emitText("srem");
+}
+
+int32 expression(int32 minimum) {
+    int32 operands=liveLocals; int32 v = atom();
+    if (liveLocals>operands) { if (minimum>4) { return error("owned operand requires a membership expression"); } }
+    recordValue(v, currentType);
+    int32 p = precedence(kinds[cursor]);
+    while (p >= minimum) {
+        int32 op = kinds[cursor];
+        cursor = cursor + 1;
+        int32 lhsType = currentType;
+        bool short = false;
+        if (op == 400) { short = true; }
+        if (op == 401) { short = true; }
+        if (op==1) {
+            int32 keySite=emptySite;
+            if (ordinary(lhsType)) {
+                if (observedKeyValue!=v) { return error("membership key lacks verified backing"); }
+                keySite=observedKeySite; enterPlace(keySite);
+            }
+            v=membershipPredicate(cursor-1,v,lhsType,keySite,p);
+            if (keySite!=emptySite) { leavePlace(); }
+            dropChecked(operands,emptySite,0); liveLocals=operands;
+        } else { if (short) {
+            require(lhsType,truth);
+            v = shortCircuit(v,op,p);
+        } else {
+        if (ordinary(lhsType)) {
+            if (!textEquality(op)) { return error("record operator requires Equalable equality"); }
+            if (kinds[cursor]!=1) { return error("record comparison requires a stable right operand"); }
+            if (!simpleComparisonOperand(cursor)) { return error("record comparison requires a stable right operand"); }
+        }
+        int32 enclosingComparison=comparisonPlaceEnd;
+        if (lhsType==textType) { if (textEquality(op)) { comparisonPlaceEnd=comparisonEnd(cursor,false); } }
+        int32 r=expression(p+1); comparisonPlaceEnd=enclosingComparison;
+        int32 rhsType = currentType;
+        if (rhsType != lhsType) {
+            bool adaptLeft = numberKnown(v);
+            if (numberKnown(r)) {
+                if (fitsNumber(numberToken[r],lhsType,numberNegative[r] != 0)) { adaptLeft = false; }
+            }
+            if (adaptLeft) {
+                v = contextual(v,lhsType,rhsType);
+                lhsType = rhsType;
+            } else { r = contextual(r,rhsType,lhsType); }
+        }
+        if (ordinary(lhsType)) { v=recordProtocolCall(lhsType,v,r,op); }
+        else { if (lhsType == textType) {
+            if (op==43) {
+                int32 joined=fresh(); result(joined); emitText("call ptr @text.concat(ptr "); reg(v); emitText(",ptr "); reg(r);
+                emitText(")\n"); kiteRequirePointer(joined); v=ownText(joined);
+            } else {
+            if (op != 361) { if (op != 333) { return error("unsupported string operation"); } }
+            int32 equal = fresh(); result(equal); emitText("call i1 @text.equal(ptr ");
+            reg(v); emitText(", ptr "); reg(r); emitText(")\n");
+            if (op == 333) {
+                int32 different = fresh(); result(different); emitText("xor i1 true, ");
+                reg(equal); emitText("\n"); equal = different;
+            }
+            currentType = truth; v = recordValue(equal,truth);
+            }
+        } else { if (lhsType == truth) {
+            if (op != 361) { if (op != 333) { return error("unsupported boolean operation"); } }
+            int32 id = fresh(); result(id); opcode(op); emitText(" i1 "); reg(v); emitText(", "); reg(r); emitText("\n");
+            v = recordValue(id,truth);
+        } else {
+        if (lhsType != scalar) {
+            if (integerBits(lhsType) == 0) { return error("expected integer operation"); }
+            v = fixedBinary(lhsType,op,v,r);
+        } else {
+            require(lhsType, scalar);
+            if (op == 47) {
+                v = integerDivision(scalar,op,v,r);
+            }
+            else {
+                if (op == 37) {
+                    v = integerDivision(scalar,op,v,r);
+                }
+                else {
+                    v = kiteBinary(op, v, r);
+                }
+            }
+        }
+        }
+        }
+        }
+        }
+        } p = precedence(kinds[cursor]);
+    }
+    if (minimum == 1) {
+        flushScalar();
+    }
+    return v;
+}
+
+int32 activeFunction = 0;
+int32 blockDepth=0;
+int32 block() {
+    need(123); blockDepth=blockDepth+1;
+    if (cursor == bodyBegin[activeFunction]+1) {
+        if (constructorStart[activeFunction] != 0) { cursor = constructorStart[activeFunction]; }
+    }
+    int32 save = scopeBegin;
+    scopeBegin = liveLocals;
+    int32 ended = 0;
+    while (!accept(125)) {
+        if (ended != 0) {
+            return error("unreachable statement");
+        }
+        int32 enclosing=textStatementBegin; int32 mark=textSlots; textStatementBegin=mark;
+        bool nested=named(cursor,"if"); if (named(cursor,"while")) { nested=true; }
+        ended=statement();
+        if (!nested) { if (ended==0) { drainTextTemps(mark); } }
+        textStatementBegin=enclosing;
+    }
+    if (ended == 0) {
+        int32 i = scopeBegin;
+        while (i < liveLocals) {
+            if (owns(localType[i])) {
+                if (localStorage[i] != emptySite) { endLifetime(localStorage[i], localType[i]); }
+            }
+            i = i + 1;
+        }
+        dropChecked(scopeBegin,emptySite,0);
+    }
+    liveLocals = scopeBegin;
+    scopeBegin = save; blockDepth=blockDepth-1;
+    return ended;
+}
+
+int32 store(int32 t, int32 v, int32 b) {
+    if (t==textType) { saveTextLocal(b,v); }
+    emitText("  store ");
+    llvmType(t);
+    emitText(" ");
+    reg(v);
+    emitText(", ptr ");
+    address(b);
+    return emitText("\n");
+}
+
+int32 breakTarget = 0;
+int32 continueTarget = 0;
+int32 loopLocals = 0;
+int32 statement() {
+    if (keyword("for")) { return forStatement(); }
+    if (keyword("try")) { return tryStatement(); }
+    if (keyword("raise")) { return raiseStatement(); }
+    if (named(cursor,"clythroutine")) {
+        int32 nested=top(cursor+1);
+        if (nested<0) { return error("unknown lexical routine declaration"); }
+        if (declName[nested]!=cursor+1) { return error("ambiguous lexical routine declaration"); }
+        cursor=bodyEnd[nested]; return 0;
+    }
+    if (named(cursor,"run")) { if (named(cursor+1,"as")) { return replaceRoutineExecution(); } }
+    int32 jump = 0;
+    if (keyword("break")) { jump = 1; }
+    else { if (keyword("continue")) { jump = 2; } }
+    if (jump != 0) {
+        if (breakTarget == 0) { return error("loop exit outside loop"); }
+        drainTextTemps(textStatementBegin); dropChecked(loopLocals,emptySite,0);
+        if (jump == 1) { branch(breakTarget); } else { branch(continueTarget); }
+        accept(59); return 1;
+    }
+    if (keyword("return")) {
+        int32 kind = declType[activeFunction];
+        if (kind == voidType) {
+            if (!accept(59)) { if (kinds[cursor] != 125) { return error("void function cannot return a value"); } }
+            dropChecked(0,emptySite,0); drainTextTemps(textStatementBegin); endBlock(); emitText("  ret i1 true\n");
+            return 1;
+        }
+        if (owns(kind)) {
+            int32 site = emptySite; lastDetachedSite=emptySite;
+            int32 returned = -1;
+            if (kinds[cursor + 1] == 59) {
+                int32 i = findLocal(cursor);
+                if (i < 0) { return error("owning return requires a live owner"); }
+                require(localType[i], kind);
+                site = liveSite(i);
+                returned = i;
+                localStorage[i] = emptySite;
+                cursor = cursor + 1;
+            } else { site = ownedInit(kind); }
+            checkCaptures(site, kind, true);
+            bool handoff=detachedResults[activeFunction]!=0;
+            if (handoff) { if (site!=lastDetachedSite) { return error("detached return lacks an extracted owner"); } }
+            returnOwnerSlot=returned+1; dropChecked(0,site,kind); returnOwnerSlot=0;
+            if (!handoff) { moveStorage(kind,site,0,true); } drainTextTemps(textStatementBegin);
+            if (returned >= 0) { localStorage[returned] = site; }
+            endBlock();
+            if (activeRecordField>=0) {
+                int32 value=fresh(); result(value); emitText("load "); storageType(kind);
+                emitText(",ptr %output\n  ret "); storageType(kind); emitText(" "); reg(value);
+                emitText("\n"); accept(59); return 1;
+            }
+            emitText("  ret ptr "); if (handoff) { managedAddress(site); } else { emitText("%output"); } emitText("\n");
+            accept(59);
+            return 1;
+        }
+        if (isBorrow(declType[activeFunction])) {
+            int32 site = ownedInit(declType[activeFunction]);
+            verifyReturnView(site);
+            dropChecked(0,emptySite,0); drainTextTemps(textStatementBegin);
+            endBlock();
+            emitText("  ret ptr ");
+            managedAddress(site);
+            emitText("\n");
+            accept(59);
+            return 1;
+        }
+        int32 v = expression(1);
+        v = contextual(v,currentType,declType[activeFunction]);
+        if (kind==textType) { takeText(v); }
+        if (integerBits(kind)>0) { observeReturnCeiling(v); }
+        int32 held=emptySite; if (kind==textType) { held=v; }
+        dropChecked(0,held,kind); drainTextTemps(textStatementBegin);
+        endBlock();
+        if (scalarOutcome(kind)) {
+            int32 reply=fresh(); result(reply); emitText("insertvalue "); outcomeType(kind);
+            emitText(" {"); llvmType(kind); emitText(" poison,i1 true},"); llvmType(kind);
+            emitText(" "); reg(v); emitText(",0\n  ret "); outcomeType(kind); emitText(" "); reg(reply); emitText("\n");
+        } else {
+            emitText("  ret "); llvmType(kind); emitText(" "); reg(v); emitText("\n");
+        }
+        accept(59);
+        return 1;
+    }
+    if (keyword("if")) {
+        bool parens = accept(40);
+        int32 textMark=textSlots; int32 v = expression(1);
+        require(currentType, truth); drainTextTemps(textMark);
+        if (parens) { need(41); }
+        int32 yes = fresh();
+        int32 no = fresh();
+        int32 join = fresh();
+        conditional(v, yes, no);
+        label(yes);
+        int32 a = block();
+        if (a == 0) {
+            branch(join);
+        }
+        label(no);
+        int32 b = 0;
+        if (keyword("else")) {
+            b = block();
+        }
+        if (b == 0) {
+            branch(join);
+        }
+        if (a + b == 2) {
+            return 1;
+        }
+        label(join);
+        return 0;
+    }
+    if (keyword("while")) { return emitWhile(); }
+    if (resourceType(cursor) != 0) {
+        return ownedDecl();
+    }
+    if (named(cursor,"array")) { return ownedDecl(); }
+    if (named(cursor,"Vector")) { return ownedDecl(); }
+    if (named(cursor, "vector")) {
+        return ownedDecl();
+    }
+    if (named(cursor, "view")) {
+        return ownedDecl();
+    }
+    int32 t = simpleType(cursor);
+    if (t == voidType) { return error("void variable"); }
+    if (t != 0) { if (kinds[cursor+1]==91) { return ownedDecl(); } }
+    if (t != 0) {
+        cursor = cursor + 1;
+        int32 n = need(1);
+        need(61);
+        int32 v = expression(1);
+        v = contextual(v,currentType,t);
+        addLocal(n, t);
+        diagnoseUnusedScalar(n);
+        store(t, v, n);
+        accept(59);
+        return 0;
+    }
+    if (kinds[cursor] == 1) {
+        if (kinds[cursor + 1] == 46) {
+            int32 n = cursor;
+            int32 addr = binding(n);
+            if (ordinary(bindingType)) {
+                if (fieldAssignment(cursor + 3)) {
+                    cursor = cursor + 1;
+                    return recordWrite(n, bindingType, addr);
+                }
+            }
+        }
+        if (kinds[cursor + 1] == 61) {
+            int32 i = findLocal(cursor);
+            if (i >= 0) {
+                if (managedType(localType[i])) {
+                    cursor = cursor + 2;
+                    return replace(i);
+                }
+            }
+            int32 b = binding(cursor);
+            int32 expected = bindingType;
+            if (managedType(expected)) { return error("cannot replace a module-lifetime owner"); }
+            cursor = cursor + 2;
+            if (expected==textType) { if (directAppend(b)) { appendTextLocal(b); return 0; } }
+            int32 v = expression(1);
+            v = contextual(v,currentType,expected);
+            store(expected, v, b);
+            accept(59);
+            return 0;
+        }
+        if (kinds[cursor + 1] == 91) { if (fieldAssignment(cursor+1)) {
+            int32 b = binding(cursor);
+            int32 kind = backingType(bindingType);
+            if (ordinary(kind)) { cursor=cursor+1; indexMethodCall(kind,b,2); accept(59); return 0; }
+            if (directory(kind)) { cursor=cursor+1; return kiteElementOperation(b,kind); }
+            if (bindingType==textType) {
+                cursor=cursor+2; int32 ix=textIndex64(); int32 byte=textWriteOperand();
+                int32 ptr=fresh(); result(ptr); emitText("getelementptr i8,ptr "); address(b); emitText(",i32 0\n");
+                int32 owner=textAddress(makeTextSlot(0-b-1)); emitTextWrite(ptr,owner,ix,byte); accept(59); return 0;
+            }
+            if (!denseVector(kind)) { return error("indexed assignment needs a mutable dense vector"); }
+            cursor = cursor + 2;
+            writeDense(b,kind);
+            accept(59);
+            return 0;
+        } }
+    }
+    expression(1);
+    accept(59);
+    return 0;
+}
+
+int32 shortCircuit(int32 left, int32 op, int32 p) {
+    int32 skipped = fresh(); int32 rhs = fresh(); int32 join = fresh();
+    if (op == 400) { conditional(left,rhs,skipped); } else { conditional(left,skipped,rhs); }
+    label(skipped); branch(join); label(rhs);
+    int32 saved = scopeBegin; scopeBegin = liveLocals;
+    int32 right = expression(p + 1);
+    scopeBegin = saved;
+    require(currentType,truth);
+    int32 pred = lastLabel;
+    branch(join); label(join);
+    int32 id = fresh(); result(id); emitText("phi i1 [");
+    if (op == 400) { emitText("false"); } else { emitText("true"); }
+    emitText(", %b"); emitNumber(skipped); emitText("], ["); reg(right); emitText(", %b"); emitNumber(pred); emitText("]\n");
+    currentType = truth; return recordValue(id,truth);
+}

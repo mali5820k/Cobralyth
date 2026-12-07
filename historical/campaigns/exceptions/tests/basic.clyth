@@ -1,0 +1,9 @@
+struct MyException : Parents(Exception) {constructor(string message){Exception.super(message)}}
+int64 seen=0
+void work(){raise MyException("hello")}
+int32 main(){
+ try {work();return 1}
+ catch (MyException e) {if e.message!="hello"{return 2};seen=7}
+ if seen!=7{return 3}
+ return 0
+}

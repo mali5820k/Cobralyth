@@ -1,0 +1,22 @@
+int32 constructed = 0;
+int32 destroyed = 0;
+struct Value : Protocols(Copyable<Value>) {
+    int32 tag;
+    constructor() { this.tag = 13; constructed = constructed + 1; }
+    void on_free() { destroyed = destroyed + 1; }
+    Value deepCopy() { Value copy = new Value(); copy.tag = this.tag; return copy; }
+}
+int32 main() {
+    vector<Value> values = new vector<Value>();
+    Value a = new Value();
+    values.push(a);
+    vector<Value> b = values;
+    values.clear();
+    if (destroyed != 1) { return 1; }
+    Value c = b.transfer(b.size() - 1);
+    if (c.tag != 13) { return 2; }
+    c = null;
+    if (destroyed != 2) { return 3; }
+    if (constructed != 2) { return 4; }
+    return 0;
+}

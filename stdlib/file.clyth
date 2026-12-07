@@ -1,0 +1,15 @@
+// Explicit close reports buffered write errors. Automatic drop closes any
+// outstanding native stream even during exceptional unwinding.
+intrinsic_struct FileStream {
+    private uint64 handle;
+    constructor(string path,string mode) { this.handle=intrinsic_FileOpen(path,mode); }
+    int32 read(view<Vector<uint8>> buffer,int32 offset,int32 count) {
+        return intrinsic_FileRead(this.handle,buffer,offset,count);
+    }
+    int32 write(view<Vector<uint8>> buffer,int32 offset,int32 count) {
+        return intrinsic_FileWrite(this.handle,buffer,offset,count);
+    }
+    void flush() { intrinsic_FileFlush(this.handle); }
+    void close() { uint64 h=this.handle; this.handle=0; intrinsic_FileClose(h); }
+    void on_free() { intrinsic_FileDispose(this.handle); }
+}

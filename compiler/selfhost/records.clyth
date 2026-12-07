@@ -1,0 +1,723 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Ordinary aggregates use the same native ABI type table as trusted resources.
+// Only trusted declarations may register a raw acquisition or release.
+vector<int32> fieldName = new vector<int32>();
+vector<int32> privateField = new vector<int32>();
+vector<int32> privateMethod = new vector<int32>();
+vector<int32> fieldType = new vector<int32>();
+vector<int32> copyDeep = new vector<int32>();
+vector<int32> copyShallow = new vector<int32>();
+vector<int32> constructorFn = new vector<int32>();
+vector<int32> cleanupFn = new vector<int32>();
+vector<int32> hashMethod=new vector<int32>();
+vector<int32> equalMethod=new vector<int32>();
+vector<int32> methodOwner = new vector<int32>();
+bool ordinary(int32 t) {
+    t = backingType(t);
+    if (t < 100) { return false; }
+    if (directory(t)) { return false; }
+    return resourceBase[(t - 100) / 4] < 0;
+}
+int32 fieldStart(int32 t) {
+    return 0 - resourceBase[(backingType(t) - 100) / 4] - 1;
+}
+int32 recordFields(int32 t) { return resourceCount[(backingType(t) - 100) / 4]; }
+int32 fieldLookup(int32 t, int32 name) {
+    int32 i = fieldStart(t);
+    int32 end = i + recordFields(t);
+    while (i < end) {
+        if (sameName(fieldName[i], name)) {
+            if (privateField[i] != 0) {
+                if (methodOwner[activeFunction]!=backingType(t)) {
+                    bool trusted=false;
+                    if (starts[name]<trustedLength()) { if (methodOwner[activeFunction]!=0) {
+                        int32 caller=resourceName[(methodOwner[activeFunction]-100)/4];
+                        int32 holder=resourceName[(backingType(t)-100)/4];
+                        if (nativeRecordDeclaration(caller-1)) { trusted=nativeRecordDeclaration(holder-1); }
+                    } }
+                    if (!trusted) { return error("private field is inaccessible"); }
+                }
+            }
+            return i;
+        }
+        i = i + 1;
+    }
+    return error("unknown record field");
+}
+bool projectsTo(int32 owner, int32 wanted) {
+    owner = backingType(owner);
+    if (owner == wanted) { return true; }
+    if (directory(owner)) { return projectsTo(element(owner), wanted); }
+    if (ordinary(owner)) {
+        int32 i = fieldStart(owner);
+        int32 end = i + recordFields(owner);
+        while (i < end) {
+            if (projectsTo(fieldType[i], wanted)) { return true; }
+            i = i + 1;
+        }
+    }
+    return false;
+}
+int32 copyStrategy(int32 kind, bool shallow) {
+    int32 i = (kind - 100) / 4;
+    if (shallow) { return copyShallow[i]; }
+    return copyDeep[i];
+}
+int32 methodBodyRange() {
+    bodyBegin.push(cursor);
+    need(123);
+    int32 depth = 1;
+    while (depth > 0) {
+        if (kinds[cursor] == 0) { return error("unterminated method"); }
+        if (accept(123)) { depth = depth + 1; }
+        else {
+            if (accept(125)) { depth = depth - 1; }
+            else { cursor = cursor + 1; }
+        }
+    }
+    bodyEnd.push(cursor);
+    return 0;
+}
+vector<int32> readIndexMethod=new vector<int32>();
+vector<int32> writeIndexMethod=new vector<int32>();
+int32 indexMethodCall(int32 t,int32 base,int32 mode) {
+    int32 idx=(backingType(t)-100)/4;
+    if (idx>=readIndexMethod.size()) { return error("record does not implement Indexable"); }
+    int32 fn=readIndexMethod[idx]; if (mode==2) { fn=writeIndexMethod[idx]; }
+    if (fn<0) { return error("record does not implement Indexable"); }
+    int32 operation=need(91); enterPlace(base);
+    int32 resultValue=invokeSyntax(operation,fn,0,true,base,mode); leavePlace();
+    return resultValue;
+}
+int32 recordDeclaration() {
+    int32 name = need(1);
+    int32 t = resourceType(name);
+    int32 index = (t - 100) / 4;
+    resourceBase[index] = 0 - fieldName.size() - 1;
+    while (readIndexMethod.size()<=index) { readIndexMethod.push( -1); writeIndexMethod.push( -1); }
+    bool indexable=false;
+    bool copyable = false; bool hashable=false; bool equalable=false;
+    if (accept(58)) {
+        if (!keyword("Protocols")) { return error("expected Protocols"); }
+        need(40);
+        bool more=true;
+        while (more) {
+            if (keyword("Copyable")) {
+                if (copyable) { return error("duplicate Copyable conformance"); }
+                if (accept(60)) { require(parseType(),t); need(62); } copyable=true;
+            } else { if (keyword("Hashable")) {
+                if (hashable) { return error("duplicate Hashable conformance"); } hashable=true;
+            } else { if (keyword("Indexable")) { if (indexable) { return error("duplicate Indexable conformance"); } indexable=true; } else { if (!keyword("Equalable")) { return error("unknown protocol"); }
+                if (equalable) { return error("duplicate Equalable conformance"); } equalable=true;
+            } } }
+            if (accept(41)) { more=false; } else { need(44); }
+        }
+    }
+    need(123);
+    while (!accept(125)) {
+        int32 visibility = 0;
+        if (keyword("private")) { visibility = 1; } else { keyword("public"); }
+        bool ctor = named(cursor,"constructor");
+        int32 ft = voidType;
+        if (!ctor) {
+            if (!named(cursor,"on_free")) { ft = parseType(); }
+        }
+        int32 member = need(1);
+        if (accept(40)) {
+            int32 fn = declName.size();
+            if (ctor) {
+                if (visibility != 0) { return error("private construction requires an access contract"); }
+                if (constructorFn[index] >= 0) { return error("duplicate constructor"); }
+                constructorFn[index] = fn;
+            }
+            if (named(member,"on_free")) {
+                require(ft,voidType);
+                if (cleanupFn[index] >= 0) { return error("duplicate cleanup hook"); }
+                cleanupFn[index] = fn;
+            }
+            if (methodLookup(t, member) >= 0) { return error("duplicate record method"); }
+            if (visibility!=0) { if (starts[member]<trustedLength()) { if (named(member,"intrinsic_LocalLayoutCopy")) {
+                if (ft!=t) { return error("alternate copy must return the owning receiver type"); }
+                while (localLayoutCopy.size()<=index) { localLayoutCopy.push(-1); }
+                localLayoutCopy[index]=fn;
+            } } }
+            bool copyMethod = named(member, "deepCopy");
+            if (named(member, "shallowCopy")) { copyMethod = true; }
+            if (copyMethod) {
+                if (visibility != 0) { return error("Copyable method must be public"); }
+                if (!copyable) { return error("copy method requires Copyable conformance"); }
+                require(ft, t);
+                if (named(member, "deepCopy")) { copyDeep[index] = fn; }
+                else { copyShallow[index] = fn; }
+            }
+            if (checkedCallback(ft)) { return error("escaping callback"); }
+            declareEffects();
+            privateMethod[fn] = visibility;
+            methodOwner.push(t);
+            declName.push(member);
+            declKind.push(1);
+            declType.push(ft);
+            int32 base = paramName.size();
+            paramBase.push(base);
+            paramName.push(member);
+            paramType.push(t + 1);
+            if (!accept(41)) {
+                if (copyMethod) { return error("copy method takes no arguments"); }
+                if (named(member,"on_free")) { return error("cleanup hook takes no parameters"); }
+                bool more = true;
+                while (more) {
+                    int32 pt=0;
+                    if (equalable) { if (named(member,"equals")) { if (keyword("auto")) { pt=t+1; } } }
+                    if (pt==0) { pt=parseType(); }
+                    if (owns(pt)) { if (!ctor) {
+                        bool byValue=false; if (indexable) { byValue=named(member,"on_write_index"); }
+                        if (!byValue) { return error("owning parameters require a consuming contract"); }
+                    } }
+                    // A constructor may forward a checked static function. Callback fields and results remain disallowed.
+                    paramType.push(pt);
+                    paramName.push(need(1));
+                    if (accept(41)) { more = false; } else { need(44); }
+                }
+            }
+            paramCount.push(paramName.size() - base);
+            if (hashable) { if (named(member,"hash")) {
+                require(ft,wide); if (visibility!=0) { return error("Hashable.hash must be public"); }
+                if (paramCount[fn]!=1) { return error("Hashable.hash takes no parameters"); } hashMethod[index]=fn;
+            } }
+            if (equalable) { if (named(member,"equals")) {
+                require(ft,truth); if (visibility!=0) { return error("Equalable.equals must be public"); }
+                if (paramCount[fn]!=2) { return error("Equalable.equals takes one borrowed value"); }
+                require(paramType[base+1],t+1); equalMethod[index]=fn;
+            } }
+            if (indexable) {
+                if (named(member,"on_read_index")) {
+                    if (visibility!=0) { return error("Indexable reader must be public"); }
+                    if (paramCount[fn]!=2) { return error("Indexable reader requires one index"); }
+                    if (ft==voidType) { return error("Indexable reader needs a value result"); }
+                    readIndexMethod[index]=fn;
+                }
+                if (named(member,"on_write_index")) {
+                    if (visibility!=0) { return error("Indexable writer must be public"); }
+                    if (paramCount[fn]!=3) { return error("Indexable writer requires an index and value"); }
+                    require(ft,voidType); writeIndexMethod[index]=fn;
+                }
+            }
+            methodBodyRange();
+        } else {
+            if (ft == voidType) { return error("void field"); }
+            if (ft == t) { return error("recursive inline storage"); }
+
+            if (directory(ft)) {
+                if (!owns(element(ft))) { return error("directory field of views requires captured element obligations"); }
+            }
+            if (checkedCallback(ft)) { return error("callback field escapes"); }
+            if (findName(fieldName, fieldStart(t), member) >= 0) { return error("duplicate record field"); }
+            privateField.push(visibility);
+            fieldName.push(member);
+            fieldType.push(ft);
+            resourceCount[index] = resourceCount[index] + 1;
+            accept(59);
+        }
+    }
+    accept(59);
+    if (indexable) {
+        int32 read=readIndexMethod[index]; int32 write=writeIndexMethod[index];
+        if (read<0) { return error("missing Indexable reader"); } if (write<0) { return error("missing Indexable writer"); }
+        require(paramType[paramBase[read]+1],paramType[paramBase[write]+1]);
+        require(declType[read],paramType[paramBase[write]+2]);
+    }
+    if (hashable) { if (hashMethod[index]<0) { return error("missing Hashable.hash"); } }
+    if (equalable) { if (equalMethod[index]<0) { return error("missing Equalable.equals"); } }
+    if (copyable) {
+        if (copyDeep[index] < 0) {
+            if (copyShallow[index] < 0) { return error("Copyable requires an independent copy method"); }
+        }
+    }
+    return 0;
+}
+int32 methodSymbol(int32 fn) {
+    if (methodOwner[fn] == 0) { symbolUnit(declName[fn]); }
+    if (methodOwner[fn] != 0) {
+        nativeName(methodOwner[fn]);
+        emitText(".");
+    }
+    if (lexicalScopeOf(fn)>=0) { emitText("nested."); emitNumber(declName[fn]); emitText("."); }
+    return spelling(declName[fn]);
+}
+int32 recordFieldAddress(int32 base, int32 t, int32 token, int32 f) {
+    int32 slot = recordSlotPointer(base,t,f);
+    if (owns(fieldType[f])) {
+        int32 ptr = fresh(); result(ptr); emitText("load ptr, ptr "); reg(slot); storageAccess(1);
+        viewAddress(token,ptr);
+        fieldOrigins(token,base,f);
+    } else {
+        viewAddress(token,slot);
+        includeOrigins(token,base);
+    }
+    return token;
+}
+int32 recordSlotPointer(int32 base, int32 t, int32 f) {
+    int32 id = fresh(); result(id);
+    emitText("getelementptr %T."); nativeName(backingType(t)); emitText(", ptr ");
+    managedAddress(base); emitText(", i32 0, i32 "); emitNumber(f - fieldStart(t)); emitText("\n");
+    return id;
+}
+int32 fieldLLVMType(int32 kind) {
+    if (owns(kind)) { return storageType(kind); }
+    return llvmType(kind);
+}
+int32 moveStorage(int32 kind, int32 from, int32 to, bool output) {
+    retireFrame(from);
+    int32 contents = fresh();
+    result(contents);
+    emitText("load ");
+    storageType(kind);
+    emitText(", ptr ");
+    managedAddress(from);
+    emitText("\n  store ");
+    storageType(kind);
+    emitText(" ");
+    reg(contents);
+    emitText(", ptr ");
+    if (output) { emitText("%output"); }
+    else { managedAddress(to); }
+    emitText("\n");
+    releaseDescriptor(from);
+    return 0;
+}
+int32 recordOperation(int32 t, int32 base) { return recordOperationAt(t,base,false); }
+int32 recordOperationAt(int32 t,int32 base,bool owningRoutineSlot) {
+    if (kinds[cursor]==91) {
+        int32 site=cursor; int32 v=indexMethodCall(t,base,1);
+        if (owns(currentType)) { return membershipResult(site,currentType); }
+        return v;
+    }
+    if (kinds[cursor]!=46) { return observeRecordPlace(base,t); }
+    need(46);
+    int32 member = need(1);
+    if (accept(40)) {
+        if (named(member,"on_free")) { return error("cleanup hook is compiler invoked"); }
+        if (named(member,"constructor")) { return error("constructor is compiler invoked"); }
+        int32 fn = methodLookup(t, member);
+        if (fn < 0) { return error("unknown record method"); }
+        int32 joining= -1;
+        if (named(member,"join")) { if (routineHandle(backingType(t))) {
+            if (!owningRoutineSlot) { joining=joinOwner(member-2,base); }
+        } }
+        enterPlace(base); int32 value=invoke(member, fn, 0, true, base); leavePlace();
+        if (joining>=0) { observeJoin(joining); }
+        if (owns(declType[fn])) { return membershipResult(member,declType[fn]); }
+        return value;
+    }
+    int32 f = fieldLookup(t, member);
+    int32 ft = fieldType[f];
+    int32 addr=kiteFieldPlace(base,t,member,f);
+    if (directory(backingType(ft))) {
+        if (kinds[cursor]==91) { return kiteElementOperation(addr,backingType(ft)); }
+        need(46);
+        if (keyword("growTo")) {
+            if (isBorrow(ft)) { return error("growth requires an owning field"); }
+            if (fixedDirectory(ft)) { return error("fixed array length cannot change"); }
+            need(40); int32 n=storageIndexExpression(); need(41);
+            ensureMemberCount(addr,ft,n); currentType=voidType; return 0;
+        }
+        if (!keyword("size")) { return error("unsupported directory field operation"); }
+        need(40); need(41); int32 n=fresh(); result(n); emitText("call i32 @dir.size(ptr "); managedAddress(addr);
+        emitText(")\n"); currentType=scalar; return n;
+    }
+    if (denseVector(backingType(ft))) { return vectorExpr(addr,backingType(ft)); }
+    if (ordinary(ft)) { return recordOperation(ft, addr); }
+    if (owns(ft)) { return error("private native field"); }
+    return kiteLoadPlace(ft,placeField,addr);
+}
+int32 recordWrite(int32 name, int32 t, int32 base) {
+    need(46);
+    int32 token = need(1);
+    int32 f = fieldLookup(t, token);
+    int32 ft = fieldType[f];
+    bool traverse=kinds[cursor]==46;
+    if (kinds[cursor]==91) { traverse=true; }
+    int32 dest=0;
+    if (traverse) { dest=kiteFieldPlace(base,t,token,f); }
+    else { dest=recordFieldAddress(base,t,token,f); }
+    if (ordinary(ft)) { if (kinds[cursor]==46) {
+        // A stored view allows mutation, but grants no authority to replace
+        // an owner or rebind another view in the referenced record.
+        if (isBorrow(ft)) { name= -1; }
+        enterPlace(dest);
+        int32 value=recordWrite(name,ft,dest); leavePlace(); return value;
+    } }
+    if (directory(backingType(ft))) { if (kinds[cursor]==91) { return kiteElementOperation(dest,backingType(ft)); } }
+    if (accept(91)) {
+        if (ft==textType) {
+            int32 ix=textIndex64(); int32 byte=textWriteOperand();
+            int32 slot=fresh(); result(slot); emitText("getelementptr i8,ptr "); managedAddress(dest); emitText(",i32 0\n");
+            emitTextWrite(slot,slot,ix,byte); accept(59); return 0;
+        }
+        if (!denseVector(backingType(ft))) { return error("expected dense vector field"); }
+        writeDense(dest,backingType(ft));
+    } else {
+        need(61);
+        if (isBorrow(ft)) {
+            if (name<0) { return error("cannot rebind a borrowed receiver field"); }
+            int32 local = findLocal(name);
+            if (local < scopeBegin) { return error("view field replacement requires a local owner"); }
+            if (!owns(localType[local])) { return error("cannot rebind a borrowed receiver field"); }
+            int32 fact = 0;
+            while (fact < origins) {
+                if (originSite[fact] == base) { return error("view field rebinding requires an exact owning site"); }
+                fact = fact + 1;
+            }
+            int32 target = ownedInit(ft);
+            emitText("  store ptr "); managedAddress(target);
+            emitText(", ptr "); managedAddress(dest); emitText("\n");
+            setCapture(base, f, target);
+            accept(59); return 0;
+        }
+        if (owns(ft)) {
+            if (name<0) { return error("field replacement through a view"); }
+            int32 i = findLocal(name);
+            if (i < scopeBegin) { return error("field replacement requires a local owner"); }
+            if (!owns(localType[i])) { return error("field replacement through a view"); }
+            retireFrame(liveSite(i));
+            int32 from = ownedInit(ft);
+            endLifetime(dest, ft);
+            releaseSite(dest, ft);
+            stableAddress(from);
+            adoptField(base, f, from);
+            int32 slot = recordSlotPointer(base,t,f);
+            emitText("  store ptr "); managedAddress(from); emitText(", ptr "); reg(slot); storageAccess(1);
+        } else {
+            int32 v = expression(1);
+            v = contextual(v,currentType,ft);
+            if (ft==textType) {
+                takeText(v); emitText("  call void @text.reset(ptr "); managedAddress(dest); emitText(")\n");
+            }
+            emitText("  store ");
+            llvmType(ft);
+            emitText(" ");
+            reg(v);
+            emitText(", ptr ");
+            managedAddress(dest);
+            storageAccess(1);
+        }
+    }
+    accept(59);
+    return 0;
+}
+int32 ordinarySlot(int32 t, int32 f) {
+    int32 id = fresh();
+    result(id);
+    emitText("getelementptr %T.");
+    nativeName(t);
+    emitText(", ptr %base, i32 0, i32 ");
+    emitNumber(f - fieldStart(t));
+    emitText("\n");
+    return id;
+}
+int32 dropFields(int32 t, int32 limit, bool rollback,bool local) {
+    int32 i = limit;
+    while (i > fieldStart(t)) {
+        i = i - 1;
+        if (fieldType[i]==textType) {
+            int32 p=ordinarySlot(t,i); emitText("  call void @text.reset(ptr "); reg(p); emitText(")\n");
+        }
+        bool drop = owns(fieldType[i]);
+        if (rollback) { if (fieldArgument[i] != 0) { drop = false; } }
+        if (drop) {
+            int32 slot = ordinarySlot(t, i);
+            int32 id = fresh(); result(id); emitText("load ptr, ptr "); reg(slot); emitText("\n");
+            if (directory(fieldType[i])) {
+                emitText("  call void @dir.cleanup."); emitNumber(fieldType[i]); emitText("(ptr "); reg(id); emitText(")\n");
+                emitText("  call void @storage.drop(ptr ");
+            } else {
+                emitText("  call void @");
+                if (denseVector(fieldType[i])) { denseDropSymbol(fieldType[i]); }
+                else { emitText("drop."); nativeName(fieldType[i]); }
+                emitText("(ptr ");
+            }
+            reg(id); emitText(")\n");
+            bool independent=true; if (local) { if (frameMember[i]>0) { independent=false; } }
+            if (independent) { emitText("  call void @free(ptr "); reg(id); emitText(")\n"); }
+        }
+    }
+    return 0;
+}
+int32 recordLayout(int32 t) {
+    int32 i = fieldStart(t);
+    int32 end = i + recordFields(t);
+    emitText("%T.");
+    nativeName(t);
+    emitText(" = type {");
+    while (i < end) {
+        if (i > fieldStart(t)) { emitText(", "); }
+        if (owns(fieldType[i])) { emitText("ptr"); } else { llvmType(fieldType[i]); }
+        i = i + 1;
+    }
+    return emitText("}\n");
+}
+int32 constructorOf(int32 t) {
+    if (ordinary(t)) { return constructorFn[(t - 100) / 4]; }
+    return -1;
+}
+// Default-owned child storage and raw acquisitions can fail before the
+// constructor body runs. Adopted fields already have a live descriptor.
+bool fallibleFieldSetup(int32 t) {
+    if (!ordinary(t)) { return true; }
+    int32 f = fieldStart(t);
+    int32 end = f + recordFields(t);
+    while (f < end) {
+        if (owns(fieldType[f])) { if (fieldArgument[f]==0) { return true; } }
+        f = f + 1;
+    }
+    return false;
+}
+int32 constructorParameters(int32 t) {
+    int32 ctor = constructorOf(t);
+    if (ctor < 0) { return 0; }
+    int32 i = 1;
+    while (i < paramCount[ctor]) {
+        emitText(", "); llvmType(paramType[paramBase[ctor] + i]);
+        emitText(" %arg"); emitNumber(i);
+        i = i + 1;
+    }
+    return 0;
+}
+int32 defineRecord(int32 t,bool local) {
+    int32 i = fieldStart(t);
+    int32 end = i + recordFields(t);
+    emitText("define internal i1 @"); nativeLifecycleName(t,true,local);
+    emitText("(ptr %base"); constructorParameters(t); emitText(") {\n  store %T.");
+    nativeName(t);
+    emitText(" zeroinitializer, ptr %base\n");
+    i = fieldStart(t);
+    while (i < end) {
+        int32 ft = fieldType[i];
+        if (ft == textType) {
+            int32 p = ordinarySlot(t, i);
+            emitText("  store ptr @empty.text, ptr ");
+            reg(p);
+            emitText("\n");
+        }
+        if (fieldArgument[i] != 0) {
+            int32 slot = ordinarySlot(t,i);
+            emitText("  store ptr %arg"); emitNumber(fieldArgument[i]); emitText(", ptr "); reg(slot); emitText("\n");
+        } else { if (owns(ft)) {
+            int32 slot = ordinarySlot(t,i);
+            bool embedded=false; if (local) { embedded=frameMember[i]!=0; }
+            int32 ptr=fresh(); result(ptr);
+            if (embedded) {
+                emitText("getelementptr %frame."); nativeName(t); emitText(",ptr %base,i32 0,i32 ");
+                emitNumber(frameMember[i]); emitText("\n");
+            } else {
+                emitText("call ptr @malloc(i64 ptrtoint (ptr getelementptr (");
+                storageType(ft); emitText(", ptr null, i32 1) to i64))\n");
+                int32 bad=fresh(); result(bad); emitText("icmp eq ptr "); reg(ptr); emitText(",null\n");
+                int32 fail=fresh(); int32 init=fresh(); conditional(bad,fail,init); label(fail);
+                dropFields(t,i,true,local); emitText("  call void @clyth_acquire_failed()\n  ret i1 false\n"); label(init);
+            }
+            bool emptySequence=denseVector(ft); if (directory(ft)) { emptySequence=true; }
+            if (emptySequence) {
+                emitText("  store {ptr,i32,i32} zeroinitializer, ptr "); reg(ptr); emitText("\n");
+            } else {
+                int32 ready=fresh(); result(ready); emitText("call i1 @construct."); nativeName(ft); emitText("(ptr "); reg(ptr); emitText(")\n");
+                int32 rollback=fresh(); int32 commit=fresh(); conditional(ready,commit,rollback); label(rollback);
+                if (!embedded) { emitText("  call void @free(ptr "); reg(ptr); emitText(")\n"); }
+                dropFields(t,i,true,local); emitText("  ret i1 false\n"); label(commit);
+            }
+            emitText("  store ptr "); reg(ptr); emitText(", ptr "); reg(slot); emitText("\n");
+        }
+        }
+        i = i + 1;
+    }
+    int32 index = (t - 100) / 4;
+    if (constructorFn[index] >= 0) {
+        int32 ctor=constructorFn[index]; int32 ready=fresh();
+        result(ready); emitText("call i1 @k.status."); methodSymbol(ctor); emitText("(ptr %base");
+        constructorParameters(t); emitText(")\n");
+        int32 fail=fresh(); int32 ok=fresh(); conditional(ready,ok,fail); label(fail);
+        dropFields(t,end,true,local); emitText("  ret i1 false\n"); label(ok);
+    }
+    emitText("  ret i1 true\n}\ndefine internal void @"); nativeLifecycleName(t,false,local);
+    emitText("(ptr %base) {\n");
+    if (cleanupFn[index] >= 0) {
+        emitText("  call void @f."); methodSymbol(cleanupFn[index]); emitText("(ptr %base)\n");
+    }
+    dropFields(t,end,false,local);
+    return emitText("  ret void\n}\n");
+}
+bool fieldAssignment(int32 pos) {
+    while (kinds[pos] == 46) {
+        if (kinds[pos + 1] != 1) { return false; }
+        pos = pos + 2;
+    }
+    if (kinds[pos] == 61) { return true; }
+    if (kinds[pos] != 91) { return false; }
+    int32 depth = 1;
+    while (depth > 0) {
+        pos = pos + 1;
+        if (kinds[pos] == 0) { return false; }
+        if (kinds[pos] == 91) { depth = depth + 1; }
+        if (kinds[pos] == 93) { depth = depth - 1; }
+    }
+    if (kinds[pos+1]==91) { return fieldAssignment(pos+1); }
+    if (kinds[pos+1]==46) { return fieldAssignment(pos+1); }
+    return kinds[pos + 1] == 61;
+}
+int32 reserveRecords() {
+    int32 i = 0;
+    int32 depth = 0;
+    while (kinds[i] != 0) {
+        if (depth == 0) {
+            bool recordHeader=named(i,"struct");
+            if (!recordHeader) { recordHeader=nativeRecordDeclaration(i); }
+            if (recordHeader) {
+                int32 name = i + 1;
+                if (kinds[name] != 1) { return error("expected a struct name"); }
+                if (named(name,"array")) { return error("reserved type name"); }
+                if (named(name,"Vector")) { return error("reserved type name"); }
+                if (named(name,"vector")) { return error("reserved type name"); }
+                if (named(name,"view")) { return error("reserved type name"); }
+                if (named(name,"Hashable")) { return error("reserved protocol identity"); }
+                if (named(name,"Equalable")) { return error("reserved protocol identity"); }
+                if (named(name,"Copyable")) { return error("reserved protocol identity"); }
+                if (simpleType(name) != 0) { return error("reserved type name"); }
+                if (reserved(name)) { if (starts[name]>=trustedLength()) { return error("reserved type name"); } }
+                if (resourceType(name) != 0) { return error("duplicate struct type"); }
+                resourceName.push(name);
+                resourceBase.push( -1);
+                resourceCount.push(0);
+                constructorFn.push( -1); cleanupFn.push( -1);
+                hashMethod.push( -1); equalMethod.push( -1); copyDeep.push( -1);
+                copyShallow.push( -1);
+            }
+        }
+        if (kinds[i] == 123) { depth = depth + 1; }
+        if (kinds[i] == 125) { depth = depth - 1; }
+        i = i + 1;
+    }
+    return 0;
+}
+int32 visitLayout(int32 t, view<vector<int32>> state) {
+    if (!ordinary(t)) { return 0; }
+    int32 i = (t - 100) / 4;
+    if (state[i] == 2) { return 0; }
+    if (state[i] == 1) { return error("recursive inline storage"); }
+    state[i] = 1;
+    int32 j = fieldStart(t);
+    int32 end = j + recordFields(t);
+    while (j < end) {
+        int32 ft = fieldType[j];
+        if (isBorrow(ft)) {
+            if (constructorFn[i] >= 0) { if (fieldArgument[j] == 0) { return error("custom constructor needs a view initialization contract"); } }
+            if (cleanupFn[i] >= 0) { return error("cleanup hook needs a captured lifetime contract"); }
+        }
+        if (isBorrow(ft)) {
+            if (directory(backingType(ft))) { return error("directory view fields require a membership contract"); }
+        }
+        if (carriesViews(ft)) { return error("nested captured record layout needs a transitive field contract"); }
+        if (directory(ft)) {
+            if (carriesViews(element(ft))) { return error("directory field needs transitive captured element obligations"); }
+            visitLayout(element(ft),state);
+        }
+        if (owns(ft)) {
+            int32 ctor = constructorOf(ft);
+            if (ctor >= 0) {
+                if (paramCount[ctor] > 1) { if (fieldArgument[j] == 0) { return error("owned field requires a default initializer"); } }
+            }
+            visitLayout(ft, state);
+        }
+        j = j + 1;
+    }
+    state[i] = 2;
+    return 0;
+}
+int32 verifyLayouts() {
+    vector<int32> state = new vector<int32>();
+    int32 i = 0;
+    while (i < resourceName.size()) { state.push(0); i = i + 1; }
+    i = 0;
+    while (i < state.size()) { visitLayout(100 + i * 4, state); i = i + 1; }
+    return 0;
+}
+
+int32 methodLookup(int32 kind, int32 name) {
+    int32 i = 0;
+    while (i < methodOwner.size()) {
+        if (methodOwner[i] == backingType(kind)) {
+            if (sameName(declName[i], name)) { return i; }
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+// Copyable is a compiler-owned protocol identity. A written protocol
+// declaration must agree with its two supported independent-copy operations.
+int32 copyProtocol() {
+    if (keyword("Indexable")) {
+        need(123); bool reader=false; bool writer=false;
+        while (!accept(125)) {
+            if (keyword("auto")) {
+                if (reader) { return error("duplicate Indexable reader"); }
+                if (!keyword("on_read_index")) { return error("expected Indexable reader"); }
+                reader=true; need(40); if (!keyword("auto")) { return error("expected inferred index type"); }
+                need(1); need(41);
+            } else {
+                if (writer) { return error("duplicate Indexable writer"); } require(parseType(),voidType);
+                if (!keyword("on_write_index")) { return error("expected Indexable writer"); }
+                writer=true; need(40); if (!keyword("auto")) { return error("expected inferred index type"); }
+                need(1); need(44); if (!keyword("auto")) { return error("expected inferred value type"); }
+                need(1); need(41);
+            }
+            accept(59);
+        }
+        if (!reader) { return error("missing Indexable reader"); }
+        if (!writer) { return error("missing Indexable writer"); } accept(59); return 0;
+    }
+    if (keyword("Hashable")) {
+        need(123); require(parseType(),wide); if (!keyword("hash")) { return error("expected Hashable.hash"); }
+        need(40); need(41); accept(59); need(125); accept(59); return 0;
+    }
+    if (keyword("Equalable")) {
+        need(123); require(parseType(),truth); if (!keyword("equals")) { return error("expected Equalable.equals"); }
+        need(40); if (!keyword("auto")) { return error("expected Equalable self parameter"); } need(1);
+        need(41); accept(59); need(125); accept(59); return 0;
+    }
+    if (!keyword("Copyable")) { return error("unknown protocol declaration"); }
+    need(60); int32 formal = need(1); need(62); need(123);
+    bool deep = false; bool shallow = false;
+    while (!accept(125)) {
+        if (!sameName(need(1), formal)) { return error("copy must return the implementing type"); }
+        if (keyword("deepCopy")) {
+            if (deep) { return error("duplicate copy requirement"); }
+            deep = true;
+        } else {
+            if (!keyword("shallowCopy")) { return error("unknown Copyable operation"); }
+            if (shallow) { return error("duplicate copy requirement"); }
+            shallow = true;
+        }
+        need(40); need(41); need(59);
+    }
+    if (!deep) { return error("incomplete Copyable protocol"); }
+    if (!shallow) { return error("incomplete Copyable protocol"); }
+    accept(59); return 0;
+}
+
+bool inCleanupHook() {
+    if (methodOwner[activeFunction] == 0) { return false; }
+    return named(declName[activeFunction],"on_free");
+}
+
+// Size of a scalar/text field layout eligible for a two-word native result.
+// Callers separately verify the construction and ownership contracts.
+int32 smallRecordWidth(int32 t) {
+    int32 field=fieldStart(t); int32 end=field+recordFields(t); int32 bytes=0;
+    while (field<end) {
+        int32 width=denseWidth(fieldType[field]); if (width<=0) { return 0; }
+        bytes=((bytes+width-1)/width)*width+width;
+        if (bytes>16) { return 0; } field=field+1;
+    }
+    return ((bytes+7)/8)*8;
+}

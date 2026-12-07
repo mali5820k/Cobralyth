@@ -1,0 +1,163 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Jackson L. Allan, copyright (c) 2022–2025 (LICENSE); 2022–2024 (cc.h)
+// Provenance (cc): CC contiguous-vector range insertion and removal in the existing emitted dense splice operations. Alias preparation, fallible copy transactions, Clyth cleanup and LLVM emission are Clyth-specific. This predates the STC/M*LIB experiment.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Derived from Convenient Containers (CC), Jackson L. Allan, MIT.
+// Range insertion and removal lowered to checked native operations. See ExternalLicenses.json and THIRD_PARTY_PROVENANCE.md.
+// CC contiguous-vector range insertion and removal. Prepare independent
+// text owners and aliased ranges before reallocating. After reserve succeeds,
+// one overlapping move publishes the new range and retires erased values.
+int32 denseSpliceDefinition() {
+    emitText("define internal void @dense.shrink(ptr %v,i64 %width) {\n");
+    emitText("  %n = call i32 @dir.size(ptr %v)\n  %c = getelementptr {ptr,i32,i32},ptr %v,i32 0,i32 2\n");
+    emitText("  %cap = load i32,ptr %c\n  %same = icmp eq i32 %cap,%n\n  br i1 %same,label %exit,label %trim\ntrim:\n");
+    emitText("  %p = load ptr,ptr %v\n  %empty = icmp eq i32 %n,0\n  br i1 %empty,label %clear,label %resize\nclear:\n");
+    emitText("  call void @free(ptr %p)\n  br label %commit\nresize:\n  %w = zext i32 %n to i64\n  %sz = mul i64 %w,%width\n");
+    emitText("  %new = call ptr @realloc(ptr %p,i64 %sz)\n  %ok = icmp ne ptr %new,null\n  br i1 %ok,label %commit,label %fail\n");
+    emitText("fail:\n  call void @clyth_acquire_failed()\n  br label %exit\ncommit:\n  %data = phi ptr [null,%clear],[%new,%resize]\n");
+    emitText("  store ptr %data,ptr %v\n  store i32 %n,ptr %c\n  br label %exit\nexit:\n  ret void\n}\n");
+    emitText("define internal i1 @dense.splice(ptr %v,i32 %at,i32 %remove,ptr %source,i32 %add,i64 %width,i1 %text) {\n");
+    emitText("entry:\n");
+    emitText("  %n = call i32 @dir.size(ptr %v)\n");
+    emitText("  %remain = sub i32 %n,%at\n");
+    emitText("  %a = icmp ule i32 %at,%n\n");
+    emitText("  %b = icmp ule i32 %remove,%remain\n");
+    emitText("  %both = and i1 %a,%b\n");
+    emitText("  %kept = sub i32 %n,%remove\n");
+    emitText("  %limit = sub i32 2147483647,%kept\n");
+    emitText("  %fits = icmp ule i32 %add,%limit\n");
+    emitText("  %valid = and i1 %both,%fits\n");
+    emitText("  br i1 %valid,label %stage,label %invalid\n");
+    emitText("invalid:\n");
+    emitText("  ret i1 false\n");
+    emitText("stage:\n");
+    emitText("  %base0 = load ptr,ptr %v\n");
+    emitText("  %aliases = icmp eq ptr %source,%base0\n");
+    emitText("  %copy = or i1 %aliases,%text\n");
+    emitText("  %nonempty = icmp ne i32 %add,0\n");
+    emitText("  %stagecopy = and i1 %copy,%nonempty\n");
+    emitText("  %addition = zext i32 %add to i64\n");
+    emitText("  %addbytes = mul i64 %width,%addition\n");
+    emitText("  br i1 %stagecopy,label %snapshot,label %prepare\n");
+    emitText("snapshot:\n");
+    emitText("  br i1 %text,label %strings,label %bytes\n");
+    emitText("strings:\n");
+    emitText("  %items = call ptr @text.duplicate.items(ptr %source,i32 %add)\n");
+    emitText("  %failed = icmp eq ptr %items,null\n");
+    emitText("  br i1 %failed,label %invalid,label %prepare\n");
+    emitText("bytes:\n");
+    emitText("  %scratch = call ptr @malloc(i64 %addbytes)\n");
+    emitText("  %missing = icmp eq ptr %scratch,null\n");
+    emitText("  br i1 %missing,label %oom,label %capture\n");
+    emitText("oom:\n");
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitText("  ret i1 false\n");
+    emitText("capture:\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %scratch,ptr %source,i64 %addbytes,i1 false)\n");
+    emitText("  br label %prepare\n");
+    emitText("prepare:\n");
+    emitText("  %src = phi ptr [%source,%stage],[%items,%strings],[%scratch,%capture]\n");
+    emitText("  %newlen = add i32 %kept,%add\n");
+    emitText("  %capp = getelementptr {ptr,i32,i32},ptr %v,i32 0,i32 2\n");
+    emitText("  %cap = load i32,ptr %capp\n");
+    emitText("  %grow = icmp ugt i32 %newlen,%cap\n");
+    emitText("  br i1 %grow,label %reserve,label %commit\n");
+    emitText("reserve:\n");
+    emitText("  %double = call i32 @f.coreCapacity(i32 %cap)\n");
+    emitText("  %small = icmp ult i32 %double,%newlen\n");
+    emitText("  %want = select i1 %small,i32 %newlen,i32 %double\n");
+    emitText("  %room = call i1 @dense.reserve(ptr %v,i32 %want,i64 %width)\n");
+    emitText("  br i1 %room,label %commit,label %rollback\n");
+    emitText("rollback:\n");
+    emitText("  br i1 %stagecopy,label %release,label %invalid\n");
+    emitText("release:\n");
+    emitText("  br i1 %text,label %dropcopy,label %freecopy\n");
+    emitText("dropcopy:\n");
+    emitText("  call void @text.drop.items(ptr %src,i32 0,i32 %add)\n");
+    emitText("  br label %freecopy\n");
+    emitText("freecopy:\n");
+    emitText("  call void @free(ptr %src)\n");
+    emitText("  ret i1 false\n");
+    emitText("commit:\n");
+    emitText("  %base = load ptr,ptr %v\n");
+    emitText("  %until = add i32 %at,%remove\n");
+    emitText("  br i1 %text,label %dropold,label %shift\n");
+    emitText("dropold:\n");
+    emitText("  call void @text.drop.items(ptr %base,i32 %at,i32 %until)\n");
+    emitText("  br label %shift\n");
+    emitText("shift:\n");
+    emitText("  %pos = zext i32 %at to i64\n");
+    emitText("  %off = mul i64 %pos,%width\n");
+    emitText("  %dest = getelementptr i8,ptr %base,i64 %off\n");
+    emitText("  %delete = zext i32 %remove to i64\n");
+    emitText("  %delbytes = mul i64 %delete,%width\n");
+    emitText("  %from = getelementptr i8,ptr %dest,i64 %delbytes\n");
+    emitText("  %to = getelementptr i8,ptr %dest,i64 %addbytes\n");
+    emitText("  %tail = sub i32 %n,%until\n");
+    emitText("  %t = zext i32 %tail to i64\n");
+    emitText("  %tailbytes = mul i64 %t,%width\n");
+    emitText("  call void @llvm.memmove.p0.p0.i64(ptr %to,ptr %from,i64 %tailbytes,i1 false)\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %dest,ptr %src,i64 %addbytes,i1 false)\n");
+    emitText("  %lenp = getelementptr {ptr,i32,i32},ptr %v,i32 0,i32 1\n");
+    emitText("  store i32 %newlen,ptr %lenp\n");
+    emitText("  br i1 %stagecopy,label %adopted,label %exit\n");
+    emitText("adopted:\n");
+    emitText("  call void @free(ptr %src)\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret i1 true\n");
+    emitText("}\n");
+    return 0;
+}
+int32 emitSplice(int32 site,int32 kind,int32 at,int32 remove,int32 data,int32 count) {
+    int32 id=fresh(); result(id); emitText("call i1 @dense.splice(ptr "); managedAddress(site);
+    emitText(",i32 "); reg(at); emitText(",i32 "); reg(remove); emitText(",ptr ");
+    if (data==0) { emitText("null"); } else { reg(data); }
+    emitText(",i32 "); reg(count); emitText(",i64 "); emitNumber(denseWidth(denseItem(kind)));
+    if (denseItem(kind)==textType) { emitText(",i1 true)\n"); } else { emitText(",i1 false)\n"); }
+    failureEdge(); currentType=truth; return id;
+}
+int32 spliceNumber(int32 n) {
+    int32 id=fresh(); result(id); emitText("add i32 0,"); emitNumber(n); emitText("\n"); return id;
+}
+int32 editDenseRange(int32 site,int32 kind,bool insert,bool append,bool multiple) {
+    need(40); int32 at=0;
+    if (!append) { at=expression(1); require(currentType,scalar); }
+    if (!insert) {
+        int32 n=spliceNumber(1); if (multiple) { need(44); n=expression(1); require(currentType,scalar); }
+        need(41); return emitSplice(site,kind,at,n,0,spliceNumber(0));
+    }
+    if (!append) { need(44); }
+    int32 src=0; int32 count=0;
+    if (multiple) {
+        // Arrays and vectors share the dense descriptor. Read the extent and
+        // address only after the source expression has finished evaluating.
+        int32 name=need(1); int32 value=binding(name); int32 input=backingType(bindingType);
+        while (ordinary(input)) {
+            need(46); int32 member=need(1); int32 f=fieldLookup(input,member);
+            int32 ft=fieldType[f]; if (!managedType(ft)) { return error("bulk insertion requires a dense source"); }
+            if (isBorrow(ft)) { value=captureLoad(value,input,member,f); }
+            else { value=recordFieldAddress(value,input,member,f); }
+            input=backingType(ft);
+        }
+        if (!denseVector(input)) { return error("bulk insertion requires a dense source"); }
+        require(denseItem(input),denseItem(kind)); need(41);
+        src=fresh(); result(src); emitText("load ptr,ptr "); managedAddress(value); emitText("\n");
+        count=fresh(); result(count); emitText("call i32 @dir.size(ptr "); managedAddress(value); emitText(")\n");
+    } else {
+        int32 item=denseItem(kind); int32 value=expression(1); value=contextual(value,currentType,item); need(41);
+        int32 id=fresh(); result(id); emitText("call i1 @dense.insert."); emitNumber(item); emitText("(ptr "); managedAddress(site);
+        emitText(",i32 "); reg(at); emitText(","); llvmType(item); emitText(" "); reg(value); emitText(")\n");
+        failureEdge(); currentType=truth; return id;
+    }
+    if (append) { at=fresh(); result(at); emitText("call i32 @dir.size(ptr "); managedAddress(site); emitText(")\n"); }
+    return emitSplice(site,kind,at,spliceNumber(0),src,count);
+}
+int32 singleInsertDefinition(int32 item) {
+    emitText("define internal i1 @dense.insert."); emitNumber(item); emitText("(ptr %v,i32 %at,"); llvmType(item);
+    emitText(" %x) {\n  %slot = alloca "); llvmType(item); emitText("\n  store "); llvmType(item);
+    emitText(" %x,ptr %slot\n  %ok = call i1 @dense.splice(ptr %v,i32 %at,i32 0,ptr %slot,i32 1,i64 ");
+    emitNumber(denseWidth(item)); if (item==textType) { emitText(",i1 true)\n"); } else { emitText(",i1 false)\n"); }
+    return emitText("  ret i1 %ok\n}\n");
+}

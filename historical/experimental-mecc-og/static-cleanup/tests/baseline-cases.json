@@ -1,0 +1,114 @@
+{
+  "cases": [
+    {
+      "name": "owned_cycle",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ]
+    },
+    {
+      "name": "owned_replacement",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ]
+    },
+    {
+      "name": "escaping_descendant",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ]
+    },
+    {
+      "name": "old_generation_borrow",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ]
+    },
+    {
+      "name": "returned_cross_region",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ]
+    },
+    {
+      "name": "reverse_containment",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ]
+    },
+    {
+      "name": "returned_replacement",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ]
+    },
+    {
+      "name": "prepublication_fallback",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ]
+    },
+    {
+      "name": "owned_exception",
+      "features": [
+        "source-selected ownership edge",
+        "remaining aliases retain guards"
+      ]
+    },
+    {
+      "name": "factory_field_lineage",
+      "features": [
+        "fresh source result into owning field",
+        "nested child lineage across calls"
+      ]
+    },
+    {
+      "name": "factory_generations",
+      "features": [
+        "distinct calls to one allocation site",
+        "published old generation remains borrow"
+      ]
+    },
+    {
+      "name": "factory_publication",
+      "features": [
+        "producer publication prevents fresh-result contract"
+      ]
+    },
+    {
+      "name": "owned_backing",
+      "features": [
+        "nested native string and array backing",
+        "element stores and bounds cleanup"
+      ]
+    },
+    {
+      "name": "same_site_fallback",
+      "features": [
+        "call generations remain distinct",
+        "allocation-site global graph cannot authorize self owner"
+      ]
+    },
+    {
+      "name": "function_initializer_fallback",
+      "features": [
+        "record-returning function is not a default constructor"
+      ]
+    },
+    {
+      "name": "lvalue_effect_fallback",
+      "features": [
+        "LHS effects are part of closure",
+        "publication from computed destination"
+      ]
+    }
+  ]
+}

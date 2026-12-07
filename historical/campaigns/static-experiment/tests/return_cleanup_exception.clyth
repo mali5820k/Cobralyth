@@ -1,0 +1,5 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+struct Thrower {on_free(){raise(bounds_error,"cleanup failure")}}
+Item* make(){Thrower guard;Item* item=new Item();return item}
+int32 main(){try{Item* result=make();return 1}catch(Exception e){if drops!=1{return 2};return 0}}

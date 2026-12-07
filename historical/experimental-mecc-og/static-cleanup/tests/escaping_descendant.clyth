@@ -1,0 +1,5 @@
+struct Leaf {int64 value}
+struct Parent {Leaf* child}
+Leaf* saved
+void work(){Parent* parent=new Parent();Leaf* child=new Leaf();child.value=17;parent.child=child;saved=child}
+int32 main(){work();if saved.value!=17{return 1};saved=null;return 0}

@@ -1,0 +1,37 @@
+[
+  {
+    "name": "LLVM",
+    "path": "llvm/LICENSE.TXT",
+    "sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+    "source": "official zig-bootstrap-0.16.0 archive",
+    "archive_sha256": "2a8266a4205772ef40838c8cbdf14875855a515ff3adf89b49c2d2ae93613d10"
+  },
+  {
+    "name": "Clang",
+    "path": "clang/LICENSE.TXT",
+    "sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+    "source": "official zig-bootstrap-0.16.0 archive",
+    "archive_sha256": "2a8266a4205772ef40838c8cbdf14875855a515ff3adf89b49c2d2ae93613d10"
+  },
+  {
+    "name": "LLD",
+    "path": "lld/LICENSE.TXT",
+    "sha256": "f7891568956e34643eb6a0db1462db30820d40d7266e2a78063f2fe233ece5a0",
+    "source": "official zig-bootstrap-0.16.0 archive",
+    "archive_sha256": "2a8266a4205772ef40838c8cbdf14875855a515ff3adf89b49c2d2ae93613d10"
+  },
+  {
+    "name": "zlib",
+    "path": "zlib/LICENSE",
+    "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243",
+    "source": "official zig-bootstrap-0.16.0 archive",
+    "archive_sha256": "2a8266a4205772ef40838c8cbdf14875855a515ff3adf89b49c2d2ae93613d10"
+  },
+  {
+    "name": "zstd",
+    "path": "zstd/LICENSE",
+    "sha256": "2c1a7fa704df8f3a606f6fc010b8b5aaebf403f3aeec339a12048f1ba7331a0b",
+    "source": "official zig-bootstrap-0.16.0 archive",
+    "archive_sha256": "2a8266a4205772ef40838c8cbdf14875855a515ff3adf89b49c2d2ae93613d10"
+  }
+]

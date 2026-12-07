@@ -1,0 +1,10 @@
+import file-io
+int64 destroyed=0
+struct Context {int64 value;on_free(){destroyed+=1}}
+struct Leaf {Context* context;on_free(){destroyed+=1}}
+struct Branch {Leaf* leaf;on_free(){destroyed+=1}}
+struct Root {Branch* branch;on_free(){destroyed+=1}}
+void populate(Root* root,Context* context){Branch* branch=new Branch();Leaf* leaf=new Leaf();leaf.context=context;branch.leaf=leaf;root.branch=branch}
+Root* make(Context* context){Root* root=new Root();populate(root,context);return root}
+void scope(){Context* context=new Context();context.value=42;Root* root=make(context);if root.branch.leaf.context.value!=42{raise(bounds_error,"bad graph")}}
+int32 main(){scope();println(`destroyed=${destroyed}`);if destroyed!=4{return 1};return 0}

@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "description": "Next coherent post-pass Core-native admission batch; separate from accepted language suite.",
+  "cases": [
+    {
+      "name": "scalar_loop",
+      "features": [
+        "post-pass Core native admission",
+        "scalar loop"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ]
+    },
+    {
+      "name": "string_scan",
+      "features": [
+        "post-pass Core native admission",
+        "string scan"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ]
+    },
+    {
+      "name": "inline_loop",
+      "features": [
+        "post-pass Core native admission",
+        "inline loop"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ]
+    },
+    {
+      "name": "field_write",
+      "features": [
+        "post-pass Core native admission",
+        "field write"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_(?:OG_)?CORE_REJECT work\\b"
+      ],
+      "forbidBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ]
+    },
+    {
+      "name": "foreign_call",
+      "features": [
+        "post-pass Core native admission",
+        "foreign call"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_REJECT work\\b"
+      ],
+      "forbidBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ]
+    },
+    {
+      "name": "string_literal",
+      "features": [
+        "native intrinsic string value transport",
+        "string literal"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "string_echo",
+      "features": [
+        "native intrinsic string value transport",
+        "string echo"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "string_exception",
+      "features": [
+        "native intrinsic string value transport",
+        "string exception"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_(?:OG_)?CORE_REJECT work\\b"
+      ],
+      "forbidBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ]
+    },
+    {
+      "name": "string_mutation",
+      "features": [
+        "native intrinsic string value transport",
+        "string mutation"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_(?:OG_)?CORE_REJECT work\\b"
+      ],
+      "forbidBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ]
+    },
+    {
+      "name": "string_foreign",
+      "features": [
+        "native intrinsic string value transport",
+        "string foreign"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_(?:OG_)?CORE_REJECT work\\b"
+      ],
+      "forbidBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ]
+    },
+    {
+      "name": "string_identity",
+      "features": [
+        "runtime-created string input",
+        "observable backing copy identity",
+        "required independent copy"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_(?:OG_)?CORE_(?:NATIVE|REJECT) work\\b"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          ".clyth.string.copy": 1
+        }
+      }
+    },
+    {
+      "name": "string_owned_exception",
+      "features": [
+        "Core-native string producer",
+        "AST caller explicit exceptional cleanup",
+        "runtime-created small and large owned input",
+        "no backing alias after return"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          ".clyth.string.copy": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "borrowed_scalar_store",
+      "features": [
+        "scalar writes through activation-bounded input borrows",
+        "overlap preserves sequential alias semantics",
+        "zero-length null inputs",
+        "no owner or pointer-field mutation"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "requireBuildPatterns": [
+        "(?m)^CLYTH_OG_CORE_NATIVE work$"
+      ]
+    }
+  ]
+}

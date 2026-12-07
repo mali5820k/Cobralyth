@@ -1,0 +1,6 @@
+int64 destroyed=0
+struct Node {Node* next;on_free(){destroyed+=1}}
+void assign(Node* a,Node* b){a.next=b}
+void indirect(Node* a,Node* b){assign(a,b)}
+void work(){Node* a=new Node();Node* b=new Node();Node* c=new Node();indirect(a,b);indirect(b,c);indirect(c,a)}
+int32 main(){work();if destroyed!=3{return 1};return 0}

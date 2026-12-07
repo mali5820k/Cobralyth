@@ -1,0 +1,8 @@
+clythroutine read(view<Vector<int32>> borrowed,Vector<int32> consumed) -> int32 {
+    return borrowed[0]+consumed[0];
+}
+int32 main() {
+    Vector<int32> values=[21];
+    Routine<int32> pending=run read(values,values.transfer());
+    return pending.join();
+}

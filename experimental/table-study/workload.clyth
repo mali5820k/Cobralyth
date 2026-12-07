@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Shared integer keys and misses are supplied as little-endian signed 32-bit words.
+// All verification, decoding and destruction are outside the operation timers.
+void report(uint64 elapsed,int32 n) {
+    emitUnsigned(elapsed); emitByte(32); emitNumber(n); emitByte(10);
+}
+int32 main() {
+    Vector<int32> input=new Vector<int32>(); int32 size=readFile("keys.bin",input);
+    if (size<=0 || size%8!=0) { return 1; }
+    int32 n=size/8; array<int32> keys=new array<int32>(n*2);
+    int32 i=0;
+    while(i<n*2) {
+        int32 p=i*4;
+        keys[i]=input[p]+input[p+1]*256+input[p+2]*65536+input[p+3]*16777216;
+        i=i+1;
+    }
+    Map<int32,int32> map=new Map<int32,int32>(); Set<int32> set=new Set<int32>();
+    uint64 a=monotonicNanos(); i=0; while(i<n) { map.put(keys[i],i); i=i+1; }
+    uint64 b=monotonicNanos(); i=0; while(i<n) { map.put(keys[i],i+1); i=i+1; }
+    uint64 c=monotonicNanos(); i=0; int64 sum=0;
+    while(i<n) { sum=sum+cast<int64>(map.get(keys[i])); i=i+1; }
+    uint64 d=monotonicNanos(); i=0; int32 misses=0;
+    while(i<n) { if (!map.contains_key(keys[i+n])) { misses=misses+1; } i=i+1; }
+    uint64 e=monotonicNanos();
+    if(map.size()!=n || misses!=n || sum!=cast<int64>(n)*(cast<int64>(n)+1)/2) { return 2; }
+    i=0; while(i<n) { if(map.get(keys[i])!=i+1) { return 3; } i=i+1; }
+    uint64 f=monotonicNanos(); i=0; int32 removed=0;
+    while(i<n) { if(map.remove(keys[i])) { removed=removed+1; } i=i+1; }
+    uint64 g=monotonicNanos(); i=0; int32 added=0;
+    while(i<n) { if(set.add(keys[i])) { added=added+1; } i=i+1; }
+    uint64 h=monotonicNanos(); i=0; int32 hits=0;
+    while(i<n) { if(set.contains(keys[i])) { hits=hits+1; } i=i+1; }
+    uint64 j=monotonicNanos(); i=0; int32 absent=0;
+    while(i<n) { if(!set.contains(keys[i+n])) { absent=absent+1; } i=i+1; }
+    uint64 k=monotonicNanos(); i=0; int32 erased=0;
+    while(i<n) { if(set.remove(keys[i])) { erased=erased+1; } i=i+1; }
+    uint64 l=monotonicNanos();
+    if(map.size()!=0 || set.size()!=0 || added!=n || removed!=n || erased!=n || absent!=n || hits!=n) { return 4; }
+    report(b-a,n); report(c-b,n); report(d-c,n); report(e-d,n); report(g-f,n);
+    report(h-g,n); report(j-h,n); report(k-j,n); report(l-k,n);
+    return 0;
+}

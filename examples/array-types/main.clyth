@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+struct Row { int32 n; }
+struct Holder { Row[] rows; constructor(array<Row> items) { this.rows=items.transfer(); } }
+T[] makeArray<T>(int32 n) { T[] result=new T[](n); return result; }
+int32 first<A>(view<A> xs) { return xs[0]; }
+int32 main() {
+    int32[] xs=[3,5]; array<int32> copy=xs; copy[0]=9;
+    if (first<int32[]>(xs)!=3 || first<array<int32>>(copy)!=9) { return 1; }
+    Row[] items=makeArray<Row>(2); view<Row> row=items[1]; row.n=7;
+    Holder h=new Holder(items); view<Row> held=h.rows[1];
+    return held.n-7;
+}

@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "networkDuringLifecycle": false,
+  "hostPackageDatabaseModified": false,
+  "platform": "linux-x86_64",
+  "distributions": {
+    "debian": {
+      "distribution": "Debian GNU/Linux 13 (trixie)",
+      "image": {
+        "id": "cf7c9dcedc058a74762f2e1f01f6254e2376f3752452ddb347c1bb2a17618fd7",
+        "layer": "54ae9782e24f4abba5eebc5cc388f983b590abb011b69f20e0e592240bb7a698",
+        "names": [
+          "docker.io/library/debian:13-slim"
+        ]
+      },
+      "packageManager": "dpkg",
+      "priorPackageSHA256": "42a011a8c4ede8587433adf92d3dd2e9ffda6f06e0133c2ca96dce008d4c209a",
+      "candidatePackageSHA256": "d51fa51edc7fae79f2572de4c095afaf5bcb3ad22007cdd68cabf7bc6189bb43",
+      "freshPackageDatabase": true,
+      "installR5": {
+        "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+        "payloadEntries": 19755,
+        "nativeExecutableSha256": "c36b96d8790baab36ab90dee90a8a920d0cbbdbcabba954485d89c82962dd113",
+        "ecosystemCommands": [
+          "clythp",
+          "cdb",
+          "cdb-record",
+          "cdb-build-debug"
+        ],
+        "packageRangeLock": true,
+        "staticNativeTools": [
+          "bin/cdb",
+          "bin/cdb-gui",
+          "lib/clyth/clythp/bin/clythp",
+          "lib/clyth/clythp/libexec/clythp-core",
+          "lib/clyth/releases/clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7/libexec/frontend",
+          "bin/cdb-session-host"
+        ],
+        "noticeChecks": {
+          "registryTransport": true,
+          "packageCore": true,
+          "plainApplication": true
+        },
+        "lspInitializeAndShutdown": true,
+        "generatedLicenseCompanion": true,
+        "nativeExit": 0
+      },
+      "upgradeToR6": {
+        "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+        "payloadEntries": 19766,
+        "nativeExecutableSha256": "c36b96d8790baab36ab90dee90a8a920d0cbbdbcabba954485d89c82962dd113",
+        "ecosystemCommands": [
+          "clythp",
+          "cdb",
+          "cdb-record",
+          "cdb-build-debug"
+        ],
+        "packageRangeLock": true,
+        "staticNativeTools": [
+          "bin/cdb",
+          "bin/cdb-gui",
+          "lib/clyth/clythp/bin/clythp",
+          "lib/clyth/clythp/libexec/clythp-core",
+          "lib/clyth/releases/clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7/libexec/frontend",
+          "bin/cdb-session-host"
+        ],
+        "noticeChecks": {
+          "registryTransport": true,
+          "packageCore": true,
+          "plainApplication": true
+        },
+        "lspInitializeAndShutdown": true,
+        "generatedLicenseCompanion": true,
+        "nativeExit": 0,
+        "lockedProjectChecks": [
+          "transitive module discovery",
+          "installed source integrity",
+          "original notices",
+          "deterministic offline rebuild",
+          "verification preserves active selection",
+          "legacy source compiler constraint"
+        ]
+      },
+      "uninstalled": true,
+      "packageDatabaseAndOwnedPathsAbsentAfterRemoval": true
+    },
+    "ubuntu": {
+      "distribution": "Ubuntu 24.04.4 LTS",
+      "image": {
+        "id": "bbdabce66f1b7dde0c081a6b4536d837cd81dd322dd8c99edd68860baf3b2db3",
+        "layer": "efafae78d70c98626c521c246827389128e7d7ea442db31bc433934647f0c791",
+        "names": [
+          "docker.io/library/ubuntu:24.04"
+        ]
+      },
+      "packageManager": "dpkg",
+      "priorPackageSHA256": "42a011a8c4ede8587433adf92d3dd2e9ffda6f06e0133c2ca96dce008d4c209a",
+      "candidatePackageSHA256": "d51fa51edc7fae79f2572de4c095afaf5bcb3ad22007cdd68cabf7bc6189bb43",
+      "freshPackageDatabase": true,
+      "installR5": {
+        "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+        "payloadEntries": 19755,
+        "nativeExecutableSha256": "c36b96d8790baab36ab90dee90a8a920d0cbbdbcabba954485d89c82962dd113",
+        "ecosystemCommands": [
+          "clythp",
+          "cdb",
+          "cdb-record",
+          "cdb-build-debug"
+        ],
+        "packageRangeLock": true,
+        "staticNativeTools": [
+          "bin/cdb",
+          "bin/cdb-gui",
+          "lib/clyth/clythp/bin/clythp",
+          "lib/clyth/clythp/libexec/clythp-core",
+          "lib/clyth/releases/clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7/libexec/frontend",
+          "bin/cdb-session-host"
+        ],
+        "noticeChecks": {
+          "registryTransport": true,
+          "packageCore": true,
+          "plainApplication": true
+        },
+        "lspInitializeAndShutdown": true,
+        "generatedLicenseCompanion": true,
+        "nativeExit": 0
+      },
+      "upgradeToR6": {
+        "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+        "payloadEntries": 19766,
+        "nativeExecutableSha256": "c36b96d8790baab36ab90dee90a8a920d0cbbdbcabba954485d89c82962dd113",
+        "ecosystemCommands": [
+          "clythp",
+          "cdb",
+          "cdb-record",
+          "cdb-build-debug"
+        ],
+        "packageRangeLock": true,
+        "staticNativeTools": [
+          "bin/cdb",
+          "bin/cdb-gui",
+          "lib/clyth/clythp/bin/clythp",
+          "lib/clyth/clythp/libexec/clythp-core",
+          "lib/clyth/releases/clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7/libexec/frontend",
+          "bin/cdb-session-host"
+        ],
+        "noticeChecks": {
+          "registryTransport": true,
+          "packageCore": true,
+          "plainApplication": true
+        },
+        "lspInitializeAndShutdown": true,
+        "generatedLicenseCompanion": true,
+        "nativeExit": 0,
+        "lockedProjectChecks": [
+          "transitive module discovery",
+          "installed source integrity",
+          "original notices",
+          "deterministic offline rebuild",
+          "verification preserves active selection",
+          "legacy source compiler constraint"
+        ]
+      },
+      "uninstalled": true,
+      "packageDatabaseAndOwnedPathsAbsentAfterRemoval": true
+    },
+    "fedora": {
+      "distribution": "Fedora Linux 44 (Container Image)",
+      "image": {
+        "id": "f733dd1ef538c543af30be6601799392dfeb0a4ae7cca681a3fb53134a6c68d5",
+        "layer": "e2372a8b0fc1db61b9df80c8c614dd3c0124a2e078d0cd41f3fcfb0bfd00268a",
+        "names": [
+          "registry.fedoraproject.org/fedora:44"
+        ]
+      },
+      "packageManager": "rpm",
+      "priorPackageSHA256": "bf3d80f978e9c6193a3077d913b760e92a0c19aa3b2b8453e1d35842eb0e4386",
+      "candidatePackageSHA256": "17729febdca60c98241634a16ea43019882a4df96cf8e984edee7ded740a4a25",
+      "freshPackageDatabase": true,
+      "installR5": {
+        "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+        "payloadEntries": 19755,
+        "nativeExecutableSha256": "c36b96d8790baab36ab90dee90a8a920d0cbbdbcabba954485d89c82962dd113",
+        "ecosystemCommands": [
+          "clythp",
+          "cdb",
+          "cdb-record",
+          "cdb-build-debug"
+        ],
+        "packageRangeLock": true,
+        "staticNativeTools": [
+          "bin/cdb",
+          "bin/cdb-gui",
+          "lib/clyth/clythp/bin/clythp",
+          "lib/clyth/clythp/libexec/clythp-core",
+          "lib/clyth/releases/clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7/libexec/frontend",
+          "bin/cdb-session-host"
+        ],
+        "noticeChecks": {
+          "registryTransport": true,
+          "packageCore": true,
+          "plainApplication": true
+        },
+        "lspInitializeAndShutdown": true,
+        "generatedLicenseCompanion": true,
+        "nativeExit": 0
+      },
+      "upgradeToR6": {
+        "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+        "payloadEntries": 19766,
+        "nativeExecutableSha256": "c36b96d8790baab36ab90dee90a8a920d0cbbdbcabba954485d89c82962dd113",
+        "ecosystemCommands": [
+          "clythp",
+          "cdb",
+          "cdb-record",
+          "cdb-build-debug"
+        ],
+        "packageRangeLock": true,
+        "staticNativeTools": [
+          "bin/cdb",
+          "bin/cdb-gui",
+          "lib/clyth/clythp/bin/clythp",
+          "lib/clyth/clythp/libexec/clythp-core",
+          "lib/clyth/releases/clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7/libexec/frontend",
+          "bin/cdb-session-host"
+        ],
+        "noticeChecks": {
+          "registryTransport": true,
+          "packageCore": true,
+          "plainApplication": true
+        },
+        "lspInitializeAndShutdown": true,
+        "generatedLicenseCompanion": true,
+        "nativeExit": 0,
+        "lockedProjectChecks": [
+          "transitive module discovery",
+          "installed source integrity",
+          "original notices",
+          "deterministic offline rebuild",
+          "verification preserves active selection",
+          "legacy source compiler constraint"
+        ]
+      },
+      "uninstalled": true,
+      "packageDatabaseAndOwnedPathsAbsentAfterRemoval": true
+    }
+  }
+}

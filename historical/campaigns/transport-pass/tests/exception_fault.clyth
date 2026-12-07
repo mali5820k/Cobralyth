@@ -1,0 +1,5 @@
+struct Batch {int64 value}
+struct Owner {Batch* pending}
+void clear(Owner* owner){owner.pending=null}
+int64 work(){Owner* owner=new Owner();owner.pending=new Batch();owner.pending.value=7;Batch* old=owner.pending;int64 observed=old.value;clear(owner);return observed}
+int32 main(){try{work();return 1}catch(NullPointerException e){return 0}}

@@ -1,0 +1,4 @@
+struct Result {string text constructor(){this.text="owned"+" return"}}
+struct Fails {on_free(){raise IOException("return cleanup")}}
+Result make(){Result result;Fails cleanup;return result}
+int32 main(){try{Result r=make();return 1}catch(IOException e){return 0};return 2}

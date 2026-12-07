@@ -1,0 +1,4 @@
+struct Leaf {int64 value}
+struct Parent {Leaf* child}
+int64 work(){Parent* parent=new Parent();Leaf* child=new Leaf();child.value=7;parent.child=child;Leaf* old=parent.child;Leaf* next=new Leaf();next.value=9;parent.child=next;return old.value+parent.child.value}
+int32 main(){if work()!=16{return 1};return 0}

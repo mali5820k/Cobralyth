@@ -1,0 +1,38 @@
+int32 order = 0;
+int32 drops = 0;
+int32 next(int32 n) { order = order * 10 + n; return n; }
+struct Pair { int32 lo; int32 hi; }
+int32 scalarPair(int32 x) {
+    Pair pair = new Pair(); pair.lo = x; pair.hi = 2;
+    return pair.lo + pair.hi;
+}
+struct Point {
+    int32 x;
+    int32 y;
+    constructor(int32 a, int32 b) { this.x = a; this.y = b; }
+    void on_free() { drops = drops * 10 + this.x; }
+}
+Point make(int32 x) { return new Point(x, 4); }
+int32 placeBoth() {
+    Point unused;
+    Point local = new Point(next(1), next(2));
+    Point member = make(3);
+    view<Point> alias = member;
+    vector<Point> items = new vector<Point>();
+    items.push(member);
+    alias.y = 7;
+    Point moved = items.transfer(0);
+    if (moved.y != 7) { return 1; }
+    if (local.y != 2) { return 2; }
+    return 0;
+}
+int32 main() {
+    if (placeBoth() != 0) { return 1; }
+    if (order != 12) { return 2; }
+    if (drops != 31) { return 3; }
+    vector<int32> numbers = [next(3), next(4)];
+    if (numbers[0] + numbers[1] != 7) { return 4; }
+    if (order != 1234) { return 5; }
+    if (scalarPair(3) != 5) { return 6; }
+    return 0;
+}

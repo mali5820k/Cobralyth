@@ -1,0 +1,82 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSL-1.0
+// SPDX-FileCopyrightText: Jackson L. Allan, copyright (c) 2022–2025 (LICENSE); 2022–2024 (cc.h)
+// Provenance (cc): Uses the CC-derived key/value row and independent publication layout. Clone ordering, domain certification and construction are original Clyth work.
+// SPDX-FileCopyrightText: Copyright 2022-2025 Joaquin M Lopez Munoz.
+// SPDX-FileCopyrightText: Copyright 2023 Christian Mazakas.
+// SPDX-FileCopyrightText: Copyright 2024 Braden Ganetsky.
+// Provenance (tables-boost-unordered): Uses the Boost-derived group15 controls, slot layout, probing and erasure. The clone-local storage policy and address proofs are original Clyth work.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Uses the existing grouped table, payload placement and child-owner verifier.
+// Original Clyth construction optimization for verified bounded integer domains.
+    intrinsic_for_integer(K) { intrinsic_for_owned(V) {
+        private uint64 packExtent;
+        private uint64 packBase;
+        private uint64 packLowMask;
+        private uint64 packShift;
+        private uint64 packScale;
+
+        private uint64 packOrdinal(uint64 key) {
+            uint64 delta=key-this.packBase;
+            if (bit_and(delta,this.packLowMask)!=0) { return this.packExtent; }
+            return intrinsic_ShiftRight64(delta,this.packShift);
+        }
+        private uint64 packedHash(uint64 key,uint64 mixed) {
+            if (this.packExtent>0) {
+                uint64 ordinal=this.packOrdinal(key);
+                if (ordinal<this.packExtent) {
+                    return intrinsic_ShiftRight64(ordinal,3)*this.packScale+bit_and(mixed,this.packScale-1);
+                }
+            }
+            return mixed;
+        }
+        private void copyDomain(view<intrinsic_Buckets<K,Q,V,S>> out) {
+            out.packExtent=this.packExtent; out.packBase=this.packBase; out.packLowMask=this.packLowMask;
+            out.packShift=this.packShift; out.packScale=this.packScale;
+        }
+        private bool stageByDomain(view<intrinsic_Buckets<K,Q,V,S>> out) {
+            intrinsic_OutlineBody();
+            if (this.packExtent>0) { this.copyDomain(out); return false; }
+            if (this.count<4096 || !intrinsic_HasCopyLocality(V)) { return false; }
+            uint64 slots=1; while (slots<cast<uint64>(this.count)) { slots=slots*2; }
+            if (slots>cast<uint64>(this.cap/2)) { return false; }
+            uint64 pattern=0; uint64 variance=0; int32 sample=0; int32 g=0;
+            while (g<this.cap/16 && sample<32) {
+                uint32 live=bit_and(bit_xor(intrinsic_MatchBytes16(this.tags+cast<uint64>(g)*16,cast<uint8>(0)),32767),32767);
+                while (live!=0 && sample<32) {
+                    int32 s=g*16+intrinsic_LowestLane(live);
+                    uint64 row=this.address(this.data,this.tags,s);
+                    uint64 key=cast<uint64>(intrinsic_SpanLoad(row+this.keyOffset(),K));
+                    if (sample==0) { pattern=key; }
+                    variance=bit_or(variance,bit_xor(key,pattern)); sample=sample+1;
+                    live=bit_and(live,live-1);
+                } g=g+1;
+            }
+            if (variance==0) { return false; }
+            uint64 stride=1; uint64 shift=0; uint64 bits=variance;
+            while (bit_and(bits,1)==0) { bits=intrinsic_ShiftRight64(bits,1); shift=shift+1; stride=stride*2; }
+            if (bits>=slots) { return false; }
+            uint64 first=pattern-bit_and(intrinsic_ShiftRight64(pattern,shift),slots-1)*stride;
+            out.allocateBlocks(this.cap,true);
+            out.packExtent=slots; out.packShift=shift; out.packBase=first; out.packLowMask=stride-1;
+            // 2^groupShift, calculated without shifting by the native word width.
+            out.packScale=(cast<uint64>(0)-1)/cast<uint64>(this.cap/16)+1;
+            g=0;
+            while (g<this.cap/16) {
+                uint32 live=bit_and(bit_xor(intrinsic_MatchBytes16(this.tags+cast<uint64>(g)*16,cast<uint8>(0)),32767),32767);
+                while (live!=0) {
+                    int32 s=g*16+intrinsic_LowestLane(live);
+                    uint64 src=this.address(this.data,this.tags,s);
+                    uint64 key=cast<uint64>(intrinsic_SpanLoad(src+this.keyOffset(),K)); uint64 i=out.packOrdinal(key);
+                    if (i>=slots) { out.release(); return false; }
+                    int32 slot=cast<int32>(intrinsic_ShiftRight64(i,3)*16+bit_and(i,7));
+                    // The exact stride residue and range prove distinct keys have distinct slots.
+                    uint64 dst=out.address(out.data,out.tags,slot);
+                    intrinsic_SpanClone(dst,src,this.width());
+                    intrinsic_SpanWrite(out.tags+cast<uint64>(slot),uint8,out.fingerprint(tableScalarMix(key)));
+                    live=bit_and(live,live-1);
+                } g=g+1;
+            }
+            return true;
+        }
+    } }

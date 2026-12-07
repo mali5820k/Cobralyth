@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "iterationsPerCase": 10000,
+  "generatedLLVM": "ASAN/O0, same emitted code; target GNU for sanitizer availability",
+  "nativeRuntime": "ASAN+UBSan/O0",
+  "leakSanitizer": false,
+  "productionSettingsChanged": false,
+  "cases": [
+    {
+      "case": "string_literal",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "ce8dff55d755d93fd32011bf28e9fe641500bf69a6236f16f2f587f60d4ee2f9",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "97937d8cf18d40dc504b31241fd2db1afb14fe4fd964c12daeaaddcabbace068"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "iterations": 10000,
+      "elapsedSeconds": 0.356
+    },
+    {
+      "case": "string_echo",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "e440b34709954c7bb6651cf4ec76b1f61c76e2a64cb68127961f181fe0bb08fd",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "97937d8cf18d40dc504b31241fd2db1afb14fe4fd964c12daeaaddcabbace068"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "iterations": 10000,
+      "elapsedSeconds": 0.409
+    },
+    {
+      "case": "string_owned_exception",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "eb47a908978eaaec9d06cbe44d79876e517e780245d47e31cce7c4537bda7e73",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "97937d8cf18d40dc504b31241fd2db1afb14fe4fd964c12daeaaddcabbace068"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "iterations": 10000,
+      "elapsedSeconds": 0.442
+    }
+  ]
+}

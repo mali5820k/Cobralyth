@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A known struct has no implicit AST carrier or dynamically supplied members.
+struct Record { int32 value }
+
+// No parameters. This invalid member must be rejected before LLVM lowering.
+int32 main() {
+    Record record
+    return record.missing
+}

@@ -1,0 +1,28 @@
+{
+  "compilerLinkStrategy": "qualified native objects, no ThinLTO; musl and mimalloc",
+  "finalInstalledRouteApplicationSha256": "2dc082eeba7aa45173fa21acfb05ff8a7270efb4c98cf50531e2a799e3a3e503",
+  "finalPublicIndexSha256": "15431e9df18c87df1ab35777c981739ddcc19b9464dcecff47c62d262e78b682",
+  "finalRouteNoticeSha256": "fe5446b3f8316367d4b33c29985b7fa177812f5680213bc3bc5a6e8206e00c18",
+  "frontendSha256": "21e11cd6fcfee9319fc5e568a2bcc4d47fa123abb9cd5ff785cbbc0ad560d979",
+  "helloWorld": {
+    "executableSha256": "1a09112f67a79816b28a344c81be04b50bf7be7e769f2ad645db9396976f0ac2",
+    "exitCode": 0,
+    "noticeSha256": "9734ef601072b84d6bee721c6d71b914026b14cdbdb6300823f1d4530626dcac",
+    "stdout": "Hello, world!\n"
+  },
+  "nativeTls": "experimental; retain qualified OpenSSL paths",
+  "offlineClosures": 21,
+  "offlineMirrorReproducedIndependentReleaseBuilds": true,
+  "offlineMirrorSha256": "8b79bf505da3f29ef368e8e251eea0de3921b47ced629d10118db6e399c4acf0",
+  "previousQualifiedRouteApplicationSha256": "2dc082eeba7aa45173fa21acfb05ff8a7270efb4c98cf50531e2a799e3a3e503",
+  "previousRouteNoticeSha256": "d53be21f1e5d495f5155f38d2ed1bc5a4e92630d0eec63aec2f3951901f2f9c4",
+  "publicComparison": {
+    "finalEntries": 21,
+    "namedReleaseObjectsSeen": 0,
+    "preliminaryEntries": 19,
+    "remoteWrites": false
+  },
+  "sdkPackagingRevision": 6,
+  "sdkRelease": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "sourceOnlyInputsVerifiedAgainstQualifiedRun": 732
+}

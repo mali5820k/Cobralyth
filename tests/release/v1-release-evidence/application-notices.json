@@ -1,0 +1,20 @@
+{
+  "release": "clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47",
+  "output_sha256": "f6dffa3ae0fbb59158cc18c80abf414194db0ccf2257adb34a0d4127e35a60ee",
+  "components": [
+    "stringzilla",
+    "tables-unordered-dense",
+    "clyth",
+    "tables-boost-unordered",
+    "cc",
+    "mimalloc",
+    "rapidhash",
+    "musl",
+    "stc",
+    "tables-wyhash-lineage",
+    "zig",
+    "test-only-module"
+  ],
+  "repeated_bytes_identical": true,
+  "collision_exit": 2
+}

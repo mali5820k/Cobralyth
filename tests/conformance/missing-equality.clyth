@@ -1,0 +1,2 @@
+struct Key : Protocols(Hashable) { uintptr hash() { return hash_value(7); } }
+int32 main() { Key k=new Key(); Key other=new Key(); if (k==other) { return 1; } return 0; }

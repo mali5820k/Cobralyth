@@ -1,0 +1,161 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// View fields are native pointers. Their definite initialization and backing
+// dependencies are function-local proof facts, including for copied records.
+vector<int32> captureOwner = new vector<int32>();
+vector<int32> captureField = new vector<int32>();
+vector<int32> captureTarget = new vector<int32>();
+vector<int32> captureValid = new vector<int32>();
+vector<int32> formalLeaves = new vector<int32>();
+int32 captures = 0;
+int32 formals = 0;
+bool carriesViews(int32 t) {
+    if (!ordinary(t)) { return false; }
+    int32 i = fieldStart(t);
+    int32 end = i + recordFields(t);
+    while (i < end) {
+        if (isBorrow(fieldType[i])) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+int32 setCapture(int32 owner, int32 field, int32 target) {
+    int32 i = 0;
+    while (i < captures) {
+        if (captureOwner[i] == owner) {
+            if (captureField[i] == field) {
+                captureTarget[i] = target;
+                captureValid[i] = 1;
+                return 0;
+            }
+        }
+        i = i + 1;
+    }
+    if (i == captureOwner.size()) {
+        captureOwner.push(owner); captureField.push(field);
+        captureTarget.push(target); captureValid.push(1);
+    } else {
+        captureOwner[i] = owner; captureField[i] = field;
+        captureTarget[i] = target; captureValid[i] = 1;
+    }
+    captures = captures + 1;
+    return 0;
+}
+int32 representedField(int32 resultSite, int32 owner, int32 f) {
+    bool found = false;
+    int32 i = 0;
+    while (i < captures) {
+        if (captureField[i] == f) {
+            if (hasOrigin(owner, captureOwner[i])) {
+                if (captureValid[i] == 0) { return error("record contains an expired view"); }
+                if (resultSite >= 0) { includeOrigins(resultSite, captureTarget[i]); }
+                found = true;
+            }
+        }
+        i = i + 1;
+    }
+    if (!found) { return error("view field has no verified initialization"); }
+    return 0;
+}
+int32 checkCaptures(int32 owner, int32 kind, bool returning) {
+    if (!carriesViews(kind)) { return 0; }
+    int32 f = fieldStart(kind);
+    int32 end = f + recordFields(kind);
+    while (f < end) {
+        if (isBorrow(fieldType[f])) {
+            int32 anchor = symbolicSite();
+            representedField(anchor, owner, f);
+            if (returning) { verifyReturnView(anchor); }
+        }
+        f = f + 1;
+    }
+    return 0;
+}
+int32 enterFormal(int32 site, int32 t) {
+    if (!carriesViews(t)) { return 0; }
+    int32 f = fieldStart(t);
+    int32 end = f + recordFields(t);
+    while (f < end) {
+        if (isBorrow(fieldType[f])) {
+            int32 leaf = symbolicSite();
+            allowFormalLeaf(leaf);
+            setCapture(site, f, leaf);
+        }
+        f = f + 1;
+    }
+    return 0;
+}
+int32 captureLoad(int32 base, int32 t, int32 token, int32 f) {
+    int32 slot = recordFieldAddress(base, t, symbolicSite(), f);
+    representedField(token, base, f);
+    int32 val = fresh();
+    result(val);
+    emitText("load ptr, ptr "); managedAddress(slot); emitText("\n");
+    return viewAddress(token, val);
+}
+// Compose an opaque function result with each type-compatible formal path.
+bool attachPath(int32 dst, int32 actual, int32 t, int32 wanted) {
+    t = backingType(t);
+    if (t == wanted) { includeOrigins(dst, actual); return true; }
+    if (directory(t)) {
+        if (!projectsTo(element(t), wanted)) { return false; }
+        int32 children = symbolicSite();
+        includeMembers(children, actual);
+        return attachPath(dst, children, element(t), wanted);
+    }
+    bool found = false;
+    if (ordinary(t)) {
+        int32 f = fieldStart(t);
+        int32 end = f + recordFields(t);
+        while (f < end) {
+            int32 ft = fieldType[f];
+            if (projectsTo(ft, wanted)) {
+                if (isBorrow(ft)) {
+                    int32 target = symbolicSite();
+                    representedField(target, actual, f);
+                    attachPath(dst, target, ft, wanted);
+                } else {
+                    int32 child = symbolicSite(); fieldOrigins(child,actual,f);
+                    attachPath(dst,child,ft,wanted);
+                }
+                found = true;
+            }
+            f = f + 1;
+        }
+    }
+    return found;
+}
+int32 callBacking(int32 dst, int32 wanted, int32 base, int32 fn, int32 io, int32 count) {
+    bool found = false;
+    int32 i = 0;
+    while (i < count) {
+        int32 t = callType(fn, io, i);
+        if (isBorrow(t)) {
+            if (attachPath(dst, argValues[base + i], t, wanted)) { found = true; }
+        }
+        i = i + 1;
+    }
+    if (!found) { includeOrigins(dst, -2147483647); }
+    return 0;
+}
+int32 composeCapturedCopy(int32 dst, int32 t, int32 src) {
+    if (!carriesViews(t)) { return 0; }
+    int32 f = fieldStart(t);
+    int32 end = f + recordFields(t);
+    while (f < end) {
+        if (isBorrow(fieldType[f])) {
+            int32 target = symbolicSite();
+            attachPath(target, src, t, backingType(fieldType[f]));
+            setCapture(dst, f, target);
+        }
+        f = f + 1;
+    }
+    return 0;
+}
+
+int32 allowFormalLeaf(int32 leaf) {
+    if (formals == formalLeaves.size()) { formalLeaves.push(leaf); }
+    else { formalLeaves[formals] = leaf; }
+    formals = formals + 1;
+    return 0;
+}

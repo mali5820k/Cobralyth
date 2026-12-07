@@ -1,0 +1,17 @@
+int32 main() {
+    vector<vector<int32>> first = new vector<vector<int32>>();
+    vector<vector<int32>> second = new vector<vector<int32>>();
+    vector<int32> object = new vector<int32>();
+    object.push(10);
+    view<vector<int32>> prior = object;
+    view<vector<int32>> inserted = first.push(object);
+    inserted[0] = 20;
+    second.push(first.transfer(0));
+    if (first.size() != 0) { return 1; }
+    if (second.size() != 1) { return 2; }
+    prior[0] = 42;
+    view<vector<int32>> found = second[0];
+    if (found[0] != 42) { return 3; }
+    second.clear();
+    return 0;
+}

@@ -1,0 +1,5 @@
+struct Buffer {int64[] data}
+Buffer* saved
+int64 replace(){saved.data=array<int64>(8);return 0}
+void observe(int64* borrowed,int64 unused){}
+int32 main(){saved=new Buffer();saved.data=array<int64>(1);observe(&saved.data[0],replace());saved=null;return 0}

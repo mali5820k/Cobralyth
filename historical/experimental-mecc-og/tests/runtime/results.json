@@ -1,0 +1,78 @@
+{
+  "status": "PASS",
+  "sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "leakSanitizer": "unavailable: host /proc ptrace restriction; explicit live-index zero checks used",
+  "results": [
+    {
+      "threads": false,
+      "exitCode": 0,
+      "stdout": "OG runtime PASS",
+      "stderr": "OG_AUDIT {\"liveEntities\":0,\"liveRegions\":0,\"dynamicGuards\":0,\"regionsCreated\":24,\"entitiesCreated\":27,\"entitiesDestroyed\":27,\"guardsCreated\":1012,\"guardsEnded\":1012,\"staticEntities\":0,\"staticBorrows\":0,\"moves\":7,\"promotions\":1,\"splits\":3,\"metadataReads\":3144,\"metadataMutations\":4120,\"metadataOperations\":7264,\"cleanupDrains\":1037,\"cleanupRegionsVisited\":1090,\"openRegions\":0,\"closingRegions\":0,\"externalRootGuards\":0,\"crossRegionGuards\":0,\"closingCrossRegionGuards\":0}",
+      "flags": [
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-parentheses",
+        "-fsanitize=address,undefined",
+        "-g"
+      ]
+    },
+    {
+      "threads": false,
+      "expectedAssertion": "ended-guard",
+      "exitCode": -6,
+      "status": "PASS"
+    },
+    {
+      "threads": false,
+      "expectedAssertion": "owner-cycle",
+      "exitCode": -6,
+      "status": "PASS"
+    },
+    {
+      "threads": false,
+      "expectedAssertion": "legacy-acquire",
+      "exitCode": -6,
+      "status": "PASS"
+    },
+    {
+      "threads": true,
+      "exitCode": 0,
+      "stdout": "OG runtime PASS",
+      "stderr": "OG_AUDIT {\"liveEntities\":0,\"liveRegions\":0,\"dynamicGuards\":0,\"regionsCreated\":25,\"entitiesCreated\":28,\"entitiesDestroyed\":28,\"guardsCreated\":1013,\"guardsEnded\":1013,\"staticEntities\":0,\"staticBorrows\":0,\"moves\":7,\"promotions\":1,\"splits\":3,\"metadataReads\":3149,\"metadataMutations\":4125,\"metadataOperations\":7274,\"cleanupDrains\":1039,\"cleanupRegionsVisited\":1093,\"openRegions\":0,\"closingRegions\":0,\"externalRootGuards\":0,\"crossRegionGuards\":0,\"closingCrossRegionGuards\":0}",
+      "flags": [
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-parentheses",
+        "-fsanitize=address,undefined",
+        "-g",
+        "-DCLYTH_OG_THREADS=1",
+        "-pthread"
+      ]
+    },
+    {
+      "threads": true,
+      "expectedAssertion": "ended-guard",
+      "exitCode": -6,
+      "status": "PASS"
+    },
+    {
+      "threads": true,
+      "expectedAssertion": "owner-cycle",
+      "exitCode": -6,
+      "status": "PASS"
+    },
+    {
+      "threads": true,
+      "expectedAssertion": "legacy-acquire",
+      "exitCode": -6,
+      "status": "PASS"
+    }
+  ]
+}

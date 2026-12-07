@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "complete": true,
+  "rows": [
+    {
+      "case": "projected_return",
+      "lane": "og",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "compilerSha256": "4f7c0c27d0a6e7dfe24755f1facce9ed6bcb0166d8816b2b6d9ce6cf81a0ddb8",
+      "sourceSha256": "b4d92dbe51c8293b69e89c830a769eddf304f6baea657c48cf320bab6588706a",
+      "buildReturnCode": 0,
+      "buildSeconds": 1.7375642249999146,
+      "modeEvidence": {
+        "runtimeSha256": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "legacyRcPatterns": [],
+        "marker": "CLYTH_MECC_OG_RUNTIME=1",
+        "selection": "CLYTH_OG_SELECTED"
+      },
+      "buildPatterns": [],
+      "staticFunctions": {
+        "make_leaf.og.unique": []
+      },
+      "functionCalls": {
+        "main": {
+          "make_leaf.og.unique": 1
+        }
+      },
+      "runReturnCode": 0,
+      "runSeconds": 0.001519628000096418,
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "projected_return_repeated",
+      "lane": "og",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "compilerSha256": "4f7c0c27d0a6e7dfe24755f1facce9ed6bcb0166d8816b2b6d9ce6cf81a0ddb8",
+      "sourceSha256": "9e1975379bf430ce705d2e2ee3b33fa94b14cdc5f1b823119d1732d25f0ee99d",
+      "buildReturnCode": 0,
+      "buildSeconds": 1.4857317029996011,
+      "modeEvidence": {
+        "runtimeSha256": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "legacyRcPatterns": [],
+        "marker": "CLYTH_MECC_OG_RUNTIME=1",
+        "selection": "CLYTH_OG_SELECTED"
+      },
+      "buildPatterns": [],
+      "staticFunctions": {
+        "make_leaf.og.unique": []
+      },
+      "functionCalls": {
+        "main": {
+          "make_leaf.og.unique": 1
+        }
+      },
+      "runReturnCode": 0,
+      "runSeconds": 0.0005959400000392634,
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "projected_replacement_fallback",
+      "lane": "og",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "compilerSha256": "4f7c0c27d0a6e7dfe24755f1facce9ed6bcb0166d8816b2b6d9ce6cf81a0ddb8",
+      "sourceSha256": "d5236b96bd7efa1c2f3b7dfeebb20f87ce46f7cd1c528ae32427b2a68f0705a6",
+      "buildReturnCode": 0,
+      "buildSeconds": 1.5182796260000941,
+      "modeEvidence": {
+        "runtimeSha256": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "legacyRcPatterns": [],
+        "marker": "CLYTH_MECC_OG_RUNTIME=1",
+        "selection": "CLYTH_OG_SELECTED"
+      },
+      "buildPatterns": [],
+      "dynamicFunctions": {
+        "make_leaf": [
+          "clyth_estate_create",
+          "clyth_estate_adopt",
+          "og_bind_borrow",
+          "clyth_estate_store",
+          "clyth_estate_release",
+          "clyth_estate_copy_init",
+          "clyth_estate_adopt",
+          "og_bind_borrow",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_release",
+          "clyth_estate_target",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_release"
+        ]
+      },
+      "runReturnCode": 0,
+      "runSeconds": 0.000975207000010414,
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 2,
+        "entitiesCreated": 2,
+        "entitiesDestroyed": 2,
+        "guardsCreated": 5,
+        "guardsEnded": 5,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 23,
+        "metadataMutations": 26,
+        "metadataOperations": 49,
+        "cleanupDrains": 7,
+        "cleanupRegionsVisited": 13,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "case": "projected_publication_fallback",
+      "lane": "og",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "compilerSha256": "4f7c0c27d0a6e7dfe24755f1facce9ed6bcb0166d8816b2b6d9ce6cf81a0ddb8",
+      "sourceSha256": "20535c6930376bb7008c05060ec88973c1fd0f04240b5e1650a9053f691b7f6b",
+      "buildReturnCode": 0,
+      "buildSeconds": 1.6366866960001971,
+      "modeEvidence": {
+        "runtimeSha256": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "legacyRcPatterns": [],
+        "marker": "CLYTH_MECC_OG_RUNTIME=1",
+        "selection": "CLYTH_OG_SELECTED"
+      },
+      "buildPatterns": [],
+      "dynamicFunctions": {
+        "make_leaf": [
+          "clyth_estate_adopt",
+          "og_bind_borrow",
+          "clyth_estate_store",
+          "clyth_estate_target",
+          "og_bind_borrow",
+          "clyth_estate_target",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_store"
+        ]
+      },
+      "runReturnCode": 0,
+      "runSeconds": 0.0010728129996095959,
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 1,
+        "entitiesCreated": 1,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 4,
+        "guardsEnded": 4,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 18,
+        "metadataMutations": 20,
+        "metadataOperations": 38,
+        "cleanupDrains": 5,
+        "cleanupRegionsVisited": 6,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    }
+  ],
+  "note": "Runtime marker and compiler selection are necessary evidence, not a proof by themselves of single-owner correctness. Dynamic runtime invariants require its native suite. No benchmark is run by this script.",
+  "selectedCases": [
+    "projected_return",
+    "projected_return_repeated",
+    "projected_replacement_fallback",
+    "projected_publication_fallback"
+  ],
+  "ogPassed": 4,
+  "ogFailed": 0
+}

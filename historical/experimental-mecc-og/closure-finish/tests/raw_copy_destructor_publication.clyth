@@ -1,0 +1,8 @@
+int64 drops=0
+int64 destroyed=0
+struct Node {int64 value;on_free(){destroyed+=1}}
+Node* retained
+struct Item {Node* node;on_free(){drops+=1;retained=node}}
+Item make(){Item item;item.node=new Node();item.node.value=7;return item}
+void work(){Item* item=new Item();*item=make();if drops!=2||item.node.value!=7{raise NullPointerException()}}
+int32 main(){work();if drops!=3||destroyed!=0||retained==null||retained.value!=7{return 1};retained=null;if destroyed!=1{return 2};return 0}

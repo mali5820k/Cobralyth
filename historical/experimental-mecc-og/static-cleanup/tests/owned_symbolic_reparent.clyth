@@ -1,0 +1,25 @@
+// One checked prefix/suffix schema; emit the loop once. The second call has
+// a different parent identity and invalidates the first parent-slot incarnation.
+struct Payload {int64[] values}
+struct Node {Node* next;Node* parent;Payload* payload;int64 value}
+struct Roots {Node* first;Node* left;Node* right}
+void reparent(Node* first,Node* destination){
+ Node* cursor=first
+ while cursor!=null{
+  cursor.parent=destination
+  cursor.value+=1
+  cursor=cursor.next
+ }
+}
+int64 work(){
+ Roots* roots=new Roots();Node* first=new Node();Node* second=new Node();Node* left=new Node();Node* right=new Node();Payload* payload=new Payload()
+ roots.first=first;roots.left=left;roots.right=right;first.next=second;first.payload=payload
+ payload.values=array<int64>(1);payload.values[0]=23;first.value=4;second.value=8
+ reparent(first,left);reparent(first,right)
+ if first.parent!=right||second.parent!=right||first.payload!=payload{return -1}
+ roots.left=null
+ int64 result=first.value+second.value+first.payload.values[0]
+ roots.first=null
+ return result
+}
+int32 main(){if work()!=39{return 1};return 0}

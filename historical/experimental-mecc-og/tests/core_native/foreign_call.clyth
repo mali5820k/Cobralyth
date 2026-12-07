@@ -1,0 +1,3 @@
+extern C int32 getpid()
+int64 work(){return cast<int64>(getpid())}
+int32 main(){if work()<=0{return 1};return 0}

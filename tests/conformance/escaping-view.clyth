@@ -1,0 +1,20 @@
+view<vector<int32>> relay(view<vector<int32>> a) { return a; }
+view<vector<int32>> pick(view<vector<vector<int32>>> group, int32 i) {
+    view<vector<int32>> result = group[i];
+    return relay(result);
+}
+int32 main() {
+    vector<vector<int32>> group = new vector<vector<int32>>();
+    view<vector<int32>> first = group.push(new vector<int32>());
+    first.push(3);
+    view<vector<int32>> second = group.push(new vector<int32>());
+    second.push(7);
+    int32 i = second[0] / 7;
+    view<vector<int32>> selected = pick(group, i);
+    vector<int32> moved = group.transfer(i);
+    selected[0] = 9;
+    if (moved[0] != 9) { return 1; }
+    view<vector<int32>> rem = group[0];
+    if (rem[0] != 3) { return 2; }
+    return 0;
+}

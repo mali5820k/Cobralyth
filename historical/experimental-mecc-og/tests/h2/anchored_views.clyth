@@ -1,0 +1,98 @@
+// One existing root/field guard anchors lexical aliases. Rebinding, exposure,
+// and replacement must preserve independent guards and backing generations.
+extern C int32 getpid()
+int64 destroyed
+struct Item {int64 number;on_free(){destroyed+=1}}
+struct Pair {Item* first;Item* second}
+int64 anchored(Pair* pair){
+ Item* view=pair.first
+ pair.second=null
+ return view.number+view.number
+}
+Item* alias_chain(Item* input){
+ Item* first=input;Item* second=first
+ getpid()
+ return second
+}
+int64 replaced(Pair* pair){
+ Item* view=pair.first
+ pair.first=pair.second
+ if view==pair.first{return -1}
+ return view.number
+}
+void redirect(Item** slot,Item* value){*slot=value}
+int64 exposed(Pair* pair){
+ Item* view=pair.first
+ redirect(&view,pair.second)
+ return view.number
+}
+int64 reassigned(Pair* pair){
+ Item* view=pair.first
+ view=pair.second
+ return view.number
+}
+int64 indirect_replacement(Pair* pair){
+ Item* view=pair.first
+ redirect(&pair.first,pair.second)
+ return view.number
+}
+int64 aliased_parameters(Pair* left,Pair* right){
+ Item* view=left.first
+ right.first=right.second
+ return view.number
+}
+void overwrite_field(Pair* pair){redirect(&pair.first,pair.second)}
+int64 helper_replacement(Pair* pair){
+ Item* view=pair.first
+ overwrite_field(pair)
+ return view.number
+}
+int64 raw_slot_write(Pair* pair){
+ Item* view=pair.first
+ Item** slot=cast<Item**>(pair)
+ *slot=pair.second
+ return view.number
+}
+int64 raw_index_write(Pair* pair){
+ Item* view=pair.first
+ Item** slot=cast<Item**>(pair)
+ slot[0]=pair.second
+ return view.number
+}
+int64 raw_helper_write(Pair* left,Pair* right){
+ Item* view=left.first
+ void* erased=cast<void*>(right)
+ redirect(cast<Item**>(erased),right.second)
+ return view.number
+}
+int64 raw_unresolved_write(Pair* pair){
+ Item* view=pair.first
+ uintptr address=cast<uintptr>(pair)
+ redirect(cast<Item**>(address),pair.second)
+ return view.number
+}
+int32 exercise(){
+ Pair* pair=new Pair();Item* first=new Item();Item* second=new Item()
+ first.number=17;second.number=31;pair.first=first;pair.second=second
+ if anchored(pair)!=34||pair.first!=first{return 1}
+ pair.second=second
+ if alias_chain(first)!=first||destroyed!=0{return 2}
+ if replaced(pair)!=17||pair.first!=second{return 3}
+ pair.first=first
+ if exposed(pair)!=31||reassigned(pair)!=31{return 4}
+ if indirect_replacement(pair)!=17||pair.first!=second{return 5}
+ pair.first=first
+ if aliased_parameters(pair,pair)!=17||pair.first!=second{return 7}
+ pair.first=first
+ if helper_replacement(pair)!=17||pair.first!=second{return 8}
+ pair.first=first
+ if raw_slot_write(pair)!=17||pair.first!=second{return 9}
+ pair.first=first
+ if raw_index_write(pair)!=17||pair.first!=second{return 10}
+ pair.first=first
+ if raw_helper_write(pair,pair)!=17||pair.first!=second{return 11}
+ pair.first=first
+ if raw_unresolved_write(pair)!=17||pair.first!=second{return 12}
+ return 0
+}
+int32 main(){int32 result=exercise();if result!=0{return result};if destroyed!=2{return 6};return 0}

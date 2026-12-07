@@ -1,0 +1,25 @@
+int32 adjustment = 2
+struct Box<T> : Protocols(Copyable<Box<T>>) {
+    T data;
+    Box<T> deepCopy() {
+        Box<T> result = new Box<T>();
+        result.data = this.data;
+        return result;
+    }
+}
+view<T> borrow<T>(view<T> value) { return value; }
+int32 main() {
+    Box<int32> number = new Box<int32>();
+    number.data = 12;
+    Box<int32> copy = number;
+    copy.data = 20;
+    Box<vector<int32>> words = new Box<vector<int32>>();
+    words.data.push(17);
+    Box<vector<int32>> other = words.deepCopy();
+    view<Box<vector<int32>>> v = borrow<Box<vector<int32>>>(other);
+    v.data[0] = 32;
+    if (other.data[0] != 32) { return 1; }
+    if (words.data[0] != 17) { return 2; }
+    if (number.data + adjustment != 14) { return 3; }
+    return 0;
+}

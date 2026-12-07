@@ -1,0 +1,53 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A private table row retains its normal transferable owner. A nearby counted
+// image is only a read source for the proven field-copy method. Its pointer
+// is never stored, even across rehash, and its bytes never require cleanup.
+int32 nearTextField(int32 t) {
+    if (rowInlineWidth(t,false)==0) { return -1; }
+    int32 f=fieldStart(t); int32 end=f+recordFields(t); int32 text= -1;
+    while (f<end) {
+        if (fieldType[f]==textType) { if (text>=0) { return -1; } text=f; }
+        f=f+1;
+    }
+    if (text<0) { return -1; }
+    int32 fn=copyStrategy(t,false); if (fn<0) { fn=copyStrategy(t,true); }
+    if (fn<0) { return -1; }
+    if (!copiesMember(t,fn,text)) { return -1; } return text;
+}
+int32 nearTextBudget=40;
+vector<int32> nearTextUses=new vector<int32>();
+int32 nearPlacement(int32 row,int32 t,int32 field,int32 width) {
+    int32 slot=recordSlotPointer(viewAddress(symbolicSite(),row),t,field);
+    int32 s=fresh(); result(s); emitText("load ptr, ptr "); reg(slot); emitText("\n");
+    emitText("  call void @row.cache(ptr "); reg(row); emitText(",i64 "); emitNumber(width);
+    emitText(",ptr "); reg(s); return emitText(")\n");
+}
+int32 nearRead(int32 token,int32 t,int32 row) {
+    int32 fn=copyStrategy(t,false); if (fn<0) { fn=copyStrategy(t,true); }
+    int32 r=(t-100)/4; while (nearTextUses.size()<=r) { nearTextUses.push(0); } nearTextUses[r]=1;
+    newStorage(token,t); recordCall(fn,0);
+    int32 copied=fresh(); result(copied); emitText("call ptr @row.copy."); nativeName(t);
+    emitText("(ptr "); managedAddress(token); emitText(",ptr "); reg(row); emitText(")\n");
+    if (noFailureExit[fn]==0) { propagatedPointer(fn,copied,token); }
+    return token;
+}
+int32 nearDefinitions() {
+    emitText("define internal void @row.cache(ptr %row,i64 %width,ptr %value) alwaysinline {\n");
+    emitText("  %tail = getelementptr i8,ptr %row,i64 %width\n  %bits = ptrtoint ptr %value to i64\n  %own = trunc i64 %bits to i1\n  br i1 %own,label %size,label %other\n");
+    emitText("size:\n  %raw = getelementptr i8,ptr %value,i64 -1\n  %n = load i32,ptr %raw,align 4\n  %fits = icmp ule i32 %n,");
+    emitNumber(nearTextBudget-4); emitText("\n  br i1 %fits,label %embed,label %other\n");
+    emitText("embed:\n  %length = zext i32 %n to i64\n  %bytes = add i64 %length,4\n  call void @llvm.memcpy.p0.p0.i64(ptr %tail,ptr %raw,i64 %bytes,i1 false)\n  ret void\nother:\n  store i32 -1,ptr %tail,align 4\n  ret void\n}\n");
+    int32 r=0; while (r<nearTextUses.size()) {
+        if (nearTextUses[r]!=0) {
+            int32 t=100+4*r; int32 field=nearTextField(t);
+            int32 fn=copyStrategy(t,false); if (fn<0) { fn=copyStrategy(t,true); }
+            emitText("define internal ptr @row.copy."); nativeName(t); emitText("(ptr %dest,ptr %row) alwaysinline {\n  %temp = alloca "); storageType(t);
+            emitText("\n  %v = load "); storageType(t); emitText(",ptr %row\n  store "); storageType(t);
+            emitText(" %v,ptr %temp\n  %slot = getelementptr "); storageType(t); emitText(",ptr %temp,i32 0,i32 "); emitNumber(field-fieldStart(t));
+            emitText("\n  %owner = load ptr,ptr %slot\n  %tail = getelementptr i8,ptr %row,i64 "); emitNumber(rowInlineWidth(t,false));
+            emitText("\n  %len = load i32,ptr %tail,align 4\n  %inline = icmp sge i32 %len,0\n  %local = getelementptr i8,ptr %tail,i64 1\n  %text = select i1 %inline,ptr %local,ptr %owner\n  store ptr %text,ptr %slot\n  %result = call ptr @f.");
+            methodSymbol(fn); emitText("(ptr %dest,ptr %temp)\n  ret ptr %result\n}\n");
+        } r=r+1;
+    } return 0;
+}

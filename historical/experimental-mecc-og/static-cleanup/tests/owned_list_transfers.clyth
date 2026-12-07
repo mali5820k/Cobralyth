@@ -1,0 +1,25 @@
+// Distinct transfer occurrences share the same assignment AST. Replacing the
+// destination on iteration two retires only queue one; queue two survives.
+struct Queue {int64[] values}
+struct Link {Link* next;Queue* queue}
+struct Roots {Link* first;Link* destination}
+void gather(Link* destination,Link* source){
+ Link* cursor=source
+ while cursor!=null{
+  destination.queue=cursor.queue
+  cursor.queue=null
+  cursor=cursor.next
+ }
+}
+int64 work(){
+ Roots* roots=new Roots();Link* first=new Link();Link* second=new Link();Link* destination=new Link()
+ Queue* one=new Queue();Queue* two=new Queue()
+ roots.first=first;roots.destination=destination;first.next=second
+ first.queue=one;second.queue=two
+ one.values=array<int64>(1);one.values[0]=17;two.values=array<int64>(1);two.values[0]=29
+ gather(destination,first)
+ roots.first=null
+ if destination.queue!=two{return -1}
+ return destination.queue.values[0]
+}
+int32 main(){if work()!=29{return 1};return 0}

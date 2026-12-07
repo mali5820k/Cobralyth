@@ -1,0 +1,29 @@
+{
+  "release": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "target": "x86_64-linux-musl",
+  "backend": "raylib 5.5, raygui 4.0, SDL2, Alpine 3.22.8 Xvfb/llvmpipe",
+  "transitions": [
+    "initial",
+    "breakpoint",
+    "locals",
+    "borrowed",
+    "lifetime",
+    "acquisition"
+  ],
+  "changedPixelsInInspectionPane": [
+    31221,
+    18836,
+    34794,
+    5430,
+    32301
+  ],
+  "observedLastFrame": "step 1 ledger.clyth:22:5 object 1, live owner balance",
+  "frameSha256": {
+    "initial": "9bb8dca8d1b14e28791a3698f5cca7b5a2dc161ebde0e2da3fea6b8a4a81977d",
+    "breakpoint": "67eea42fa4c03613204b5883f4d51c81c577711d2aa7c773365740cde65bdd5e",
+    "locals": "d28aa775c2556609d5dd25042211f949f4c1c3f2989139035b476b293e59bc62",
+    "borrowed": "0760712379e24cb990125a929baabb32fae1cb6efaf62ebcc610be11de2ef4f4",
+    "lifetime": "6b5369ce26c17e48852c8f69ca427f05ca6d47ced0240051d95cd08c8552f745",
+    "acquisition": "b3e3d2717815184b05d14b4d094ef1e2bec311e0ab8f540443791c286a215064"
+  }
+}

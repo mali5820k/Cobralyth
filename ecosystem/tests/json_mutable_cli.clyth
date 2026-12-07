@@ -1,0 +1,5 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import json
+import file-io
+int32 main(string[] args){if args.length<2{return 2};JSONModel model=JSON.parse(read_text(args[1]));if !model.valid||model.root().kind()!=5{return 1};for int64 i=0;i<100;i+=1{model["k"+`${i%20}`]=i};JSONValue array=JSON.array_value();for int64 i=0;i<32;i+=1{array.append(JSON.number(`${i}`))};model["items"]=array;model["items"][0]=99;model["items"][31]="last";model["copy"]=model.root();println(JSON.stringify(model));return 0}

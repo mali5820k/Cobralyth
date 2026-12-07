@@ -1,0 +1,4 @@
+int64 constructions=0
+struct Data {int64 value}
+struct Defaulted {constructor(){constructions+=1}}
+int32 main(){Defaulted unused;Data* p=new Data();p.value=19;if constructions!=1||p.value!=19{return 1};return 0}

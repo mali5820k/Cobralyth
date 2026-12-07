@@ -1,0 +1,431 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Trusted native contracts are accepted only in the compiler-embedded library.
+// Each ABI pair authorizes one owned, nullable int32 allocation and its
+// nonthrowing, nonretaining release. Signatures alone never supply this fact.
+vector<int32> foreignName = new vector<int32>();
+vector<int32> foreignPair = new vector<int32>();
+vector<int32> foreignRole = new vector<int32>();
+vector<int32> resourceName = new vector<int32>();
+vector<int32> resourceBase = new vector<int32>();
+vector<int32> resourceCount = new vector<int32>();
+vector<int32> fieldKind = new vector<int32>();
+vector<int32> nativeViews = new vector<int32>();
+vector<int32> nativeField = new vector<int32>();
+vector<int32> releaseOrder = new vector<int32>();
+vector<int32> acquireName = new vector<int32>();
+vector<int32> releaseName = new vector<int32>();
+int32 trusted() {
+    if (starts[cursor] >= trustedLength()) {
+        return error("trusted declaration outside compiler-owned library");
+    }
+    return 0;
+}
+
+bool abiName(int32 name, int32 pair, int32 role) {
+    int32 n = ends[name] - starts[name];
+    int32 i = 0;
+    while (i < n) {
+        if (moduleByte(starts[name] + i) != contractByte(pair, role, i)) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return contractByte(pair, role, n) < 0;
+}
+
+int32 foreignIndex(int32 name) {
+    return findName(foreignName, 0, name);
+}
+
+int32 foreignDeclaration() {
+    trusted();
+    cursor = cursor + 1;
+    if (!keyword("C")) {
+        return error("expected C ABI");
+    }
+    int32 role = 1;
+    if (keyword("int32")) {
+        need(42);
+        role = 0;
+    }
+    else {
+        if (!keyword("void")) {
+            return error("unsupported foreign type");
+        }
+    }
+    int32 n = need(1);
+    if (foreignIndex(n) >= 0) {
+        return error("duplicate foreign declaration");
+    }
+    need(40);
+    if (role == 1) {
+        if (!keyword("int32")) {
+            return error("invalid release signature");
+        }
+        need(42);
+        need(1);
+    }
+    need(41);
+    need(59);
+    int32 i = 0;
+    while (i < contractCount()) {
+        if (abiName(n, i, role)) {
+            foreignName.push(n);
+            foreignPair.push(i);
+            foreignRole.push(role);
+            return 0;
+        }
+        i = i + 1;
+    }
+    return error("foreign signature has no trusted effects contract");
+}
+
+int32 resourceType(int32 n) {
+    int32 found = 0;
+    int32 i = 0;
+    while (i < resourceName.size()) {
+        if (sameName(n, resourceName[i])) {
+            if (visible(n, resourceName[i])) {
+                if (reserved(n)) { if (starts[n]>=trustedLength()) { return error("compiler-private type"); } }
+                if (found != 0) { return error("ambiguous imported record"); }
+                found = 100 + 4 * i;
+            }
+        }
+        i = i + 1;
+    }
+    return found;
+}
+
+bool owns(int32 t) {
+    if (denseVector(t)) {
+        return true;
+    }
+    if (t < 100) {
+        return false;
+    }
+    return t % 2 == 0;
+}
+
+int32 backingType(int32 t) {
+    if (t >= byteVector) { if (t < 100) { return t-t%2; } }
+    if (t == viewType) {
+        return vectorType;
+    }
+    if (t >= 100) {
+        return t - t % 2;
+    }
+    return t;
+}
+
+int32 intrinsicDeclaration() {
+    trusted();
+    cursor = cursor + 1;
+    int32 name = need(1);
+    if (resourceType(name) != 0) {
+        return error("duplicate intrinsic");
+    }
+    need(123);
+    int32 first = nativeField.size();
+    int32 viewBase = nativeViews.size();
+    while (!keyword("constructor")) {
+        int32 t = parseType();
+        if (t == scalar) {
+            need(42);
+        }
+        else {
+            require(t, vectorType);
+        }
+        fieldKind.push(t);
+        int32 n = need(1);
+        int32 i = first;
+        while (i < nativeField.size()) {
+            if (sameName(n, nativeField[i])) {
+                return error("duplicate native field");
+            }
+            i = i + 1;
+        }
+        nativeField.push(n);
+        need(59);
+    }
+    need(40);
+    need(41);
+    need(123);
+    int32 base = releaseOrder.size();
+    while (!accept(125)) {
+        if (keyword("view")) {
+            need(60);
+            if (!keyword("int32")) {
+                return error("expected native view type");
+            }
+            need(42);
+            need(62);
+            int32 alias = need(1);
+            if (findName(nativeField, first, alias) >= 0) {
+                return error("duplicate native view");
+            }
+            if (findName(nativeViews, viewBase, alias) >= 0) {
+                return error("duplicate native view");
+            }
+            need(61);
+            int32 src = findName(nativeField, first, need(1));
+            need(59);
+            if (src < 0) {
+                return error("unknown backing");
+            }
+            require(fieldKind[src], scalar);
+            int32 j = base;
+            bool live = false;
+            while (j < releaseOrder.size()) {
+                if (releaseOrder[j] == src) {
+                    live = true;
+                }
+                j = j + 1;
+            }
+            if (!live) {
+                return error("native view lacks live backing");
+            }
+            nativeViews.push(alias);
+        }
+        else {
+            int32 n = need(1);
+            int32 field = findName(nativeField, first, n);
+            if (field < 0) {
+                return error("unknown native field");
+            }
+            int32 j = base;
+            while (j < releaseOrder.size()) {
+                if (releaseOrder[j] == field) {
+                    return error("duplicate initialization");
+                }
+                j = j + 1;
+            }
+            need(61);
+            if (fieldKind[field] == vectorType) {
+                if (!keyword("new")) {
+                    return error("expected managed field construction");
+                }
+                require(parseType(), vectorType);
+                need(40);
+                need(41);
+                need(59);
+                releaseOrder.push(field);
+                acquireName.push( -1);
+                releaseName.push( -1);
+            }
+            else {
+                int32 a = need(1);
+                need(40);
+                need(41);
+                need(59);
+                if (!keyword("intrinsic_OnFree")) {
+                    return error("missing native cleanup binding");
+                }
+                need(40);
+                if (!sameName(need(1), n)) {
+                    return error("cleanup targets a different owner");
+                }
+                need(44);
+                int32 r = need(1);
+                need(41);
+                need(59);
+                int32 ai = foreignIndex(a);
+                int32 ri = foreignIndex(r);
+                if (ai < 0) {
+                    return error("unauthorized acquisition");
+                }
+                if (ri < 0) {
+                    return error("unauthorized release");
+                }
+                if (foreignRole[ai] != 0) {
+                    return error("invalid acquire role");
+                }
+                if (foreignRole[ri] != 1) {
+                    return error("invalid release role");
+                }
+                if (foreignPair[ai] != foreignPair[ri]) {
+                    return error("release does not match acquisition provenance");
+                }
+                releaseOrder.push(field);
+                acquireName.push(a);
+                releaseName.push(r);
+            }
+        }
+    }
+    need(125);
+    int32 size = nativeField.size() - first;
+    if (size == 0) {
+        return error("empty native cleanup contract");
+    }
+    if (size != releaseOrder.size() - base) {
+        return error("incomplete native initialization");
+    }
+    constructorFn.push( -1); cleanupFn.push( -1);
+    hashMethod.push( -1); equalMethod.push( -1); copyDeep.push( -1);
+    copyShallow.push( -1);
+    resourceName.push(name);
+    resourceBase.push(base);
+    resourceCount.push(size);
+    return 0;
+}
+
+int32 nativeName(int32 t) {
+    int32 n = resourceName[(t - 100) / 4];
+    symbolUnit(n);
+    return spelling(n);
+}
+
+int32 nativeSlot(int32 name, int32 base, int32 offset) {
+    int32 id = fresh();
+    result(id);
+    emitText("getelementptr %T.");
+    spelling(name);
+    emitText(", ptr %base, i32 0, i32 ");
+    emitNumber(releaseOrder[base + offset] - base);
+    emitText("\n");
+    return id;
+}
+
+int32 releasePrefix(int32 name, int32 base, int32 count) {
+    int32 i = count;
+    while (i > 0) {
+        i = i - 1;
+        int32 ptr = nativeSlot(name, base, i);
+        if (releaseName[base + i] < 0) {
+            emitText("  call void @storage.drop(ptr ");
+            reg(ptr);
+            emitText(")\n");
+        }
+        else {
+            int32 val = fresh();
+            result(val);
+            emitText("load ptr, ptr ");
+            reg(ptr);
+            emitText("\n  call void @");
+            spelling(releaseName[base + i]);
+            emitText("(ptr ");
+            reg(val);
+            emitText(")\n");
+        }
+    }
+    return 0;
+}
+
+int32 resourceDefinitions() {
+    int32 i = 0;
+    while (i < foreignName.size()) {
+        if (foreignRole[i] == 0) {
+            emitText("declare ptr @");
+            spelling(foreignName[i]);
+            emitText("()\n");
+        }
+        else {
+            emitText("declare void @");
+            spelling(foreignName[i]);
+            emitText("(ptr)\n");
+        }
+        i = i + 1;
+    }
+    i = 0;
+    while (i < resourceName.size()) {
+        int32 t = 100 + 4 * i;
+        if (ordinary(t)) { recordLayout(t); emitFrameLayout(t); }
+        else {
+            int32 n = resourceName[i];
+            int32 count = resourceCount[i];
+            int32 base = resourceBase[i];
+        emitText("%T.");
+        spelling(n);
+        emitText(" = type {");
+        int32 k = 0;
+        while (k < count) {
+            if (k > 0) {
+                emitText(", ");
+            }
+            if (fieldKind[base + k] == vectorType) {
+                emitText("{ptr,i32,i32}");
+            }
+            else {
+                emitText("ptr");
+            }
+            k = k + 1;
+        }
+        emitText("}\n");
+        }
+        i = i + 1;
+    }
+    emitText("declare void @clyth_acquire_failed()\n");
+    i = 0;
+    while (i < resourceName.size()) {
+        if (ordinary(100 + 4 * i)) {
+            defineRecord(100 + 4 * i,false);
+            if (frameChildren[i]>0) { defineRecord(100+4*i,true); }
+        } else {
+        int32 n = resourceName[i];
+        int32 count = resourceCount[i];
+        int32 base = resourceBase[i];
+        emitText("define internal i1 @construct.");
+        spelling(n);
+        emitText("(ptr %base) {\n");
+        int32 j = 0;
+        while (j < count) {
+            int32 dst = nativeSlot(n, base, j);
+            if (acquireName[base + j] < 0) {
+                emitText("  store {ptr,i32,i32} zeroinitializer, ptr ");
+                reg(dst);
+                emitText("\n");
+            }
+            else {
+                int32 val = fresh();
+                result(val);
+                emitText("call ptr @");
+                spelling(acquireName[base + j]);
+                emitText("()\n");
+                int32 bad = fresh();
+                result(bad);
+                emitText("icmp eq ptr ");
+                reg(val);
+                emitText(", null\n");
+                int32 fail = fresh();
+                int32 commit = fresh();
+                conditional(bad, fail, commit);
+                label(fail);
+                releasePrefix(n, base, j);
+                emitText("  call void @clyth_acquire_failed()\n  ret i1 false\n");
+                label(commit);
+                emitText("  store ptr ");
+                reg(val);
+                emitText(", ptr ");
+                reg(dst);
+                emitText("\n");
+            }
+            j = j + 1;
+        }
+        emitText("  ret i1 true\n}\ndefine internal void @drop.");
+        spelling(n);
+        emitText("(ptr %base) {\n");
+        releasePrefix(n, base, count);
+        emitText("  ret void\n}\n");
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+bool isBorrow(int32 t) {
+    if (t >= byteVector) { if (t < 100) { return t%2 == 1; } }
+    if (t == viewType) {
+        return true;
+    }
+    if (t < 100) {
+        return false;
+    }
+    return t % 2 == 1;
+}
+
+bool managedType(int32 t) {
+    if (owns(t)) {
+        return true;
+    }
+    return isBorrow(t);
+}

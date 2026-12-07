@@ -1,0 +1,5 @@
+struct Leaf {int64 value}
+struct View {Leaf* backing}
+View saved
+View make_view(int64 n){View v;v.backing=new Leaf();v.backing.value=n;return v}
+int32 main(){View v=make_view(37);saved=v;if saved.backing.value!=37{return 1};View empty;saved=empty;return 0}

@@ -1,0 +1,75 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/buffer.clyth"
+
+int64 destroyed = 0
+struct Leaf { int64 value; on_free() { destroyed += 1 } }
+struct Box { Leaf* leaf }
+struct Payload { Box* first; Box* second }
+struct Entry { Payload* payload }
+struct Table { ValueBuffer<Entry*> entries }
+
+Entry* append_entry(Table* table) {
+    Entry* entry = new Entry()
+    table.entries.append(entry)
+    return entry
+}
+Box* make_box() {
+    Box* box = new Box()
+    box.leaf = new Leaf()
+    box.leaf.value = 42
+    return box
+}
+Table* build(bool clear_first, bool clear_second, int64 fail) {
+    Table* table = new Table()
+    Entry* entry = append_entry(table)
+    Payload* payload = new Payload()
+    Box* target = make_box()
+    Box* selected = target
+    if clear_first { selected = null }
+    if clear_second { target = null }
+    if fail == 1 { raise Exception("before") }
+    payload.first = selected
+    if fail == 2 { raise Exception("between") }
+    payload.second = target
+    entry.payload = payload
+    if fail == 3 { raise Exception("after") }
+    return table
+}
+int32 main() {
+    {
+        Table* table = build(false, false, 0)
+        Payload* payload = table.entries.storage[0].payload
+        if payload.first != payload.second || payload.first.leaf.value != 42 || destroyed != 0 { return 1 }
+    }
+    if destroyed != 1 { return 2 }
+    {
+        Table* table = build(true, false, 0)
+        Payload* payload = table.entries.storage[0].payload
+        if payload.first != null || payload.second.leaf.value != 42 || destroyed != 1 { return 3 }
+    }
+    if destroyed != 2 { return 4 }
+    {
+        Table* table = build(false, true, 0)
+        Payload* payload = table.entries.storage[0].payload
+        if payload.second != null || payload.first.leaf.value != 42 || destroyed != 2 { return 5 }
+    }
+    if destroyed != 3 { return 6 }
+    {
+        Table* table = build(true, true, 0)
+        Payload* payload = table.entries.storage[0].payload
+        if payload.first != null || payload.second != null || destroyed != 4 { return 7 }
+    }
+    if destroyed != 4 { return 8 }
+    try { Table* table = build(false, false, 1); return 9 }
+    catch (Exception error) { if error.message != "before" || destroyed != 5 { return 10 } }
+    try { Table* table = build(false, false, 2); return 11 }
+    catch (Exception error) { if error.message != "between" || destroyed != 6 { return 12 } }
+    try { Table* table = build(false, false, 3); return 13 }
+    catch (Exception error) { if error.message != "after" || destroyed != 7 { return 14 } }
+    try { Table* table = build(true, false, 2); return 15 }
+    catch (Exception error) { if error.message != "between" || destroyed != 8 { return 16 } }
+    try { Table* table = build(false, true, 3); return 17 }
+    catch (Exception error) { if error.message != "after" || destroyed != 9 { return 18 } }
+    try { Table* table = build(true, true, 2); return 19 }
+    catch (Exception error) { if error.message != "between" || destroyed != 10 { return 20 } }
+    return 0
+}

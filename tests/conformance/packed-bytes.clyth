@@ -1,0 +1,20 @@
+struct Body { vector<uint8> bytes; }
+int32 main() {
+    vector<uint8> data = [255,0,128];
+    view<vector<uint8>> original = data;
+    Body body = new Body();
+    body.bytes = data.transfer();
+    int32 i = 0;
+    while (i < 200) { body.bytes.push(cast<uint8>(i)); i=i+1; }
+    if (original.size()!=203 || original[202]!=199) { return 1; }
+    vector<uint8> copy=body.bytes.deepCopy();
+    int32 index=2;
+    if (copy.transfer(index)!=128 || copy[index]!=0) { return 2; }
+    original[0]=1;
+    if (copy[0]!=255 || body.bytes[0]!=1) { return 3; }
+    vector<vector<uint8>> list=new vector<vector<uint8>>();
+    list.push(copy);
+    vector<vector<uint8>> other=list;
+    vector<uint8> detached=other.transfer(0);
+    return cast<int32>(detached[0])-255;
+}

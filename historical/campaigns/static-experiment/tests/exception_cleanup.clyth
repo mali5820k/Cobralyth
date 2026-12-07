@@ -1,0 +1,4 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+void fail(){Item* p=new Item();p.id=4;raise(bounds_error,"probe")}
+int32 main(){try{fail()}catch(Exception e){if drops!=1{return 1};return 0};return 2}

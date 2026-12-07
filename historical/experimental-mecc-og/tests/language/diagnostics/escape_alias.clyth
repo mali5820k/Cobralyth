@@ -1,0 +1,3 @@
+struct Record {int64 value}
+Record* escape(){Record local;local.value=71;Record* alias=&local;return alias}
+int32 main(){Record* value=escape();return cast<int32>(value.value)}

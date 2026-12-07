@@ -1,0 +1,3 @@
+struct Cell { int32 value; }
+Vector<Cell> build() { Vector<Cell> v=new Vector<Cell>(); v.push(new Cell()); return v; }
+int32 main() { Vector<Cell> v=build(); view<Cell> item=v[0]; v.clear(); return item.value; }

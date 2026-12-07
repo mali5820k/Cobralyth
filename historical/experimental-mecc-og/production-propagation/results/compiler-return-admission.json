@@ -1,0 +1,12 @@
+{
+  "scope": "Compile-time native producer eligibility; zero native caller sites is not end-to-end static transport",
+  "plans": [
+    "CLYTH_OG_RETURN_PLAN bootstrap_make_BreakStmt_SourceSpan allocation=439 aggregate=1 nativeCalls=0 compatibility=estate-adoption",
+    "CLYTH_OG_RETURN_PLAN bootstrap_make_ContinueStmt_SourceSpan allocation=440 aggregate=1 nativeCalls=0 compatibility=estate-adoption",
+    "CLYTH_OG_RETURN_PLAN bootstrap_make_ErrorTypeDirectiveDecl_Name_SourceSpan allocation=407 aggregate=1 nativeCalls=0 compatibility=estate-adoption",
+    "CLYTH_OG_RETURN_PLAN bootstrap_make_IdentifierExpr_Name_SourceSpan allocation=442 aggregate=1 nativeCalls=0 compatibility=estate-adoption",
+    "CLYTH_OG_RETURN_PLAN bootstrap_make_ImportDecl_Kind_Target_Alias_SourceSpan allocation=408 aggregate=1 nativeCalls=0 compatibility=estate-adoption",
+    "CLYTH_OG_RETURN_PLAN bootstrap_make_MeccConfigDirectiveDecl_Property_Value_SourceSpan allocation=406 aggregate=1 nativeCalls=0 compatibility=estate-adoption",
+    "CLYTH_OG_RETURN_PLAN bootstrap_make_MeccConfigDirectiveStmt_Property_Value_SourceSpan allocation=430 aggregate=1 nativeCalls=0 compatibility=estate-adoption"
+  ]
+}

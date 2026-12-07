@@ -1,0 +1,5 @@
+int64 observed=0
+bool corrupted=false
+string work(string text){return text}
+void explode(string text){string held=work(text);held[0]=cast<char>(90);if text[0]==cast<char>(90){corrupted=true};observed=held.length;raise(bounds_error,"owned native result cleanup")}
+int32 main(){int64 suffix=71;string input=`alpha-${suffix}`;try{explode(input);return 1}catch(Exception e){if observed!=8||corrupted||input!="alpha-71"{return 2}};string large="q".repeat(256);try{explode(large);return 3}catch(Exception e){if observed!=256||corrupted||large[0]!=cast<char>(113){return 4}};return 0}

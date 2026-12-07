@@ -1,0 +1,3 @@
+import concurrency
+string answer(){return "thread-ok"}
+int32 main(){Thread<string>* t=new Thread<string>(answer);if !t.launch(){return 1};Promise<string>* p=t.async_join();if p==null{return 2};string a=t.join();string b=p.get();if a!="thread-ok"||b!="thread-ok"{return 3};return 0}

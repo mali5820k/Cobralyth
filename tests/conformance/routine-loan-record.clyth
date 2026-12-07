@@ -1,0 +1,9 @@
+struct Counter { int32 n; }
+clythroutine advance(view<Counter> c) -> void { c.n=c.n+1; }
+int32 main() {
+    Counter first=new Counter(); first.n=40; int32 delta=0;
+    Routine<void> task=run advance(first);
+    delta=delta+1;
+    task.join();
+    return first.n+delta-42;
+}

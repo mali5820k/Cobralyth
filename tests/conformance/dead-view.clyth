@@ -1,0 +1,6 @@
+int32 main() {
+    vector<int32> owner = new vector<int32>();
+    view<vector<int32>> observer = owner;
+    owner = null;
+    return observer.size();
+}

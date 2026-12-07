@@ -1,0 +1,12 @@
+// A checked little-endian projection in a loop may see new backing each trip.
+uint32 firstWord(string value) { return value.readLE32(0); }
+int32 main() {
+    NativeCell owner=new NativeCell();
+    string value="abcd"; int32 i=0;
+    while (i<2) {
+        if (i==1) { value="abc"; }
+        if (firstWord(value)!=1684234849) { return 2; }
+        i=i+1;
+    }
+    return 0;
+}

@@ -1,0 +1,18 @@
+// Repeated nested call sites require separate stores and cleanup generations.
+struct Queue {int64[] values}
+struct Node {Queue* queue}
+struct Roots {Node* first;Node* second;Node* third}
+void take(Node* destination,Node* source){destination.queue=source.queue;source.queue=null}
+void relay(Node* destination,Node* source){take(destination,source)}
+void forward(Node* destination,Node* source){relay(destination,source)}
+int64 work(){
+ Roots* roots=new Roots();Node* first=new Node();Node* second=new Node();Node* third=new Node();Queue* queue=new Queue()
+ roots.first=first;roots.second=second;roots.third=third;first.queue=queue
+ queue.values=array<int64>(1);queue.values[0]=73
+ forward(second,first)
+ forward(third,second)
+ roots.first=null;roots.second=null
+ if third.queue!=queue{return -1}
+ return third.queue.values[0]
+}
+int32 main(){if work()!=73{return 1};return 0}

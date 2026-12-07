@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "iterationsPerCase": 100,
+  "generatedLLVM": "ASAN/O0, same emitted code; target GNU for sanitizer availability",
+  "nativeRuntime": "ASAN+UBSan/O0",
+  "leakSanitizer": false,
+  "productionSettingsChanged": false,
+  "cases": [
+    {
+      "case": "projected_return",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "22d6ea2e3857d9d556d774fcdc81596ed0356d317292af6103b6262d027be1d1",
+        "unit-1.ll": "4b199a067c12246018104f2fb60480fbed6a86f5b1fccb2305ddfff7e8847336",
+        "unit-2.ll": "8095bdb896cf0ee8d3dcc6c3fd85a0d9d3dfdede96f0a2baec1acd322fb1c67f"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "nativeProviders": {},
+      "nativeProvidersInstrumented": false,
+      "iterations": 100,
+      "elapsedSeconds": 0.786
+    },
+    {
+      "case": "projected_return_repeated",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "317dff98c447d4807a592cd38e519b051f399dcb02bea53dea03c07bdbc81104",
+        "unit-1.ll": "4b199a067c12246018104f2fb60480fbed6a86f5b1fccb2305ddfff7e8847336",
+        "unit-2.ll": "8095bdb896cf0ee8d3dcc6c3fd85a0d9d3dfdede96f0a2baec1acd322fb1c67f"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "nativeProviders": {},
+      "nativeProvidersInstrumented": false,
+      "iterations": 100,
+      "elapsedSeconds": 0.742
+    },
+    {
+      "case": "projected_nested_copy",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "0c2e1623d61d9269e8fa4b0d667a347daa9af12ca54ad02c79e6097214d4191b",
+        "unit-1.ll": "4b199a067c12246018104f2fb60480fbed6a86f5b1fccb2305ddfff7e8847336",
+        "unit-2.ll": "8095bdb896cf0ee8d3dcc6c3fd85a0d9d3dfdede96f0a2baec1acd322fb1c67f"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "nativeProviders": {},
+      "nativeProvidersInstrumented": false,
+      "iterations": 100,
+      "elapsedSeconds": 0.891
+    },
+    {
+      "case": "projected_loop_cleanup",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "5a69a6c108564468048464030d32ff494dafbdd1de426a54ead9b8577ad4bee1",
+        "unit-1.ll": "4b199a067c12246018104f2fb60480fbed6a86f5b1fccb2305ddfff7e8847336",
+        "unit-2.ll": "8095bdb896cf0ee8d3dcc6c3fd85a0d9d3dfdede96f0a2baec1acd322fb1c67f"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "nativeProviders": {},
+      "nativeProvidersInstrumented": false,
+      "iterations": 100,
+      "elapsedSeconds": 0.864
+    },
+    {
+      "case": "aggregate_result",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "f23c4489b5c2875707c8f1910dd3875879b9b67e031a440540f3b0442674b3fb",
+        "unit-1.ll": "4b199a067c12246018104f2fb60480fbed6a86f5b1fccb2305ddfff7e8847336",
+        "unit-2.ll": "8095bdb896cf0ee8d3dcc6c3fd85a0d9d3dfdede96f0a2baec1acd322fb1c67f"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "nativeProviders": {},
+      "nativeProvidersInstrumented": false,
+      "iterations": 100,
+      "elapsedSeconds": 1.051
+    },
+    {
+      "case": "aggregate_result_copies",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "0f9e68d84cb96afae170cad5d1782c74376440f1e3bb5295da060f4947d277e9",
+        "unit-1.ll": "4b199a067c12246018104f2fb60480fbed6a86f5b1fccb2305ddfff7e8847336",
+        "unit-2.ll": "8095bdb896cf0ee8d3dcc6c3fd85a0d9d3dfdede96f0a2baec1acd322fb1c67f"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "nativeProviders": {},
+      "nativeProvidersInstrumented": false,
+      "iterations": 100,
+      "elapsedSeconds": 0.688
+    },
+    {
+      "case": "aggregate_factory_values",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "fa286844523d601259a3d06ea2dfe8188049d61c4335ffd0c47b62b8f3dd9686",
+        "unit-1.ll": "4b199a067c12246018104f2fb60480fbed6a86f5b1fccb2305ddfff7e8847336",
+        "unit-2.ll": "8095bdb896cf0ee8d3dcc6c3fd85a0d9d3dfdede96f0a2baec1acd322fb1c67f"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "nativeProviders": {},
+      "nativeProvidersInstrumented": false,
+      "iterations": 100,
+      "elapsedSeconds": 0.809
+    },
+    {
+      "case": "aggregate_forwarded_result",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "cca3251b81f9907ac32a0197072431408ae163096408b666a95129da7df980c7",
+        "unit-1.ll": "4b199a067c12246018104f2fb60480fbed6a86f5b1fccb2305ddfff7e8847336",
+        "unit-2.ll": "8095bdb896cf0ee8d3dcc6c3fd85a0d9d3dfdede96f0a2baec1acd322fb1c67f"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "nativeProviders": {},
+      "nativeProvidersInstrumented": false,
+      "iterations": 100,
+      "elapsedSeconds": 0.918
+    },
+    {
+      "case": "pointer_forwarded_result",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "7a9a8ad12970722fc17ff93f078328da89a191c9c0a75711e3404878334607dc",
+        "unit-1.ll": "4b199a067c12246018104f2fb60480fbed6a86f5b1fccb2305ddfff7e8847336",
+        "unit-2.ll": "8095bdb896cf0ee8d3dcc6c3fd85a0d9d3dfdede96f0a2baec1acd322fb1c67f"
+      },
+      "llvmInstrumentationVerified": true,
+      "runtimeSha256": {
+        "clyth_mecc_runtime.c": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "clyth_exception_runtime.c": "8168f881e02bc34b707a8dbf29a5d6cebb575f5dbd425ced42ecb0b03c51e222"
+      },
+      "nativeProviders": {},
+      "nativeProvidersInstrumented": false,
+      "iterations": 100,
+      "elapsedSeconds": 0.867
+    }
+  ]
+}

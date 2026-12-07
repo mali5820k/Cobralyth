@@ -1,0 +1,66 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSL-1.0
+// SPDX-FileCopyrightText: Jackson L. Allan, copyright (c) 2022–2025 (LICENSE); 2022–2024 (cc.h)
+// Provenance (cc): Uses the CC-derived key/value row and independent publication layout. Clone ordering, domain certification and construction are original Clyth work.
+// SPDX-FileCopyrightText: Copyright 2022-2025 Joaquin M Lopez Munoz.
+// SPDX-FileCopyrightText: Copyright 2023 Christian Mazakas.
+// SPDX-FileCopyrightText: Copyright 2024 Braden Ganetsky.
+// Provenance (tables-boost-unordered): Uses the Boost-derived group15 controls, slot layout, probing and erasure. The clone-local storage policy and address proofs are original Clyth work.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// The sampled affine-domain test, scratch scatter and commit order are original Clyth work.
+    intrinsic_for_integer(K) { intrinsic_for_owned(V) {
+    private bool cloneByKeyBand(view<intrinsic_Buckets<K,Q,V,S>> out) {
+        intrinsic_OutlineBody();
+        if (this.count<4096 || !intrinsic_HasCopyLocality(V)) { return false; }
+        uint64 pattern=0; uint64 variance=0; uint64 lo=0; uint64 hi=0;
+        int32 sampled=0; int32 g=0;
+        while (g<this.cap/16 && sampled<32) {
+            uint32 empty=intrinsic_MatchBytes16(this.tags+cast<uint64>(g)*16,cast<uint8>(0));
+            uint32 live=bit_and(bit_xor(empty,32767),32767);
+            while (live!=0 && sampled<32) {
+                int32 s=g*16+intrinsic_LowestLane(live);
+                uint64 k=cast<uint64>(intrinsic_SpanLoad(this.address(this.data,this.tags,s)+this.keyOffset(),K));
+                if (sampled==0) { pattern=k; lo=k; hi=k; }
+                variance=bit_or(variance,bit_xor(k,pattern));
+                if (k<lo) { lo=k; } if (k>hi) { hi=k; }
+                sampled=sampled+1; live=bit_and(live,live-1);
+            } g=g+1;
+        }
+        if (variance==0) { return false; }
+        uint64 shift=0; uint64 bits=variance;
+        while (bit_and(bits,1)==0) { bits=intrinsic_ShiftRight64(bits,1); shift=shift+1; }
+        uint64 slots=1; while (slots<cast<uint64>(this.count)) { slots=slots*2; }
+        if (intrinsic_ShiftRight64(hi-lo,shift)>=slots*2) { return false; }
+        intrinsic_Block order=new intrinsic_Block(); order.data=intrinsic_SpanAllocate(slots*4);
+        intrinsic_SpanZero(order.data,slots*4);
+        g=0;
+        while (g<this.cap/16) {
+            uint32 empty=intrinsic_MatchBytes16(this.tags+cast<uint64>(g)*16,cast<uint8>(0));
+            uint32 live=bit_and(bit_xor(empty,32767),32767);
+            while (live!=0) {
+                int32 s=g*16+intrinsic_LowestLane(live);
+                uint64 k=cast<uint64>(intrinsic_SpanLoad(this.address(this.data,this.tags,s)+this.keyOffset(),K));
+                uint64 index=bit_and(intrinsic_ShiftRight64(k,shift),slots-1);
+                uint64 cell=order.data+index*4;
+                if (intrinsic_SpanLoad(cell,int32)!=0) { return false; }
+                intrinsic_SpanWrite(cell,int32,s+1); live=bit_and(live,live-1);
+            } g=g+1;
+        }
+        // All keys project injectively. Destination publication still uses
+        // the original slots. An uncommitted child never owns a live tag.
+        out.allocateBlocks(this.cap,true); out.cap=this.cap;
+        uint64 i=0;
+        while (i<slots) {
+            int32 entry=intrinsic_SpanLoad(order.data+i*4,int32);
+            if (entry!=0) {
+                int32 s=entry-1;
+                uint64 row=this.address(this.data,this.tags,s); V v=intrinsic_ValueCopy(row,V);
+                uint64 dst=out.address(out.data,out.tags,s);
+                intrinsic_SpanClone(dst,row,this.width()); intrinsic_ValuePlace(dst,v);
+                intrinsic_SpanWrite(out.tags+cast<uint64>(s),uint8,this.fingerprintFromSlot(s));
+            } i=i+1;
+        }
+        intrinsic_SpanClone(out.tags,this.tags,cast<uint64>(this.cap));
+        out.limit=this.limit; out.count=this.count; out.groupShift=this.groupShift; return true;
+    }
+    } }

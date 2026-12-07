@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A public-module interoperability fixture. It drives only the connection
+// preface, peer SETTINGS and one PING through the migrated socket operations.
+import h2wire
+int32 main() {
+    TcpSocket listener=new TcpSocket(); TcpSocket peer=new TcpSocket(); PosixPoller poll=new PosixPoller();
+    if (listener.listenLoopback(0)!=0 || poll.open()!=0 || poll.watch(listener,1,1)!=0) { return 1; }
+    Vector<uint8> port=new Vector<uint8>(); port.resize(4); h2WriteWord(port,0,cast<uint64>(listener.port()),4);
+    writeBytes("listener.port",port);
+    Vector<int32> events=[0]; Vector<uint64> ids=[0];
+    if (poll.wait(ids,events,5000)!=1 || listener.acceptInto(peer)!=0) { return 2; }
+    if (poll.remove(listener)!=0 || poll.watch(peer,2,1)!=0) { return 3; }
+    H2Buffer input=new H2Buffer(); H2Buffer output=new H2Buffer(); H2PeerSettings settings=new H2PeerSettings();
+    int32 phase=0;
+    while (phase<3) {
+        if (poll.wait(ids,events,5000)!=1 || h2SocketReadCore(peer,input)!=0) { return 4; }
+        while (phase<3 && input.size>0) {
+            if (phase==0) {
+                int32 used=h2Http2AcceptPreface(input,output); if (used==-255) { break; }
+                if (used!=24) { return 5; } input.consume(used);
+            } else {
+                H2Frame f=new H2Frame(input.data()); H2FramePayload r=new H2FramePayload();
+                int64 n=f.decodeAvailable(input.start,input.size,16384); if (n==-255) { break; } if (n<0) { return 6; }
+                if (phase==1) {
+                    if (f.type!=4 || h2Http2Settings(f,settings,r,output)!=0 || r.initialWindowDelta!=-64511) { return 7; }
+                } else { if (f.type!=6 || h2Http2Ping(f,r,output)!=0) { return 8; } }
+                input.consume(cast<int32>(n));
+            }
+            phase=phase+1;
+        }
+        // The fixture sends only small control frames. Handle short writes
+        // and wait for EPOLLOUT whenever the kernel reports backpressure.
+        while (output.size!=0) {
+            int32 n=peer.write(output.data(),output.start,output.size);
+            if (n==-4) { continue; }
+            if (n==-11) {
+                if (poll.modify(peer,2,4)!=0 || poll.wait(ids,events,5000)!=1 || poll.modify(peer,2,1)!=0) { return 9; }
+            } else { if (n<=0) { return 10; } output.consume(n); }
+        }
+    }
+    return 0;
+}

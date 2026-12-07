@@ -1,0 +1,4 @@
+struct Pair { NativeCell left; NativeCell right;
+    constructor(NativeCell a, NativeCell b) { this.left=a.transfer(); this.right=b.transfer(); }
+}
+int32 main() { NativeCell cell=new NativeCell(); Pair p=new Pair(cell,cell); return 0; }

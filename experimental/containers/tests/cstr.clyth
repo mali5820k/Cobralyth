@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 main() {
+    int32 n=0;
+    while (n<96) {
+        string seed="x".repeat(cast<int64>(n)); StcString value=new StcString(seed);
+        if (value.size()!=cast<uint64>(n)) { return 1; }
+        if (n<=22 && value.capacity()!=22) { return 2; }
+        if (n>22 && value.capacity()!=cast<uint64>(n)) { return 3; }
+        value.append(value);
+        if (value.size()!=cast<uint64>(n*2)) { return 4; }
+        if (n>0 && value.at(cast<uint64>(n*2-1))!=120) { return 5; }
+        n=n+1;
+    }
+    StcString s=new StcString("A\0b\xc3\xa9"); StcString pat=new StcString("\0b");
+    if (s.utf8Count()!=4 || s.find(pat,0)!=1) { return 6; }
+    StcString unicode=new StcString("A\0\xe2\x82\xac\xf0\x9f\x98\x80");
+    StcString span=unicode.utf8Slice(1,2); if (unicode.utf8Count()!=4 || span.size()!=4 || span.at(0)!=0 || span.at(3)!=172) { return 14; }
+    StcString empty=unicode.utf8Slice(55,6); if (empty.size()!=0) { return 15; }
+    StcString invalid=new StcString("ok\0\xed\xa0\x80"); if (invalid.utf8Count()!= -1) { return 7; }
+    StcString copy=s; copy.set(0,66); if (s.at(0)!=65 || copy.at(0)!=66) { return 8; }
+    StcString result=s.replaced(pat,copy); if (result.size()!=8 || result.at(1)!=66) { return 9; }
+    StcView v=new StcView(s,1,2); StcZView z=new StcZView(s,2);
+    StcString more=new StcString("012345678901234567890123456789"); s.append(more);
+    if (v.at(0)!=0 || v.at(1)!=98 || z.at(0)!=98 || z.size()!=3 || z.hasTerminator()) { return 10; }
+    StcString terminated=z.terminatedCopy(); if (terminated.size()!=3 || terminated.at(0)!=98) { return 13; }
+    Vector<StcString> owners=new Vector<StcString>(); owners.push(s);
+    n=0; while (n<70) { owners.push(new StcString("short")); n=n+1; }
+    if (v.at(1)!=98) { return 11; }
+    StcString moved=owners.transfer(0); if (moved.at(2)!=98 || v.at(1)!=98 || z.at(0)!=98) { return 12; }
+    return 0;
+}

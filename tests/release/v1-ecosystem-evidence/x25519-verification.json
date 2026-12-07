@@ -1,0 +1,21 @@
+{
+  "compiler": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/releases/clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7/bin/clythc",
+  "programSha256": "6c7fce87b4f77da401a875a165404979f69cd27502da7c1e7285037d1535c377",
+  "objectArchiveSha256": "46808b09592aaaecee3015b40d04cbdc138156f5ef955e6d6aedaaa824b2aa49",
+  "sourceSha256": "cb03e4c94965764d0feda0ad43c141a91b0fda8d83b073281c5ccbf84340d77d",
+  "upstream": "Monocypher 4.0.2",
+  "secondOracle": "libsodium 1.0.22",
+  "rfc7748Vectors": 3,
+  "iteratedKnownAnswers": [
+    1,
+    1000
+  ],
+  "randomDifferentials": 128,
+  "bilateralAgreements": 16,
+  "peerEncodingCases": 20,
+  "additionalLowOrderCases": 2,
+  "invalidLengths": 10,
+  "scalarClampingCases": 20,
+  "licensesVerified": true,
+  "staticElf": true
+}

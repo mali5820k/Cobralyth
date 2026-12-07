@@ -1,0 +1,11 @@
+{
+  "scope": "Same-source PRODUCTION-hosted generator convergence; not OG-hosted convergence",
+  "exactLLVM": true,
+  "unitCount": 97,
+  "firstCompilerSha256": "d1c1c4aad009f1a902a3cf69829d918167c008f8c261641ff909b93f08c1ef95",
+  "secondCompilerSha256": "92c6d8ac6bde4d3e374cd683f970ef949c4a6015831bf8bb0282a1221fc1ac72",
+  "firstStrippedSha256": "0d7a15ee2fa68b82c88e0746c668d3c457cf87814c4e7defdd55966acdf6fc74",
+  "secondStrippedSha256": "0d7a15ee2fa68b82c88e0746c668d3c457cf87814c4e7defdd55966acdf6fc74",
+  "exactStripped": true,
+  "status": "PASS"
+}

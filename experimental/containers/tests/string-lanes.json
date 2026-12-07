@@ -1,0 +1,16 @@
+{
+  "clyth-production": {
+    "SETUP": "string needle=\"\\0x\";",
+    "COPY": "string copy=input; if (n!=0) { int32 pos=i%n; copy[pos]=cast<char>(bit_and(i,127)); sum=sum+cast<uint64>(cast<uint8>(input[pos])); sum=sum+cast<uint64>(cast<uint8>(copy[(pos+1)%n])); } sum=sum+cast<uint64>(copy.length);",
+    "APPEND": "string copy=input; copy=copy+input; sum=sum+cast<uint64>(copy.length); if (n!=0) { sum=sum+cast<uint64>(cast<uint8>(copy[n+i%n])); }",
+    "SEARCH": "int32 off=i%(n+1); int64 at=core_string_find_from(input,needle,cast<int64>(off)); if (at>=0) { sum=sum+cast<uint64>(1+at); }",
+    "SLICE": "int32 off=i%(n+1); string slice=input.slice(off,n-off); sum=sum+cast<uint64>(slice.length); if (n>off) { sum=sum+cast<uint64>(cast<uint8>(slice[0])); }"
+  },
+  "clyth-stc": {
+    "SETUP": "StcString original=new StcString(input); StcString needle=new StcString(\"\\0x\");",
+    "COPY": "StcString copy=original; if (n!=0) { int32 pos=i%n; copy.set(cast<uint64>(pos),cast<uint8>(bit_and(i,127))); sum=sum+cast<uint64>(original.at(cast<uint64>(pos))); sum=sum+cast<uint64>(cast<uint8>(copy.at(cast<uint64>((pos+1)%n)))); } sum=sum+copy.size();",
+    "APPEND": "StcString copy=original; copy.append(original); sum=sum+copy.size(); if (n!=0) { sum=sum+cast<uint64>(copy.at(cast<uint64>(n+i%n))); }",
+    "SEARCH": "int32 off=i%(n+1); int64 at=original.find(needle,cast<uint64>(off)); if (at>=0) { sum=sum+cast<uint64>(1+at); }",
+    "SLICE": "int32 off=i%(n+1); StcString slice=original.slice(cast<uint64>(off),cast<uint64>(n-off)); sum=sum+slice.size(); if (n>off) { sum=sum+cast<uint64>(slice.at(0)); }"
+  }
+}

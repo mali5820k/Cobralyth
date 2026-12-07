@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Payload : Protocols(Copyable<Payload>) {
+    int64 id; string bytes;
+    Payload deepCopy() { Payload out=new Payload(); out.id=this.id; out.bytes=this.bytes; return out; }
+}
+int32 verify(int32 n) {
+    Map<int32,Payload> original=new Map<int32,Payload>();
+    Payload value=new Payload(); value.bytes="abc\0def".repeat(8);
+    int32 i=0;
+    while (i<n) { value.id=cast<int64>(i); original.putCopy(i,value); i=i+1; }
+    Map<int32,Payload> copy=original;
+    Payload moved=copy.transfer(n-1); moved.bytes[3]='!';
+    original.reserve(n*4); Payload before=original.get(n-1);
+    if (before.bytes[3]!=0 || moved.bytes[3]!='!' || copy.size()!=n-1) { return 1; }
+    original.clear(); copy.putCopy(n,value); Map<int32,Payload> recycled=copy;
+    copy.clear(); Payload end=recycled.get(n);
+    if (end.bytes[3]!=0 || end.id!=cast<int64>(n-1)) { return 2; }
+    return 0;
+}
+int32 main() { return verify(4133); }

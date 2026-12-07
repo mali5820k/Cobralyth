@@ -1,0 +1,108 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Independent transactional-publication test. All comparisons operate on
+// private indices. A retained owner or view is checked on both exit paths.
+exception SortStop {
+    Interrupted
+}
+struct OwnedRow {
+    NativeCell token;
+    int32 key;
+    int32 id;
+}
+struct Policy {
+    int32 calls;
+    int32 interrupt;
+    bool less(view<OwnedRow> a,view<OwnedRow> b) {
+        this.calls = this.calls+1;
+        if (this.calls == this.interrupt) {
+            raise SortStop.Interrupted("sort interrupted");
+        }
+        return a.key<b.key;
+    }
+    bool before(view<Vector<OwnedRow>> rows,int32 i,int32 j) {
+        return this.less(rows[i],rows[j]);
+    }
+}
+int32 main() {
+    vector<int32> cfg = new vector<int32>();
+    readFile("mode.bin", cfg);
+    int32 which = cfg[0];
+    int32 interrupt = cfg[1];
+    Vector<OwnedRow> rows = new Vector<OwnedRow>();
+    int32 i = 0;
+    while (i<59) {
+        OwnedRow r = new OwnedRow();
+        r.id = i;
+        r.key = (i*7)%13;
+        rows.push(r);
+        i = i+1;
+    }
+    view<OwnedRow> saved = rows[17];
+    Policy p = new Policy();
+    p.interrupt = interrupt;
+    bool failed = false;
+    try {
+        if (which==6) {
+            array<int32> order=studyNaturalOrder<Vector<OwnedRow>,Policy>(rows,p);
+            rows.applyOrder(order);
+        } else {
+            array<int32> order=new array<int32>(59);
+            i=0;
+            while (i<59) {order[i]=i;i=i+1;}
+            if (which==7) {
+                StudyOrdinal<Vector<OwnedRow>,Policy> cmp=new StudyOrdinal<Vector<OwnedRow>,Policy>(p);
+                ipnSort<Vector<OwnedRow>,StudyOrdinal<Vector<OwnedRow>,Policy>>(order,rows,cmp);
+            }
+            if (which==1) {ipnSort<Vector<OwnedRow>,Policy>(order,rows,p);}
+            if (which==2) {driftSort<Vector<OwnedRow>,Policy>(order,rows,p);}
+            if (which==4) {glideSort<Vector<OwnedRow>,Policy>(order,rows,p);}
+            rows.applyOrder(order);
+        }
+    }
+    catch (SortStop.Interrupted err) {
+        if (err.message != "sort interrupted") {
+            return 3;
+        }
+        failed = true;
+    }
+    catch (Exception.RuntimeException err) {
+        failed = true;
+    }
+    if (saved.id != 17 || saved.key != 2) {
+        return 4;
+    }
+    i = 0;
+    int32 found = 0;
+    while (i<59) {
+        view<OwnedRow> r = rows[i];
+        if (r.key != (r.id*7)%13) {
+            return 5;
+        }
+        if (failed && r.id != i) {
+            return 6;
+        }
+        if (!failed && i>0) {
+            if (rows[i-1].key>r.key) {
+                return 7;
+            }
+            if (which != 1 && rows[i-1].key == r.key && rows[i-1].id>r.id) {
+                return 8;
+            }
+        }
+        if (r.id == 17) {
+            found = found+1;
+        }
+        i = i+1;
+    }
+    if (found != 1) {
+        return 9;
+    }
+    if (failed) {
+        emitText("rollback");
+    }
+    else {
+        emitText("commit");
+    }
+    return 0;
+}

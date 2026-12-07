@@ -1,0 +1,6 @@
+int32 main() {
+    vector<vector<int32>> items = new vector<vector<int32>>();
+    view<vector<int32>> seen = items.push(new vector<int32>());
+    items.clear();
+    return seen.size();
+}

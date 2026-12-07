@@ -1,0 +1,48 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Item : Protocols(Copyable<Item>) {
+    int64 id; string bytes;
+    Item deepCopy() { Item c=new Item(); c.id=this.id; c.bytes=this.bytes; return c; }
+}
+void sample(string name,uint64 start,int32 n,int32 count) {
+    uint64 elapsed=monotonicNanos()-start;
+    emitText(name); emitByte(32); emitUnsigned(elapsed);
+    emitByte(32); emitNumber(n); emitByte(32); emitNumber(count); emitByte(10);
+}
+int32 main() {
+    Vector<int32> input=new Vector<int32>();
+    int32 size=readFile("keys64.bin",input); if (size<=0 || size%8!=0) { return 1; }
+    int32 n=size/8; array<int64> keys=new array<int64>(n);
+    int32 i=0;
+    while (i<n) {
+        uint64 w=0; int32 b=8; while (b>0) { b=b-1; w=w*256+cast<uint64>(input[i*8+b]); }
+        keys[i]=cast<int64>(w); i=i+1;
+    }
+    Map<int64,Item> m=new Map<int64,Item>(); m.reserve(n);
+    Item item=new Item(); item.bytes="r".repeat(32); item.bytes[12]='\0';
+    uint64 t=monotonicNanos(); i=0;
+    while (i<n) { item.id=cast<int64>(i); m.putCopy(keys[i],item); i=i+1; }
+    sample("insert",t,n,m.size());
+    t=monotonicNanos(); Map<int64,Item> copy=m; sample("copy",t,n,copy.size());
+    i=0; int32 hits=0; t=monotonicNanos();
+    while (i<n) {
+        Item value=copy.get(keys[i]); if (value.id==cast<int64>(i) && value.bytes[12]==0) { hits=hits+1; }
+        i=i+1;
+    }
+    sample("sequence",t,n,hits);
+    i=0; hits=0; t=monotonicNanos();
+    while (i<n) {
+        int32 idx=cast<int32>(bit_and(cast<int64>(i)*40503,cast<int64>(n-1)));
+        Item value=copy.get(keys[idx]); if (value.id==cast<int64>(idx) && value.bytes[12]==0) { hits=hits+1; }
+        i=i+1;
+    }
+    sample("permutation",t,n,hits);
+    i=0; t=monotonicNanos();
+    while (i<n) { item.id=cast<int64>(n+i); copy.putCopy(keys[i],item); i=i+1; }
+    sample("replace",t,n,copy.size());
+    Item detached=copy.transfer(keys[0]); detached.bytes[12]='x';
+    Item independent=m.get(keys[0]); if (detached.id!=cast<int64>(n) || independent.bytes[12]!=0) { return 2; }
+    i=1; hits=1; t=monotonicNanos();
+    while (i<n) { if (copy.remove(keys[i])) { hits=hits+1; } i=i+1; }
+    sample("erase",t,n-1,hits-1); return copy.size();
+}

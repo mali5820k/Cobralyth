@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import yyjson_clyth
+import file-io
+extern C int32 clock_gettime(int32 clock,int64* value)
+int64 yy_stamp(){int64[] t=array<int64>(2);clock_gettime(1,&t[0]);return t[0]*1000000000+t[1]}
+int64 yy_decimal(string s){int64 n=0;for int64 i=0;i<s.length;i+=1{n=n*10+s[i]-'0'};return n}
+int32 main(string[] args){
+ if args.length<4{return 2};string mode=args[1];int64 count=yy_decimal(args[2]);string input=read_text(args[3]);int64 sum=0;int64 start=0;int64 elapsed=0
+ if mode=="check"{YYDocument* d=yy_read_opts(input,32);if !d.valid{return 1};println(yy_write(d));return 0}
+ if mode=="parse"{start=yy_stamp();for int64 i=0;i<count;i+=1{JSONModel model=JSON.parse(input,32);if !model.valid{return 1};sum+=yy_type(model.document,0)};elapsed=yy_stamp()-start}
+ else{YYDocument* d=yy_read_opts(input,32);if !d.valid{return 1};string text="";start=yy_stamp();for int64 i=0;i<count;i+=1{text="";text=yy_write(d);sum+=text.length};elapsed=yy_stamp()-start}
+ int64 bytes=input.length*count;println(`{"elapsed_ns":${elapsed},"operations":${count},"bytes":${bytes},"checksum":${sum}}`);return 0
+}

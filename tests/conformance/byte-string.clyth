@@ -1,0 +1,9 @@
+struct Message { string field; }
+string value() { return "x\x00\xFF"; }
+int32 main() {
+    Message msg=new Message(); msg.field=value();
+    if (msg.field.length!=3 || value()[2]!='\xFF') { return 1; }
+    if (msg.field!="x\0\xff" || ""=="\0" || "x\0a"=="x\0b") { return 2; }
+    if (bit_xor(cast<uint64>(7),3)!=4 || bit_and(cast<uint8>(255),128)!=128) { return 3; }
+    return 0;
+}

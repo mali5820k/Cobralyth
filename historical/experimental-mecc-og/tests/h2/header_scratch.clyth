@@ -1,0 +1,54 @@
+import h2o_clyth
+// Decoder scratch is reused; committed headers must keep independent records
+// and the exact text generations after later iterations and table teardown.
+H2HpackBlock* request(){
+ H2HpackTable table
+ char[] bytes=array<char>(13)
+ bytes[0]=cast<char>(130);bytes[1]=cast<char>(134);bytes[2]=cast<char>(132)
+ bytes[3]=cast<char>(0);bytes[4]=cast<char>(1);bytes[5]='a';bytes[6]=cast<char>(1);bytes[7]='x'
+ bytes[8]=cast<char>(0);bytes[9]=cast<char>(1);bytes[10]='b';bytes[11]=cast<char>(1);bytes[12]='y'
+ H2HpackBlock* block=new H2HpackBlock()
+ if h2HpackParseRequest(&table,&bytes[0],bytes.length,true,block)!=0{return null}
+ return block
+}
+H2HpackBlock* response(){
+ H2HpackTable table
+ char[] bytes=array<char>(11)
+ bytes[0]=cast<char>(136)
+ bytes[1]=cast<char>(0);bytes[2]=cast<char>(1);bytes[3]='a';bytes[4]=cast<char>(1);bytes[5]='x'
+ bytes[6]=cast<char>(0);bytes[7]=cast<char>(1);bytes[8]='b';bytes[9]=cast<char>(1);bytes[10]='y'
+ H2HpackBlock* block=new H2HpackBlock()
+ if h2HpackParseResponse(&table,&bytes[0],bytes.length,false,block)!=0{return null}
+ return block
+}
+bool preserved(H2HpackBlock* block){
+ return block!=null&&block.count==2&&block.headers[0]!=block.headers[1]&&block.headers[0].name.text=="a"&&block.headers[0].value.text=="x"&&block.headers[1].name.text=="b"&&block.headers[1].value.text=="y"
+}
+// Decode a borrowed name and then evict its original table entry during insertion.
+H2HpackBlock* evicted_request(){
+ H2HpackTable table
+ table.capacity=34
+ char[] bytes=array<char>(14)
+ bytes[0]=cast<char>(130);bytes[1]=cast<char>(134);bytes[2]=cast<char>(132)
+ bytes[3]=cast<char>(64);bytes[4]=cast<char>(1);bytes[5]='a';bytes[6]=cast<char>(1);bytes[7]='x'
+ bytes[8]=cast<char>(190)
+ bytes[9]=cast<char>(126);bytes[10]=cast<char>(1);bytes[11]='y'
+ bytes[12]=cast<char>(32);bytes[13]=cast<char>(144)
+ H2HpackBlock* block=new H2HpackBlock()
+ if h2HpackParseRequest(&table,&bytes[0],bytes.length,true,block)!=0{return null}
+ if table.count!=0{return null}
+ return block
+}
+int32 main(){
+ H2HpackBlock* a=request();H2HpackBlock* b=response()
+ if !preserved(a)||!preserved(b){return 1}
+ if a.method.text!="GET"||a.path.text!="/"||a.scheme!="http"||b.status!=200{return 2}
+ H2HpackBlock* evicted=evicted_request()
+ if evicted==null||evicted.count!=4{return 3}
+ H2HpackHeader* first=evicted.headers[0];H2HpackHeader* repeat=evicted.headers[1];H2HpackHeader* replaced=evicted.headers[2]
+ if first==repeat||repeat==replaced||first.name!=repeat.name||repeat.name!=replaced.name{return 4}
+ if first.value!=repeat.value||first.value==replaced.value{return 5}
+ if first.name.text!="a"||first.value.text!="x"||replaced.value.text!="y"{return 6}
+ if evicted.headers[3].name.text!="accept-encoding"{return 7}
+ return 0
+}

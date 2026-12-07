@@ -1,0 +1,65 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSL-1.0
+// SPDX-FileCopyrightText: Jackson L. Allan, copyright (c) 2022–2025 (LICENSE); 2022–2024 (cc.h)
+// Provenance (cc): Uses the CC-derived key/value row and independent publication layout. Clone ordering, domain certification and construction are original Clyth work.
+// SPDX-FileCopyrightText: Copyright 2022-2025 Joaquin M Lopez Munoz.
+// SPDX-FileCopyrightText: Copyright 2023 Christian Mazakas.
+// SPDX-FileCopyrightText: Copyright 2024 Braden Ganetsky.
+// Provenance (tables-boost-unordered): Uses the Boost-derived group15 controls, slot layout, probing and erasure. The clone-local storage policy and address proofs are original Clyth work.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Stable address partition and unordered partial-clone publication are original Clyth code.
+// Complete upstream notices accompany stdlib/collections/licenses and ExternalLicenses.json.
+        intrinsic_for_owned(V) { intrinsic_for_integer(K) {
+            if (this.count>=4096 && intrinsic_HasCopyLocality(V)) {
+                // Separate a compact stream of (slot, bin) entries from the
+                // final slot permutation. Lookup and insertion have no journal.
+                int32 bins=128;
+                while (bins<this.count/32 && bins<65536) { bins=bins*2; }
+                intrinsic_Block scratch=new intrinsic_Block();
+                scratch.data=intrinsic_SpanAllocate(cast<uint64>(bins)*4+cast<uint64>(this.count)*12);
+                uint64 pairs=scratch.data+cast<uint64>(bins)*4;
+                uint64 slots=pairs+cast<uint64>(this.count)*8;
+                intrinsic_SpanZero(scratch.data,cast<uint64>(bins)*4);
+                int32 g=0; int32 ordinal=0;
+                while (g<this.cap/16) {
+                    uint32 empty=intrinsic_MatchBytes16(this.tags+cast<uint64>(g)*16,cast<uint8>(0));
+                    uint32 live=bit_and(bit_xor(empty,32767),32767);
+                    while (live!=0) {
+                        int32 slot=g*16+intrinsic_LowestLane(live);
+                        uint64 src=this.address(this.data,this.tags,slot);
+                        uint64 bin=bit_and(intrinsic_ShiftRight64(intrinsic_CopyLocalityAddress(src,V),BATCH_WIDTH),cast<uint64>(bins-1));
+                        uint64 head=scratch.data+bin*4;
+                        intrinsic_SpanWrite(head,int32,intrinsic_SpanLoad(head,int32)+1);
+                        uint64 pair=pairs+cast<uint64>(ordinal)*8;
+                        intrinsic_SpanWrite(pair,int32,slot); intrinsic_SpanWrite(pair+4,uint32,cast<uint32>(bin));
+                        ordinal=ordinal+1; live=bit_and(live,live-1);
+                    } g=g+1;
+                }
+                int32 b=0; int32 sum=0;
+                while (b<bins) {
+                    uint64 head=scratch.data+cast<uint64>(b)*4;
+                    int32 n=intrinsic_SpanLoad(head,int32); intrinsic_SpanWrite(head,int32,sum);
+                    sum=sum+n; b=b+1;
+                }
+                int32 i=0;
+                while (i<ordinal) {
+                    uint64 pair=pairs+cast<uint64>(i)*8;
+                    uint64 head=scratch.data+cast<uint64>(intrinsic_SpanLoad(pair+4,uint32))*4;
+                    int32 index=intrinsic_SpanLoad(head,int32);
+                    intrinsic_SpanWrite(slots+cast<uint64>(index)*4,int32,intrinsic_SpanLoad(pair,int32));
+                    intrinsic_SpanWrite(head,int32,index+1); i=i+1;
+                }
+                out.allocateBlocks(this.cap,true); out.cap=this.cap; i=0;
+                while (i<ordinal) {
+                    int32 slot=intrinsic_SpanLoad(slots+cast<uint64>(i)*4,int32);
+                    uint64 row=this.address(this.data,this.tags,slot);
+                    V fresh=intrinsic_ValueCopy(row,V);
+                    uint64 dst=out.address(out.data,out.tags,slot);
+                    intrinsic_SpanClone(dst,row,this.width()); intrinsic_ValuePlace(dst,fresh);
+                    intrinsic_SpanWrite(out.tags+cast<uint64>(slot),uint8,this.fingerprintFromSlot(slot));
+                    i=i+1;
+                }
+                intrinsic_SpanClone(out.tags,this.tags,cast<uint64>(this.cap));
+                out.count=this.count; out.limit=this.limit; out.groupShift=this.groupShift; return;
+            }
+        } }

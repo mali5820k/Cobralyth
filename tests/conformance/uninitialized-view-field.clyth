@@ -1,0 +1,2 @@
+struct Window { view<vector<int32>> ref; }
+int32 main() { Window w = new Window(); return w.ref.size(); }

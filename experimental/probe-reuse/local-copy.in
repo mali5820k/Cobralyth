@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSL-1.0
+// SPDX-FileCopyrightText: Jackson L. Allan, copyright (c) 2022–2025 (LICENSE); 2022–2024 (cc.h)
+// Provenance (cc): Operates on the CC-derived key/value row layout and independently reacquires child owners.
+// SPDX-FileCopyrightText: Copyright 2022-2025 Joaquin M Lopez Munoz.
+// SPDX-FileCopyrightText: Copyright 2023 Christian Mazakas.
+// SPDX-FileCopyrightText: Copyright 2024 Braden Ganetsky.
+// Provenance (tables-boost-unordered): Scanning group15 metadata and retaining slot/control layout follow the existing FOA port. Page binning and partial clone publication are original Clyth research.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+        intrinsic_for_owned(V) { intrinsic_for_integer(K) {
+            if (intrinsic_HasCopyLocality(V) && this.count>=4096) {
+                // Temporary page bins order acquisition of owned children.
+                // A row is either an unpublished link or a published owner.
+                int32 bins=128;
+                while (bins<this.count/32 && bins<16384) { bins=bins*2; }
+                intrinsic_Block scratch=new intrinsic_Block();
+                scratch.data=intrinsic_SpanAllocate(cast<uint64>(bins)*4);
+                intrinsic_SpanZero(scratch.data,cast<uint64>(bins)*4);
+                out.allocateBlocks(this.cap,true); out.cap=this.cap;
+                int32 g=0;
+                while (g<this.cap/16) {
+                    uint32 free=intrinsic_MatchBytes16(this.tags+cast<uint64>(g)*16,cast<uint8>(0));
+                    uint32 live=bit_and(bit_xor(free,32767),32767);
+                    while (live!=0) {
+                        int32 i=g*16+intrinsic_LowestLane(live);
+                        uint64 src=this.address(this.data,this.tags,i);
+                        uint64 dest=out.address(out.data,out.tags,i);
+                        uint64 page=intrinsic_ShiftRight64(intrinsic_CopyLocalityAddress(src,V),12);
+                        uint64 head=scratch.data+bit_and(page,cast<uint64>(bins-1))*4;
+                        intrinsic_SpanWrite(dest,int32,intrinsic_SpanLoad(head,int32));
+                        intrinsic_SpanWrite(head,int32,i+1);
+                        live=bit_and(live,live-1);
+                    }
+                    g=g+1;
+                }
+                int32 bin=0;
+                while (bin<bins) {
+                    int32 next=intrinsic_SpanLoad(scratch.data+cast<uint64>(bin)*4,int32);
+                    while (next!=0) {
+                        int32 i=next-1; uint64 dest=out.address(out.data,out.tags,i);
+                        next=intrinsic_SpanLoad(dest,int32);
+                        uint64 src=this.address(this.data,this.tags,i);
+                        V fresh=intrinsic_ValueCopy(src,V);
+                        intrinsic_SpanClone(dest,src,this.width()); intrinsic_ValuePlace(dest,fresh);
+                        intrinsic_SpanWrite(out.tags+cast<uint64>(i),uint8,this.fingerprintFromSlot(i));
+                    }
+                    bin=bin+1;
+                }
+                intrinsic_SpanClone(out.tags,this.tags,cast<uint64>(this.cap));
+                out.count=this.count; out.groupShift=this.groupShift; out.limit=this.limit; return;
+            }
+        } }

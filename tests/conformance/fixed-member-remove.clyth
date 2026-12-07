@@ -1,0 +1,6 @@
+struct Element { int32 value; }
+int32 main() {
+    array<Element> elements=new array<Element>(1);
+    Element e=elements.transfer(0);
+    return e.value;
+}

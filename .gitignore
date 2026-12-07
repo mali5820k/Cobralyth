@@ -1,50 +1,63 @@
-# Clyth generated build artifacts
-build-compiler/
-llvm-build/
-llvm-bundled/
-antlr4-cpp-runtime-lib/
-antlr4-cpp-runtime-src/build/
-fmt-build/
-dist-clyth/
-dist/
+# SDK builds, release uploads and local package installations.
+/dist/
+/artifacts/
+/.build/
+/build/
+/.downloads/
+/.clythp/
+/bin/*
+!/bin/clyth
 
-# Runtime/native object outputs
-clyth-runtime/c-bindings/**/x86_64/
-clyth-runtime/c-bindings/**/aarch64/
-clyth-runtime/modules/**/x86_64/
-clyth-runtime/modules/**/aarch64/
+# Raw measurements, reports and charts. The publication schema is maintained source.
+/benchmarks/results/*
+!/benchmarks/results/schema-v1.json
+/v1-final-benchmark.log
+
+# Local dependencies and build products from benchmark language toolchains.
+/benchmarks/**/node_modules/
+/benchmarks/**/target/
+/benchmarks/csharp/**/bin/
+/benchmarks/csharp/**/obj/
+/benchmarks/go/**/vendor/
+/benchmarks/rust/**/vendor/
+
+# Editor bundles and native module builds.
+/lsp/.build/
+/lsp/editors/vscode/bin/
+/module-src/**/build/
+/module-src/**/artifacts/
 *.o
-*.obj
 *.a
 *.so
+*.so.*
 *.dylib
 *.dll
 *.exe
-
-# Sample outputs
-sample-clyth-programs/.sample-bin/
-*.ll
-
-# Release/archive files
-*.tar
-*.tar.gz
-*.tgz
-*.zip
-*.7z
-
-# Logs and temp files
-*.log
-*.tmp
-*.bak
+*.class
+__pycache__/
+*.pyc
 .DS_Store
-.cache/
-/.vscode
-/compiler-src/fmt
-/llvm-project-src
-/compiler-src/src/clyth_antlr_files
-/clyth-runtime/c-bindings/libuv/vendor
-/clyth-runtime/c-bindings/llhttp/vendor
-/clyth-runtime/c-bindings/openssl/vendor
-/clyth-runtime/c-bindings/rapidhash/vendor
-/clyth-runtime/c-bindings/wslay/vendor
-/clyth-runtime/c-bindings/yyjson/vendor
+*.swp
+*~
+
+# Pinned ecosystem sources restored by scripts/prepare-official-sources.py
+/experimental/native-tls/
+/packages/incubator/
+/packages/native/h2o/
+/ecosystem/cdb/cli/main.clyth
+/ecosystem/cdb/cli/sources.txt
+/ecosystem/cdb/dwarf/README.md
+/ecosystem/cdb/engine/events.clyth
+/ecosystem/cdb/engine/inspect.clyth
+/ecosystem/cdb/engine/session.clyth
+/ecosystem/cdb/engine/trace.clyth
+/ecosystem/cdb/examples/fingerprint/main.clyth
+/ecosystem/cdb/examples/fingerprint/sources.txt
+/ecosystem/cdb/gui/main.clyth
+/ecosystem/cdb/gui/panes.clyth
+/ecosystem/cdb/gui/project.clyth
+/ecosystem/cdb/gui/sources.txt
+/ecosystem/cdb/gui/state.clyth
+/ecosystem/cdb/sources.txt
+/module-src/runtime/
+/ecosystem/upstream/

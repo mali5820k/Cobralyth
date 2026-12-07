@@ -1,0 +1,7 @@
+int64 destroyed=0
+struct Node {int64 value;on_free(){destroyed+=1}}
+struct Pair {Node* first;Node* second}
+Node* published
+Pair create(){Pair result;result.first=new Node();result.first.value=7;result.second=new Node();result.second.value=9;return result}
+void work(){Pair result=create();published=result.second}
+int32 main(){work();if destroyed!=1||published==null||published.value!=9{return 1};published=null;if destroyed!=2{return 2};return 0}

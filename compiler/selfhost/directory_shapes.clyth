@@ -1,0 +1,155 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Backing extent of a projected field in a privately built record directory.
+// The query walks independent copies back to their published values. Facts
+// apply to every element, including values appended on a later loop trip.
+// A mutable alias, unknown producer, or non-preserving Copyable contract
+// makes the extent unknown. No descriptor or length summary is kept at run time.
+vector<int32> shapeParent=new vector<int32>();
+vector<int32> shapeClose=new vector<int32>();
+int32 shapeFunction=0;
+int32 shapeScope(int32 token) { return shapeParent[token-bodyBegin[activeFunction]]; }
+int32 shapeScopeEnd(int32 open) { return shapeClose[open-bodyBegin[activeFunction]]; }
+int32 indexShapeScopes() {
+    if (shapeFunction==activeFunction+1) { return 0; } shapeFunction=activeFunction+1;
+    int32 start=bodyBegin[activeFunction]; int32 p=start; int32 parent=0;
+    while (p<bodyEnd[activeFunction]) {
+        planPut(shapeParent,p-start,parent); planPut(shapeClose,p-start,0);
+        if (kinds[p]==123) { parent=p; }
+        else { if (kinds[p]==125) { shapeClose[parent-start]=p; parent=shapeParent[parent-start]; } }
+        p=p+1;
+    }
+    return 0;
+}
+bool statementHead(int32 p) {
+    if (kinds[p-1]==123) { return true; } if (kinds[p-1]==125) { return true; } return kinds[p-1]==59;
+}
+bool valueCopyUse(int32 use,int32 t) {
+    if (kinds[use+1]!=59) { return false; } if (kinds[use-1]!=61) { return false; }
+    if (kinds[use-2]!=1) { return false; }
+    if (!statementHead(use-3)) { return false; } return resourceType(use-3)==t;
+}
+int32 literalExtent(int32 value) {
+    if (kinds[value]!=3) { return 0; }
+    int32 p=starts[value]+1; int32 end=ends[value]-1; int32 n=0;
+    while (p<end) { if (moduleByte(p)==92) { p=p+stringEscapeWidth(p); } else { p=p+1; } n=n+1; }
+    if (kinds[value+1]==59) { return n; }
+    if (kinds[value+1]!=46) { return 0; } if (!named(value+2,"repeat")) { return 0; }
+    if (kinds[value+3]!=40) { return 0; } if (kinds[value+4]!=2) { return 0; }
+    if (kinds[value+5]!=41) { return 0; } if (kinds[value+6]!=59) { return 0; }
+    if (!fitsNumber(value+4,scalar,false)) { return 0; } int32 reps=checkedNumber(value+4);
+    if (n==0) { return 0; } if (reps>2147483647/n) { return 0; } return n*reps;
+}
+// Only the original binding may modify the exemplar. A top-level assignment
+// dominates publication. Within a conditional or loop, intersect facts from
+// every path, including writes textually after the publication on a backedge.
+int32 publicationExtent(int32 src,int32 pub,int32 t,int32 field) {
+    int32 local=findLocal(src); if (local<0) { return 0; }
+    int32 decl=localName[local]; int32 outer=bodyBegin[activeFunction];
+    if (localType[local]!=t) { return 0; } if (decl<=outer) { return 0; } if (decl>=pub) { return 0; }
+    if (shapeScope(decl)!=outer) { return 0; } if (kinds[decl+1]!=61) { return 0; }
+    if (!named(decl+2,"new")) { return 0; } if (resourceType(decl+3)!=t) { return 0; }
+    if (kinds[decl+4]!=40) { return 0; } if (kinds[decl+5]!=41) { return 0; }
+    if (kinds[decl+6]!=59) { return 0; }
+    int32 stop=pub+1; int32 scope=shapeScope(pub);
+    while (scope!=outer) { stop=shapeScopeEnd(scope); scope=shapeScope(scope); }
+    int32 extent=0; int32 p=decl+7;
+    while (p<stop) {
+        if (kinds[p]==1) { if (sameName(p,decl)) {
+            if (kinds[p+1]!=46) { if (!valueCopyUse(p,t)) { return 0; } }
+            else {
+                int32 member=scalarMember(t,p+2); if (member<0) { return 0; }
+                if (kinds[p+3]==40) { return 0; }
+                if (member==field) {
+                    if (kinds[p+3]==61) {
+                        if (!statementHead(p)) { return 0; } int32 next=literalExtent(p+4);
+                        if (shapeScope(p)==outer) { extent=next; }
+                        else { if (next<extent) { extent=next; } }
+                    } else { if (kinds[p+3]!=91) {
+                        if (kinds[p+3]!=46) { return 0; } if (!named(p+4,"length")) { return 0; }
+                    } }
+                }
+            }
+        } }
+        p=p+1;
+    }
+    return extent;
+}
+// A copied element is committed immediately and its owner is consumed. An
+// ordinary transfer of an exposed owner cannot earn this certificate.
+int32 pushedExtent(int32 call,int32 t,int32 field) {
+    if (!statementHead(call)) { return 0; }
+    if (kinds[call+3]!=40) { return 0; } if (kinds[call+4]!=1) { return 0; }
+    if (kinds[call+5]!=41) { return 0; } if (kinds[call+6]!=59) { return 0; }
+    int32 src=call-2; if (!valueCopyUse(src,t)) { return 0; }
+    if (!sameName(src-2,call+4)) { return 0; } return publicationExtent(src,call,t,field);
+}
+// Observe a borrowed record only through its scalar fields or counted bytes.
+// The complete lexical lifetime is checked before a later reader uses the fact.
+bool readOnlyElement(int32 root,int32 t,int32 field) {
+    if (kinds[root-1]!=61) { return false; } if (kinds[root-2]!=1) { return false; }
+    if (kinds[root-3]!=62) { return false; } if (resourceType(root-4)!=t) { return false; }
+    if (kinds[root-5]!=60) { return false; } if (!named(root-6,"view")) { return false; }
+    if (!statementHead(root-6)) { return false; } if (kinds[root+1]!=91) { return false; }
+    if (kinds[root+3]!=93) { return false; } if (kinds[root+4]!=59) { return false; }
+    int32 name=root-2; int32 p=root+5; int32 end=shapeScopeEnd(shapeScope(root));
+    while (p<end) {
+        if (kinds[p]==1) { if (sameName(p,name)) {
+            if (kinds[p+1]!=46) { return false; } int32 f=scalarMember(t,p+2);
+            if (f<0) { return false; } if (kinds[p+3]==40) { return false; }
+            if (kinds[p+3]==61) { return false; }
+            if (f==field) { if (kinds[p+3]!=91) { if (kinds[p+3]!=46) { return false; } if (!named(p+4,"length")) { return false; } } }
+        } } p=p+1;
+    }
+    return true;
+}
+int32 privateDirectoryExtent(int32 name,int32 until,int32 t,int32 field) {
+    int32 outer=bodyBegin[activeFunction];
+    if (name<=outer) { return 0; } if (name>=until) { return 0; }
+    if (shapeScope(name)!=outer) { return 0; } if (kinds[name+1]!=61) { return 0; }
+    int32 extent=2147483647; int32 p=name+2;
+    if (named(p,"new")) {
+        // The initializer must be an empty construction, with no postfix
+        // operations before the binding is installed.
+        while (kinds[p]!=40) { if (p>=until) { return 0; } if (kinds[p]==59) { return 0; } p=p+1; }
+        if (kinds[p+1]!=41) { return 0; } if (kinds[p+2]!=59) { return 0; } p=p+2;
+    } else {
+        if (kinds[p]!=1) { return 0; } if (kinds[p+1]!=59) { return 0; }
+        int32 local=findLocal(p); if (local<0) { return 0; }
+        int32 base=localName[local]; if (base>=name) { return 0; }
+        int32 kind=localType[local]; if (!directory(kind)) { return 0; } if (fixedDirectory(kind)) { return 0; }
+        if (element(kind)!=t) { return 0; }
+        extent=privateDirectoryExtent(base,p,t,field); if (extent==0) { return 0; }
+        p=p+1;
+    }
+    p=p+1;
+    while (p<until) {
+        if (kinds[p]==1) { if (sameName(p,name)) {
+            if (kinds[p+1]==91) { if (!readOnlyElement(p,t,field)) { return 0; } }
+            else {
+                if (kinds[p+1]!=46) { return 0; }
+                if (named(p+2,"push")) {
+                    int32 next=pushedExtent(p,t,field); if (next==0) { return 0; } if (next<extent) { extent=next; }
+                } else { if (!named(p+2,"size")) { return 0; } if (kinds[p+3]!=40) { return 0; } if (kinds[p+4]!=41) { return 0; } }
+            }
+        } }
+        p=p+1;
+    }
+    return extent;
+}
+bool directoryCoversText(int32 bracket,int32 ix) {
+    if (admittedBracket==0) { return false; } if (bracket<=admittedBracket+3) { return false; }
+    if (kinds[bracket-4]==46) { return false; }
+    if (kinds[bracket-2]!=46) { return false; } if (!sameName(bracket-3,directoryAlias)) { return false; }
+    int32 ceiling=unsignedCeiling(ix); if (ceiling<0) { return false; }
+    int32 local=findLocal(directoryRoot); if (local<0) { return false; } int32 kind=localType[local];
+    if (!directory(kind)) { return false; } if (fixedDirectory(kind)) { return false; }
+    int32 t=element(kind); if (!ordinary(t)) { return false; }
+    int32 field=scalarMember(t,bracket-1); if (field<0) { return false; } if (fieldType[field]!=textType) { return false; }
+    // Copying this type must be an independent, non-escaping fieldwise copy.
+    if (!plainRecordFields(t)) { return false; }
+    int32 fn=copyStrategy(t,false); if (fn<0) { fn=copyStrategy(t,true); } if (fn<0) { return false; }
+    if (modulePrototype(fn)) { return false; } if (!copiesMember(t,fn,field)) { return false; }
+    indexShapeScopes(); if (shapeScope(directoryLoop)!=bodyBegin[activeFunction]) { return false; }
+    return ceiling<privateDirectoryExtent(localName[local],directoryLoop,t,field);
+}

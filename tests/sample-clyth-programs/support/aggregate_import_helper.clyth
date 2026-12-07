@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct ImportedAggregate {
+    int32 value
+}
+
+ImportedAggregate imported_aggregate() {
+    ImportedAggregate first
+    ImportedAggregate second
+    first.value = 7
+    second.value = 42
+    ImportedAggregate[2] values = [first, second]
+    return values[1]
+}

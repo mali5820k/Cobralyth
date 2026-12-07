@@ -1,0 +1,5 @@
+struct Item {int64 value}
+Item* saved
+Item* identity(Item* borrowed){return borrowed}
+void publish(){Item* local=new Item();local.value=83;saved=identity(local)}
+int32 main(){publish();if saved==null||saved.value!=83{return 1};saved=null;return 0}

@@ -1,0 +1,6 @@
+int64 publications=0
+struct Embedded {int64 value;constructor(int64 n=3){publications+=1;value=n}}
+struct Leaf {Embedded nested}
+struct View {Leaf* backing}
+View make_view(){Leaf* p=new Leaf();View v;v.backing=p;return v}
+int32 main(){View v=make_view();return 0}

@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "description": "Experimental lexical-anchor certificate. Run explicitly with CLYTH_OG_LEXICAL_ANCHORS=1; not a production promotion gate by itself.",
+  "cases": [
+    {
+      "name": "anchored_views",
+      "features": [
+        "exact backing through fixed aliases",
+        "unchanged source-field generation",
+        "replacement and address exposure retain guards",
+        "exactly-once cleanup"
+      ],
+      "requireBuildPatterns": [
+        "CLYTH_OG_LOCAL_ANCHOR anchored view",
+        "CLYTH_OG_LOCAL_ANCHOR alias_chain first",
+        "CLYTH_OG_LOCAL_ANCHOR alias_chain second"
+      ],
+      "forbidBuildPatterns": [
+        "CLYTH_OG_LOCAL_ANCHOR (replaced|exposed|reassigned|indirect_replacement|aliased_parameters|helper_replacement|raw_slot_write|raw_index_write|raw_helper_write|raw_unresolved_write) view"
+      ],
+      "maximumFunctionCalls": {
+        "anchored": {
+          "clyth_estate_store": 0
+        },
+        "alias_chain": {
+          "clyth_estate_store": 4,
+          "og_clear_roots": 0
+        }
+      },
+      "requireFunctionCalls": {
+        "replaced": {
+          "clyth_estate_store": 1
+        },
+        "exposed": {
+          "clyth_estate_store": 1
+        },
+        "reassigned": {
+          "clyth_estate_store": 1
+        },
+        "indirect_replacement": {
+          "clyth_estate_store": 1
+        },
+        "aliased_parameters": {
+          "clyth_estate_store": 1
+        },
+        "helper_replacement": {
+          "clyth_estate_store": 1
+        },
+        "raw_slot_write": {
+          "clyth_estate_store": 1
+        },
+        "raw_index_write": {
+          "clyth_estate_store": 1
+        },
+        "raw_helper_write": {
+          "clyth_estate_store": 1
+        },
+        "raw_unresolved_write": {
+          "clyth_estate_store": 1
+        }
+      }
+    }
+  ]
+}

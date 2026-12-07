@@ -1,0 +1,15 @@
+import concurrency
+struct TaskException : Parents(Exception){int64 code constructor(int64 code){Exception.super("task failure");this.code=code}}
+int32 main(){
+ ThreadPool<string>* pool=new ThreadPool<string>(2,0)
+ for int64 i=0;i<40;i+=1{
+  Promise<string>* good=pool.submit(()=>{return "good"+" value"})
+  Promise<string>* bad=pool.submit(()=>{raise TaskException(19);return "unreachable"})
+  if good.get()!="good value"{return 1}
+  try {string value=bad.get();return 2}
+  catch(TaskException e){if e.code!=19{return 3}}
+ }
+ if pool.wait()<0{return 4}
+ pool.shutdown();pool.close()
+ return 0
+}

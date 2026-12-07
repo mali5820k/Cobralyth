@@ -1,0 +1,10 @@
+int32 main() {
+    string value="abc"; value=value+value;
+    string independent=value; value=value+value; value=value+value;
+    if (value.length!=24 || independent!="abcabc") { return 1; }
+    value="q"; value=value+"r";
+    Vector<string> parts=["x"+"y"];
+    parts.swapWith(0,value); value=value+value;
+    if (parts[0]!="qr" || value!="xyxy" || independent!="abcabc") { return 2; }
+    return 0;
+}

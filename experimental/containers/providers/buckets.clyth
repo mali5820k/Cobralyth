@@ -1,0 +1,224 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Jackson L. Allan, copyright (c) 2022–2025 (LICENSE); 2022–2024 (cc.h)
+// Provenance (cc): Shared payload layout, independent key/value copying, row publication and destruction. Probe policies have separate provider entries.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Derived portions: CC, copyright (c) 2022-2025 Jackson L. Allan (MIT). See /ExternalLicenses.json for file and operation boundaries.
+// Native payload layout and independent-copy operations adapted from Cobralyth's CC provider.
+// The selected topology is compiled into this generic intrinsic before specialization.
+struct intrinsic_KeyOnly {}
+intrinsic_struct intrinsic_Block {
+    private uint64 data;
+    void on_free() { intrinsic_SpanFree(this.data); }
+}
+uint64 tableAlign(uint64 n,uint64 a) { return bit_and(n+a-1,0-a); }
+int32 tableDouble(int32 capacity) {
+    if (capacity>=1073741824) { failAt(0,"collection capacity exhausted"); return 0; }
+    return capacity*2;
+}
+intrinsic_struct intrinsic_Buckets<K,Q,V,S> : Protocols(Copyable<intrinsic_Buckets<K,Q,V,S>>) {
+    private uint64 data;
+    private uint64 tags;
+    private int32 cap;
+    private int32 count;
+    // PROVIDER ROW WIDTH
+    int32 size() { return this.count; }
+    bool empty() { return this.count==0; }
+    private uint64 keyWidth() {
+        intrinsic_for_plain(K) { return intrinsic_SpanWidth(K); }
+        intrinsic_for_owned(K) { return intrinsic_KeyStorageWidth(K); }
+    }
+    private uint64 valueWidth() {
+        intrinsic_for_owned(S) { return 0; }
+        intrinsic_for_plain(S) {
+            intrinsic_for_plain(V) { return intrinsic_SpanWidth(V); }
+            intrinsic_for_owned(V) { return intrinsic_ValueStorageWidth(V); }
+        }
+    }
+    private uint64 keyOffset() {
+        intrinsic_for_plain(K) { uint64 align=this.keyWidth(); }
+        intrinsic_for_owned(K) { uint64 align=8; }
+        return tableAlign(this.valueWidth(),align);
+    }
+    private uint64 width() {
+        uint64 a=this.valueWidth(); if (this.keyWidth()>a) { a=this.keyWidth(); }
+        if (a>8) { a=8; }
+        return this.rowWidth(tableAlign(this.keyOffset()+this.keyWidth(),a));
+    }
+    // PROVIDER TOPOLOGY
+    private uint64 hashAddress(uint64 addr) {
+        intrinsic_for_plain(K) { return intrinsic_SpanHash(addr,K); }
+        intrinsic_for_owned(K) { return intrinsic_StoredKeyHash(addr,K); }
+    }
+    private bool matches(uint64 row,Q key,uint64 hash) {
+        uint64 addr=row+this.keyOffset();
+        intrinsic_for_plain(K) { return intrinsic_SpanEquals(addr,K,key); }
+        intrinsic_for_owned(K) {
+            if (intrinsic_KeyNeedsHash(K)) { if (intrinsic_SpanLoad(addr+8,uint64)!=hash) { return false; } }
+            return intrinsic_KeyEquals(addr,key);
+        }
+    }
+    private int32 rehashTracked(int32 capacity,int32 tracked) {
+        int32 result= -1;
+        intrinsic_Block rows=new intrinsic_Block(); intrinsic_Block metadata=new intrinsic_Block();
+        rows.data=intrinsic_SpanAllocate(this.rowBytes(capacity));
+        metadata.data=intrinsic_SpanAllocate(this.metaBytes(capacity));
+        intrinsic_SpanZero(metadata.data,this.metaBytes(capacity));
+        uint64 oldData=this.data; uint64 oldTags=this.tags; int32 oldCap=this.cap;
+        this.data=rows.data; rows.data=oldData; this.tags=metadata.data; metadata.data=oldTags;
+        this.cap=capacity; this.resetTopology();
+        // Relocation below uses only native storage, cached or primitive hashes, and infallible byte moves.
+        int32 i=0; while (i<oldCap) {
+            if (this.live(oldTags,i)) {
+                uint64 src=this.address(oldData,oldTags,i);
+                uint64 hash=this.residentHash(oldTags,i,src);
+                int32 slot=this.claim(hash); if (tracked==i) { result=slot; }
+                intrinsic_SpanClone(this.address(this.data,this.tags,slot),src,this.width());
+            }
+            i=i+1;
+        }
+        return result;
+    }
+    private void rehash(int32 size) { this.rehashTracked(size, -1); }
+    // A successful query can deliver its payload directly. Erasure still
+    // needs the provider's control slot, and a miss never publishes a row.
+    private uint64 lookupRow(Q key,uint64 hash) {
+        int32 slot=this.find(key,hash);
+        if (slot<0) { return 0; } return this.address(this.data,this.tags,slot);
+    }
+    bool contains(Q key) { return this.lookupRow(key,hash_value(key))!=0; }
+    intrinsic_for_owned(S) {
+        bool add(Q key) {
+            uint64 hash=hash_value(key);
+            if (this.lookupRow(key,hash)!=0) { return false; }
+            K fresh=key; this.room(hash); int32 slot=this.claim(hash);
+            uint64 row=this.address(this.data,this.tags,slot);
+            uint64 addr=row+this.keyOffset();
+            intrinsic_for_plain(K) { intrinsic_SpanPlace(addr,fresh); }
+            intrinsic_for_owned(K) { intrinsic_KeyPlace(addr,fresh); if (intrinsic_KeyNeedsHash(K)) { intrinsic_SpanWrite(addr+8,uint64,hash); } }
+            this.count=this.count+1; return true;
+        }
+    }
+    intrinsic_for_plain(S) {
+        bool place(Q key,intrinsic_for_plain(V) { V } intrinsic_for_owned(V) { view<V> } value,bool replace) {
+            uint64 hash=hash_value(key);
+            intrinsic_for_plain(V) {
+                uint64 row=this.lookupRow(key,hash);
+                if (row!=0) {
+                    if (replace) { V fresh=value; intrinsic_SpanDrop(row,V); intrinsic_SpanPlace(row,fresh); }
+                    return false;
+                }
+            }
+            intrinsic_for_owned(V) {
+                int32 found=this.find(key,hash);
+                if (found>=0) {
+                    if (replace) {
+                        V fresh=value; uint64 row=this.address(this.data,this.tags,found);
+                        intrinsic_ValueReplace(row,fresh);
+                    }
+                    return false;
+                }
+            }
+            K k=key; V v=value; this.room(hash); int32 slot=this.claim(hash);
+            uint64 dst=this.address(this.data,this.tags,slot); uint64 addr=dst+this.keyOffset();
+            intrinsic_for_plain(K) { intrinsic_SpanPlace(addr,k); }
+            intrinsic_for_owned(K) { intrinsic_KeyPlace(addr,k); if (intrinsic_KeyNeedsHash(K)) { intrinsic_SpanWrite(addr+8,uint64,hash); } }
+            intrinsic_for_plain(V) { intrinsic_SpanPlace(dst,v); } intrinsic_for_owned(V) { intrinsic_ValuePlace(dst,v); }
+            this.count=this.count+1; return true;
+        }
+        V get(Q key) {
+            uint64 addr=this.lookupRow(key,hash_value(key));
+            intrinsic_for_plain(V) { if (addr==0) { addr=intrinsic_DefaultSlot(V); } return intrinsic_SpanLoad(addr,V); }
+            intrinsic_for_owned(V) { return intrinsic_ValueCopy(addr,V); }
+        }
+        intrinsic_for_owned(V) {
+            V transfer(Q key) {
+                int32 slot=this.find(key,hash_value(key)); uint64 addr=0;
+                if (slot>=0) { slot=this.beforeErase(slot); addr=this.address(this.data,this.tags,slot); }
+                V v=intrinsic_ValueExtract(addr,V); this.dropRow(addr,false);
+                this.erase(slot); this.count=this.count-1; return v;
+            }
+        }
+        Vector<V> snapshotValues() {
+            Vector<V> out=new Vector<V>(); intrinsic_for_plain(V) { out.reserve(this.count); }
+            int32 i=0; while (i<this.cap) {
+                if (this.live(this.tags,i)) { uint64 addr=this.address(this.data,this.tags,i);
+                    intrinsic_for_plain(V) { out.push(intrinsic_SpanLoad(addr,V)); }
+                    intrinsic_for_owned(V) { V v=intrinsic_ValueCopy(addr,V); out.push(v); }
+                } i=i+1;
+            } return out;
+        }
+        intrinsic_for_plain(V) {
+            V reduceValues(V initial,V(V,V) step) {
+                int32 i=0; while (i<this.cap) { if (this.live(this.tags,i)) {
+                    initial=step(initial,intrinsic_SpanLoad(this.address(this.data,this.tags,i),V));
+                } i=i+1; } return initial;
+            }
+        }
+    }
+    intrinsic_for_plain(K) {
+        K reduceKeys(K initial,K(K,K) step) {
+            int32 i=0; while (i<this.cap) { if (this.live(this.tags,i)) {
+                initial=step(initial,intrinsic_SpanLoad(this.address(this.data,this.tags,i)+this.keyOffset(),K));
+            } i=i+1; } return initial;
+        }
+    }
+    Vector<K> snapshotKeys() {
+        Vector<K> out=new Vector<K>(); intrinsic_for_plain(K) { out.reserve(this.count); }
+        int32 i=0; while (i<this.cap) {
+            if (this.live(this.tags,i)) { uint64 addr=this.address(this.data,this.tags,i)+this.keyOffset();
+                intrinsic_for_plain(K) { out.push(intrinsic_SpanLoad(addr,K)); }
+                intrinsic_for_owned(K) { K k=intrinsic_KeyCopy(addr,K); out.push(k); }
+            } i=i+1;
+        } return out;
+    }
+    private void dropRow(uint64 row,bool value) {
+        uint64 addr=row+this.keyOffset();
+        intrinsic_for_plain(K) { intrinsic_SpanDrop(addr,K); } intrinsic_for_owned(K) { intrinsic_KeyDrop(addr,K); }
+        intrinsic_for_plain(S) { if (value) {
+            intrinsic_for_plain(V) { intrinsic_SpanDrop(row,V); } intrinsic_for_owned(V) { intrinsic_ValueDrop(row,V); }
+        } }
+    }
+    bool remove(Q key) {
+        int32 slot=this.find(key,hash_value(key)); if (slot<0) { return false; }
+        slot=this.beforeErase(slot); this.dropRow(this.address(this.data,this.tags,slot),true);
+        this.erase(slot); this.count=this.count-1; return true;
+    }
+    private void release() {
+        int32 i=0; while (i<this.cap) {
+            if (this.live(this.tags,i)) { this.dropRow(this.address(this.data,this.tags,i),true); }
+            i=i+1;
+        }
+        intrinsic_SpanFree(this.data); intrinsic_SpanFree(this.tags);
+        this.data=0; this.tags=0; this.cap=0; this.count=0; this.resetTopology();
+    }
+    void clear() { this.release(); }
+    void on_free() { this.release(); }
+    void cloneIntoEmpty(view<intrinsic_Buckets<K,Q,V,S>> out) {
+        if (out.cap!=0) { failAt(0,"clone requires empty destination"); return; }
+        this.reserveClone(out); int32 i=0;
+        while (i<this.cap) {
+            if (this.live(this.tags,i)) {
+                uint64 src=this.address(this.data,this.tags,i); uint64 addr=src+this.keyOffset();
+                uint64 hash=this.hashAddress(addr);
+                intrinsic_for_plain(K) { K k=intrinsic_SpanLoad(addr,K); }
+                intrinsic_for_owned(K) { K k=intrinsic_KeyCopy(addr,K); }
+                intrinsic_for_plain(S) {
+                    intrinsic_for_plain(V) { V v=intrinsic_SpanLoad(src,V); }
+                    intrinsic_for_owned(V) { V v=intrinsic_ValueCopy(src,V); }
+                }
+                int32 slot=this.clonePosition(out,i,hash); uint64 dst=out.address(out.data,out.tags,slot);
+                uint64 target=dst+this.keyOffset();
+                intrinsic_for_plain(K) { intrinsic_SpanPlace(target,k); }
+                intrinsic_for_owned(K) { intrinsic_KeyPlace(target,k); if (intrinsic_KeyNeedsHash(K)) { intrinsic_SpanWrite(target+8,uint64,hash); } }
+                intrinsic_for_plain(S) {
+                    intrinsic_for_plain(V) { intrinsic_SpanPlace(dst,v); }
+                    intrinsic_for_owned(V) { intrinsic_ValuePlace(dst,v); }
+                }
+                out.count=out.count+1;
+            } i=i+1;
+        }
+    }
+    intrinsic_Buckets<K,Q,V,S> deepCopy() { intrinsic_Buckets<K,Q,V,S> out=new intrinsic_Buckets<K,Q,V,S>(); this.cloneIntoEmpty(out); return out; }
+    intrinsic_Buckets<K,Q,V,S> shallowCopy() { return this.deepCopy(); }
+}

@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "implementations": {
+    "clyth-h2o": {
+      "language": "clyth",
+      "framework_id": "clyth-h2o",
+      "name": "Clyth native H2O",
+      "worker_configuration": "native single epoll request loop per replica"
+    },
+    "clyth-web-http1": {
+      "language": "clyth",
+      "framework_id": "clyth-web",
+      "name": "Clyth web HTTP/1.1",
+      "worker_configuration": "one native epoll listener per process with persistent connections"
+    },
+    "c-h2o": {
+      "language": "c",
+      "framework_id": "h2o",
+      "name": "libh2o-evloop inline handler",
+      "worker_configuration": "one H2O context and event loop per replica"
+    },
+    "cpp-beast": {
+      "language": "cpp",
+      "framework_id": "boost-beast",
+      "name": "Boost.Beast / Asio",
+      "worker_configuration": "one io_context runner per replica"
+    },
+    "rust-hyper": {
+      "language": "rust",
+      "framework_id": "hyper",
+      "name": "Hyper / Tokio",
+      "worker_configuration": "one Tokio worker per replica"
+    },
+    "go-net-http": {
+      "language": "go",
+      "framework_id": "go-net-http",
+      "name": "net/http",
+      "worker_configuration": "GOMAXPROCS=1 per replica, goroutine dispatch"
+    },
+    "go-fiber": {
+      "language": "go",
+      "framework_id": "gofiber",
+      "name": "Fiber / fasthttp",
+      "worker_configuration": "GOMAXPROCS=1 per replica, fasthttp connection workers"
+    },
+    "java-netty": {
+      "language": "java",
+      "framework_id": "netty",
+      "name": "Netty NIO",
+      "worker_configuration": "one NioEventLoopGroup event loop per replica; ActiveProcessorCount=1"
+    },
+    "java-spring": {
+      "language": "java",
+      "framework_id": "spring-boot-tomcat",
+      "name": "Spring Boot / embedded Tomcat",
+      "worker_configuration": "one JVM per replica; ActiveProcessorCount=1; default Tomcat request thread pool"
+    },
+    "kestrel": {
+      "language": "csharp",
+      "framework_id": "aspnetcore-kestrel",
+      "name": "Kestrel tiered JIT",
+      "worker_configuration": "DOTNET_PROCESSOR_COUNT=1 per replica; managed thread pool"
+    },
+    "kestrel-native-aot": {
+      "language": "csharp",
+      "framework_id": "aspnetcore-kestrel",
+      "name": "Kestrel Native AOT",
+      "worker_configuration": "DOTNET_PROCESSOR_COUNT=1 per replica; managed thread pool"
+    },
+    "node-http": {
+      "language": "javascript",
+      "framework_id": "node-core-http",
+      "name": "Node core HTTP/1 or HTTP/2",
+      "worker_configuration": "one Node process and JS event loop per replica; UV_THREADPOOL_SIZE=1"
+    },
+    "cpp-posix": {
+      "language": "cpp",
+      "framework_id": "linux-posix-tcp",
+      "name": "Minimal blocking POSIX TCP",
+      "worker_configuration": "one blocking connection per replica"
+    },
+    "rust-tcp": {
+      "language": "rust",
+      "framework_id": "rust-std-net",
+      "name": "Minimal blocking std::net TCP",
+      "worker_configuration": "one blocking connection per replica"
+    }
+  }
+}

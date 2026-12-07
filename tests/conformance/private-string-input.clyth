@@ -1,0 +1,22 @@
+int32 cleanupCount=0;
+int32 flag() { cleanupCount=cleanupCount+1; return cleanupCount; }
+struct Counter {
+    int32 calls;
+    bool inspect(string saved,int32 ignored) { this.calls=this.calls+1; return saved=="key"; }
+}
+string replace(view<Vector<string>> other) { other[0]="after"; return "replacement"; }
+string inspectAndReplace(string saved,string second) { return saved; }
+struct Box {
+    view<Vector<string>> source;
+    constructor(view<Vector<string>> who) { this.source=who; }
+    string touch(string saved) { this.source[0]="stomp"; return saved; }
+}
+int32 main() {
+    Vector<string> privateWords=new Vector<string>(); privateWords.push("ke"+"y");
+    Counter count=new Counter();
+    if (!count.inspect(privateWords[0],flag()) || count.calls!=1) { return 1; }
+    Vector<string> exposed=["be"+"fore"]; Box alias=new Box(exposed);
+    if (alias.touch(exposed[0])!="before" || exposed[0]!="stomp") { return 2; }
+    if (inspectAndReplace(exposed[0],replace(exposed))!="stomp") { return 3; }
+    return 0;
+}

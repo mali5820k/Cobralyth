@@ -1,0 +1,237 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A successful, observed membership query supplies an SSA address on its hit
+// edge and a hash on its miss edge. Neither fact is stored in the receiver.
+int32 hitUse=0;
+int32 missUse=0;
+int32 probeFunction=0;
+int32 probeProducer=0;
+int32 probeHashFn=0;
+int32 probeLookupFn=0;
+int32 probeSite=0;
+int32 probeKey=0;
+int32 probeHash=0;
+int32 probeRow=0;
+int32 probeChild=0;
+int32 probeInsert=0;
+int32 probeRead=0;
+int32 probeWrite=0;
+
+bool sameQueryOperand(int32 at,int32 receiver,int32 key) {
+    if (at+5>=bodyEnd[activeFunction]) { return false; }
+    if (kinds[at]!=1) { return false; }
+    if (kinds[at+1]!=46) { return false; }
+    if (kinds[at+2]!=1) { return false; }
+    if (kinds[at+3]!=40) { return false; }
+    if (!sameName(at,receiver)) { return false; }
+    if (kinds[at+4]!=1) { return false; }
+    return sameName(at+4,key);
+}
+// Only a scalar binding/literal or the intrinsic extent of a directory can
+// intervene in a miss commit. Calls, callbacks and arbitrary projections can
+// replace the table even if the source names different objects.
+bool preservingValue(int32 p) {
+    if (p+1>=bodyEnd[activeFunction]) { return false; }
+    if (kinds[p+1]==41) {
+        if (kinds[p]==2) { return true; }
+        if (kinds[p]!=1) { return false; }
+        int32 l=findLocal(p); if (l<0) { return false; }
+        return integerBits(localType[l])>0;
+    }
+    if (p+5>=bodyEnd[activeFunction]) { return false; }
+    if (kinds[p]!=1) { return false; }
+    if (kinds[p+1]!=46) { return false; }
+    if (!named(p+2,"size")) { return false; }
+    if (kinds[p+3]!=40) { return false; }
+    if (kinds[p+4]!=41) { return false; }
+    if (kinds[p+5]!=41) { return false; }
+    int32 l=findLocal(p); if (l<0) { return false; }
+    int32 t=backingType(localType[l]); if (denseVector(t)) { return true; } return directory(t);
+}
+// A scalar declaration can read local state and throw on arithmetic. On an
+// exceptional edge no consumer runs. Only total, previously verified scalar
+// observers may appear as calls. Reject shadowing and assignments to backing.
+int32 afterPureDeclaration(int32 p,int32 receiver,int32 key) {
+    if (p+3>=bodyEnd[activeFunction]) { return p; }
+    if (integerBits(simpleType(p))==0) { return p; }
+    if (kinds[p+1]!=1) { return p; }
+    if (kinds[p+2]!=61) { return p; }
+    if (sameName(p+1,receiver)) { return p; }
+    if (sameName(p+1,key)) { return p; }
+    int32 i=p+3;
+    while (i<bodyEnd[activeFunction]) {
+        if (kinds[i]==59) { return i+1; }
+        int32 k=kinds[i];
+        if (k==1) {
+            if (kinds[i+1]==40) { if (!observingCall(i)) { return p; } }
+            else {
+                int32 local=findLocal(i);
+                if (local<0) { return p; } if (integerBits(localType[local])==0) { return p; }
+            }
+        } else {
+            bool safe=k==2;
+            if (k>=40) { if (k<=45) { safe=true; } }
+            if (k==47) { safe=true; } if (k==37) { safe=true; }
+            if (!safe) { return p; }
+        }
+        i=i+1;
+    }
+    return p;
+}
+// Verify a complete forwarding operation over one owned, trusted storage
+// field. Surface spelling alone cannot authorize replacing a call. Reject
+// argument conversions, custom hooks, additional statements and foreign ABIs.
+int32 probeProjection(int32 fn,string target,int32 arity,bool commit) {
+    if (fn<0) { return -1; }
+    if (modulePrototype(fn)) { return -1; }
+    if (paramCount[fn]!=arity+1) { return -1; }
+    if (starts[declName[fn]]>=trustedLength()) { return -1; }
+    int32 owner=methodOwner[fn]; if (!ordinary(owner)) { return -1; }
+    int32 p=bodyBegin[fn]+1; int32 end=bodyEnd[fn]-1;
+    if (declType[fn]!=voidType) { if (!named(p,"return")) { return -1; } p=p+1; }
+    if (p+6>=end) { return -1; }
+    if (!named(p,"this")) { return -1; }
+    if (kinds[p+1]!=46) { return -1; }
+    if (kinds[p+3]!=46) { return -1; }
+    int32 field=scalarMember(owner,p+2); if (field<0) { return -1; }
+    int32 child=fieldType[field]; if (!ordinary(child)) { return -1; }
+    if (!owns(child)) { return -1; }
+    if (!named(resourceName[(child-100)/4],"intrinsic_Buckets")) { return -1; }
+    if (!named(p+4,target)) { return -1; }
+    if (kinds[p+5]!=40) { return -1; }
+    int32 dest=methodLookup(child,p+4); if (dest<0) { return -1; }
+    if (modulePrototype(dest)) { return -1; }
+    if (starts[declName[dest]]>=trustedLength()) { return -1; }
+    int32 extra=0; if (commit) { extra=1; }
+    if (paramCount[dest]!=arity+1+extra) { return -1; }
+    if (!commit) { if (declType[dest]!=declType[fn]) { return -1; } }
+    p=p+6; int32 n=1;
+    while (n<=arity) {
+        if (n>1) { if (p>=end) { return -1; }
+        if (kinds[p]!=44) { return -1; } p=p+1; }
+        if (p>=end) { return -1; }
+        if (!sameName(p,paramName[paramBase[fn]+n])) { return -1; }
+        if (paramType[paramBase[fn]+n]!=paramType[paramBase[dest]+n]) { return -1; }
+        p=p+1; n=n+1;
+    }
+    if (commit) {
+        if (p+2>=end) { return -1; }
+        if (kinds[p]!=44) { return -1; }
+        if (!named(p+1,"true")) { return -1; }
+        if (paramType[paramBase[dest]+n]!=truth) { return -1; } p=p+2;
+    }
+    if (p>=end) { return -1; }
+    if (kinds[p]!=41) { return -1; }
+    if (!methodEnd(p+1,end)) { return -1; }
+    return field;
+}
+int32 queryUse(int32 p,int32 receiver,int32 key,bool hit) {
+    int32 next=afterPureDeclaration(p,receiver,key);
+    while (next!=p) { p=next; next=afterPureDeclaration(p,receiver,key); }
+    if (p+5>=bodyEnd[activeFunction]) { return -1; }
+    if (hit) {
+        if (named(p,"return")) { p=p+1; }
+        else { if (kinds[p+2]==61) { if (kinds[p+1]==1) { if (integerBits(simpleType(p))>0) { p=p+3; } } } }
+    }
+    if (!sameQueryOperand(p,receiver,key)) { return -1; }
+    if (hit) { if (named(p+2,"get")) { if (kinds[p+5]==41) { return p+2; } } }
+    else { if (named(p+2,"put")) { if (kinds[p+5]==44) { if (preservingValue(p+6)) { return p+2; } } } }
+    return -1;
+}
+// This consumer is bounded to the first expression on each edge. There is
+// no fact at the join, after any intervening statement, or in another loop.
+bool planQuery(int32 name,int32 fn,int32 receiver) {
+    if (name==probeProducer) { if (activeFunction==probeFunction) { hitUse= -1; missUse= -1; } }
+    if (activeFunction<0) { return false; }
+    if (name<4) { return false; }
+    if (!named(name-4,"if")) { return false; }
+    if (name+6>=bodyEnd[activeFunction]) { return false; }
+    if (declType[fn]!=truth) { return false; }
+    if (kinds[name-3]!=40) { return false; }
+    if (kinds[name-1]!=46) { return false; }
+    if (kinds[name+1]!=40) { return false; }
+    if (kinds[name+2]!=1) { return false; }
+    if (kinds[name+3]!=41) { return false; }
+    if (kinds[name+4]!=41) { return false; }
+    if (kinds[name+5]!=123) { return false; }
+    if (modulePrototype(fn)) { return false; }
+    if (starts[declName[fn]]>=trustedLength()) { return false; }
+    int32 owner=methodOwner[fn]; if (!ordinary(owner)) { return false; }
+    int32 field=probeProjection(fn,"contains",1,false); if (field<0) { return false; }
+    if (findLocal(name-2)<0) { return false; }
+    int32 key=findLocal(name+2); if (key<0) { return false; }
+    int32 kt=paramType[paramBase[fn]+1]; if (kt!=localType[key]) { return false; }
+    if (kt!=textType) { if (integerBits(kt)==0) { return false; } }
+    int32 get=surfaceMethod(owner,"get"); int32 put=surfaceMethod(owner,"put");
+    if (get<0) { return false; }
+    if (put<0) { return false; }
+    if (integerBits(declType[get])==0) { return false; }
+    if (declType[put]!=voidType) { return false; }
+    if (probeProjection(get,"get",1,false)!=field) { return false; }
+    if (probeProjection(put,"place",2,true)!=field) { return false; }
+    if (paramType[paramBase[get]+1]!=kt) { return false; }
+    if (paramType[paramBase[put]+1]!=kt) { return false; }
+    if (paramType[paramBase[put]+2]!=declType[get]) { return false; }
+    int32 child=fieldType[field];
+    int32 hash=surfaceMethod(child,"queryHash"); int32 locate=surfaceMethod(child,"lookupRow");
+    int32 insert=surfaceMethod(child,"insertMissing");
+    if (hash<0) { return false; }
+    if (locate<0) { return false; }
+    if (insert<0) { return false; }
+    if (modulePrototype(hash)) { return false; }
+    if (modulePrototype(locate)) { return false; }
+    if (modulePrototype(insert)) { return false; }
+    int32 hit=queryUse(name+6,name-2,name+2,true);
+    int32 p=name+6; int32 depth=1;
+    while (depth>0) {
+        if (p>=bodyEnd[activeFunction]) { return false; }
+        if (kinds[p]==123) { depth=depth+1; } if (kinds[p]==125) { depth=depth-1; } p=p+1;
+    }
+    int32 miss= -1;
+    if (p+2<bodyEnd[activeFunction]) { if (named(p,"else")) { if (kinds[p+1]==123) { miss=queryUse(p+2,name-2,name+2,false); } } }
+    if (hit<0) { if (miss<0) { return false; } }
+    probeFunction=activeFunction; probeKey=key; probeSite=receiver;
+    probeProducer=name; probeHashFn=hash; probeLookupFn=locate;
+    hitUse=hit; missUse=miss; probeInsert=insert; probeRead=get; probeWrite=put;
+    int32 slot=recordSlotPointer(receiver,owner,field); int32 ptr=fresh();
+    result(ptr); emitText("load ptr,ptr "); reg(slot); storageAccess(1);
+    probeChild=viewAddress(symbolicSite(),ptr); return true;
+}
+// Synthetic calls use the ordinary result ABI and exception edges. In
+// particular, insertion retains the original key copy, growth and rollback.
+int32 queryInvoke(int32 fn,int32 key,int32 value,int32 hash) {
+    recordCall(fn,0); int32 t=declType[fn]; int32 base=paramBase[fn];
+    int32 response=fresh(); result(response); emitText("call "); outcomeType(t);
+    emitText(" @k.result."); methodSymbol(fn); emitText("(ptr "); managedAddress(probeChild);
+    emitText(","); llvmType(paramType[base+1]); emitText(" "); reg(key);
+    if (value!=0) { emitText(","); llvmType(paramType[base+2]); emitText(" "); reg(value); }
+    if (hash!=0) { emitText(",i64 "); reg(hash); } emitText(")\n");
+    int32 v=fresh(); result(v); emitText("extractvalue "); outcomeType(t); emitText(" "); reg(response); emitText(",0\n");
+    int32 ok=fresh(); result(ok); emitText("extractvalue "); outcomeType(t); emitText(" "); reg(response); emitText(",1\n");
+    requireCalleeResult(fn,ok, -1); return v;
+}
+int32 reuseProbe(int32 name,int32 fn,int32 receiver,int32 base) {
+    if (planQuery(name,fn,receiver)) {
+        int32 key=argValues[base+1];
+        probeHash=queryInvoke(probeHashFn,key,0,0);
+        probeRow=queryInvoke(probeLookupFn,key,0,probeHash);
+        int32 present=fresh(); result(present); emitText("icmp ne i64 "); reg(probeRow); emitText(",0\n");
+        currentType=truth; argDepth=base; return present;
+    }
+    if (probeProducer==0) { return -1; }
+    if (name!=hitUse) { if (name!=missUse) { return -1; } }
+    if (activeFunction!=probeFunction) { return -1; }
+    if (receiver!=probeSite) { return -1; }
+    if (findLocal(name+2)!=probeKey) { return -1; }
+    if (name==hitUse) {
+        if (fn!=probeRead) { return -1; }
+        int32 ptr=fresh(); result(ptr); emitText("inttoptr i64 "); reg(probeRow); emitText(" to ptr\n");
+        currentType=declType[fn]; argDepth=base; return nativeLoad(currentType,ptr);
+    }
+    if (name==missUse) {
+        if (fn!=probeWrite) { return -1; }
+        queryInvoke(probeInsert,argValues[base+1],argValues[base+2],probeHash);
+        argDepth=base; currentType=voidType; return 0;
+    }
+    return -1;
+}

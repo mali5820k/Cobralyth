@@ -1,0 +1,49 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/core/og_owned_source.clyth"
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/core/og_ownership_test.clyth"
+
+OGSourceProgram* transaction_graph(){
+ OGSourceProgram* p=new OGSourceProgram()
+ int64 root=og_add_region(&p.graph,0,OGRegionKind.Process,1,0)
+ int64 region=og_add_region(&p.graph,root,OGRegionKind.Lexical,2,0)
+ for int64 i=1;i<=3;i+=1{
+  OGSourceAllocation* allocation=new OGSourceAllocation()
+  allocation.allocation=i;allocation.origin_region=region
+  allocation.entity=og_add_entity(&p.graph,i,region)
+  og_add_owner(&p.graph,allocation.entity,region,OGOwnerKind.Temporary,i,true)
+  p.allocations[i]=allocation
+ }
+ og_solve(&p.graph);return p
+}
+OGOwnedPlan* transaction_plan(OGSourceProgram* p,bool first,bool second){
+ OGOwnedPlan* plan=new OGOwnedPlan()
+ for int64 i=1;i<=3;i+=1{
+  OGOwnedNode node;node.allocation=i;node.entity=p.allocations[i].entity;plan.nodes.append(node)
+ }
+ if first{
+  OGOwnedStore* store=new OGOwnedStore()
+  store.owner=1;store.value=2;store.field="child";store.order=1;store.socket=100;plan.ordered.append(store)
+ }
+ if second{
+  OGOwnedStore* store=new OGOwnedStore()
+  store.owner=1;store.value=3;store.field="child";store.order=2;store.socket=100;plan.ordered.append(store)
+ }
+ OGOwnedRead read;read.node=2;read.order=3;plan.reads.append(read)
+ return plan
+}
+int32 main(){
+ OGSourceProgram* p=transaction_graph()
+ if !og_owned_check_group(p,transaction_plan(p,true,false)){return 1}
+ p=transaction_graph()
+ if !og_owned_check_group(p,transaction_plan(p,false,true)){return 2}
+ p=transaction_graph();OGOwnedPlan* plan=transaction_plan(p,true,true)
+ string digest=og_test_graph_digest(&p.graph)
+ int64 revision=p.graph.revision;int64 rebuilds=p.graph.derived_rebuilds
+ if og_owned_check_group(p,plan){return 3}
+ if p.graph.revision!=revision||p.graph.derived_rebuilds!=rebuilds||!p.graph.solved||og_test_graph_digest(&p.graph)!=digest{return 4}
+ if plan.ordered.storage[0].socket!=100||plan.ordered.storage[1].socket!=100{return 5}
+ plan.reads.storage[0].order=1
+ if !og_owned_check_group(p,plan){return 6}
+ og_solve(&p.graph)
+ if og_solution(&p.graph,3).owner_socket!=plan.ordered.storage[1].socket{return 7}
+ return 0
+}

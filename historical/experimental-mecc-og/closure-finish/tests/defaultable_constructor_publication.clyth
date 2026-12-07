@@ -1,0 +1,5 @@
+int64 drops=0
+struct Item {int64 id;constructor(int64 n=3){published=&this;id=n};on_free(){drops+=1}}
+Item* published
+void produce(){Item* item=new Item()}
+int32 main(){produce();if published==null||published.id!=3||drops!=0{return 1};published=null;if drops!=1{return 2};return 0}

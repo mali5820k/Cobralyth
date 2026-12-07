@@ -1,0 +1,3 @@
+import concurrency
+int64 escaped(int64 ignored){raise IOException("foreign callback");return 0}
+int32 main(){int64 native=clyth_posix_thread_start(escaped,0);int64 ignored=0;clyth_posix_thread_join(native,&ignored);return 0}

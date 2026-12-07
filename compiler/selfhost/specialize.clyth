@@ -1,0 +1,564 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Specializations have a canonical key of type argument tokens. The original
+// offsets survive substitution for diagnostics and the trusted-source check.
+vector<int32> templateBegin = new vector<int32>();
+vector<int32> templateName = new vector<int32>();
+vector<int32> templateClose = new vector<int32>();
+vector<int32> templateEnd = new vector<int32>();
+vector<int32> specTemplate = new vector<int32>();
+vector<int32> specParent = new vector<int32>();
+vector<int32> specBase = new vector<int32>();
+vector<int32> specLimit = new vector<int32>();
+vector<int32> keyToken = new vector<int32>();
+vector<int32> keyUnit = new vector<int32>();
+vector<int32> nominalNames = new vector<int32>();
+int32 nominalUnit(int32 name) {
+    int32 i = 0;
+    int32 owner = -1;
+    while (i < nominalNames.size()) {
+        if (sameName(nominalNames[i], name)) {
+            if (visible(name, nominalNames[i])) {
+                if (owner >= 0) { return error("ambiguous nominal type argument"); }
+                owner = unitOf(nominalNames[i]);
+            }
+        }
+        i = i + 1;
+    }
+    if (owner < 0) { return 0; }
+    return owner;
+}
+vector<int32> keyTag = new vector<int32>();
+vector<int32> tokenTag = new vector<int32>();
+vector<int32> sourceToken = new vector<int32>();
+vector<int32> sourceTag = new vector<int32>();
+vector<int32> normalizedToken = new vector<int32>();
+vector<int32> normalizedTag = new vector<int32>();
+int32 specialTag(int32 token) {
+    if (token >= tokenTag.size()) { return 0; }
+    return tokenTag[token];
+}
+int32 templateAt(int32 token) {
+    int32 found = -1;
+    int32 i = 0;
+    while (i < templateName.size()) {
+        if (sameName(templateName[i], token)) {
+            if (visible(token, templateName[i])) {
+                if (reserved(token)) { if (starts[token]>=trustedLength()) { return error("compiler-private specialization"); } }
+                if (found >= 0) { return error("ambiguous generic import"); }
+                found = i;
+            }
+        }
+        i = i + 1;
+    }
+    return found;
+}
+int32 closeAngle(view<vector<int32>> tokens, int32 pos, int32 limit) {
+    int32 depth = 1;
+    while (pos < limit) {
+        int32 k = kinds[tokens[pos]];
+        if (k == 60) { depth = depth + 1; }
+        if (k == 62) { depth = depth - 1; }
+        if (depth == 0) { return pos; }
+        pos = pos + 1;
+    }
+    return error("unterminated generic argument list");
+}
+int32 findTemplates() {
+    int32 i = 0;
+    int32 start = 0;
+    int32 depth = 0;
+    while (kinds[i] != 0) {
+        if (depth == 0) {
+            if (named(i,"intrinsic_struct")) { if (starts[i]>=trustedLength()) { cursor=i; return error("trusted declaration outside compiler-owned library"); } }
+            bool nominal=named(i,"struct");
+            if (!nominal) { nominal=named(i,"intrinsic_struct"); }
+            if (nominal) {
+                int32 name=i+1;
+                if (starts[name]>=trustedLength()) {
+                    if (named(name,"array")) { return error("compiler-owned type name"); }
+                    if (named(name,"Vector")) { return error("compiler-owned type name"); }
+                    if (named(name,"vector")) { return error("compiler-owned type name"); }
+                    int32 n=0;
+                    while (n<nominalNames.size()) {
+                        if (starts[nominalNames[n]]<trustedLength()) {
+                            if (sameName(nominalNames[n],name)) { cursor=name; return error("compiler-owned type name"); }
+                        }
+                        n=n+1;
+                    }
+                }
+                nominalNames.push(name);
+            }
+            if (kinds[i] == 123) {
+                int32 n = start;
+                while (n + 3 < i) {
+                    if (kinds[n] == 1) {
+                        if (kinds[n + 1] == 60) {
+                            int32 j = n + 2;
+                            while (kinds[j] == 1) {
+                                j = j + 1;
+                                if (kinds[j] == 44) { j = j + 1; }
+                                else {
+                                    if (kinds[j] == 62) {
+                                        int32 begin = genericDeclarationStart(n,j,start);
+                                        if (begin >= 0) {
+                                            if (templateAt(n) >= 0) { return error("duplicate generic declaration"); }
+                                            int32 formal = n + 2;
+                                            while (formal < j) {
+                                                int32 prior = n + 2;
+                                                while (prior < formal) {
+                                                    if (sameName(prior,formal)) { return error("duplicate generic parameter"); }
+                                                    prior = prior + 2;
+                                                }
+                                                formal = formal + 2;
+                                            }
+                                            templateBegin.push(begin);
+                                            templateName.push(n);
+                                            templateClose.push(j);
+                                            int32 end = i + 1;
+                                            int32 braces = 1;
+                                            while (braces > 0) {
+                                                if (kinds[end] == 0) { return error("unclosed generic declaration"); }
+                                                if (kinds[end] == 123) { braces = braces + 1; }
+                                                if (kinds[end] == 125) { braces = braces - 1; }
+                                                end = end + 1;
+                                            }
+                                            if (kinds[end] == 59) { end = end + 1; }
+                                            templateEnd.push(end);
+                                        }
+                                    }
+                                    j = i;
+                                }
+                            }
+                        }
+                    }
+                    n = n + 1;
+                }
+            }
+            if (kinds[i] == 59) { start = i + 1; }
+        }
+        if (kinds[i] == 123) { depth = depth + 1; }
+        if (kinds[i] == 125) {
+            depth = depth - 1;
+            if (depth == 0) { start = i + 1; }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+// Canonicalize suffix types before interning the generic argument list.
+// Reuse the prelude's array and angle tokens so spelling cannot change ABI names.
+int32 expandArrayArgument(int32 template,int32 parent,view<vector<int32>> args,view<vector<int32>> tags,int32 bracket) {
+    if (bracket==0) { return error("missing array element type"); }
+    if (bracket+1>=args.size()) { return error("expected ] in array type"); }
+    if (kinds[args[bracket+1]]!=93) { return error("expected ] in array type"); }
+    int32 first=bracket-1;
+    if (kinds[args[first]]==62) {
+        int32 depth=1;
+        while (depth>0) {
+            if (first==0) { return error("invalid array element type"); }
+            first=first-1;
+            if (kinds[args[first]]==60) { depth=depth-1; }
+            if (kinds[args[first]]==62) { depth=depth+1; }
+        }
+        if (first==0) { return error("missing type before <"); }
+        first=first-1;
+    }
+    if (kinds[args[first]]!=1) { return error("expected array element type"); }
+    int32 a=0;
+    while (!named(a,"array")) {
+        if (kinds[a]==0) { return error("array primitive unavailable"); }
+        a=a+1;
+    }
+    int32 close=a+2;
+    while (kinds[close]!=62) {
+        if (kinds[close]==0) { return error("array primitive unavailable"); }
+        close=close+1;
+    }
+    vector<int32> expanded=new vector<int32>();
+    vector<int32> expandedTags=new vector<int32>();
+    int32 j=0;
+    while (j<args.size()) {
+        if (j==first) { expanded.push(a); expanded.push(a+1); expandedTags.push(0); expandedTags.push(0); }
+        if (j==bracket) { expanded.push(close); expandedTags.push(0); j=j+2; }
+        else { expanded.push(args[j]); expandedTags.push(tags[j]); j=j+1; }
+    }
+    return keyFor(template,parent,expanded,expandedTags);
+}
+int32 keyFor(int32 template, int32 parent, view<vector<int32>> args, view<vector<int32>> tags) {
+    int32 n = args.size();
+    int32 j = 0;
+    int32 arity = 1;
+    int32 depth = 0;
+    bool expecting = true;
+    while (j < n) {
+        int32 k = kinds[args[j]];
+        if (k==91) { return expandArrayArgument(template,parent,args,tags,j); }
+        if (expecting) {
+            if (k != 1) { return error("expected generic type argument"); }
+            expecting = false;
+        } else {
+            if (k == 60) { depth = depth + 1; expecting = true; }
+            else {
+                if (k == 62) { depth = depth - 1; }
+                else {
+                    if (k != 44) { return error("invalid generic type argument"); }
+                    if (depth == 0) { arity = arity + 1; }
+                    expecting = true;
+                }
+            }
+        }
+        j = j + 1;
+    }
+    if (expecting) { return error("missing generic type argument"); }
+    require(arity, (templateClose[template] - templateName[template] - 1) / 2);
+    int32 i = 0;
+    while (i < specTemplate.size()) {
+        if (specTemplate[i] == template) {
+            if (specLimit[i] - specBase[i] == n) {
+                j = 0;
+                bool equal = true;
+                while (j < n) {
+                    if (!sameName(keyToken[specBase[i] + j], args[j])) { equal = false; }
+                    if (keyUnit[specBase[i] + j] != nominalUnit(args[j])) { equal = false; }
+                    if (keyTag[specBase[i] + j] != tags[j]) { equal = false; }
+                    j = j + 1;
+                }
+                if (equal) { return i + 1; }
+            }
+        }
+        i = i + 1;
+    }
+    int32 ancestor = parent;
+    while (ancestor > 0) {
+        if (specTemplate[ancestor - 1] == template) { return error("expanding polymorphic recursion"); }
+        ancestor = specParent[ancestor - 1];
+    }
+    specTemplate.push(template);
+    specParent.push(parent);
+    specBase.push(keyToken.size());
+    j = 0;
+    while (j < n) {
+        keyToken.push(args[j]);
+        keyUnit.push(nominalUnit(args[j]));
+        keyTag.push(tags[j]);
+        j = j + 1;
+    }
+    specLimit.push(keyToken.size());
+    return i + 1;
+}
+// Compiler-owned vector methods have an ordinary generic Clyth body and a
+// typed receiver as their first formal. Schedule only spellings in the input
+// and concrete scalar element types that occur in vector declarations.
+vector<int32> usedVectorMethods=new vector<int32>();
+vector<int32> vectorMethodItems=new vector<int32>();
+int32 trustedSuffix(int32 name,string prefix) {
+    int32 i=0;
+    if (starts[name]>=trustedLength()) { return 0; }
+    while (textByte(prefix,i)>=0) {
+        if (starts[name]+i>=ends[name]) { return 0; }
+        if (moduleByte(starts[name]+i)!=textByte(prefix,i)) { return 0; } i=i+1;
+    }
+    return starts[name]+i;
+}
+int32 vectorSuffix(int32 name) { return trustedSuffix(name,"core_vector_"); }
+bool vectorMethodNamed(int32 name,int32 member) { return extensionNamed(name,member,"core_vector_"); }
+bool extensionNamed(int32 name,int32 member,string prefix) {
+    int32 pos=trustedSuffix(name,prefix); if (pos==0) { return false; }
+    if (ends[name]-pos!=ends[member]-starts[member]) { return false; }
+    int32 i=starts[member]; while (i<ends[member]) {
+        if (moduleByte(pos)!=moduleByte(i)) { return false; } pos=pos+1; i=i+1;
+    }
+    return true;
+}
+int32 collectVectorMethods() {
+    int32 t=0;
+    while (t<templateName.size()) {
+        int32 name=templateName[t];
+        if (vectorSuffix(name)!=0) {
+            int32 i=0; bool found=false;
+            while (kinds[i]!=0) {
+                if (kinds[i]==46) { if (kinds[i+2]==40) { if (vectorMethodNamed(name,i+1)) { found=true; } } }
+                if (found) { i=kinds.size()-1; } else { i=i+1; }
+            }
+            if (found) { usedVectorMethods.push(t); }
+        } t=t+1;
+    }
+    return 0;
+}
+int32 scheduleVectorMethods(int32 pos,int32 hi) {
+    if (usedVectorMethods.size()==0) { return 0; }
+    if (pos+3>=hi) { return 0; }
+    if (kinds[sourceToken[pos+1]]!=60) { return 0; }
+    int32 name=sourceToken[pos]; bool vec=named(name,"vector"); if (named(name,"Vector")) { vec=true; }
+    if (!vec) { return 0; } if (kinds[sourceToken[pos+1]]!=60) { return 0; } if (kinds[sourceToken[pos+3]]!=62) { return 0; }
+    int32 item=sourceToken[pos+2]; int32 type=simpleType(item);
+    bool supported=integerBits(type)>0; if (type==textType) { supported=true; } if (type==truth) { supported=true; }
+    if (!supported) { return 0; }
+    int32 j=0; while (j<vectorMethodItems.size()) { if (vectorMethodItems[j]==type) { return 0; } j=j+1; }
+    vectorMethodItems.push(type); vector<int32> args=new vector<int32>(); vector<int32> tags=new vector<int32>();
+    args.push(item); tags.push(0); j=0;
+    while (j<usedVectorMethods.size()) { keyFor(usedVectorMethods[j],0,args,tags); j=j+1; }
+    return 0;
+}
+int32 denseExtension(int32 member,int32 kind) {
+    int32 i=0; while (i<declName.size()) {
+        if (specialTag(declName[i])!=0) { if (paramCount[i]>0) { if (paramType[paramBase[i]]==kind+1) {
+            if (vectorMethodNamed(declName[i],member)) { return i; }
+        } } }
+        i=i+1;
+    }
+    return -1;
+}
+int32 lowerApplications(int32 lo, int32 hi, int32 parent, view<vector<int32>> out, view<vector<int32>> tags) {
+    while (lo < hi) {
+        scheduleVectorMethods(lo,hi);
+        int32 token = sourceToken[lo];
+        int32 tag = sourceTag[lo];
+        int32 next = lo + 1;
+        if (tag == 0) {
+            int32 t = templateAt(token);
+            if (t >= 0) {
+                if (next < hi) {
+                    if (kinds[sourceToken[next]] == 60) {
+                        int32 end = closeAngle(sourceToken, next + 1, hi);
+                        vector<int32> args = new vector<int32>();
+                        vector<int32> atags = new vector<int32>();
+                        lowerApplications(next + 1, end, parent, args, atags);
+                        tag = keyFor(t, parent, args, atags);
+                        diagnosticSpan(token,"specialization");
+                        next = end + 1;
+                    }
+                }
+            }
+        }
+        out.push(token);
+        tags.push(tag);
+        lo = next;
+    }
+    return 0;
+}
+int32 argumentStart(int32 spec, int32 argument) {
+    int32 j = specBase[spec];
+    int32 depth = 0;
+    while (argument > 0) {
+        int32 k = kinds[keyToken[j]];
+        if (k == 60) { depth = depth + 1; }
+        if (k == 62) { depth = depth - 1; }
+        if (k == 44) {
+            if (depth == 0) { argument = argument - 1; }
+        }
+        j = j + 1;
+    }
+    return j;
+}
+// Trusted collection templates can select their payload representation when
+// their type argument becomes concrete. Public nominal identity is unchanged.
+int32 representationRegion(int32 t,int32 spec,int32 pos,view<vector<int32>> closings) {
+    if (starts[pos]>=trustedLength()) { return error("compiler-reserved specialization region"); }
+    if (kinds[pos+1]!=40) { return error("expected representation type parameter"); }
+    int32 p=templateName[t]+2;
+    while (p<templateClose[t]) {
+        if (sameName(p,pos+2)) {
+            if (kinds[pos+3]!=41) { return error("expected representation region"); }
+            if (kinds[pos+4]!=123) { return error("expected representation region"); }
+            int32 first=keyToken[argumentStart(spec,(p-templateName[t]-2)/2)];
+            bool owner=simpleType(first)==0; if (named(first,"view")) { return error("collection needs an owned element contract"); }
+            int32 end=pos+5; int32 depth=1;
+            while (depth>0) {
+                if (end>=templateEnd[t]) { return error("unterminated specialization region"); }
+                if (kinds[end]==123) { depth=depth+1; } if (kinds[end]==125) { depth=depth-1; }
+                end=end+1;
+            }
+            bool selected=owner; if (named(pos,"intrinsic_for_plain")) { selected=!owner; }
+            if (named(pos,"intrinsic_for_string")) { selected=named(first,"string"); }
+            bool integer=integerBits(simpleType(first))!=0;
+            if (named(pos,"intrinsic_for_integer")) { selected=integer; }
+            if (named(pos,"intrinsic_for_noninteger")) { selected=!integer; }
+            if (selected) {
+                int32 level=closings[0]+1; planPut(closings,level,end-1); closings[0]=level; return pos+5;
+            }
+            return end;
+        }
+        p=p+2;
+    }
+    return error("unknown representation type parameter");
+}
+int32 substitute(int32 spec) {
+    int32 t = specTemplate[spec];
+    int32 begin = sourceToken.size();
+    int32 i = templateBegin[t];
+    vector<int32> closings=new vector<int32>(); closings.push(0);
+    while (i < templateEnd[t]) {
+        bool scanning=true;
+        while (scanning) {
+            scanning=false;
+            if (closings[0]>0) {
+                if (i==closings[closings[0]]) { closings[0]=closings[0]-1; i=i+1; scanning=true; }
+            }
+            bool region=named(i,"intrinsic_for_owned"); if (named(i,"intrinsic_for_plain")) { region=true; } if (named(i,"intrinsic_for_string")) { region=true; }
+            if (named(i,"intrinsic_for_integer")) { region=true; }
+            if (named(i,"intrinsic_for_noninteger")) { region=true; }
+            if (region) { i=representationRegion(t,spec,i,closings); scanning=true; }
+        }
+        int32 tag = 0;
+        int32 token = i;
+        if (i == templateName[t]) {
+            tag = spec + 1;
+            i = templateClose[t];
+        }
+        int32 p = templateName[t] + 2;
+        bool found = false;
+        while (p < templateClose[t]) {
+            if (sameName(token, p)) {
+                int32 arg = (p - templateName[t] - 2) / 2;
+                int32 start = argumentStart(spec, arg);
+                int32 end = specLimit[spec];
+                if (p + 2 < templateClose[t]) { end = argumentStart(spec, arg + 1) - 1; }
+                while (start < end) {
+                    sourceToken.push(keyToken[start]);
+                    sourceTag.push(keyTag[start]);
+                    start = start + 1;
+                }
+                found = true;
+            }
+            p = p + 2;
+        }
+        if (!found) { sourceToken.push(token); sourceTag.push(tag); }
+        i = i + 1;
+    }
+    return lowerApplications(begin, sourceToken.size(), spec + 1, normalizedToken, normalizedTag);
+}
+int32 specialize() {
+    findTemplates(); collectVectorMethods();
+    if (templateName.size() == 0) { return 0; }
+    int32 i = 0;
+    int32 t = 0;
+    while (kinds[i] != 0) {
+        bool keep = true;
+        if (t < templateBegin.size()) {
+            if (i == templateBegin[t]) { i = templateEnd[t]; t = t + 1; keep = false; }
+        }
+        if (keep) { sourceToken.push(i); sourceTag.push(0); i = i + 1; }
+    }
+    lowerApplications(0, sourceToken.size(), 0, normalizedToken, normalizedTag);
+    int32 s = 0;
+    while (s < specTemplate.size()) { substitute(s); s = s + 1; }
+    int32 sentinel = i;
+    normalizedToken.push(sentinel);
+    normalizedTag.push(0);
+    // Keep even unused type parameters subject to normal name resolution.
+    // The validation slices follow EOF and never become program declarations.
+    s = 0;
+    while (s < specTemplate.size()) {
+        int32 formal = templateName[specTemplate[s]];
+        // Routine's parameter describes its completion ABI. Only the trusted
+        // declaration admits void here; ordinary type arguments denote values.
+        int32 allowsVoid=0;
+        if (starts[formal]<trustedLength()) { if (named(formal,"Routine")) { allowsVoid=1; } }
+        validationAllowsVoid.push(allowsVoid);
+        validationStart.push(normalizedToken.size());
+        int32 j = specBase[s];
+        while (j < specLimit[s]) {
+            normalizedToken.push(keyToken[j]); normalizedTag.push(keyTag[j]);
+            j = j + 1;
+        }
+        validationEnd.push(normalizedToken.size());
+        normalizedToken.push(sentinel); normalizedTag.push(0);
+        s = s + 1;
+    }
+    i = 0;
+    while (i < keyToken.size()) {
+        keyBegin.push(starts[keyToken[i]]);
+        keyEnd.push(ends[keyToken[i]]);
+        i = i + 1;
+    }
+    vector<int32> begin = new vector<int32>();
+    vector<int32> end = new vector<int32>();
+    vector<int32> kind = new vector<int32>();
+    i = 0;
+    while (i < normalizedToken.size()) {
+        int32 n = normalizedToken[i];
+        begin.push(starts[n]); end.push(ends[n]); kind.push(kinds[n]);
+        i = i + 1;
+    }
+    i = 0;
+    while (i < begin.size()) {
+        if (i == starts.size()) { starts.push(begin[i]); ends.push(end[i]); kinds.push(kind[i]); }
+        else { starts[i] = begin[i]; ends[i] = end[i]; kinds[i] = kind[i]; }
+        tokenTag.push(normalizedTag[i]);
+        i = i + 1;
+    }
+    while (i < kinds.size()) { kinds[i] = 0; tokenTag.push(0); i = i + 1; }
+    return 0;
+}
+
+vector<int32> keyBegin = new vector<int32>();
+vector<int32> keyEnd = new vector<int32>();
+int32 printSpecialization(int32 tag) {
+    emitText(".G");
+    int32 i = specBase[tag - 1];
+    while (i < specLimit[tag - 1]) {
+        int32 start = keyBegin[i];
+        int32 end = keyEnd[i];
+        emitText(".");
+        if (keyUnit[i] > 0) {
+            if (keyUnit[i] != mainUnit) { printUnit(keyUnit[i]); }
+            else { if (buildingModule) { printUnit(keyUnit[i]); } }
+        }
+        emitNumber(end - start);
+        emitText("_");
+        while (start < end) {
+            int32 c = moduleByte(start);
+            if (word(c)) { emitByte(c); }
+            else { emitText("."); emitNumber(c); emitText("."); }
+            start = start + 1;
+        }
+        if (keyTag[i] != 0) { printSpecialization(keyTag[i]); }
+        i = i + 1;
+    }
+    return emitText(".E");
+}
+
+vector<int32> validationAllowsVoid = new vector<int32>();
+vector<int32> validationStart = new vector<int32>();
+vector<int32> validationEnd = new vector<int32>();
+int32 validateSpecializations() {
+    int32 i = 0;
+    while (i < validationStart.size()) {
+        cursor = validationStart[i];
+        bool more = true;
+        while (more) {
+            if (parseType() == voidType) { if (validationAllowsVoid[i]==0) { return error("void cannot specialize a value"); } }
+            if (cursor == validationEnd[i]) { more = false; } else { need(44); }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+int32 genericDeclarationStart(int32 name, int32 close, int32 limit) {
+    if (name <= limit) { return -1; }
+    int32 begin = name - 1;
+    if (named(begin,"struct")) { return begin; }
+    if (named(begin,"intrinsic_struct")) { return begin; }
+    if (kinds[close + 1] != 40) { return -1; }
+    while (kinds[begin]==93) {
+        if (begin<limit+2) { return -1; }
+        if (kinds[begin-1]!=91) { return -1; }
+        begin=begin-2;
+    }
+    if (kinds[begin] == 62) {
+        int32 depth = 1;
+        while (depth > 0) {
+            begin = begin - 1;
+            if (begin <= limit) { return -1; }
+            if (kinds[begin] == 62) { depth = depth + 1; }
+            if (kinds[begin] == 60) { depth = depth - 1; }
+        }
+        begin = begin - 1;
+    }
+    if (kinds[begin] != 1) { return -1; }
+    if (named(begin,"new")) { return -1; }
+    return begin;
+}

@@ -1,0 +1,6 @@
+cbebf6458c85de1d60370e298cd4382da7c04b49c6cb0fb92bb839d562184d38  compiler/history/pre-clean/clyth-source.tar.gz
+7541d08f109d996c54acae38dcc7095474ef817fd51394f7ff0291220313265c  compiler/history/pre-clean/go-source.tar.gz
+3d3ff7a35e836c33a2c81f592a9ce6b120283394d9f8ef7fa756010ea52fc000  compiler/history/pre-clean/recovery/go-seed-before-structural-port-20261109T074123Z.tar.gz
+dc208ec8cb9fcccdd361893e31898a74becc21392cbcdb05eb7d7b27db4b5c4a  compiler/history/pre-clean/recovery/source-checkpoint.tar.gz
+661dbd41619fb0d03828f3e9851d92e40a0efd1d103b4261f51437832bb15430  compiler/history/pre-clean/support-source.tar.gz
+c99417570b900836e534f09d7791f96ea9797183c15db6b9029a2b011023d8ea  compiler/history/pre-clean/tools-source.tar.gz

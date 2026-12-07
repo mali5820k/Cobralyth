@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSD-2-Clause
+// SPDX-FileCopyrightText: Patrick Pelissier, copyright (c) 2017–2026; see each header for original years
+// Provenance (mlib): m-dict.h indexed row pool, cached hash and intrusive free row reuse.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Derived portions: M*LIB, copyright (c) 2017-2026 Patrick Pelissier (BSD-2-Clause). See /ExternalLicenses.json for file and operation boundaries.
+    // DICT: compact row pool, embedded free links, separate 32-bit row-index/hash pairs.
+    private int32 nextRow;
+    private int32 freeRow;
+    private uint64 rowWidth(uint64 w) { return tableAlign(w,4); }
+    private uint64 metaBytes(int32 n) { return cast<uint64>(n)*8; }
+    private uint64 rowBytes(int32 n) { return cast<uint64>(this.upper(n)+3)*this.width(); }
+    private void resetPool() { this.nextRow=2; this.freeRow=0; }
+    private int32 state(uint64 t,int32 i) { return intrinsic_SpanLoad(t+cast<uint64>(i)*8,int32); }
+    private uint64 address(uint64 base,uint64 t,int32 i) { return intrinsic_SpanOffset(base,cast<uint64>(this.state(t,i)),this.width()); }
+    private uint64 residentHash(uint64 t,int32 i,uint64 row) { return cast<uint64>(intrinsic_SpanLoad(t+cast<uint64>(i)*8+4,uint32)); }
+    private bool hashMatches(int32 i,uint64 h) { return intrinsic_SpanLoad(this.tags+cast<uint64>(i)*8+4,uint32)==cast<uint32>(h); }
+    private void install(int32 i,uint64 hash) {
+        int32 d=this.freeRow;
+        if (d==0) { d=this.nextRow; this.nextRow=d+1; }
+        else { this.freeRow=intrinsic_SpanLoad(intrinsic_SpanOffset(this.data,cast<uint64>(d),this.width()),int32); }
+        uint64 addr=this.tags+cast<uint64>(i)*8;
+        intrinsic_SpanWrite(addr,int32,d); intrinsic_SpanWrite(addr+4,uint32,cast<uint32>(hash));
+    }
+    private void erase(int32 i) {
+        int32 d=this.state(this.tags,i);
+        intrinsic_SpanWrite(this.address(this.data,this.tags,i),int32,this.freeRow); this.freeRow=d;
+        intrinsic_SpanWrite(this.tags+cast<uint64>(i)*8,int32,1);
+    }

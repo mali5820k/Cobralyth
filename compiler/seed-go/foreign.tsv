@@ -1,0 +1,3 @@
+# acquire release : owned nullable int32 pointer, no retention, nonthrowing release
+clyth_acquire_cell clyth_release_cell
+acquireDMARegion releaseDMARegion

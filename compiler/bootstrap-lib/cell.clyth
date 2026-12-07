@@ -1,0 +1,12 @@
+extern C int32* clyth_acquire_cell();
+extern C void clyth_release_cell(int32* address);
+intrinsic_struct NativeCell {
+    vector<int32> scratch;
+    int32* memory;
+    constructor() {
+        scratch = new vector<int32>();
+        memory = clyth_acquire_cell();
+        intrinsic_OnFree(memory, clyth_release_cell);
+        view<int32*> observed = memory;
+    }
+}

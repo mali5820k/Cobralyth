@@ -1,0 +1,272 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Summary for a nonescaping worker callback. The complete call graph is
+// available after all bodies have been typed, including forward/recursive calls.
+int32 callbackType = 9;
+vector<int32> usesSharedState = new vector<int32>();
+vector<int32> callHead = new vector<int32>();
+vector<int32> callNext = new vector<int32>();
+vector<int32> callTarget = new vector<int32>();
+vector<int32> workerFunctions = new vector<int32>();
+vector<int32> workerLocations = new vector<int32>();
+vector<int32> verifiedWorkers = new vector<int32>();
+// A body is certified only after every exceptional edge, including out-of-line
+// placement failures, has been emitted. Unknown and recursive calls can fail.
+vector<int32> noFailureExit=new vector<int32>();
+bool emittedFailure=false;
+// A failure originating in this body seeds the backwards reachability
+// calculation. A direct local callee's exceptional return adds only an edge.
+// LLVM receives the closed result once every specialized body is available.
+vector<int32> failureSource=new vector<int32>();
+vector<int32> failureUsers=new vector<int32>();
+vector<int32> failureNext=new vector<int32>();
+vector<int32> failureCaller=new vector<int32>();
+bool propagatingResult=false;
+// At a local call in a loop, exposing a small counted-window query lets
+// LLVM keep the backing, length and pattern broadcasts in the caller. This
+// is a placement decision only: every failure and memory effect stays in IR.
+vector<int32> readsCountedWindow=new vector<int32>();
+int32 windowInlineBudget=0;
+bool exposeLoopWindow(int32 fn) {
+    if (breakTarget==0) { return false; } if (fn==activeFunction) { return false; }
+    if (readsCountedWindow[fn]==0) { return false; } if (integerBits(declType[fn])==0) { return false; }
+    int32 cost=bodyEnd[fn]-bodyBegin[fn];
+    if (cost<=0) { return false; } if (cost>160) { return false; } if (cost>windowInlineBudget) { return false; }
+    windowInlineBudget=windowInlineBudget-cost; return true;
+}
+int32 declareEffects() {
+    readsCountedWindow.push(0);
+    failureSource.push(0); failureUsers.push( -1);
+    noFailureExit.push(0); textArgumentUsed.push(0); mayChangeBacking.push(0);
+    privateMethod.push(0); scalarObservers.push(0); returnedCeiling.push( -1); returnedGlobal.push(0); returnedSubtract.push(0); rangeReaders.push(0);
+    usesSharedState.push(0);
+    callHead.push( -1);
+    verifiedWorkers.push(0);
+    return 0;
+}
+
+int32 requireCalleeResult(int32 fn,int32 valid,int32 descriptor) {
+    if (inCleanupHook()) { return error("cleanup hook contains a potentially failing operation"); }
+    failureNext.push(failureUsers[fn]); failureCaller.push(activeFunction);
+    failureUsers[fn]=failureCaller.size()-1;
+    int32 total=fresh(); result(total); emitText("load i1,ptr @kite.total."); emitNumber(fn); emitText("\n");
+    int32 ok=fresh(); result(ok); emitText("or i1 "); reg(total); emitText(","); reg(valid); emitText("\n");
+    int32 done=fresh(); int32 fail=fresh(); conditional(ok,done,fail); label(fail);
+    propagatingResult=true; emitFailureExit(descriptor); propagatingResult=false;
+    return label(done);
+}
+int32 propagatedPointer(int32 fn,int32 value,int32 descriptor) {
+    int32 valid=fresh(); result(valid); emitText("icmp ne ptr "); reg(value); emitText(", null\n");
+    return requireCalleeResult(fn,valid,descriptor);
+}
+int32 finishResultEffects() {
+    vector<int32> queue=new vector<int32>(); int32 i=0;
+    while (i<declName.size()) {
+        if (failureSource[i]!=0) { queue.push(i); }
+        i=i+1;
+    }
+    i=0; while (i<queue.size()) {
+        int32 e=failureUsers[queue[i]]; while (e>=0) {
+            int32 caller=failureCaller[e];
+            if (failureSource[caller]==0) { failureSource[caller]=1; queue.push(caller); }
+            e=failureNext[e];
+        } i=i+1;
+    }
+    i=0; while (i<declName.size()) {
+        if (failureUsers[i]>=0) {
+            emitText("@kite.total."); emitNumber(i); emitText(" = private constant i1 ");
+            if (failureSource[i]!=0) { emitText("false\n"); } else { emitText("true\n"); }
+        } i=i+1;
+    } return 0;
+}
+
+int32 recordCall(int32 fn, int32 io) {
+    if (io == 0) {
+        callNext.push(callHead[activeFunction]);
+        callTarget.push(fn);
+        callHead[activeFunction] = callTarget.size() - 1;
+    }
+    else {
+        if (io != 6) {
+            usesSharedState[activeFunction] = 1;
+        }
+    }
+    return 0;
+}
+
+// Constructors and destructors of owned fields can run without a source call.
+// Include their transitive effects for worker admission. Borrowed fields do
+// not execute lifecycle code; unclassified foreign releases stay excluded.
+vector<int32> observedLifecycle=new vector<int32>();
+int32 recordLifecycle(int32 kind) {
+    if (!owns(kind)) { return 0; }
+    if (denseVector(kind)) { return 0; }
+    while (observedLifecycle.size()<=kind) { observedLifecycle.push(0); }
+    int32 mark=activeFunction+1;
+    if (observedLifecycle[kind]==mark) { return 0; }
+    observedLifecycle[kind]=mark;
+    if (directory(kind)) { return recordLifecycle(element(kind)); }
+    if (!ordinary(kind)) { usesSharedState[activeFunction]=1; return 0; }
+    int32 index=(kind-100)/4;
+    if (constructorFn[index]>=0) { recordCall(constructorFn[index],0); }
+    if (cleanupFn[index]>=0) { recordCall(cleanupFn[index],0); }
+    int32 field=fieldStart(kind); int32 end=field+recordFields(kind);
+    while (field<end) { recordLifecycle(fieldType[field]); field=field+1; }
+    return 0;
+}
+
+// Only static function symbols and other checked formals can fill a callback
+// operand. Negative type IDs encode two scalar arguments without colliding
+// with nominal record or directory IDs.
+bool checkedCallback(int32 t) { if (t==callbackType) { return true; } return t<0; }
+bool callbackScalar(int32 t) {
+    if (integerBits(t)>0) { return true; }
+    if (t==truth) { return true; }
+    return t==textType;
+}
+int32 callbackSignature(int32 resultType) {
+    int32 a=simpleType(need(1));
+    if (accept(41)) {
+        require(resultType,scalar); require(a,scalar); return callbackType;
+    }
+    need(44); int32 b=simpleType(need(1)); need(41);
+    if (!callbackScalar(resultType)) { return error("unsupported callback result"); }
+    if (!callbackScalar(a)) { return error("unsupported callback argument"); }
+    if (!callbackScalar(b)) { return error("unsupported callback argument"); }
+    return 0-1-resultType*1024-a*32-b;
+}
+int32 callbackResult(int32 t) { if (t==callbackType) { return scalar; } return (0-1-t)/1024; }
+int32 callbackArg(int32 t,int32 i) {
+    if (t==callbackType) { return scalar; }
+    if (i==0) { return ((0-1-t)/32)%32; }
+    return (0-1-t)%32;
+}
+int32 callbackReference(int32 name,int32 signature) {
+    int32 local = findLocal(name);
+    int32 id = fresh();
+    if (local >= 0) {
+        require(localType[local],signature);
+        result(id); emitText("load "); llvmType(signature); emitText(", ptr "); slot(localName[local]);
+    } else {
+        int32 f=top(name); if (f<0) { return error("unknown worker callback"); }
+        if (declKind[f]!=1) { return error("expected function"); }
+        int32 arity=2; if (signature==callbackType) { arity=1; }
+        if (paramCount[f]!=arity) { return error("callback arity mismatch"); }
+        require(declType[f],callbackResult(signature));
+        int32 i=0;
+        while (i<arity) { require(paramType[paramBase[f]+i],callbackArg(signature,i)); i=i+1; }
+        workerFunctions.push(f); workerLocations.push(name);
+        if (signature==callbackType) {
+            result(id); emitText("getelementptr i8, ptr @f."); methodSymbol(f); emitText(", i64 0");
+        } else {
+            // A known body with no exceptional exit needs no TLS query when
+            // invoked indirectly. Unknown/forward bodies keep the checked edge.
+            result(id); emitText("insertvalue {ptr,i1} {ptr @f."); methodSymbol(f);
+            emitText(",i1 false}, i1 ");
+            if (noFailureExit[f]!=0) { emitText("false"); } else { emitText("true"); }
+            emitText(", 1");
+        }
+    }
+    emitText("\n"); return id;
+}
+int32 invokeCallback(int32 name,int32 signature) {
+    int32 pair=callbackReference(name,signature); int32 callee=pair; int32 mayFail=0;
+    if (signature!=callbackType) {
+        callee=fresh(); result(callee); emitText("extractvalue {ptr,i1} "); reg(pair); emitText(",0\n");
+        mayFail=fresh(); result(mayFail); emitText("extractvalue {ptr,i1} "); reg(pair); emitText(",1\n");
+    }
+    int32 a=expression(1); int32 ta=callbackArg(signature,0); a=contextual(a,currentType,ta);
+    int32 b=0; int32 tb=callbackArg(signature,1);
+    if (signature!=callbackType) { need(44); b=expression(1); b=contextual(b,currentType,tb); }
+    need(41);
+    int32 t=callbackResult(signature); int32 id=fresh(); result(id);
+    emitText("call "); llvmType(t); emitText(" "); reg(callee); emitText("("); llvmType(ta); emitText(" "); reg(a);
+    if (signature!=callbackType) { emitText(", "); llvmType(tb); emitText(" "); reg(b); }
+    emitText(")\n");
+    if (signature==callbackType) { failureEdge(); } else {
+        int32 verify=fresh(); int32 resume=fresh(); conditional(mayFail,verify,resume); label(verify);
+        failureEdge(); branch(resume); label(resume);
+    }
+    currentType=t; if (t==textType) { return ownText(id); } return id;
+}
+
+int32 verifyWorkers() {
+    int32 i = 0;
+    while (i < workerFunctions.size()) {
+        int32 f = workerFunctions[i];
+        if (verifiedWorkers[f] == 0) {
+            if (usesSharedState[f] != 0) {
+                cursor = workerLocations[i];
+                return error("worker reaches shared state or an unverified native effect");
+            }
+            verifiedWorkers[f] = 1;
+            int32 edge = callHead[f];
+            while (edge >= 0) {
+                workerFunctions.push(callTarget[edge]);
+                workerLocations.push(workerLocations[i]);
+                edge = callNext[edge];
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// A borrowed element may alias the call receiver or another argument. Elide
+// its independent snapshot only if the entire call graph is a synchronous
+// observer. Unknown operations and external bodies retain value semantics.
+vector<int32> textArgumentUsed=new vector<int32>();
+vector<int32> mayChangeBacking=new vector<int32>();
+bool observerBody(int32 fn) {
+    if (declKind[fn]!=1) { return false; }
+    if (modulePrototype(fn)) { return false; }
+    if (usesSharedState[fn]!=0) { return false; } if (mayChangeBacking[fn]!=0) { return false; }
+    if (owns(declType[fn])) { return false; }
+    int32 i=0;
+    while (i<paramCount[fn]) {
+        int32 t=paramType[paramBase[fn]+i]; if (owns(t)) { return false; } if (checkedCallback(t)) { return false; } i=i+1;
+    }
+    i=bodyBegin[fn]+1;
+    while (i<bodyEnd[fn]) {
+        if (kinds[i]==61) {
+            if (kinds[i-1]==93) { return false; } if (kinds[i-2]==46) { return false; }
+        }
+        if (kinds[i]==46) { if (kinds[i+2]==40) {
+            // Other built-in member operations may transfer or replace
+            // storage. Resolved record getters additionally contribute edges.
+            bool observe=named(i+1,"size"); if (named(i+1,"find")) { observe=true; }
+            if (named(i+1,"get")) { observe=true; } if (named(i+1,"hashAt")) { observe=true; }
+            if (named(i+1,"readLE32")) { observe=true; } if (named(i+1,"readLE64")) { observe=true; }
+            if (!observe) { return false; }
+        } }
+        i=i+1;
+    }
+    return true;
+}
+int32 emitTextArgumentPolicies() {
+    int32 count=declName.size(); bool needed=false; int32 i=0;
+    while (i<count) { if (textArgumentUsed[i]!=0) { needed=true; } i=i+1; }
+    if (!needed) { return 0; }
+    vector<int32> unsafe=new vector<int32>(); vector<int32> queue=new vector<int32>();
+    vector<int32> first=new vector<int32>(); vector<int32> next=new vector<int32>(); vector<int32> caller=new vector<int32>();
+    i=0; while (i<count) {
+        first.push( -1); if (observerBody(i)) { unsafe.push(0); } else { unsafe.push(1); queue.push(i); } i=i+1;
+    }
+    i=0; while (i<count) {
+        int32 e=callHead[i]; while (e>=0) {
+            int32 target=callTarget[e]; next.push(first[target]); caller.push(i); first[target]=next.size()-1; e=callNext[e];
+        } i=i+1;
+    }
+    i=0; while (i<queue.size()) {
+        int32 edge=first[queue[i]]; while (edge>=0) {
+            int32 parent=caller[edge]; if (unsafe[parent]==0) { unsafe[parent]=1; queue.push(parent); } edge=next[edge];
+        } i=i+1;
+    }
+    i=0; while (i<count) {
+        if (textArgumentUsed[i]!=0) {
+            emitText("@text.snapshot."); emitNumber(i); emitText(" = private constant i1 ");
+            if (unsafe[i]!=0) { emitText("true\n"); } else { emitText("false\n"); }
+        } i=i+1;
+    }
+    return 0;
+}

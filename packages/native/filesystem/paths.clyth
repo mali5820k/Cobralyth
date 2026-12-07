@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// POSIX path component boundaries. The actual open adapter rejects NUL.
+int64 file_io_path_length(string path) {
+    int64 end = 0;
+    while (end < path.length && path[end] != '\0') { end = end + 1; }
+    return end;
+}
+int64 file_io_path_tail_end(string path) {
+    int64 end = file_io_path_length(path);
+    while (end > 1 && path[end-1] == '/') { end = end-1; }
+    return end;
+}
+int64 file_io_path_tail_start(string path, int64 end) {
+    while (end > 0 && path[end-1] != '/') { end = end-1; }
+    return end;
+}
+string path_dirname_copy(string path) {
+    int64 start=file_io_path_tail_start(path,file_io_path_tail_end(path));
+    if (start==0) { return "."; }
+    while (start>1 && path[start-1]=='/') { start=start-1; }
+    return path.slice(0,start);
+}
+string path_basename_copy(string path) {
+    int64 end=file_io_path_tail_end(path); int64 start=file_io_path_tail_start(path,end);
+    return path.slice(start,end-start);
+}
+string path_extension_copy(string path) {
+    int64 end=file_io_path_tail_end(path); int64 start=file_io_path_tail_start(path,end);
+    int64 dot=end-1;
+    while (dot>start) {
+        if (path[dot]=='.') { return path.slice(dot,end-dot); }
+        dot=dot-1;
+    }
+    return "";
+}
+string file_io_join_paths(view<array<string>> parts) {
+    int32 count=parts.size();
+    array<int64> starts=new array<int64>(count); array<int64> ends=new array<int64>(count);
+    int64 length=0; bool trailing=false;
+    int32 part=0;
+    while (part<count) {
+        string text=parts[part]; int64 start=0; int64 end=file_io_path_length(text);
+        if (part>0) { while (start<end && text[start]=='/') { start=start+1; } }
+        if (part+1<count) {
+            int64 minimum=start;
+            if (part==0 && start<end && text[start]=='/') { minimum=1; }
+            while (end>minimum && text[end-1]=='/') { end=end-1; }
+        }
+        starts[part]=start; ends[part]=end;
+        if (start<end) {
+            if (length>0 && !trailing) { length=length+1; }
+            length=length+end-start; trailing=text[end-1]=='/';
+        }
+        part=part+1;
+    }
+    string joined=string_storage(length); int64 pos=0;
+    part=0;
+    while (part<count) {
+        int64 i=starts[part];
+        if (i<ends[part]) {
+            if (pos>0 && joined[pos-1]!='/') { joined[pos]='/'; pos=pos+1; }
+            string text=parts[part];
+            while (i<ends[part]) { joined[pos]=text[i]; pos=pos+1; i=i+1; }
+        }
+        part=part+1;
+    }
+    return joined;
+}
+string read_text(string path) {
+    Vector<uint8> bytes=new Vector<uint8>(); readBytes(path,bytes); return string_from_bytes(bytes);
+}
+int32 write_text(string path,string text) {
+    Vector<uint8> bytes=string_to_bytes(text); return writeBytes(path,bytes);
+}

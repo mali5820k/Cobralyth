@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Insert distinct keys into a reserved Map and Set. All distribution
+// generation, verification, enumeration and destruction are outside timing.
+struct BenchKey : Protocols(Hashable,Equalable,Copyable<BenchKey>) {
+    int32 id; uint64 bits;
+    uintptr hash() { return cast<uintptr>(this.bits); }
+    bool equals(auto other) { return this.id==other.id; }
+    BenchKey deepCopy() { BenchKey k=new BenchKey(); k.bits=this.bits; k.id=this.id; return k; }
+}
+uint64 bitsAt(int32 mode,uint64 n) {
+    if(mode==0) { return n; }
+    if(mode==1) { return n*4294967296; }
+    if(mode==2) { return 0; }
+    if(mode==3) { return n/16; }
+    if(mode==4) { return n*4099; }
+    if(mode==5) { return hash_value(n); }
+    return 18446744073709551615-n;
+}
+int32 sample(int32 mode) {
+    int32 n=4096; if(mode==2) { n=512; }
+    array<uint64> hashes=new array<uint64>(n);
+    int32 i=0; while(i<n) { hashes[i]=bitsAt(mode,cast<uint64>(i)); i=i+1; }
+    Map<BenchKey,int32> m=new Map<BenchKey,int32>(); Set<BenchKey> s=new Set<BenchKey>();
+    m.reserve(n); s.reserve(n); BenchKey k=new BenchKey();
+    i=0; uint64 start=monotonicNanos();
+    while(i<n) { k.id=bit_and(i*73+11,n-1); k.bits=hashes[k.id]; m.put(k,k.id+1); i=i+1; }
+    uint64 mapTime=monotonicNanos()-start;
+    i=0; start=monotonicNanos();
+    while(i<n) { k.id=bit_and(i*73+11,n-1); k.bits=hashes[k.id]; s.add(k); i=i+1; }
+    uint64 setTime=monotonicNanos()-start;
+    i=0; while(i<n) { k.id=i; k.bits=hashes[i]; if(m.get(k)!=i+1 || !s.contains(k)) {return 1;} i=i+1; }
+    if(m.size()!=n || s.size()!=n) { return 2; }
+    emitNumber(mode);emitByte(32);emitNumber(n);emitByte(32);emitUnsigned(mapTime);emitByte(32);emitUnsigned(setTime);emitByte(10);
+    return 0;
+}
+int32 main() {
+    int32 rep=0; while(rep<5) {
+        int32 at=0; while(at<7) { int32 rc=sample((at+rep)%7); if(rc!=0) {return rc;} at=at+1; }
+        rep=rep+1;
+    }
+    return 0;
+}

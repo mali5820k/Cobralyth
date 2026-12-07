@@ -1,0 +1,56 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Cell : Protocols(Copyable<Cell>) {
+    int64 id; string bytes;
+    Cell deepCopy() { Cell c=new Cell(); c.id=this.id; c.bytes=this.bytes; return c; }
+}
+int64 keyFor(int32 i,int32 shape) {
+    uint64 u=cast<uint64>(i);
+    if(shape==1) { return cast<int64>(u*4294967296+9223372036854775968); }
+    if(shape==2) { return cast<int64>(u*11400714819323198485+239); }
+    if(shape==3 && i==667) { return -992; }
+    return cast<int64>(u*256+17);
+}
+int64 fold(int64 a,int64 b) { return cast<int64>(cast<uint64>(a)*33+cast<uint64>(b)); }
+int32 same(view<Map<int64,Cell>> actual,view<Map<int64,Cell>> oracle) {
+    Vector<int64> left=actual.snapshotKeys(); Vector<int64> right=oracle.snapshotKeys();
+    Vector<Cell> values=actual.snapshotValues(); Vector<Cell> wanted=oracle.snapshotValues();
+    if(left.size()!=right.size() || values.size()!=left.size() || wanted.size()!=left.size()) {return 1;}
+    int32 i=0; while(i<left.size()) {
+        if(left[i]!=right[i] || values[i].id!=wanted[i].id || values[i].bytes!=wanted[i].bytes) {return 2;}
+        i=i+1;
+    } return 0;
+}
+int32 exercise(int32 shape) {
+    Map<int64,Cell> original=new Map<int64,Cell>(); Map<int64,Cell> oracle=new Map<int64,Cell>();
+    original.reserve(8192); oracle.reserve(8192);
+    Cell v=new Cell(); v.bytes="x\0z".repeat(12);
+    int32 j=0; while(j<8192) {
+        int32 i=(j*1973)%8192; int64 k=keyFor(i,shape); v.id=cast<int64>(i);
+        original.putCopy(k,v); oracle.putCopy(k,v); j=j+1;
+    }
+    j=0; while(j<8192) { int64 k=keyFor(j,shape); original.remove(k); oracle.remove(k); j=j+11; }
+    Map<int64,Cell> actual=original; original.clear();
+    if(same(actual,oracle)!=0) {return 3;}
+    j=1; while(j<8192) {
+        int64 k=keyFor(j,shape); if(actual.remove(k)!=oracle.remove(k)) {return 4;} j=j+13;
+    }
+    v.id=211; v.bytes[1]='!'; int64 changed=keyFor(3,shape); actual.putCopy(changed,v); oracle.putCopy(changed,v);
+    int64 take=keyFor(5,shape); Cell keep=actual.transfer(take); Cell reference=oracle.transfer(take);
+    view<Cell> survivor=keep; keep.bytes[0]='q';
+    if(reference.id!=survivor.id || reference.bytes[0]=='q' || same(actual,oracle)!=0) {return 5;}
+    Map<int64,Cell> second=actual;
+    if(same(second,oracle)!=0) {return 6;}
+    // Reinsert a hole, introduce an outsider, then force an ordinary rehash.
+    actual.putCopy(take,v); oracle.putCopy(take,v); actual.putCopy(-98765,v); oracle.putCopy(-98765,v);
+    if(same(actual,oracle)!=0) {return 7;}
+    second.putCopy(take,v); second.putCopy(-98765,v);
+    if(second.reduceKeys(0,fold)!=oracle.reduceKeys(0,fold)) {return 8;}
+    second.reserve(32768); actual.reserve(32768); oracle.reserve(32768);
+    if(same(actual,oracle)!=0 || same(second,oracle)!=0) {return 9;}
+    actual.clear(); oracle.clear(); second.clear(); if(survivor.bytes[0]!='q') {return 10;} return 0;
+}
+int32 main() {
+    int32 shape=0; while(shape<4) { int32 code=exercise(shape); if(code!=0) {return code;} shape=shape+1; }
+    return 0;
+}

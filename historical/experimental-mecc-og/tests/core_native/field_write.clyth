@@ -1,0 +1,3 @@
+struct Item{Item* child;int64 value}
+int64 work(Item* parent,Item* child){parent.child=child;return parent.child.value}
+int32 main(){Item* parent=new Item();Item* child=new Item();child.value=7;if work(parent,child)!=7{return 1};parent.child=null;return 0}

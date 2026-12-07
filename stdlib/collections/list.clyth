@@ -1,0 +1,169 @@
+// Derived from Convenient Containers (CC), Jackson L. Allan, MIT.
+// Doubly linked node splice and independent element ownership. See ExternalLicenses.json and THIRD_PARTY_PROVENANCE.md.
+// Doubly linked list derived from CC v1.4.3, list_attach/list_detach and
+// list_splice. See licenses/CC-LICENSE. Zero identifies either end. No node
+// address crosses the public API. The receiver owns the entire live chain.
+intrinsic_struct List<T> : Protocols(Copyable<List<T>>) {
+    private uint64 head;
+    private uint64 tail;
+    private int32 count;
+    intrinsic_for_plain(T) { private T missing; }
+
+    int32 size() { return this.count; }
+    bool empty() { return this.count==0; }
+    private uint64 locate(int32 at) {
+        if (at==0) { return this.head; }
+        if (at<0 || at>=this.count) { return 0; }
+        if (at<this.count/2) {
+            uint64 node=this.head;
+            while (at>0) { node=intrinsic_NodeNext(node); at=at-1; }
+            return node;
+        }
+        int32 i=this.count-1; uint64 node=this.tail;
+        while (i>at) { node=intrinsic_NodePrev(node); i=i-1; }
+        return node;
+    }
+    private void attach(uint64 next,uint64 node) {
+        uint64 prev=this.tail;
+        if (next!=0) { prev=intrinsic_NodePrev(next); }
+        intrinsic_NodeSetNext(node,next); intrinsic_NodeSetPrev(node,prev);
+        if (next==0) { this.tail=node; } else { intrinsic_NodeSetPrev(next,node); }
+        if (prev==0) { this.head=node; } else { intrinsic_NodeSetNext(prev,node); }
+        this.count=this.count+1;
+    }
+    private void detach(uint64 node) {
+        uint64 prev=intrinsic_NodePrev(node); uint64 next=intrinsic_NodeNext(node);
+        if (prev==0) { this.head=next; } else { intrinsic_NodeSetNext(prev,next); }
+        if (next==0) { this.tail=prev; } else { intrinsic_NodeSetPrev(next,prev); }
+        this.count=this.count-1;
+    }
+    // The root link proves the predecessor is absent on a front removal.
+    // Keep transfer, plain erase, and managed erase on the same unlink path.
+    private void detachAt(int32 at,uint64 node) {
+        if (at==0) {
+            uint64 next=intrinsic_NodeNext(node); this.head=next;
+            if (next!=0) { intrinsic_NodeSetPrev(next,0); } else { this.tail=0; }
+            this.count=this.count-1;
+        } else { this.detach(node); }
+    }
+    intrinsic_for_plain(T) {
+    private bool insertBefore(uint64 next,T value) {
+        uint64 node=intrinsic_NodeNew(value); this.attach(next,node); return true;
+    }
+    bool insert(int32 at,T value) {
+        if (at<0 || at>this.count || this.count==2147483647) { return false; }
+        return this.insertBefore(this.locate(at),value);
+    }
+    bool append(T value) {
+        if (this.count==2147483647) { return false; }
+        return this.insertBefore(0,value);
+    }
+    bool prepend(T value) {
+        if (this.count==2147483647) { return false; }
+        return this.insertBefore(this.head,value);
+    }
+    T get(int32 at) {
+        uint64 node=this.locate(at); if (node==0) { return this.missing; }
+        return intrinsic_NodeRead(node,T);
+    }
+    T transfer(int32 at) {
+        uint64 node=this.locate(at);
+        if (node==0) { failAt(0,"list index out of range"); return this.missing; }
+        this.detachAt(at,node); return intrinsic_NodeTake(node,T);
+    }
+    bool set(int32 at,T value) {
+        uint64 node=this.locate(at); if (node==0) { return false; }
+        intrinsic_NodeWrite(node,value); return true;
+    }
+    bool contains(T value) {
+        uint64 node=this.head;
+        while (node!=0) {
+            if (intrinsic_NodeRead(node,T)==value) { return true; }
+            node=intrinsic_NodeNext(node);
+        }
+        return false;
+    }
+    }
+    bool remove_index(int32 at) {
+        uint64 node=this.locate(at); if (node==0) { return false; }
+        this.detachAt(at,node); intrinsic_NodeFree(node,T); return true;
+    }
+    bool splice(int32 at,view<List<T>> source,int32 index) {
+        if (at<0 || at>this.count || this.count==2147483647) { return false; }
+        uint64 node=source.locate(index); if (node==0) { return false; }
+        uint64 next=this.locate(at);
+        if (node!=next) { source.detach(node); this.attach(next,node); }
+        return true;
+    }
+    intrinsic_for_plain(T) {
+    T reduce(T initial,T(T,T) step) {
+        uint64 node=this.head;
+        while (node!=0) {
+            initial=step(initial,intrinsic_NodeRead(node,T)); node=intrinsic_NodeNext(node);
+        }
+        return initial;
+    }
+    Vector<T> values() {
+        Vector<T> result=new Vector<T>();
+        result.reserve(this.count); uint64 node=this.head;
+        while (node!=0) {
+            result.push(intrinsic_NodeRead(node,T)); node=intrinsic_NodeNext(node);
+        }
+        return result;
+    }
+    List<T> deepCopy() {
+        List<T> copy=new List<T>(); uint64 node=this.head;
+        while (node!=0) {
+            copy.append(intrinsic_NodeRead(node,T)); node=intrinsic_NodeNext(node);
+        }
+        return copy;
+    }
+    }
+    intrinsic_for_owned(T) {
+        private bool copyBefore(uint64 next,view<T> value) {
+            T item=value; uint64 node=intrinsic_NodeOwn(item); this.attach(next,node); return true;
+        }
+        bool insertCopy(int32 at,view<T> value) {
+            if (at<0 || at>this.count || this.count==2147483647) { return false; }
+            return this.copyBefore(this.locate(at),value);
+        }
+        bool appendCopy(view<T> value) {
+            if (this.count==2147483647) { return false; }
+            return this.copyBefore(0,value);
+        }
+        T get(int32 at) { T result=intrinsic_NodeCopy(this.locate(at),T); return result; }
+        T transfer(int32 at) {
+            uint64 node=this.locate(at); if (node!=0) { this.detachAt(at,node); }
+            return intrinsic_NodeExtract(node,T);
+        }
+        Vector<T> values() {
+            Vector<T> out=new Vector<T>(); uint64 node=this.head;
+            while (node!=0) {
+                T item=intrinsic_NodeCopy(node,T); out.push(item); node=intrinsic_NodeNext(node);
+            }
+            return out;
+        }
+        List<T> deepCopy() {
+            List<T> out=new List<T>(); uint64 node=this.head;
+            while (node!=0) {
+                T item=intrinsic_NodeCopy(node,T); uint64 fresh=intrinsic_NodeOwn(item);
+                out.attach(0,fresh); node=intrinsic_NodeNext(node);
+            }
+            return out;
+        }
+    }
+    List<T> shallowCopy() { return this.deepCopy(); }
+    void clear() {
+        uint64 node=this.head;
+        while (node!=0) {
+            uint64 next=intrinsic_NodeNext(node); intrinsic_NodeFree(node,T); node=next;
+        }
+        this.head=0; this.tail=0; this.count=0;
+    }
+    void on_free() {
+        uint64 node=this.head;
+        while (node!=0) {
+            uint64 next=intrinsic_NodeNext(node); intrinsic_NodeFree(node,T); node=next;
+        }
+    }
+}

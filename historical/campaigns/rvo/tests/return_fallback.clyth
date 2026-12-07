@@ -1,0 +1,44 @@
+import string
+extern C uintptr strlen(char* text)
+uintptr saved_identity=0
+int64 destroyed=0
+struct Observable {int64 value;on_free(){destroyed+=1}}
+struct PublishingConstructor {int64 value;constructor(){value=19;saved_identity=cast<uintptr>(&this.value)}}
+struct NamedLength {string length}
+struct PointerTree {int64* pointer;string text}
+void capture_bytes(char* p){saved_identity=cast<uintptr>(p)}
+void capture_slot(string* p){capture_bytes(cast<char*>(&(*p)[0]))}
+string escaped_string(){string result=string_storage(128);capture_slot(&result);return result}
+string identity_string(){string result=string_storage(128);saved_identity=cast<uintptr>(cast<char*>(&result[0]));return result}
+string indirect_string(void(char*) callback){string result=string_storage(128);callback(cast<char*>(&result[0]));return result}
+string foreign_string(){string result=string_storage(128);if strlen(cast<char*>(&result[0]))!=128{return "bad"};return result}
+string parameter_string(string result){return result}
+Observable observable_result(){Observable result;result.value=7;return result}
+PointerTree pointer_result(int64* p){PointerTree result;result.pointer=p;result.text="kept";return result}
+string shadowed_string(){string result="outer";{string result="inner";if result.length!=5{return "bad"}};return result}
+string branch_escape(bool flag){string result=string_storage(128);char* alias=null;if flag{alias=cast<char*>(&result[0])};if alias!=null{capture_bytes(alias)};return result}
+string loop_escape(){string result=string_storage(128);char* alias=null;for int64 i=0;i<2;i+=1{if alias!=null{capture_bytes(alias)};alias=cast<char*>(&result[0])};return result}
+string exceptional_string(){string result="survives";Error error=catch(() => {Observable marker;raise(bounds_error,"test")});if !error.error{return "bad"};return result}
+NamedLength length_field_escape(){NamedLength result;result.length=string_storage(128);capture_bytes(cast<char*>(&result.length[0]));return result}
+void recursive_borrow(string* s,int64 n){if n>0{recursive_borrow(s,n-1)}else{(*s)[0]='r'}}
+string recursive_string(){string result=string_storage(128);recursive_borrow(&result,2);return result}
+PublishingConstructor constructor_result(){PublishingConstructor result;return result}
+int32 main(){
+ {PublishingConstructor value=constructor_result();if value.value!=19||cast<uintptr>(&value.value)==saved_identity{return 16}}
+ string recursive=recursive_string();if recursive[0]!='r'{return 15}
+ {NamedLength s=length_field_escape();if cast<uintptr>(cast<char*>(&s.length[0]))==saved_identity{return 14}}
+ {string s=branch_escape(true);if cast<uintptr>(cast<char*>(&s[0]))==saved_identity{return 11}}
+ {string s=loop_escape();if cast<uintptr>(cast<char*>(&s[0]))==saved_identity{return 12}}
+
+ {string s=escaped_string();if s.length!=128||cast<uintptr>(cast<char*>(&s[0]))==saved_identity{return 1}}
+ {string s=identity_string();if s.length!=128||cast<uintptr>(cast<char*>(&s[0]))==saved_identity{return 2}}
+ {string s=indirect_string(capture_bytes);if s.length!=128||cast<uintptr>(cast<char*>(&s[0]))==saved_identity{return 3}}
+ {Observable x=observable_result();if x.value!=7||destroyed!=1{return 4}}
+ if destroyed!=2{return 5}
+ if exceptional_string()!="survives"||destroyed!=3{return 13}
+ if foreign_string().length!=128{return 10}
+ int64 n=3;{PointerTree x=pointer_result(&n);if *x.pointer!=3||x.text!="kept"{return 6}}
+ if shadowed_string()!="outer"{return 7}
+ string original=string_storage(32);string copy=parameter_string(original);if copy.length!=32{return 8};copy[0]='x';if original[0]=='x'{return 9}
+ return 0
+}

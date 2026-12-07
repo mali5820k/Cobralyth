@@ -1,0 +1,38 @@
+{
+  "elfSha256": "6c7fce87b4f77da401a875a165404979f69cd27502da7c1e7285037d1535c377",
+  "architecture": "x86_64-linux-musl",
+  "emulator": "qemu-x86_64 version 10.2.2 (qemu-10.2.2-1.fc44)",
+  "fixedPeer": "basepoint 9",
+  "normalizedProductionBlockTraces": [
+    {
+      "events": 115694,
+      "pcDigest": "b5b858aef709a59c52e62a6d965e0c67504c1e26d2566295a6a1257e21fba9bc"
+    },
+    {
+      "events": 115694,
+      "pcDigest": "b5b858aef709a59c52e62a6d965e0c67504c1e26d2566295a6a1257e21fba9bc"
+    },
+    {
+      "events": 115694,
+      "pcDigest": "b5b858aef709a59c52e62a6d965e0c67504c1e26d2566295a6a1257e21fba9bc"
+    },
+    {
+      "events": 115694,
+      "pcDigest": "b5b858aef709a59c52e62a6d965e0c67504c1e26d2566295a6a1257e21fba9bc"
+    }
+  ],
+  "tracedFunctions": {
+    "k.status.x25519.x25519Swap": {
+      "address": "0x100c490",
+      "size": 148,
+      "sha256": "9490c59086ce8971e0462e15bea3a9cb4f7d261608a6178ebcfff51377d9bbaa"
+    },
+    "f.x25519.x25519Shared": {
+      "address": "0x100e580",
+      "size": 2525,
+      "sha256": "fc846dffad0edfc5b63d1920454f466cdec35514692fc7a681342b606dd4c148"
+    }
+  },
+  "fieldModuleHardwareDivides": 0,
+  "scope": "Taken block sequence in two functions for four public test scalars. Excludes callee bodies, memory-access traces, microarchitectural timing, other CPUs and stack/register erasure."
+}

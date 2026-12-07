@@ -1,0 +1,14 @@
+{
+  "binaryRebuilds": {
+    "clyth-1.0.0-6-linux-x86_64.tar.gz": "bbe60405d5350e2d23b377bd0c450ff9e2e31f7c8963920336ac56fcec6d8889",
+    "clyth_1.0.0-6_amd64.deb": "d51fa51edc7fae79f2572de4c095afaf5bcb3ad22007cdd68cabf7bc6189bb43",
+    "clyth-1.0.0-6.x86_64.rpm": "17729febdca60c98241634a16ea43019882a4df96cf8e984edee7ded740a4a25",
+    "portable-verification.json": "b55a2f4267e090e60bb6ede1832ddc3ecea8038f22f11c9d79241c6b101aa705"
+  },
+  "sourceSha256": "6f5d683e7af0202af804fbe8ea4f286ffc8fc61557d6f697e53b6253a5a57608",
+  "sourceFilesChecked": 3112,
+  "sourceLinksChecked": 49,
+  "matchingBootstrapInputs": 732,
+  "comparison": "All regular and hard-linked source members and symlink destinations match the checkout except the intentionally filtered attribution inventory.",
+  "independentFinalSourceRebuildSha256": "6f5d683e7af0202af804fbe8ea4f286ffc8fc61557d6f697e53b6253a5a57608"
+}

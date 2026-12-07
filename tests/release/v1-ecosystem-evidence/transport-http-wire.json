@@ -1,0 +1,115 @@
+{
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "binarySha256": "4af6877f6dd3654b41e882b41683b5058f2e64db9a94c85a376a80bab050bed1",
+  "protocol": "h2c prior knowledge",
+  "listener": "loopback",
+  "cases": [
+    {
+      "method": "GET",
+      "path": "/hello/Ada?tab=1",
+      "status": 200,
+      "bytes": 9
+    },
+    {
+      "method": "GET",
+      "path": "/hello/A%2FB",
+      "status": 200,
+      "bytes": 11
+    },
+    {
+      "method": "GET",
+      "path": "/hello/",
+      "status": 404,
+      "bytes": 9
+    },
+    {
+      "method": "HEAD",
+      "path": "/hello/Ada",
+      "status": 200,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/query?tab=1&name=a%2Fb",
+      "status": 200,
+      "bytes": 16
+    },
+    {
+      "method": "GET",
+      "path": "/hello/Ada",
+      "status": 503,
+      "bytes": 18
+    },
+    {
+      "method": "POST",
+      "path": "/echo",
+      "status": 200,
+      "bytes": 15
+    },
+    {
+      "method": "POST",
+      "path": "/echo",
+      "status": 400,
+      "bytes": 12
+    },
+    {
+      "method": "POST",
+      "path": "/bytes",
+      "status": 200,
+      "bytes": 3
+    },
+    {
+      "method": "GET",
+      "path": "/parts",
+      "status": 200,
+      "bytes": 9
+    },
+    {
+      "method": "PUT",
+      "path": "/echo",
+      "status": 404,
+      "bytes": 9
+    },
+    {
+      "method": "GET",
+      "path": "/fail",
+      "status": 500,
+      "bytes": 21
+    },
+    {
+      "method": "GET",
+      "path": "/hello/StillAlive",
+      "status": 200,
+      "bytes": 16
+    },
+    {
+      "method": "GET",
+      "path": "/redirect",
+      "status": 303,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/redirect",
+      "status": 303,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/empty",
+      "status": 204,
+      "bytes": 0
+    },
+    {
+      "method": "GET",
+      "path": "/bad-response",
+      "status": 500,
+      "bytes": 21
+    }
+  ],
+  "separatePeersWhileContinuationPending": true,
+  "concurrentPeerResponses": 2,
+  "invalidPortExit": 2,
+  "h2oNotice": true,
+  "signalExit": 0
+}

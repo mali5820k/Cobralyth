@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A producer that returns an already detached native descriptor on every
+// successful exit can hand that owner directly to its local caller. Its
+// public ABI continues to support a caller-provided result destination.
+vector<int32> detachedResults=new vector<int32>();
+int32 lastDetachedSite=0;
+int32 activeRecordField=0;
+// A compact aggregate can travel in native result registers. A private,
+// address-significant object outside the string representation identifies a
+// failed result. Empty and literal string values remain ordinary successes.
+int32 recordResultField(int32 fn) {
+    // A routine can forward its output slot to a terminal replacement.
+    if (routineFunction(fn)) { return -1; }
+    if (isRoutineJoin(fn)) { return -1; }
+    int32 t=declType[fn]; if (!ordinary(t)) { return -1; }
+    if (!plainRecordFields(t)) { return -1; } if (smallRecordWidth(t)==0) { return -1; }
+    int32 index=(t-100)/4;
+    // Copy hooks already have a caller-selected initialization destination.
+    if (fn==copyDeep[index]) { return -1; } if (fn==copyShallow[index]) { return -1; }
+    if (detachedResults[fn]!=0) { return -1; }
+    int32 base=fieldStart(t); int32 i=0;
+    while (i<recordFields(t)) {
+        if (fieldType[base+i]==textType) { return i; } i=i+1;
+    }
+    return -1;
+}
+// Preserve the public output-slot ABI at separately compiled boundaries.
+// Only the successful edge publishes the owner into the caller's storage.
+int32 recordResultWrapper(int32 f,int32 t,int32 field,bool local) {
+    emitText("define "); if (local) { emitText("internal "); }
+    emitText("ptr @f."); methodSymbol(f); emitText("(ptr %out");
+    if (paramCount[f]>0) { emitText(","); } statusParameters(f);
+    emitText(") alwaysinline {\n  %v = call "); storageType(t);
+    emitText(" @k.value."); methodSymbol(f); emitText("("); statusParameters(f);
+    emitText(")\n  %member = extractvalue "); storageType(t); emitText(" %v,"); emitNumber(field);
+    emitText("\n  %present = icmp ne ptr %member,@kite.failed.record\n");
+    emitText("  br i1 %present,label %commit,label %failed\ncommit:\n  store ");
+    storageType(t); emitText(" %v,ptr %out\n  ret ptr %out\nfailed:\n  ret ptr null\n}\n");
+    return 0;
+}
+int32 prepareOwnedResults() {
+    int32 f=0;
+    while (f<declName.size()) {
+        bool admit=false;
+        if (declKind[f]==1) { if (owns(declType[f])) { if (!modulePrototype(f)) {
+            int32 p=bodyBegin[f]; bool seen=false; bool valid=true;
+            while (p<bodyEnd[f]) {
+                if (named(p,"return")) {
+                    seen=true;
+                    bool take=named(p+1,"intrinsic_NodeExtract");
+                    if (named(p+1,"intrinsic_OwnerExtract")) { take=true; }
+                    if (!take) { valid=false; }
+                }
+                p=p+1;
+            }
+            if (seen) { admit=valid; }
+        } } }
+        if (routineFunction(f)) { admit=false; }
+        if (admit) { detachedResults.push(1); } else { detachedResults.push(0); }
+        f=f+1;
+    }
+    return 0;
+}
+int32 nativeOwnerWrapper(int32 f,int32 t,bool local) {
+    emitText("define "); if (local) { emitText("internal "); }
+    emitText("ptr @f."); methodSymbol(f); emitText("(ptr %output");
+    if (paramCount[f]>0) { emitText(","); } statusParameters(f);
+    emitText(") {\n  %owner = call ptr @k.owner."); methodSymbol(f); emitText("("); statusParameters(f);
+    emitText(")\n  %bad = icmp eq ptr %owner,null\n  br i1 %bad,label %failed,label %commit\nfailed:\n  ret ptr null\ncommit:\n");
+    emitText("  %value = load "); storageType(t); emitText(",ptr %owner\n  store "); storageType(t);
+    return emitText(" %value,ptr %output\n  call void @free(ptr %owner)\n  ret ptr %output\n}\n");
+}

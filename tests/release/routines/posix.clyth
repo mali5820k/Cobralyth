@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 worker(int32 x) { return x*3+1; }
+int32 main() {
+    uint64 start=monotonicNanos(); int32 sum=0; int32 i=0;
+    while (i<1024) { PosixThread task=new PosixThread(worker,i); sum=sum+task.join(); i=i+1; }
+    uint64 elapsed=monotonicNanos()-start;
+    if (sum!=1572352) { return 1; } emitUnsigned(elapsed); emitByte(10); return 0;
+}

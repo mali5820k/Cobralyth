@@ -1,0 +1,159 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A bucket always preserves the hash of the key supplied at insertion.
+// Recompute it from the stored record only when that value is independently
+// recoverable after every operation the table can apply to the key.
+vector<int32> privateRowWidth=new vector<int32>();
+vector<int32> storedHashField=new vector<int32>();
+
+int32 scalarMember(int32 t,int32 name) {
+    int32 i=fieldStart(t); int32 end=i+recordFields(t);
+    while (i<end) { if (sameName(fieldName[i],name)) { return i; } i=i+1; }
+    return -1;
+}
+bool methodEnd(int32 at,int32 end) {
+    if (at<end) { if (kinds[at]==59) { at=at+1; } } return at==end;
+}
+// Only a fresh value initialized by direct member copies can use this proof.
+// Code with hooks, indirect stores, conversion calls or a changed key retains
+// the published hash. Normal language checks still validate each method body.
+bool copiesMember(int32 t,int32 fn,int32 field) {
+    int32 p=bodyBegin[fn]+1; int32 end=bodyEnd[fn]-1;
+    if (p+8>=end) { return false; }
+    if (resourceType(p)!=t) { return false; } int32 dest=p+1;
+    if (kinds[dest]!=1) { return false; } if (named(dest,"this")) { return false; }
+    if (kinds[p+2]!=61) { return false; } if (!named(p+3,"new")) { return false; }
+    if (resourceType(p+4)!=t) { return false; } if (kinds[p+5]!=40) { return false; } if (kinds[p+6]!=41) { return false; }
+    p=p+7; if (kinds[p]==59) { p=p+1; }
+    bool retained=field<0;
+    while (p<end) {
+        if (named(p,"return")) {
+            if (p+1>=end) { return false; } if (!sameName(p+1,dest)) { return false; }
+            if (!retained) { return false; } return methodEnd(p+2,end);
+        }
+        if (p+6>=end) { return false; } if (!sameName(p,dest)) { return false; }
+        if (kinds[p+1]!=46) { return false; } if (kinds[p+3]!=61) { return false; }
+        if (!named(p+4,"this")) { return false; } if (kinds[p+5]!=46) { return false; }
+        if (!sameName(p+2,p+6)) { return false; }
+        int32 member=scalarMember(t,p+2); if (member<0) { return false; }
+        if (member==field) { retained=true; }
+        p=p+7; if (kinds[p]==59) { p=p+1; }
+    }
+    return false;
+}
+// A conjunction of native field comparisons is total and read-only. It must
+// compare the hashed field, so omitting a full-hash filter cannot change the
+// result even when two unrelated hashes share a home and a fragment.
+bool comparesKeyMember(int32 t,int32 fn,int32 field) {
+    int32 p=bodyBegin[fn]+1; int32 end=bodyEnd[fn]-1;
+    if (!named(p,"return")) { return false; } p=p+1;
+    int32 other=paramName[paramBase[fn]+1]; bool compared=false;
+    while (p+6<end) {
+        if (!named(p,"this")) { return false; } if (kinds[p+1]!=46) { return false; }
+        if (kinds[p+3]!=361) { return false; } if (!sameName(p+4,other)) { return false; }
+        if (kinds[p+5]!=46) { return false; } if (!sameName(p+2,p+6)) { return false; }
+        int32 member=scalarMember(t,p+2); if (member<0) { return false; } if (member==field) { compared=true; }
+        p=p+7; if (methodEnd(p,end)) { return compared; }
+        if (kinds[p]!=400) { return false; } p=p+1;
+    } return false;
+}
+bool plainRecordFields(int32 t) {
+    int32 index=(t-100)/4;
+    if (cleanupFn[index]>=0) { return false; } if (constructorFn[index]>=0) { return false; }
+    int32 start=fieldStart(t); int32 stop=start+recordFields(t);
+    while (start<stop) {
+        int32 ft=fieldType[start]; if (integerBits(ft)==0) { if (ft!=truth) { if (ft!=textType) { return false; } } }
+        start=start+1;
+    }
+    return true;
+}
+int32 projectedKey(int32 t) {
+    int32 index=(t-100)/4; int32 h=hashMethod[index]; int32 eq=equalMethod[index];
+    if (h<0) { return -1; } if (eq<0) { return -1; }
+    if (!plainRecordFields(t)) { return -1; }
+    int32 p=bodyBegin[h]+1; int32 end=bodyEnd[h]-1;
+    if (p+6>=end) { return -1; } if (!named(p,"return")) { return -1; }
+    if (!named(p+1,"hash_value")) { return -1; } if (kinds[p+2]!=40) { return -1; }
+    if (!named(p+3,"this")) { return -1; } if (kinds[p+4]!=46) { return -1; }
+    if (kinds[p+6]!=41) { return -1; } if (!methodEnd(p+7,end)) { return -1; }
+    int32 field=scalarMember(t,p+5); if (field<0) { return -1; } if (integerBits(fieldType[field])==0) { return -1; }
+    int32 copy=copyDeep[index]; if (copy<0) { copy=copyShallow[index]; }
+    if (copy<0) { return -1; } if (!copiesMember(t,copy,field)) { return -1; }
+    if (!comparesKeyMember(t,eq,field)) { return -1; } return field;
+}
+// Map and Set publish an independent copy. Small, address-unobservable
+// copies can occupy the bucket itself. A published map value escapes only
+// by extraction, which transfers its fields before relocating the bucket.
+int32 compactRecordWidth(int32 t) {
+    if (!plainRecordFields(t)) { return 0; }
+    int32 index=(t-100)/4; int32 copy=copyDeep[index]; if (copy<0) { copy=copyShallow[index]; }
+    if (copy<0) { return 0; }
+    // The compiler-bound .cmod carries this exact definition, including
+    // private fields and method bodies. Layout must agree in every unit;
+    // only code emission treats the imported method as an external symbol.
+    if (!copiesMember(t,copy,-1)) { return 0; }
+    return smallRecordWidth(t);
+}
+int32 prepareKeyLayouts() {
+    int32 i=0; while (i<resourceName.size()) {
+        int32 t=100+i*4; int32 field= -1; int32 width=0;
+        if (ordinary(t)) { field=projectedKey(t); width=compactRecordWidth(t); }
+        storedHashField.push(field); privateRowWidth.push(width); i=i+1;
+    } return 0;
+}
+int32 rowInlineWidth(int32 t,bool key) {
+    if (!ordinary(t)) { return 0; }
+    int32 index=(t-100)/4;
+    if (key) { if (storedHashField[index]<0) { return 0; } }
+    return privateRowWidth[index];
+}
+int32 storedRowPointer(int32 address,int32 t,bool key) {
+    if (rowInlineWidth(t,key)>0) { return address; }
+    int32 ptr=fresh(); result(ptr); emitText("load ptr,ptr "); reg(address); storageAccess(2); return ptr;
+}
+int32 dropIndirectRow(int32 ptr,int32 t) {
+    int32 empty=fresh(); result(empty); emitText("icmp eq ptr "); reg(ptr); emitText(",null\n");
+    int32 end=fresh(); int32 occupied=fresh(); conditional(empty,end,occupied); label(occupied);
+    releaseSite(viewAddress(symbolicSite(),ptr),t); branch(end); label(end); return 0;
+}
+int32 storedRowPlace(int32 address,bool key,bool replacing) {
+    int32 local=findLocal(need(1)); need(41);
+    if (local<scopeBegin) { return error("bucket publication requires an independent owner"); }
+    int32 t=localType[local]; if (!owns(t)) { return error("bucket publication requires ownership"); }
+    if (key) { if (!ordinary(t)) { return error("key publication requires a record"); } }
+    checkNodeOwner(t);
+    int32 source=liveSite(local);
+    if (rowInlineWidth(t,key)>0) {
+        int32 dest=viewAddress(symbolicSite(),address);
+        if (replacing) { dropPayload(dest,t); } moveStorage(t,source,dest,false);
+    } else {
+        stableAddress(source); int32 prior=0; if (replacing) { prior=storedRowPointer(address,t,key); }
+        emitText("  store ptr "); managedAddress(source); emitText(",ptr "); reg(address); storageAccess(2);
+        if (replacing) { dropIndirectRow(prior,t); }
+    }
+    localStorage[local]=emptySite; currentType=voidType; return 0;
+}
+int32 storedRowDrop(int32 address,int32 t,bool key) {
+    if (!owns(t)) { return error("stored row requires an owning type"); }
+    int32 value=storedRowPointer(address,t,key);
+    if (rowInlineWidth(t,key)>0) { dropPayload(viewAddress(symbolicSite(),value),t); }
+    else { dropIndirectRow(value,t); }
+    currentType=voidType; return 0;
+}
+int32 storedRowResult(int32 token,int32 t,bool key,bool extract) {
+    requireTrustedStorage(token); if (!owns(t)) { return error("stored result requires ownership"); }
+    need(40); int32 address=spanPointer(); need(44); require(parseType(),t); need(41);
+    if (!key) {
+        int32 present=fresh(); result(present); emitText("icmp ne ptr "); reg(address); emitText(",null\n");
+        int32 fail=fresh(); int32 good=fresh(); conditional(present,good,fail); label(fail);
+        emitText("  call i32 @clyth_io_failed(ptr @dense.bounds)\n"); emitFailureExit( -1); label(good);
+    }
+    int32 ptr=storedRowPointer(address,t,key); int32 source=viewAddress(symbolicSite(),ptr);
+    if (!extract) { return copyOwnedSite(token,source,t,false,false); }
+    if (rowInlineWidth(t,false)==0) { return source; }
+    // Allocate the destination before committing extraction. The source still
+    // owns its row on every failing edge. eraseAt retires these bytes on success.
+    newStorage(token,t); int32 value=fresh(); result(value); emitText("load "); storageType(t);
+    emitText(",ptr "); reg(ptr); emitText("\n  store "); storageType(t); emitText(" "); reg(value);
+    emitText(",ptr "); managedAddress(token); emitText("\n"); return token;
+}

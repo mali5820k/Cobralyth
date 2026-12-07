@@ -1,0 +1,5 @@
+int64 drops=0
+struct Shared {int64 id;on_free(){drops+=1}}
+Shared* published
+void produce(){Shared* item=new Shared();item.id=8;published=item}
+int32 main(){produce();if published.id!=8||drops!=0{return 1};published=null;if drops!=1{return 2};return 0}

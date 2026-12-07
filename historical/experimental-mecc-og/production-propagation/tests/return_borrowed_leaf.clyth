@@ -1,0 +1,19 @@
+struct Leaf { int64 value }
+struct BorrowedLeaf { Leaf* view int64 tag }
+
+BorrowedLeaf* make_borrowed_leaf(Leaf* source, int64 tag) {
+    BorrowedLeaf* result = new BorrowedLeaf()
+    result.view = source
+    result.tag = tag
+    return result
+}
+
+int32 main() {
+    Leaf* source = new Leaf()
+    BorrowedLeaf* result = make_borrowed_leaf(source, 37)
+    if result == null { return 1 }
+    if result.view == null { return 2 }
+    if result.view.value != 0 { return 3 }
+    if result.tag != 37 { return 4 }
+    return 0
+}

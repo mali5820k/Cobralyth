@@ -1,0 +1,163 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Nominal identities are qualified by the declaring module. Table indices
+// never cross the binary boundary: separately compiled modules match bytes.
+vector<int32> exceptionNames=new vector<int32>();
+vector<int32> exceptionParents=new vector<int32>();
+int32 exceptionMember(int32 token,int32 parent) {
+    int32 found= -1;
+    int32 i=0;
+    while (i<exceptionNames.size()) {
+        if (exceptionParents[i]==parent) { if (sameName(token,exceptionNames[i])) {
+            if (visible(token,exceptionNames[i])) {
+                if (found>=0) { return error("ambiguous exception category"); }
+                found=i;
+            }
+        } }
+        i=i+1;
+    }
+    return found;
+}
+int32 exceptionDeclaration(int32 parent) {
+    int32 token=need(1);
+    if (exceptionMember(token,parent)>=0) { return error("duplicate exception category"); }
+    int32 node=exceptionNames.size(); exceptionNames.push(token); exceptionParents.push(parent);
+    if (accept(123)) {
+        if (!accept(125)) {
+            exceptionDeclaration(node);
+            while (accept(44)) { exceptionDeclaration(node); }
+            need(125);
+        }
+    }
+    return node;
+}
+int32 exceptionPath() {
+    int32 n=need(1); int32 node=exceptionMember(n, -1);
+    if (node<0) { diagnosticSpan(n,"exception-use"); return sourceError(starts[n],"unknown exception namespace"); }
+    while (accept(46)) {
+        int32 parent=node; n=need(1); node=exceptionMember(n,parent);
+        if (node<0) { diagnosticSpan(exceptionNames[parent],"exception-parent"); diagnosticSpan(n,"exception-use"); return sourceError(starts[n],"unknown exception category"); }
+    }
+    return node;
+}
+int32 exceptionPathBytes(int32 n,bool write) {
+    int32 size=0; int32 token=exceptionNames[n]; int32 unit=unitOf(token);
+    if (exceptionParents[n]>=0) {
+        size=exceptionPathBytes(exceptionParents[n],write)+1;
+        if (write) { emitByte(46); }
+    } else { if (starts[token]>=trustedLength()) {
+        if (unit==0) { size=11; if (write) { emitText("application"); } }
+        else {
+            int32 i=unitNames[unit-1]; int32 end=unitNamesEnd[unit-1]; size=end-i;
+            if (write) { while (i<end) { emitByte(sourceByte(i)); i=i+1; } }
+        }
+        size=size+2; if (write) { emitText("::"); }
+    } }
+    if (write) { spelling(token); }
+    return size+ends[token]-starts[token];
+}
+int32 exceptionConstants() {
+    emitText("declare void @clyth_exception_raise(ptr,ptr)\ndeclare i32 @clyth_exception_matches(ptr,i32)\n");
+    emitText("declare ptr @clyth_exception_identity()\ndeclare ptr @clyth_exception_take_message()\n");
+    emitText("declare void @clyth_exception_save(ptr)\ndeclare void @clyth_exception_restore(ptr)\n");
+    int32 i=0;
+    while (i<exceptionNames.size()) {
+        int32 n=exceptionPathBytes(i,false);
+        emitText("@exception."); emitNumber(i); emitText(" = private constant {i32,["); emitNumber(n);
+        emitText(" x i8]} {i32 "); emitNumber(n); emitText(",["); emitNumber(n); emitText(" x i8] c");
+        emitByte(34); exceptionPathBytes(i,true); emitByte(34); emitText("},align 4\n"); i=i+1;
+    }
+    return 0;
+}
+vector<int32> catchLabels=new vector<int32>();
+vector<int32> catchBases=new vector<int32>();
+int32 catchDepth=0;
+int32 handlerBase() {
+    if (catchDepth==0) { return 0; }
+    return catchBases[catchDepth-1];
+}
+int32 handlerLabel() {
+    if (catchDepth==0) { return 0; }
+    return catchLabels[catchDepth-1];
+}
+int32 raiseStatement() {
+    if (inCleanupHook()) { return error("cleanup hook cannot raise"); }
+    int32 type=exceptionPath();
+    if (type+1<exceptionNames.size()) { if (exceptionParents[type+1]==type) {
+        diagnosticSpan(exceptionNames[type],"exception-parent"); diagnosticSpan(cursor-1,"exception-use");
+        return sourceError(starts[cursor-1],"raise requires a concrete exception leaf");
+    } }
+    need(40); int32 first=cursor; int32 message=expression(1); require(currentType,textType);
+    bool literal=false; if (kinds[first]==3) { literal=cursor==first+1; }
+    need(41); need(59);
+    // A lexical inline string is a borrow even when its address is aligned.
+    // Materialize the payload independently before leaving its frame.
+    int32 owned=message;
+    if (!literal) {
+        owned=fresh(); result(owned); emitText("call ptr @text.slice(ptr "); reg(message); emitText(",i64 0,i64 2147483647)\n");
+        kiteRequirePointer(owned);
+    }
+    emitText("  call void @clyth_exception_raise(ptr @exception."); emitNumber(type);
+    emitText(",ptr "); reg(owned); emitText(")\n");
+    emitFailureExit( -1); return 1;
+}
+int32 caughtRecordType() {
+    int32 i=0;
+    while (i<resourceName.size()) {
+        if (named(resourceName[i],"CaughtException")) { return 100+4*i; }
+        i=i+1;
+    }
+    return error("missing compiler exception payload type");
+}
+int32 bindCaught(int32 name) {
+    int32 t=caughtRecordType();
+    int32 id=fresh(); result(id); emitText("call ptr @clyth_exception_identity()\n");
+    int32 message=fresh(); result(message); emitText("call ptr @clyth_exception_take_message()\n");
+    kiteRequirePointer(message); ownText(message);
+    newStorage(name,t);
+    int32 field=fieldStart(t); int32 dest=recordSlotPointer(name,t,field);
+    emitText("  store ptr "); reg(id); emitText(",ptr "); reg(dest); emitText("\n");
+    dest=recordSlotPointer(name,t,field+1); takeText(message);
+    emitText("  store ptr "); reg(message); emitText(",ptr "); reg(dest); emitText("\n");
+    addLocal(name,t); localStorage[liveLocals-1]=name;
+    return 0;
+}
+int32 tryStatement() {
+    int32 dispatch=fresh(); int32 done=fresh();
+    planPut(catchBases,catchDepth,liveLocals); planPut(catchLabels,catchDepth,dispatch);
+    catchDepth=catchDepth+1; int32 ended=block(); catchDepth=catchDepth-1;
+    if (ended==0) { branch(done); }
+    label(dispatch);
+    if (!named(cursor,"catch")) { return error("try requires a catch clause"); }
+    vector<int32> groups=new vector<int32>(); vector<int32> groupUses=new vector<int32>();
+    while (keyword("catch")) {
+        need(40); int32 type=exceptionPath(); int32 use=cursor-1; int32 name=need(1); need(41);
+        if (diagnosticMode) {
+            int32 j=0; bool covered=false;
+            while (j<groups.size()) {
+                int32 parent=type; int32 previous=groups[j];
+                if (exceptionParents[previous]<0) { if (named(exceptionNames[previous],"Exception")) { covered=true; } }
+                while (parent>=0) { if (parent==previous) { covered=true; } parent=exceptionParents[parent]; }
+                if (covered) {
+                    diagnosticSpan(groupUses[j],"catch-first"); diagnosticSpan(use,"catch-shadow");
+                    j=groups.size();
+                } else { j=j+1; }
+            }
+            groups.push(type); groupUses.push(use);
+        }
+        int32 universal=0;
+        if (exceptionParents[type]<0) { if (named(exceptionNames[type],"Exception")) { universal=1; } }
+        int32 matches=fresh(); result(matches); emitText("call i32 @clyth_exception_matches(ptr @exception.");
+        emitNumber(type); emitText(",i32 "); emitNumber(universal); emitText(")\n");
+        int32 ok=fresh(); result(ok); emitText("icmp ne i32 "); reg(matches); emitText(",0\n");
+        int32 yes=fresh(); int32 no=fresh(); conditional(ok,yes,no); label(yes);
+        int32 outer=liveLocals; int32 oldScope=scopeBegin; scopeBegin=outer;
+        bindCaught(name);
+        if (block()==0) { dropChecked(outer,emptySite,0); branch(done); ended=0; }
+        liveLocals=outer; scopeBegin=oldScope;
+        label(no);
+    }
+    emitFailureExit( -1);
+    if (ended==0) { label(done); }
+    return ended;
+}

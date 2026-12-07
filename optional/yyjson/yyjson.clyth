@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Optional external yyjson provider, no implicit/native JSON integration.
+extern C int64 clyth_yyjson_parse(string text,int64 length)
+extern C int64 clyth_yyjson_write(int64 document)
+extern C string clyth_yyjson_text(int64 document)
+extern C int32 clyth_yyjson_kind(int64 document)
+extern C int64 clyth_yyjson_traverse(int64 document)
+extern C void clyth_yyjson_free(int64 document)
+// Own through a pointer, never copy the native handle by value.
+struct YYJSONDocument {
+ private int64 handle
+ constructor(string source){this.handle=clyth_yyjson_parse(source,source.length)}
+ bool valid(){return this.handle!=0}
+ string stringify(){if clyth_yyjson_write(this.handle)<0{return ""};return clyth_yyjson_text(this.handle).copy()}
+ on_free(){if this.handle!=0{clyth_yyjson_free(this.handle);this.handle=0}}
+}

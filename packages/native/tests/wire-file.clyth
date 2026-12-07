@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    vector<uint8> bytes=new vector<uint8>();
+    readBytes("headers.frame",bytes);
+    H2Frame f=new H2Frame(bytes); H2FramePayload p=new H2FramePayload();
+    if (f.decode(0,16384)!=bytes.length || f.type!=1 || f.flags!=5 || f.streamId!=1) { return 1; }
+    if (h2DecodeHeadersPayload(f,p)!=0 || p.offset!=0 || p.length!=bytes.length-9) { return 2; }
+    H2HpackCursor cur=new H2HpackCursor(); cur.at=9;
+    array<string> names=[":method",":scheme",":path",":authority"];
+    array<string> values=["GET","http","/"];
+    H2HpackPrefix op=new H2HpackPrefix();
+    int32 field=0;
+    while (field<4) {
+        if (h2HpackReadPrefix(bytes,bytes.size(),cur,op)!=0 || op.number<=0 || op.number>=62) { return 3; }
+        int32 index=cast<int32>(op.number);
+        if (op.resize || op.insert || op.neverIndex || h2HpackStaticName(index)!=names[field]) { return 3; }
+        if (field<3) { if (!op.indexed || h2HpackStaticText(index)!=values[field]) { return 3; } }
+        else { if (op.indexed) { return 3; } }
+        field=field+1;
+    }
+    vector<uint8> value=new vector<uint8>();
+    if (h2HpackDecodeString(value,bytes,bytes.size(),false,cur)!=9 || value.size()!=9 || cur.at!=bytes.size()) { return 4; }
+    string expected="localhost"; int32 i=0;
+    while (i<value.size()) { if (value[i]!=cast<uint8>(expected[i])) { return 5; } i=i+1; }
+    return 0;
+}

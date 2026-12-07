@@ -1,0 +1,10 @@
+import web
+extern C int32 printf(string format,...)
+string copyHeldBytes(char* input,int64 count){string out=string_storage(count);for int64 i=0;i<count;i+=1{out[i]=input[i]};return out}
+int32 main(){
+ int64 count=50000;int64 repeats=2000;char[] bytes=array<char>(count);for int64 i=0;i<count;i+=1{bytes[i]=cast<char>(i%127)}
+ int64 checksum=0;int64 start=clyth_web_clock()
+ for int64 iteration=0;iteration<repeats;iteration+=1{string copied=copyHeldBytes(&bytes[0],count);checksum+=cast<int64>(copied[iteration%count])}
+ int64 elapsed=clyth_web_clock()-start;int64 expected=0;for int64 i=0;i<repeats;i+=1{expected+=i%127};if checksum!=expected{return 1}
+ printf("%lld,%lld,%lld\n",elapsed,count*repeats,checksum);return 0
+}

@@ -1,0 +1,37 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Keep record rows independently allocatable. This choice is constant for a
+// concrete instantiation, including during failed growth and clone rollback.
+    private bool separateRows() {
+        bool separate=false;
+        intrinsic_for_owned(K) { separate=true; }
+        intrinsic_for_owned(V) { separate=true; }
+        return separate;
+    }
+    private uint64 controls(uint64 tags,uint64 group) { return tags+group*16; }
+    private uint64 origin(uint64 data,uint64 tags) { return data; }
+    private uint64 payloadGroup(uint64 base,uint64 group) { return intrinsic_SpanOffset(base,group*15,this.width()); }
+    private uint64 payloadBytes(int32 capacity) { return tableAlign(this.rowBytes(capacity),16); }
+    private void allocateBlocks(int32 capacity,bool clear) {
+        uint64 size=this.payloadBytes(capacity);
+        intrinsic_Block block=new intrinsic_Block();
+        uint64 tags=0;
+        if (this.separateRows()) {
+            block.data=intrinsic_SpanAllocate(size);
+            tags=intrinsic_SpanAllocate(cast<uint64>(capacity));
+        } else {
+            block.data=intrinsic_SpanAllocate(size+cast<uint64>(capacity));
+            tags=block.data+size;
+        }
+        if (clear) { intrinsic_SpanZero(tags,cast<uint64>(capacity)); }
+        this.tags=tags; this.data=block.data; block.data=0;
+    }
+    private void allocateLayout(int32 capacity) { this.allocateBlocks(capacity,true); }
+    private void freeLayout(uint64 data,uint64 tags) {
+        if (data!=0) { if (this.separateRows()) { intrinsic_SpanFree(tags); } intrinsic_SpanFree(data); }
+    }
+    private void stageLayout(view<intrinsic_Buckets<K,Q,V,S>> out) {
+        out.allocateBlocks(this.cap,false);
+        intrinsic_SpanClone(out.tags,this.tags,cast<uint64>(this.cap));
+        intrinsic_SpanClone(out.data,this.data,this.rowBytes(this.cap));
+    }

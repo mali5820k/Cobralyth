@@ -1,0 +1,131 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Constructor entry bindings are verified against field and parameter types.
+// A binding attaches the argument descriptor itself. The caller commits its
+// ownership only on the successful edge of the complete constructor.
+vector<int32> fieldArgument = new vector<int32>();
+vector<int32> constructorStart = new vector<int32>();
+vector<int32> argumentOwner = new vector<int32>();
+
+int32 constructorBindings() {
+    int32 i = 0;
+    while (i < fieldName.size()) { fieldArgument.push(0); i = i + 1; }
+    i = 0;
+    while (i < declName.size()) {
+        constructorStart.push(0);
+        if (methodOwner[i] != 0) {
+            if (constructorOf(methodOwner[i]) == i) { verifyConstructorBindings(i); }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+int32 constructorSource(int32 fn) {
+    if (!named(cursor,"this")) { return 0; }
+    if (kinds[cursor+1] != 46) { return 0; }
+    if (kinds[cursor+3] != 61) { return 0; }
+    int32 f = fieldLookup(methodOwner[fn],cursor+2);
+    if (!managedType(fieldType[f])) { return 0; }
+    int32 base = paramBase[fn];
+    int32 i = 1;
+    while (i < paramCount[fn]) {
+        if (sameName(paramName[base+i],cursor+4)) {
+            if (paramType[base+i] == fieldType[f]) { return i; }
+        }
+        i = i+1;
+    }
+    return 0;
+}
+int32 verifyConstructorBindings(int32 fn) {
+    activeFunction = fn;
+    cursor = bodyBegin[fn] + 1;
+    int32 t = methodOwner[fn];
+    int32 base = paramBase[fn];
+    int32 j = constructorSource(fn);
+    while (j > 0) {
+        int32 f = fieldLookup(t,cursor+2);
+        int32 ft = fieldType[f];
+        if (fieldArgument[f] != 0) { return error("duplicate constructor field initializer"); }
+        if (owns(ft)) {
+            if (kinds[cursor+5] != 46) { return error("owning field initialization requires transfer()"); }
+            if (!named(cursor+6,"transfer")) { return error("owning field initialization requires transfer()"); }
+            int32 prior = fieldStart(t);
+            while (prior < fieldStart(t)+recordFields(t)) {
+                if (fieldArgument[prior] == j) { return error("constructor transfers an owner twice"); }
+                prior = prior+1;
+            }
+            cursor = cursor+7; need(40); need(41);
+        } else { cursor = cursor+5; }
+        need(59);
+        fieldArgument[f] = j;
+        j = constructorSource(fn);
+    }
+    constructorStart[fn] = cursor;
+    j = 1;
+    while (j < paramCount[fn]) {
+        if (owns(paramType[base+j])) {
+            int32 f = fieldStart(t);
+            bool bound = false;
+            while (f < fieldStart(t)+recordFields(t)) {
+                if (fieldArgument[f] == j) { bound = true; }
+                f = f+1;
+            }
+            if (!bound) { return error("consuming constructor parameter needs a direct owned-field initializer"); }
+        }
+        j = j+1;
+    }
+    return 0;
+}
+int32 consumingArgument(int32 expected) {
+    // Named owners stay live for rollback. An owning expression has its own
+    // temporary cleanup entry before evaluation of any later argument.
+    int32 mark = cursor - 1;
+    if (kinds[cursor] == 1) {
+        bool single = kinds[cursor+1] == 44;
+        if (kinds[cursor+1] == 41) { single = true; }
+        if (single) {
+            int32 owner = findLocal(need(1));
+            if (owner < scopeBegin) { return error("consumption needs a local owner in this scope"); }
+            if (localType[owner] != expected) { return error("cannot consume a view or an owner of another type"); }
+            liveSite(owner);
+            return owner;
+        }
+    }
+    int32 site = placeInit(expected,true);
+    bindLocal(mark,expected); localStorage[liveLocals-1] = site;
+    return liveLocals-1;
+}
+int32 checkConstructorArguments(int32 fn,int32 base) {
+    int32 i = 1;
+    while (i < paramCount[fn]) {
+        int32 owner = argumentOwner[base+i];
+        if (owner >= 0) {
+            int32 site = liveSite(owner);
+            if (site != argValues[base+i]) { return error("constructor argument was replaced before commit"); }
+            int32 j = 1;
+            while (j < i) {
+                if (argumentOwner[base+j] == owner) { return error("constructor cannot consume an owner twice"); }
+                j = j+1;
+            }
+            stableAddress(site);
+        }
+        i = i+1;
+    }
+    return 0;
+}
+int32 commitConstructor(int32 site,int32 kind,int32 base) {
+    int32 f = fieldStart(kind);
+    int32 end = f+recordFields(kind);
+    while (f < end) {
+        int32 j = fieldArgument[f];
+        if (j != 0) {
+            int32 from = argValues[base+j];
+            if (owns(fieldType[f])) {
+                adoptField(site,f,from);
+                localStorage[argumentOwner[base+j]] = emptySite;
+            } else { setCapture(site,f,from); }
+        }
+        f = f+1;
+    }
+    return 0;
+}

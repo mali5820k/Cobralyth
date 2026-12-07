@@ -1,0 +1,5 @@
+import team;
+int32 main() {
+    Routine<int32> handle=run work(40);
+    return handle.join()-42;
+}

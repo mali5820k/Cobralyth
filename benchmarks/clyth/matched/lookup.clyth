@@ -1,0 +1,40 @@
+// Both controls define a missing mapping as zero. Values in the table are
+// nonzero, so hits and misses contribute observably different checksums.
+int64 mapReads(view<Map<int64,int64>> values,int32 offset,int32 salt) {
+    int32 i=0; int64 total=0;
+    while (i<16384) {
+        int32 lane=bit_and(i*40503+salt,16383);
+        total=total+values.get(cast<int64>(lane+offset)); i=i+1;
+    } return total;
+}
+int64 setReads(view<Set<int64>> keys,int32 offset,int32 salt) {
+    int32 i=0; int64 total=0;
+    while (i<16384) {
+        int32 lane=bit_and(i*40503+salt,16383);
+        if (keys.contains(cast<int64>(lane+offset))) { total=total+1; }
+        i=i+1;
+    } return total;
+}
+void sampleLookups(string label,uint64 begin,int64 total) {
+    uint64 duration=monotonicNanos()-begin; emitText(label); emitByte(32); emitUnsigned(duration);
+    emitText(" 524288 "); emitUnsigned(cast<uint64>(total)); emitByte(10);
+}
+int32 main() {
+    Map<int64,int64> values=new Map<int64,int64>(); Set<int64> keys=new Set<int64>();
+    int32 i=0; while (i<16384) {
+        int64 k=cast<int64>(bit_and(i*40503,16383)); values.put(k,k+1); keys.add(k); i=i+1;
+    }
+    int32 phase=0;
+    while (phase<3) {
+        int32 offset=phase*8192;
+        uint64 start=monotonicNanos(); int64 total=0; int32 r=0;
+        while (r<32) { total=total+mapReads(values,offset,17*r); r=r+1; }
+        if (phase==0) { sampleLookups("map.hit",start,total); }
+        else { if (phase==1) { sampleLookups("map.half",start,total); } else { sampleLookups("map.miss",start,total); } }
+        start=monotonicNanos(); total=0; r=0;
+        while (r<32) { total=total+setReads(keys,offset,17*r); r=r+1; }
+        if (phase==0) { sampleLookups("set.hit",start,total); }
+        else { if (phase==1) { sampleLookups("set.half",start,total); } else { sampleLookups("set.miss",start,total); } }
+        phase=phase+1;
+    } return 0;
+}

@@ -1,0 +1,1 @@
+int32 main() { NativeCell live=new NativeCell(); array<int32> invalid=new array<int32>(-1); return 0; }

@@ -1,0 +1,18 @@
+int64 destroyed=0
+struct Batch {int64 id;int64[] backing;on_free(){destroyed+=1}}
+struct Socket {Batch* pending;Socket* next}
+struct Queue {Socket* head}
+void install(Socket* socket,int64 id){Batch* batch=new Batch();batch.id=id;batch.backing=array<int64>(2);batch.backing[0]=id;batch.backing[1]=id+1;socket.pending=batch}
+void enqueue(Queue* queue,Socket* socket){socket.next=queue.head;queue.head=socket}
+void replace(Socket* socket){socket.pending=null;install(socket,9)}
+int64 run(){
+ Queue* queue=new Queue();Socket* socket=new Socket();install(socket,4);enqueue(queue,socket)
+ Socket* selected=queue.head;queue.head=selected.next;selected.next=null
+ Batch* old=selected.pending
+ void(Socket*) callback=replace;callback(selected)
+ if old.id!=4||old.backing[1]!=5||selected.pending.id!=9{return 1}
+ selected.pending=null
+ if old.backing[0]!=4{return 2}
+ return 0
+}
+int32 main(){if run()!=0{return 1};if destroyed!=2{return 2};return 0}

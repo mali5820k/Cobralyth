@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Optional one-Hz observation of cumulative process counters. Never forces GC.
+package main
+import ("encoding/json";"os";"runtime";"runtime/metrics";"time")
+func init(){
+ path:=os.Getenv("BENCH_GC_LOG");if path==""{return}
+ log,err:=os.Create(path);if err!=nil{panic(err)}
+ go func(){defer log.Close();encoder:=json.NewEncoder(log)
+  for{
+   var s runtime.MemStats;runtime.ReadMemStats(&s)
+   m:=[]metrics.Sample{{Name:"/cpu/classes/gc/total:cpu-seconds"},{Name:"/cpu/classes/gc/pause:cpu-seconds"}}
+   metrics.Read(m)
+   encoder.Encode(map[string]any{"unix_ms":time.Now().UnixMilli(),"allocated_bytes":s.TotalAlloc,"allocations":s.Mallocs,
+      "frees":s.Frees,"collections":s.NumGC,"pause_ns":s.PauseTotalNs,"gc_cpu_ns":m[0].Value.Float64()*1e9,
+      "heap_used_bytes":s.HeapAlloc,"heap_committed_bytes":s.HeapSys})
+   time.Sleep(time.Second)
+  }
+ }()
+}

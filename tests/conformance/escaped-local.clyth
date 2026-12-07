@@ -1,0 +1,6 @@
+view<vector<int32>> relay(view<vector<int32>> a) { return a; }
+view<vector<int32>> bad() {
+    vector<int32> local = new vector<int32>();
+    return relay(local);
+}
+int32 main() { return 0; }

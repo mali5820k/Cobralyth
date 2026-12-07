@@ -1,0 +1,24 @@
+struct Queue {int64 value}
+struct Node {Queue* queue;int64 value}
+struct Connection {Node* active}
+
+void transfer_queue(Node* destination,Node* source){
+ destination.queue=source.queue
+ source.queue=null
+}
+
+int64 relocate_with_live_source(){
+ Connection* connection=new Connection()
+ Node* source=new Node()
+ Node* destination=new Node()
+ Queue* queue=new Queue()
+ connection.active=source
+ source.value=7
+ queue.value=41
+ source.queue=queue
+ transfer_queue(destination,source)
+ connection.active=null
+ return source.value+destination.queue.value
+}
+
+int32 main(){if relocate_with_live_source()!=48{return 1};return 0}

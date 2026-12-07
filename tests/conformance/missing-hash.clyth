@@ -1,0 +1,6 @@
+struct Key : Protocols(Equalable,Copyable<Key>) {
+    int32 value;
+    bool equals(auto other) { return this.value==other.value; }
+    Key deepCopy() { Key k=new Key(); k.value=this.value; return k; }
+}
+int32 main() { Set<Key> keys=new Set<Key>(); Key k=new Key(); keys.add(k); return 0; }

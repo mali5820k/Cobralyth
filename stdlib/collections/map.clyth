@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Clyth Map API and ownership facade. The native implementation in buckets.clyth
+// combines CC-derived payload layout with Boost.Unordered FOA probing, slot lookup
+// and erasure. See its section credits and ExternalLicenses.json.
+intrinsic_struct Map<K,V> : Protocols(Copyable<Map<K,V>>) {
+    intrinsic_for_plain(K) { private intrinsic_Buckets<K,K,V,bool> buckets; }
+    intrinsic_for_owned(K) { private intrinsic_Buckets<K,view<K>,V,bool> buckets; }
+    int32 size() { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } return this.buckets.size(); }
+    bool empty() { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } return this.buckets.empty(); }
+    void reserve(int32 n) { this.buckets.reserve(n); }
+    void clear() { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } this.buckets.clear(); }
+    intrinsic_for_plain(K) {
+        bool contains_key(K key) { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } return this.buckets.contains(key); }
+        bool remove(K key) { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } return this.buckets.remove(key); }
+        K reduceKeys(K initial,K(K,K) step) { return this.buckets.reduceKeys(initial,step); }
+        intrinsic_for_plain(V) {
+            void put(K key,V value) { this.buckets.place(key,value,true); }
+            bool insert(K key,V value) { return this.buckets.place(key,value,false); }
+        }
+        intrinsic_for_owned(V) {
+            void putCopy(K key,view<V> value) { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_PreservesOrdinaryLayout(); } } this.buckets.place(key,value,true); }
+            V transfer(K key) { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } return this.buckets.transfer(key); }
+        }
+        V get(K key) { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_IndexedLayoutRead(); } } return this.buckets.get(key); }
+    }
+    intrinsic_for_owned(K) {
+        bool contains_key(view<K> key) { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } return this.buckets.contains(key); }
+        bool remove(view<K> key) { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } return this.buckets.remove(key); }
+        intrinsic_for_plain(V) {
+            void put(view<K> key,V value) { this.buckets.place(key,value,true); }
+            bool insert(view<K> key,V value) { return this.buckets.place(key,value,false); }
+        }
+        intrinsic_for_owned(V) {
+            void putCopy(view<K> key,view<V> value) { this.buckets.place(key,value,true); }
+            V transfer(view<K> key) { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } return this.buckets.transfer(key); }
+        }
+        V get(view<K> key) { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_AcceptsLocalLayout(); } } return this.buckets.get(key); }
+    }
+    intrinsic_for_plain(V) {
+        V reduceValues(V initial,V(V,V) step) { return this.buckets.reduceValues(initial,step); }
+    }
+    Vector<V> snapshotValues() { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_EnumeratesLocalLayout(); } } return this.buckets.snapshotValues(); }
+    Vector<K> snapshotKeys() { intrinsic_for_integer(K) { intrinsic_for_owned(V) { intrinsic_EnumeratesLocalLayout(); } } return this.buckets.snapshotKeys(); }
+    Map<K,V> deepCopy() { Map<K,V> out=new Map<K,V>(); this.buckets.cloneIntoEmpty(out.buckets); return out; }
+    intrinsic_for_integer(K) { intrinsic_for_owned(V) {
+        private bool intrinsic_RegularRemove(K key) {
+            intrinsic_AlternateFor(remove); intrinsic_InlineBody(); return this.buckets.removeOrdinary(key);
+        }
+        private Map<K,V> intrinsic_LocalLayoutCopy(int32 reads,bool enumerate) {
+            Map<K,V> out=new Map<K,V>(); this.buckets.cloneLocal(out.buckets,reads,enumerate); return out;
+        }
+    } }
+    Map<K,V> shallowCopy() { return this.deepCopy(); }
+}

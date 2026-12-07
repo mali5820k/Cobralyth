@@ -1,0 +1,19 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import h2wire
+import web
+
+struct InlineService {
+    bool before(view<HttpRequest> request,view<HttpResponse> response) { return true; }
+    void handle(int32 route,view<HttpRequest> request,view<HttpResponse> response) {
+        response.text(200,"Hello, World!");
+    }
+}
+int32 main() {
+    ProcessControl process=new ProcessControl();
+    int32 port=httpArgumentPort(process,1); if (port<1) { return 2; }
+    HttpRouter routes=new HttpRouter(); routes.add("GET","/",1);
+    InlineService app=new InlineService(); HttpServer server=new HttpServer();
+    if (process.watchTermination()!=0 || server.startHttp1IPv4(2130706433,port)!=0) { return 3; }
+    return httpRun<InlineService>(server,app,routes,process);
+}

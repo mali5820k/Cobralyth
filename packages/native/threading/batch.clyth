@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Structured, join-before-return parallel work. The native adapter commits the
+// output only after all workers have joined, including on a worker failure.
+struct ParallelBatch {
+    private int32 jobs;
+    constructor(int32 workers) { this.jobs=workers; }
+    int32 apply(view<vector<int32>> values, int32(int32) worker) {
+        return parallelMap(values,worker,this.jobs);
+    }
+}

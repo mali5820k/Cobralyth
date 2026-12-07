@@ -1,0 +1,8 @@
+clythroutine finalStep(view<Vector<int32>> values) -> void { values.push(42); }
+clythroutine finish() -> void { return; }
+clythroutine forward() -> void { run as finish(); }
+int32 main() {
+    Vector<int32> values=new Vector<int32>();
+    Routine<void> task=run finalStep(values); task.join();
+    Routine<void> nested=run forward(); nested.join(); return values[0]-42;
+}

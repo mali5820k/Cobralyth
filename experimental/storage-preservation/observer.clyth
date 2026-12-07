@@ -1,0 +1,18 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Sample {
+    string word;
+    int32 pos;
+    int32 position() { return this.pos; }
+    int32 replace() { this.word="z"; return 0; }
+}
+int32 through(view<Sample> s) { return positionOf(s); }
+int32 positionOf(view<Sample> s) { return s.position(); }
+int32 observe(view<Sample> s) { return cast<int32>(s.word[through(s)]); }
+int32 change(view<Sample> s) { return cast<int32>(s.word[s.replace()]); }
+int32 main() {
+    Sample s=new Sample(); s.pos=1; s.word="ab";
+    if (observe(s)!=98) { return 1; }
+    if (change(s)!=97) { return 2; }
+    if (s.word!="z") { return 3; } return 0;
+}

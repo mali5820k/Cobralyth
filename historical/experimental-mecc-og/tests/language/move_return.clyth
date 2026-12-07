@@ -1,0 +1,6 @@
+int64 destroyed=0
+struct Item {int64 id;on_free(){destroyed+=1}}
+struct Holder {Item* item}
+Item* make(int64 id){Item* item=new Item();item.id=id;return item}
+int32 work(){Holder* owner=new Holder();owner.item=make(17);Item* view=owner.item;if view.id!=17{return 1};return 0}
+int32 main(){if work()!=0{return 1};if destroyed!=1{return 2};return 0}

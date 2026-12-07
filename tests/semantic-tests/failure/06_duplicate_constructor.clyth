@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Counter {
+    int32 value
+
+    constructor() {
+        value = 0
+    }
+
+    constructor(int32 initial_value) {
+        value = initial_value
+    }
+}

@@ -1,0 +1,31 @@
+struct Packet : Protocols(Copyable<Packet>) {
+    int32 tag;
+    vector<int32> payload;
+    Packet deepCopy() {
+        Packet result = new Packet();
+        result.tag = this.tag + 10;
+        result.payload = this.payload.deepCopy();
+        return result;
+    }
+    Packet shallowCopy() {
+        Packet result = new Packet();
+        result.tag = this.tag + 20;
+        result.payload = this.payload.shallowCopy();
+        return result;
+    }
+}
+view<vector<int32>> content(view<Packet> p) { return p.payload; }
+int32 main() {
+    Packet a = new Packet();
+    a.tag = 2;
+    a.payload.push(4);
+    Packet b = a;
+    Packet c = a.shallowCopy();
+    view<vector<int32>> p = content(b);
+    p[0] = 9;
+    if (a.payload[0] != 4) { return 1; }
+    if (c.payload[0] != 4) { return 2; }
+    if (b.tag != 12) { return 3; }
+    if (c.tag != 22) { return 4; }
+    return 0;
+}

@@ -1,0 +1,14 @@
+{
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+  "applicationTransports": [
+    "preconnected TcpSocket",
+    "accepted TcpSocket",
+    "two already-open owned FileStreams"
+  ],
+  "sentBytes": 33200,
+  "receivedBytes": 25001,
+  "independentRecordBoundaries": true,
+  "unalignedOffsets": true,
+  "sha256": "55d544392223645a26860d572a17d31f1ff90001a7481cf82c3b805065c069e8"
+}

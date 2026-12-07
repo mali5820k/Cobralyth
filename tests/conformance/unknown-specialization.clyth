@@ -1,0 +1,2 @@
+int32 six<T>() { return 6; }
+int32 main() { return six<MissingType>(); }

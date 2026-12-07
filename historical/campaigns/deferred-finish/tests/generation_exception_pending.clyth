@@ -1,0 +1,6 @@
+import file-io
+int64 destroyed=0
+struct Batch {string content;on_free(){destroyed+=1}}
+struct Socket {Batch* pending;on_free(){this.pending=null}}
+void work(){Socket* socket=new Socket();Batch* batch=new Batch();batch.content="backing survives until exception cleanup";socket.pending=batch;raise IOException("pending")}
+int32 main(){try{work();return 1}catch(IOException error){if destroyed!=1{return 2}};return 0}

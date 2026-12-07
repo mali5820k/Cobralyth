@@ -1,0 +1,29 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+# SPDX-License-Identifier: MIT
+set -eu
+bin=$(dirname "$(readlink -f "$0")")
+desktop="$bin/../lib/clyth/cdb-desktop"
+libs="$desktop/lib"
+loader="$libs/ld-musl-x86_64.so.1"
+graphics="$desktop/libexec/graphics"
+export SDL_VIDEODRIVER=x11
+export SDL_VIDEO_X11_WMCLASS=CDB
+export SDL_VIDEO_GL_DRIVER="$libs/libGL.so.1"
+export CLYTH_GUI_FONTS="$desktop/share/fonts"
+export CLYTH_GUI_WINDOW_TITLE="CDB — Clyth Debugger"
+case "${1:-}" in
+    --check) "$loader" --library-path "$libs" --list "$graphics" >/dev/null
+        test -x "$bin/cdb-gui"
+        test -x "$bin/cdb-session-host"
+        test -r "$CLYTH_GUI_FONTS/Inter-Regular.ttf"
+        echo 'CDB desktop components found. Set DISPLAY to an accessible X11 or XWayland display to open a window.'; exit 0;;
+    --help|-h|'') echo 'Usage: cdb-desktop TRACE [SOURCE LINE] [--source PATH] [--native-capture] [--recorder EXEC --output NEW-TRACE]'; exit 0;;
+esac
+test -n "${DISPLAY:-}" || { echo 'Set DISPLAY to an accessible X11 or XWayland display.' >&2; exit 1; }
+for arg do
+    if [ "$arg" = --recorder ]; then
+        exec "$loader" --library-path "$libs" "$graphics" -- "$bin/cdb-session-host" "$bin/cdb-gui" "$@"
+    fi
+done
+exec "$loader" --library-path "$libs" "$graphics" -- "$bin/cdb-gui" "$@"

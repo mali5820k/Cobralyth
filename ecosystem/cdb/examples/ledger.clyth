@@ -1,0 +1,50 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Explicit capture points share the source line of the operation they describe.
+import cdb
+struct Ledger { int32 balance; }
+void observe(view<CdbTrace> log,view<CdbTrace> previous,int32 branch,view<CdbEvent> e) {
+    if (branch<0) { log.record(e); } else { cdbVerifyPrefix(previous,log,e,branch); }
+}
+void logEvent(view<CdbTrace> log,view<CdbTrace> previous,int32 branch,string kind,int32 frame,
+              int32 line,int32 object,int32 target,string name,string value) {
+    CdbEvent e=cdbEvent(kind,1,frame,"ledger.clyth",line,5);
+    e.object=object; e.target=target; e.name=name; e.value=value;
+    observe(log,previous,branch,e);
+}
+void deposit(view<Ledger> ledger,int32 amount,view<CdbTrace> log,view<CdbTrace> previous,int32 branch) {
+    logEvent(log,previous,branch,"enter",2,16,0,0,"deposit","");
+    ledger.balance=ledger.balance+amount; logEvent(log,previous,branch,"local",2,17,0,0,"balance",cdbDecimal(ledger.balance));
+    logEvent(log,previous,branch,"leave",2,18,0,0,"deposit","");
+}
+void account(string input,view<CdbTrace> log,view<CdbTrace> previous,int32 branch) {
+    logEvent(log,previous,branch,"enter",1,21,0,0,"account","");
+    Ledger balance=new Ledger(); logEvent(log,previous,branch,"own",1,22,1,0,"balance","Ledger");
+    view<Ledger> accountView=balance; logEvent(log,previous,branch,"borrow",1,23,1,0,"accountView","Ledger");
+    int32 amount=cdbNumber(input); logEvent(log,previous,branch,"input",1,24,0,0,"deposit",input);
+    deposit(accountView,amount,log,previous,branch);
+    Ledger saved=balance.transfer(); logEvent(log,previous,branch,"move",1,26,1,1,"saved","Ledger");
+    logEvent(log,previous,branch,"local",1,27,0,0,"endingBalance",cdbDecimal(saved.balance));
+    saved=null; logEvent(log,previous,branch,"destroy",1,28,1,0,"saved","");
+    logEvent(log,previous,branch,"leave",1,29,0,0,"account","");
+}
+int32 runLedger() {
+    ProcessControl p=new ProcessControl();
+    string output=cdbArg(p,1);
+    if (output.length==0) { emitText("ledger OUTPUT [AMOUNT] or ledger OUTPUT AMOUNT ORIGINAL BRANCH-STEP\n"); return 2; }
+    string amount=cdbArg(p,2); if (amount.length==0) { amount="42"; }
+    string original=cdbArg(p,3);
+    CdbTrace log=new CdbTrace();
+    if (original.length==0) { CdbTrace unused=new CdbTrace(); account(amount,log,unused,-1); }
+    else {
+        if (output==original) { raise CdbError.Replay("choose a distinct output for the branch"); }
+        int32 branch=cdbNumber(cdbArg(p,4)); CdbTrace previous=cdbLoad(original);
+        account(amount,log,previous,branch);
+        if (log.count()<=branch) { raise CdbError.Replay("execution ended before selected input"); }
+    }
+    log.save(output); return 0;
+}
+int32 main() {
+    try { return runLedger(); }
+    catch (Exception e) { emitText("ledger: "); emitText(e.message); emitByte(10); return 1; }
+}

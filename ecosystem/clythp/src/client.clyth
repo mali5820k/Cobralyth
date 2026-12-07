@@ -1,0 +1,159 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+void pkgAppend(view<Vector<uint8>> bytes,string text) {
+    if (text.length>cast<int64>(33554432-bytes.size())) { raise PackageError("package exceeds 32 MiB limit"); }
+    int32 i=0; while(cast<int64>(i)<text.length) {bytes.push(cast<uint8>(textByte(text,i)));i=i+1;}
+}
+string pkgHash(string data) {
+    Vector<uint8> input=string_to_bytes(data);return blake2b256(input);
+}
+string pkgRead(view<PkgOS> os,string registry,string member) {
+    if(core_string_find_from(registry,"://",0)>=0) {
+        if(core_string_find_from(registry,"?",0)>=0 || core_string_find_from(registry,"#",0)>=0) {raise PackageError("registry URL cannot contain query or fragment");}
+        int32 end=cast<int32>(registry.length);while(end>8 && registry[end-1]=='/') {end=end-1;}
+        return pkgGet(registry.slice(0,end)+"/"+member,os);
+    }
+    return os.call(1,registry,member,"");
+}
+string pkgResolve(view<Catalog> catalog,string root) {
+    Vector<int32> order=new Vector<int32>();
+    if (!catalog.resolve(root,order)) {raise PackageError(catalog.problem);}
+    string header="clythp-index-v1\n";
+    int32 i=0;
+    while (i<order.size()) {
+        if (catalog.records[order[i]].hasRanges) { header="clythp-index-v2\n"; break; }
+        i=i+1;
+    }
+    if (catalog.located) {header="clythp-lock-v3\n";}
+    Vector<uint8> buf=string_to_bytes(header); i=0;
+    while(i<order.size()) {pkgAppend(buf,catalog.records[order[i]].line);buf.push(10);i=i+1;}
+    return string_from_bytes(buf);
+}
+void pkgInstallOne(view<PkgOS> os,string registry,string place,string line,bool existing,bool offline) {
+    Vector<string> fields=core_string_split(line,"\t");
+    string key=fields[0];string base=place+"/"+key;string data="";string notice="";
+    if(existing) { data=os.call(1,base,"sources.zip",""); notice=os.call(1,base,"sources.txt.licenses.json",""); }
+    else {
+        if (fields.size()==8) {
+            data=pkgLockedAsset(os,fields[4],fields[1],registry,offline);
+            notice=pkgLockedAsset(os,fields[5],fields[2],registry,offline);
+        } else {
+            string source=registry;if (source=="") {source="./registry";}
+            if (offline && pkgRemote(source)) {raise PackageError("offline sync requires a local object registry");}
+            data=pkgRead(os,source,"objects/"+fields[1]);notice=pkgRead(os,source,"objects/"+fields[2]);
+        }
+    }
+    if(pkgHash(data)!=fields[1] || pkgHash(notice)!=fields[2]) {raise PackageError("package failed integrity verification: "+key);}
+    pkgCheckNotices(notice);
+    PkgArchive archive=new PkgArchive();archive.parse(data);
+    PkgManifest manifest=new PkgManifest();
+    string metadata=archive.file(data,"package.json");
+    manifest.parse(metadata,archive.file(data,"sources.txt"),archive.positions.get("LICENSE")!=0);
+    if(manifest.key!=key || manifest.dependencies!=fields[3] || manifest.names.size()!=archive.members.size()) {
+        raise PackageError("package metadata differs from its lock");
+    }
+    JSONModel model=JSON.parse(metadata);JSONValue doc=model.root();
+    if(doc.contains("compiler") && !pkgSupportsCompiler(pkgField(doc,"compiler"))) {
+        raise PackageError("incompatible Clyth SDK requirement: "+key);
+    }
+    if (fields.size()==8) {
+        if ((doc.contains("license") && pkgField(doc,"license")!=fields[6]) ||
+            (doc.contains("compiler") && pkgField(doc,"compiler")!=fields[7])) {
+            raise PackageError("release license or compiler metadata differs from package.json");
+        }
+    }
+    if(!existing) {
+        os.call(7,base,"","");os.call(4,base,"sources.zip",data);os.call(4,base,"sources.txt.licenses.json",notice);
+    }
+    int32 i=0;
+    while(i<manifest.names.size()) {
+        string name=manifest.names[i];string member=archive.file(data,name);
+        bool resource=manifest.resources.contains(name);
+        if(resource && member.length>4194304) {raise PackageError("oversized package resource");}
+        if(existing) {
+            int32 op=1;if(resource) {op=2;}
+            if(os.call(op,base,name,"")!=member) {raise PackageError("installed package was changed: "+name);}
+        } else {os.call(4,base,name,member);}
+        i=i+1;
+    }
+    i=0;
+    while(i<manifest.sources.size()) {
+        string adjacent=manifest.sources[i]+".licenses.json";
+        if(existing) {
+            if(os.call(1,base,adjacent,"")!=notice) {raise PackageError("installed source attribution was changed");}
+        } else {os.call(12,base+"/sources.txt.licenses.json",base+"/"+adjacent,"");}
+        i=i+1;
+    }
+}
+void pkgSync(view<PkgOS> os,string registry,string dest,string lock,bool offline,bool verifyOnly) {
+    Catalog catalog=new Catalog();
+    if(!catalog.parse(lock)) {raise PackageError("invalid package lock: "+catalog.problem);}
+    if(catalog.records.size()==0) {raise PackageError("empty package lock");}
+    string root=catalog.records[catalog.records.size()-1].key;
+    if(pkgResolve(catalog,root)!=lock) {raise PackageError("lock must contain exactly one complete canonical closure");}
+    string id=pkgHash(lock);
+    string final=dest+"/releases/"+id;
+    string stage="";
+    if(!verifyOnly) {stage=os.call(5,dest,"","");os.call(19,dest,"releases","");}
+    os.call(10,final,"","");
+    bool existing=os.status==0;
+    if(verifyOnly && !existing) {raise PackageError("locked release is not installed; run clythp sync first");}
+    string place=final;
+    if(!existing) {place=stage+"/payload";os.call(7,place,"","");}
+    int32 i=0;
+    while(i<catalog.records.size()) {pkgInstallOne(os,registry,place,catalog.records[i].line,existing,offline);i=i+1;}
+    if(existing) {if(os.call(1,final,"lock","")!=lock) {raise PackageError("installed lock was modified");}}
+    else {os.call(4,place,"lock",lock);os.call(8,place,final,"");}
+    if(verifyOnly) {emitText(final+"\n");}
+    else {os.call(9,"releases/"+id,dest+"/current","");emitText(dest+"/current\n");}
+}
+int32 pkgClient(view<ProcessControl> process) {
+    FileStream req=new FileStream("/proc/self/fd/3","wb");FileStream rep=new FileStream("/proc/self/fd/4","rb");
+    PkgOS os=new PkgOS(req,rep);
+    string registry=os.call(11,"","","");int32 at=1;
+    bool offline=false;bool selected=false;
+    while (pkgArg(process,at)=="--registry" || pkgArg(process,at)=="--offline") {
+        if (pkgArg(process,at)=="--offline") {offline=true;at=at+1;}
+        else {
+            registry=pkgArg(process,at+1);
+            if (selected || registry=="") {raise PackageError("expected one registry path or URL");}
+            selected=true;at=at+2;
+        }
+    }
+    string op=pkgArg(process,at);string value=pkgArg(process,at+1);
+    string flag=pkgArg(process,at+2);string operand=pkgArg(process,at+3);
+    if(pkgArg(process,at+4)!="" || (flag!="" && operand=="")) {raise PackageError("invalid command operands");}
+    if (offline && op!="sync" && op!="verify") {raise PackageError("--offline applies to sync or verify LOCKFILE");}
+    if (op=="publish" || op=="export") {
+        if (registry=="") {registry="./registry";}
+        if (string_ends_with(registry,".json")!=0) {raise PackageError("select a local publication directory");}
+    }
+    if (op=="export") {
+        if (value=="" || (flag!="" && flag!="-o")) {raise PackageError("export requires . or an HTTPS asset base, optionally -o FILE");}
+        string path=registry+"/clyth-repo-store.json";if (flag=="-o") {path=operand;}
+        pkgExport(os,registry,value,path);return 0;
+    }
+    if(op=="publish") {if(value=="" || flag!=""){raise PackageError("publish requires one source directory");}pkgPublish(os,value,registry);return 0;}
+    if(op=="sync" || op=="install" || op=="verify") {
+        string dest=".clythp";
+        if(flag!="") {if(flag!="--dest") {raise PackageError("expected --dest DIRECTORY");}dest=operand;}
+        string lock="";
+        if(op=="sync" || op=="verify") {lock=os.call(3,value,"","");}
+        else {Catalog data=new Catalog();pkgLoadCatalog(os,data,registry);lock=pkgResolve(data,value);}
+        pkgSync(os,registry,dest,lock,offline,op=="verify");return 0;
+    }
+    if(op!="lock" && op!="search") {raise PackageError("expected publish, export, search, lock, install, sync or verify");}
+    Catalog catalog=new Catalog();
+    pkgLoadCatalog(os,catalog,registry);
+    if(op=="search") {
+        if(flag!="") {raise PackageError("search accepts one optional prefix");}
+        int32 i=0;while(i<catalog.records.size()) {
+            string key=catalog.records[i].key;if(core_string_find_from(key,value,0)==0){emitText(key);emitByte(10);}i=i+1;
+        }
+    } else {
+        string path="clyth.lock";
+        if(flag!="") {if(flag!="-o") {raise PackageError("expected -o LOCKFILE");}path=operand;}
+        os.call(6,path,"",pkgResolve(catalog,value));
+    }
+    return 0;
+}

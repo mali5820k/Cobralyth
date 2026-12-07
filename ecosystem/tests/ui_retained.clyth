@@ -1,0 +1,33 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import clyth-ui
+import file-io
+int64 down_count=0
+int64 drag_begin=0
+int64 drag_update=0
+int64 drag_end=0
+void input_count(UINode* node,UIEvent* event){if event.kind==1{down_count+=1};if event.kind==10{drag_begin+=1};if event.kind==11{drag_update+=1};if event.kind==12{drag_end+=1};event.handled=true}
+int32 main(){
+ UINode* root=Row();root.gap=10.0
+ UINode* side=new UINode();side.width=Fixed(260.0);side.height=Fill();side.focusable=true;side.on_input=input_count
+ UINode* body=Column();body.width=Fill();body.height=Fill();body.gap=8.0
+ if !root.append(side)||!root.append(body)||side.append(root){return 1}
+ UINode* header=new UINode();header.width=Fill();header.height=Content();string title="Hello";header.bind_text(&title);body.append(header)
+ UINode* canvas=new UINode();canvas.width=Fill();canvas.height=Fill();body.append(canvas)
+ UIContext* ui=new UIContext(root);ui.flush(1000.0,600.0)
+ if side.w!=260.0||body.x!=270.0||body.w!=730.0||header.h!=16.0||canvas.y!=24.0||canvas.h!=576.0{println(`${side.w} ${body.x} ${body.w} ${header.h} ${canvas.y} ${canvas.h}`);return 2}
+ int64 identity=header.id;RayDrawList draw;ui.paint(&draw);if draw.count!=30{return 3}
+ ui.flush(1000.0,600.0);ui.paint(&draw);if ui.layout_visits!=0||ui.paint_visits!=0{return 4}
+ title="World";ui.flush(1000.0,600.0);if header.text!="World"||header.id!=identity||ui.layout_visits!=0||!ui.repaint{return 5}
+ ui.paint(&draw);if ui.paint_visits!=1{return 13}
+ header.height=Fixed(30.0);ui.flush(1000.0,600.0);if canvas.y!=38.0||canvas.h!=562.0{return 6}
+ UIEvent event;event.kind=1;event.x=50.0;event.y=50.0;event.pointer_id=7;event.pressure=0.6;event.device=2;ui.dispatch(&event);ui.capture(7,side)
+ event.kind=2;event.x=500.0;event.handled=false;ui.dispatch(&event);event.x=550.0;event.handled=false;ui.dispatch(&event);event.kind=3;event.handled=false;ui.dispatch(&event)
+ if down_count!=1||drag_begin!=1||drag_update!=1||drag_end!=1||ui.pointer(7).capture!=null||ui.focus!=side{return 7}
+ body.visible=false;ui.flush(1000.0,600.0);if ui.hit(500.0,50.0)==header||ui.hit(500.0,50.0)==canvas{return 8}
+ UINode* fractions=Row();UINode* a=new UINode();a.width=Fraction(1.0);UINode* b=new UINode();b.width=Fraction(2.0);UINode* c=new UINode();c.width=Fraction(1.0);fractions.append(a);fractions.append(b);fractions.append(c);UIContext* f=new UIContext(fractions);f.flush(800.0,100.0);if a.w!=200.0||b.w!=400.0||c.w!=200.0{return 9}
+ UINode* center=Center();UINode* panel=new UINode();panel.width=Fixed(200.0);panel.height=Fixed(100.0);center.append(panel);UIContext* centered=new UIContext(center);centered.flush(800.0,600.0);if panel.x!=300.0||panel.y!=250.0{return 10}
+ UINode* grid=Grid(2);for int64 i=0;i<4;i+=1{UINode* cell=new UINode();cell.width=Fill();cell.height=Fill();grid.append(cell)};UIContext* g=new UIContext(grid);g.flush(400.0,200.0);if grid.children.get(3).x!=200.0||grid.children.get(3).y!=100.0{return 11}
+ UINode* flow=Flow();for int64 i=0;i<3;i+=1{UINode* item=new UINode();item.width=Fixed(80.0);item.height=Fixed(20.0);flow.append(item)};UIContext* wrap=new UIContext(flow);wrap.flush(180.0,100.0);if flow.children.get(2).x!=0.0||flow.children.get(2).y!=20.0{return 12}
+ return 0
+}

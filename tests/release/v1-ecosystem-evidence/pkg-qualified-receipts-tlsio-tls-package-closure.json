@@ -1,0 +1,54 @@
+{
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "packages": [
+    "sha256",
+    "tlskeys",
+    "tlsrecords",
+    "x25519",
+    "x509",
+    "tlsclient",
+    "tlsio"
+  ],
+  "lockSha256": "4fa7e47d7f243b1c6fa1101c4d404af5bcf8d4df8d1b6f464936f8e84e113f2c",
+  "registryAbsentOnResync": true,
+  "offlineRebuild": true,
+  "equalNativeObjects": {
+    "sha256": "5ccd6a712acd419fd03044e4df0d8bb1f5b5285cf83e3ba3e8a15b9b99d74e79",
+    "tlskeys": "f39dd10ac7c9e80dd1efc79b07624cf38ac7665ad50152443dd8ec697f3ba4b2",
+    "tlsrecords": "bd4e03e962dcec9d386fbdef60b72948ba1deda195c22d59943788cdd68a0dce",
+    "x25519": "43e912c326784580da80933ef32f92c7f83de867b54a7649e2d740fa49ab0db7",
+    "x509": "04bb2763909f2165a2ae8e029181063d7510938dea3f63357b8d6cc0e4a3d09a",
+    "tlsclient": "4a39861e9de9d9abfdb06019430466f7d6aebd145dee5343373aa127d7364b3a",
+    "tlsio": "135a130adf801988d085c087d9a9963c4136e3ab087344370d33e3e2a33d3a63"
+  },
+  "equalModuleArchives": {
+    "sha256": "ea868c2228ecccd9db60ef5053b03c96989b3eca512fadf76323bfbc8a4cd0bc",
+    "tlskeys": "68e9d0107fe699ebb8afda09c7ca339e0204f7d28bb43e02e04980dc0e258982",
+    "tlsrecords": "67bb2a3ebc2b5f2bc92d10f21f418cc4d4b75aeb70a1aa7bf0b730164e9c02c9",
+    "x25519": "46808b09592aaaecee3015b40d04cbdc138156f5ef955e6d6aedaaa824b2aa49",
+    "x509": "aff04f8039cd6ec0e5d8632fca519d389eeceeb357916774a7b49267cdc064f5",
+    "tlsclient": "a5372d0453b106277fc02031f71af8483e2ec1cb896ca9dea57699d6efc0bfc5",
+    "tlsio": "e17c77b5127b23573fc21e770838969be2a88ce6528d4aae94503f1a23f57048"
+  },
+  "equalExampleElf": "55d544392223645a26860d572a17d31f1ff90001a7481cf82c3b805065c069e8",
+  "installedWireChecks": null,
+  "app": "downstream tlsio/tests/attach.clyth",
+  "exampleUsageExit": 8,
+  "staticMusl": true,
+  "retainedUpstreamNotices": [
+    "mbedtls-hkdf",
+    "mbedtls-sha256",
+    "mbedtls-x509-profile",
+    "monocypher-ietf-aead",
+    "monocypher-x25519"
+  ],
+  "propagatedPackageIds": [
+    "sha256@0.1.0",
+    "tlskeys@0.1.0",
+    "tlsrecords@0.1.0",
+    "x25519@0.1.0",
+    "x509@0.1.0",
+    "tlsclient@0.1.0",
+    "tlsio@0.1.0"
+  ]
+}

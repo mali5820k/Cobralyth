@@ -1,0 +1,13 @@
+view<vector<int32>> choose(bool first, view<vector<int32>> a, view<vector<int32>> b) {
+    if (first) { return a; }
+    return b;
+}
+int32 main() {
+    vector<vector<int32>> items = new vector<vector<int32>>();
+    items.push(new vector<int32>()); items.push(new vector<int32>());
+    vector<int32> picked = items.transfer(items.size() - 1);
+    view<vector<int32>> remaining = items[0];
+    view<vector<int32>> unknown = choose(picked.size() == 0, remaining, picked);
+    picked = null;
+    return unknown.size();
+}

@@ -1,0 +1,23 @@
+// Repeated expression shapes have distinct owners and cleanup operands.
+// Sharing must transport the actual incoming values and preserve order.
+int64 order=0
+struct Owner {int64 id;constructor(int64 id){this.id=id};on_free(){order=order*10+this.id}}
+int64 fail(int64 at,int64 here){if at==here{raise Exception("chosen")};return here}
+int64 consume(Owner a,int64 x,int64 y){return a.id+x+y}
+void run(int64 at){
+ Owner a=Owner(1)
+ consume(Owner(2),fail(at,1),fail(at,2))
+ consume(Owner(3),fail(at,3),fail(at,4))
+ consume(Owner(4),fail(at,5),fail(at,6))
+}
+int32 main(){
+ for int64 at=1;at<=6;at+=1{
+  order=0;int64 caught=0
+  try{run(at)}catch(Exception e){caught+=1}
+  if caught!=1{return 1}
+  if at<=2&&order!=21{return 2}
+  if at>2&&at<=4&&order!=2231{return 3}
+  if at>4&&order!=223341{return 4}
+ }
+ return 0
+}

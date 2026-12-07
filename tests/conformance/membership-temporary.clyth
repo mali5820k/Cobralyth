@@ -1,0 +1,12 @@
+struct Key : Protocols(Hashable,Equalable,Copyable<Key>) {
+    int32 id;
+    uintptr hash() { return hash_value(this.id); }
+    bool equals(auto rhs) { return this.id==rhs.id; }
+    Key deepCopy() { Key k=new Key(); k.id=this.id; return k; }
+}
+Key makeKey() { Key k=new Key(); k.id=8; return k; }
+int32 main() {
+    Map<Key,int32> m=new Map<Key,int32>(); Key k=makeKey(); m.put(k,5);
+    if (!(makeKey() in m)) { return 1; }
+    return m.get(k)-5;
+}

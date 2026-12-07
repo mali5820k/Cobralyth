@@ -1,0 +1,6 @@
+struct Item {int64 id}
+Item* published
+bool text_ok=false
+int64 publish(Item* item){published=item;return item.id}
+void work(){Item* item=new Item();item.id=73;string text=`${publish(item)}`;text_ok=text=="73"}
+int32 main(){work();if !text_ok||published==null||published.id!=73{return 1};published=null;return 0}

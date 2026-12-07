@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    vector<uint8> bytes=[0,0,0,0,0,0,0,0,1];
+    H2Frame frame=new H2Frame(bytes);
+    bytes=null;
+    return cast<int32>(frame.decode(0,16384));
+}

@@ -1,0 +1,5 @@
+int64 drops=0
+struct Item {int64 value;on_free(){drops+=1}}
+Item* make(int64 v){Item* item=new Item();item.value=v;return item}
+int64 work(){Item* item=make(9);return item.value}
+int32 main(){if work()!=9||drops!=1{return 1};return 0}

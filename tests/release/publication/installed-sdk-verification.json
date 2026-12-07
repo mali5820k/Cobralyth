@@ -1,0 +1,36 @@
+{
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "payloadEntries": 19766,
+  "nativeExecutableSha256": "c36b96d8790baab36ab90dee90a8a920d0cbbdbcabba954485d89c82962dd113",
+  "ecosystemCommands": [
+    "clythp",
+    "cdb",
+    "cdb-record",
+    "cdb-build-debug"
+  ],
+  "packageRangeLock": true,
+  "staticNativeTools": [
+    "bin/cdb",
+    "bin/cdb-gui",
+    "lib/clyth/clythp/bin/clythp",
+    "lib/clyth/clythp/libexec/clythp-core",
+    "lib/clyth/releases/clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7/libexec/frontend",
+    "bin/cdb-session-host"
+  ],
+  "noticeChecks": {
+    "registryTransport": true,
+    "packageCore": true,
+    "plainApplication": true
+  },
+  "lspInitializeAndShutdown": true,
+  "generatedLicenseCompanion": true,
+  "nativeExit": 0,
+  "lockedProjectChecks": [
+    "transitive module discovery",
+    "installed source integrity",
+    "original notices",
+    "deterministic offline rebuild",
+    "verification preserves active selection",
+    "legacy source compiler constraint"
+  ]
+}

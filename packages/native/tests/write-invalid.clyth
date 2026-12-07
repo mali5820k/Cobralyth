@@ -1,0 +1,8 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    Vector<Vector<uint8>> parts=new Vector<Vector<uint8>>(); Vector<uint8> part=[1,2]; parts.push(part);
+    Vector<int32> offsets=[1]; Vector<int32> sizes=[2];
+    H2WriteBatch bad=new H2WriteBatch(parts,offsets,sizes); return 0;
+}

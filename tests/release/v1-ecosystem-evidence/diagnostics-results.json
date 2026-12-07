@@ -1,0 +1,276 @@
+{
+  "transposition": [
+    {
+      "severity": 1,
+      "source": "clythc",
+      "code": "CLY1102",
+      "message": "Unknown variable 'coutn'.",
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 2,
+          "character": 8
+        },
+        "end": {
+          "line": 2,
+          "character": 13
+        }
+      },
+      "data": {
+        "suggestions": [
+          {
+            "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+            "range": {
+              "start": {
+                "line": 2,
+                "character": 8
+              },
+              "end": {
+                "line": 2,
+                "character": 13
+              }
+            },
+            "title": "Did you mean 'count'?",
+            "expectedText": "coutn",
+            "newText": "count",
+            "changesSemantics": true
+          }
+        ]
+      },
+      "relatedInformation": [
+        {
+          "location": {
+            "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+            "range": {
+              "start": {
+                "line": 1,
+                "character": 7
+              },
+              "end": {
+                "line": 1,
+                "character": 12
+              }
+            }
+          },
+          "message": "'count' is in scope here."
+        }
+      ]
+    }
+  ],
+  "corrected": [],
+  "ambiguous": [
+    {
+      "severity": 1,
+      "source": "clythc",
+      "code": "CLY1102",
+      "message": "Unknown variable 'cat'.",
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 49
+        },
+        "end": {
+          "line": 0,
+          "character": 52
+        }
+      },
+      "data": {
+        "hints": [
+          "Check the spelling, declaration scope, and imported module bindings."
+        ]
+      }
+    }
+  ],
+  "types": [
+    {
+      "severity": 1,
+      "source": "clythc",
+      "code": "CLY1101",
+      "message": "Expected int32, but this expression has type bool.",
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 22
+        },
+        "end": {
+          "line": 0,
+          "character": 26
+        }
+      },
+      "data": {
+        "hints": [
+          "Use a value of the required type. For integers, check the destination range before requesting a conversion."
+        ]
+      }
+    }
+  ],
+  "independent": [
+    {
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 15
+        },
+        "end": {
+          "line": 0,
+          "character": 16
+        }
+      },
+      "code": "CLY1003",
+      "severity": 1,
+      "source": "clythc",
+      "message": "Closing delimiter has no matching opener."
+    },
+    {
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 17
+        },
+        "end": {
+          "line": 0,
+          "character": 18
+        }
+      },
+      "code": "CLY1003",
+      "severity": 1,
+      "source": "clythc",
+      "message": "Closing delimiter has no matching opener."
+    }
+  ],
+  "unreachable": [
+    {
+      "severity": 1,
+      "source": "clythc",
+      "code": "CLY1501",
+      "message": "unreachable statement",
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 25
+        },
+        "end": {
+          "line": 0,
+          "character": 31
+        }
+      },
+      "data": {
+        "hints": [
+          "Move the statement to a reachable path or remove it."
+        ]
+      }
+    }
+  ],
+  "missing-module": [
+    {
+      "severity": 1,
+      "source": "clythc",
+      "code": "CLY1201",
+      "message": "Module 'tools' has no binding in this compilation.",
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 7
+        },
+        "end": {
+          "line": 0,
+          "character": 12
+        }
+      },
+      "data": {
+        "hints": [
+          "Build the module locally, then pass --module tools=PATH to its archive."
+        ]
+      }
+    }
+  ],
+  "unused": [
+    {
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 21
+        },
+        "end": {
+          "line": 0,
+          "character": 26
+        }
+      },
+      "code": "CLY3102",
+      "severity": 2,
+      "source": "clythc",
+      "message": "This local binding is never referenced. Its initializer still executes."
+    }
+  ],
+  "ci": [
+    {
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 21
+        },
+        "end": {
+          "line": 0,
+          "character": 26
+        }
+      },
+      "code": "CLY3102",
+      "severity": 1,
+      "source": "clythc",
+      "message": "This local binding is never referenced. Its initializer still executes."
+    }
+  ],
+  "disabled": [],
+  "missing-import": [
+    {
+      "severity": 1,
+      "source": "clythc",
+      "code": "CLY1102",
+      "message": "Unknown function 'tally'.",
+      "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/main.clyth",
+      "range": {
+        "start": {
+          "line": 0,
+          "character": 22
+        },
+        "end": {
+          "line": 0,
+          "character": 27
+        }
+      },
+      "data": {
+        "hints": [
+          "Add 'import support' to use its declarations."
+        ]
+      },
+      "relatedInformation": [
+        {
+          "location": {
+            "uri": "clyth-module:file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-checkpoints/ecosystem-next/diagnostics/support.cmod!/interface.clyth",
+            "range": {
+              "start": {
+                "line": 0,
+                "character": 6
+              },
+              "end": {
+                "line": 0,
+                "character": 11
+              }
+            }
+          },
+          "message": "'tally' is declared in module 'support'."
+        }
+      ]
+    }
+  ],
+  "imported": [],
+  "frontend": "21e11cd6fcfee9319fc5e568a2bcc4d47fa123abb9cd5ff785cbbc0ad560d979"
+}

@@ -1,0 +1,58 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSD-2-Clause
+// SPDX-FileCopyrightText: Patrick Pelissier, copyright (c) 2017–2026; see each header for original years
+// Provenance (mlib): Shared triangular probing, tombstones and load thresholds. Pre-commit growing and shrinking preserve Clyth allocation-failure semantics.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Derived portions: M*LIB, copyright (c) 2017-2026 Patrick Pelissier (BSD-2-Clause). See /ExternalLicenses.json for file and operation boundaries.
+    // M*LIB m-dict.h: triangular probing, first tombstone reuse and occupied-load rebuilds.
+    private int32 used;
+    private int32 limit;
+    private int32 lower;
+    private bool live(uint64 t,int32 i) { return this.state(t,i)>=2; }
+    private int32 find(Q key,uint64 hash) {
+        if (this.count==0) { return -1; }
+        int32 mask=this.cap-1; int32 i=bit_and(cast<int32>(hash),mask); int32 step=1;
+        while (true) {
+            int32 s=this.state(this.tags,i); if (s==0) { return -1; }
+            if (s>=2 && this.hashMatches(i,hash) && this.matches(this.address(this.data,this.tags,i),key,hash)) { return i; }
+            i=bit_and(i+step,mask); step=step+1;
+        } return -1;
+    }
+    private int32 vacancy(uint64 hash) {
+        int32 mask=this.cap-1; int32 i=bit_and(cast<int32>(hash),mask); int32 step=1; int32 tomb=-1;
+        while (true) {
+            int32 s=this.state(this.tags,i);
+            if (s==0) { if (tomb>=0) { return tomb; } return i; }
+            if (s==1 && tomb<0) { tomb=i; }
+            i=bit_and(i+step,mask); step=step+1;
+        } return -1;
+    }
+    private int32 upper(int32 n) { return cast<int32>(cast<int64>(n)*7/10)-1; }
+    void reserve(int32 wanted) {
+        if (wanted<=0 || wanted<=this.limit) { return; }
+        int32 n=this.cap; if (n==0) { n=16; }
+        while (wanted>=this.upper(n)) { n=tableDouble(n); }
+        this.rehash(n);
+    }
+    private void resetTopology() { this.used=0; this.limit=this.upper(this.cap); this.lower=this.cap/5;
+        if (this.cap<=16 || this.count<=this.lower) { this.lower=0; } this.resetPool(); }
+    private void room(uint64 hash) {
+        if (this.cap==0) { this.rehash(16); return; }
+        if (this.used+1>=this.limit) {
+            if (this.state(this.tags,this.vacancy(hash))==1) { return; }
+            int32 n=this.cap;
+            if (this.count+1>(n-1)/2) { n=tableDouble(n); }
+            this.rehash(n);
+        }
+    }
+    private int32 claim(uint64 hash) {
+        int32 i=this.vacancy(hash);
+        if (this.state(this.tags,i)==0) { this.used=this.used+1; }
+        this.install(i,hash); return i;
+    }
+    private int32 beforeErase(int32 slot) {
+        if (this.count-1<this.lower) { return this.rehashTracked(this.cap/2,slot); }
+        return slot;
+    }
+    private void reserveClone(view<intrinsic_Buckets<K,Q,V,S>> out) { out.reserve(this.count); }
+    private int32 clonePosition(view<intrinsic_Buckets<K,Q,V,S>> out,int32 i,uint64 hash) { return out.claim(hash); }

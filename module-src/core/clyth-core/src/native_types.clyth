@@ -1,0 +1,94 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Compiler-owned capability declarations, never ordinary public storage layout.
+import collections
+
+// Half-open byte/storage-unit interval. This helper does not freeze string ABI.
+struct StringRange {
+ int64 start
+ int64 end
+ constructor(int64 first,int64 last){start=first;end=last}
+}
+intrinsic_struct string {
+ int64 length
+ string copy(){return this}
+ // The compiler lowers this protected constructor operation to exact-size,
+ // initialized intrinsic storage. The body is the bootstrap recovery fallback.
+ private string storage(int64 count){
+  string result="";string block=" ";int64 n=count
+  while n>0{if n%2==1{result=result+block};n=n/2;if n>0{block=block+block}}
+  return result
+ }
+ string view(StringRange range){
+  if range.start<0||range.end<range.start||range.end>this.length{return ""}
+  string result=this.storage(range.end-range.start)
+  for int64 i=0;i<range.end-range.start;i+=1{result[i]=this[range.start+i]}
+  return result
+ }
+ // V1 case mapping is ASCII-only; other UTF-8 bytes are preserved unchanged.
+ string lowercase(){
+  string result=this.copy()
+  for int64 i=0;i<result.length;i+=1{if result[i]>='A'&&result[i]<='Z'{result[i]=cast<char>(result[i]+32)}}
+  return result
+ }
+ string capitalize(){
+  string result=this.copy()
+  if result.length>0&&result[0]>='a'&&result[0]<='z'{result[0]=cast<char>(result[0]-32)}
+  return result
+ }
+ bool contains(string needle){return this.find_from(needle,0)>=0}
+ int64 find_from(string needle,int64 start){
+  if start<0||needle.length>this.length{return -1}
+  for int64 i=start;i<=this.length-needle.length;i+=1{
+   bool same=true
+   for int64 j=0;j<needle.length;j+=1{if this[i+j]!=needle[j]{same=false;break}}
+   if same{return i}
+  }
+  return -1
+ }
+ string remove_last(string needle){
+  if needle.length==0{return this.copy()}
+  int64 found=-1;int64 at=this.find_from(needle,0)
+  while at>=0{found=at;at=this.find_from(needle,at+1)}
+  if found<0{return this.copy()}
+  string result=this.storage(this.length-needle.length)
+  for int64 i=0;i<found;i+=1{result[i]=this[i]}
+  for int64 i=found;i<result.length;i+=1{result[i]=this[i+needle.length]}
+  return result
+ }
+ string remove_all(string needle){
+  if needle.length==0{return this.copy()}
+  int64 count=0;int64 at=this.find_from(needle,0)
+  while at>=0{count+=1;at=this.find_from(needle,at+needle.length)}
+  string result=this.storage(this.length-count*needle.length)
+  int64 src=0;int64 dest=0;at=this.find_from(needle,0)
+  while src<this.length{if src==at{src+=needle.length;at=this.find_from(needle,src)}else{result[dest]=this[src];src+=1;dest+=1}}
+  return result
+ }
+ string repeat(int64 count){
+  if count<=0||this.length==0{return ""}
+  // Guard multiplication/addition before constructing storage.
+  if count>9223372036854775798/this.length{raise(arithmetic_error,"string repetition exceeds addressable size");return ""}
+  string result=this.storage(this.length*count)
+  int64 dest=0
+  for int64 n=0;n<count;n+=1{for int64 i=0;i<this.length;i+=1{result[dest]=this[i];dest+=1}}
+  return result
+ }
+ List<string> split(string separator){
+  List<string> result=List<string>()
+  if separator.length==0{result.append(this.copy());return result}
+  int64 start=0;int64 at=this.find_from(separator,0)
+  while at>=0{result.append(this.view(StringRange(start,at)));start=at+separator.length;at=this.find_from(separator,start)}
+  result.append(this.view(StringRange(start,this.length)))
+  return result
+ }
+}
+intrinsic_struct array<T> {
+ uint64 length
+}
+
+// Builtin language exceptions use the ordinary native structural value rules.
+struct Exception {string message;constructor(string message=""){this.message=message}}
+struct NullPointerException : Parents(Exception) {constructor(string message="null pointer dereference"){Exception.super(message)}}
+struct IOException : Parents(Exception) {constructor(string message="I/O failure"){Exception.super(message)}}
+struct ArithmeticException : Parents(Exception) {constructor(string message="arithmetic failure"){Exception.super(message)}}

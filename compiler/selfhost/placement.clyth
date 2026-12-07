@@ -1,0 +1,131 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Ownership sites are established before all their consumers are known.
+// Each construct and descriptor release has a CFG edge whose target is
+// lowered once all successful adoption/transfer operations are available.
+// Only native field/directory adoption requires independent stable storage.
+vector<int32> storageSites = new vector<int32>();
+vector<int32> storageTypes = new vector<int32>();
+vector<int32> placeEntry = new vector<int32>();
+vector<int32> placeResume = new vector<int32>();
+vector<int32> arrayStackCount = new vector<int32>();
+int32 arrayFrameBytes=0;
+vector<int32> stableStorage = new vector<int32>();
+vector<int32> unwindHandler=new vector<int32>();
+vector<int32> unwindTextBegin=new vector<int32>();
+vector<int32> unwindTextEnd=new vector<int32>();
+vector<int32> unwindHead = new vector<int32>();
+vector<int32> unwindEnd = new vector<int32>();
+vector<int32> unwindOwner = new vector<int32>();
+vector<int32> unwindKind = new vector<int32>();
+vector<int32> disposeIndex = new vector<int32>();
+vector<int32> disposeEntry = new vector<int32>();
+vector<int32> disposeResume = new vector<int32>();
+int32 usedSites = 0;
+int32 unwinds = 0;
+int32 disposals = 0;
+
+int32 planPut(view<vector<int32>> values, int32 index, int32 value) {
+    if (index == values.size()) { values.push(value); } else { values[index] = value; }
+    return 0;
+}
+int32 storageIndex(int32 site) {
+    int32 i = usedSites;
+    while (i > 0) {
+        i = i - 1;
+        if (storageSites[i] == site) { return i; }
+    }
+    return -1;
+}
+int32 stableAddress(int32 site) {
+    int32 i = storageIndex(site);
+    if (i >= 0) { stableStorage[i] = 1; }
+    return 0;
+}
+int32 rememberUnwind(int32 site, int32 t) {
+    planPut(unwindOwner,unwinds,site);
+    planPut(unwindKind,unwinds,t);
+    unwinds = unwinds + 1;
+    return 0;
+}
+int32 constructStorage(int32 site, int32 t) {
+    mayChangeBacking[activeFunction]=1;
+    int32 i = usedSites;
+    planPut(storageSites,i,site); planPut(storageTypes,i,t);
+    planPut(stableStorage,i,0); planPut(arrayStackCount,i,0);
+    planPut(frameCandidate,i,0); planPut(frameRetired,i,0);
+    int32 entry = fresh(); int32 resume = fresh();
+    planPut(placeEntry,i,entry); planPut(placeResume,i,resume);
+    planPut(unwindHead,i,unwinds); planPut(unwindHandler,i,handlerLabel());
+    planPut(unwindTextBegin,i,textStatementBegin); planPut(unwindTextEnd,i,textSlots);
+    if (tempType != 0) { rememberUnwind(tempSite,tempType); }
+    int32 local = liveLocals;
+    while (local > handlerBase()) {
+        local = local - 1;
+        if (localType[local]==textType) {
+            int32 slotIndex=findTextSlot(0-localName[local]-1);
+            if (slotIndex>=0) { rememberUnwind(slotIndex,textType); }
+        }
+        if (owns(localType[local])) {
+            if (localStorage[local] != emptySite) { rememberUnwind(localStorage[local],localType[local]); }
+        }
+    }
+    planPut(unwindEnd,i,unwinds);
+    usedSites = usedSites + 1;
+    branch(entry);
+    return label(resume);
+}
+int32 releaseDescriptor(int32 site) {
+    int32 i = storageIndex(site);
+    // Extracted directory elements and adopted fields already have stable storage.
+    if (i < 0) { return freeDescriptor(site); }
+    int32 entry = fresh(); int32 resume = fresh();
+    planPut(disposeIndex,disposals,i); planPut(disposeEntry,disposals,entry);
+    planPut(disposeResume,disposals,resume);
+    disposals = disposals + 1;
+    branch(entry);
+    return label(resume);
+}
+int32 lowerPlacement() {
+    int32 i = 0;
+    while (i < usedSites) {
+        label(placeEntry[i]);
+        if (stableStorage[i] != 0) {
+            int32 site = storageSites[i];
+            emitText("  "); managedAddress(site); emitText(" = call ptr @malloc(i64 ptrtoint (ptr getelementptr (");
+            storageType(storageTypes[i]); emitText(", ptr null, i32 1) to i64))\n");
+            int32 bad = fresh(); result(bad); emitText("icmp eq ptr "); managedAddress(site); emitText(", null\n");
+            int32 failure = fresh();
+            conditional(bad,failure,placeResume[i]); label(failure);
+            emitText("  call void @clyth_acquire_failed()\n");
+            int32 j=unwindHead[i]; bool isolate=false;
+            while (j<unwindEnd[i]) { if (unwindKind[j]!=textType) { isolate=true; } j=j+1; }
+            if (isolate) { emitText("  call void @clyth_exception_save(ptr %pending)\n"); }
+            j=unwindHead[i];
+            while (j < unwindEnd[i]) {
+                if (unwindKind[j]==textType) { clearTextSlot(unwindOwner[j]); } else {
+                dropPayload(unwindOwner[j],unwindKind[j]);
+                int32 index = storageIndex(unwindOwner[j]);
+                if (index < 0) { freeDescriptor(unwindOwner[j]); }
+                else { if (stableStorage[index] != 0) { freeDescriptor(unwindOwner[j]); } }
+                } j = j + 1;
+            }
+            if (isolate) { emitText("  call void @clyth_exception_restore(ptr %pending)\n"); }
+            if (unwindHandler[i]>0) {
+                j=unwindTextBegin[i];
+                while (j<unwindTextEnd[i]) { if (textSlotKey[j]>0) { clearTextSlot(j); } j=j+1; }
+                branch(unwindHandler[i]);
+            } else { failureReturn(true); }
+        } else { diagnosticSpan(storageSites[i],"stack-placement"); branch(placeResume[i]); }
+        i = i + 1;
+    }
+    i = 0;
+    while (i < disposals) {
+        label(disposeEntry[i]);
+        int32 index = disposeIndex[i];
+        if (stableStorage[index] != 0) { freeDescriptor(storageSites[index]); }
+        branch(disposeResume[i]);
+        i = i + 1;
+    }
+    return 0;
+}

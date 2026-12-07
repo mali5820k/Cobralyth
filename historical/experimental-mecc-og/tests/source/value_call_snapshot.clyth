@@ -1,0 +1,22 @@
+// Internal entries snapshot before body effects; later argument effects still
+// require an earlier caller snapshot. A returned element owns its own bytes.
+import collections
+string[] words
+int64 change() { words[0]="later"; return 0 }
+string first(string[] value,int64 ignored) { value[0]="local"; return value[0] }
+string snapshot(string[] value,int64 ignored) { return value[0] }
+int32 main() {
+    words=array<string>(2)
+    words[0]="before"
+    if snapshot(words,change())!="before" { return 1 }
+    if words[0]!="later" { return 2 }
+    if first(words,0)!="local" || words[0]!="later" { return 3 }
+    List<string> list
+    list.append_all(words)
+    words[0]="changed"
+    if list[0]!="later" || !list.contains("later") { return 4 }
+    string kept=snapshot(words,0)
+    words[0]="replaced"
+    if kept!="changed" { return 5 }
+    return 0
+}

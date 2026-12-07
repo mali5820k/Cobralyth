@@ -1,0 +1,8 @@
+int64 destroyed=0
+struct Child {int64 value;on_free(){destroyed+=1}}
+struct Parent {Child* child}
+struct Watch {Parent* parent;on_free(){parent.child=null}}
+Parent* create(){Parent* p=new Parent();Child* c=new Child();c.value=17;p.child=c;return p}
+void clear(Parent* p){Watch* w=new Watch();w.parent=p}
+int32 work(){Parent* p=create();Child* old=p.child;clear(p);if old.value!=17||p.child!=null{return 1};old=null;if destroyed!=1{return 2};return 0}
+int32 main(){if work()!=0{return 1};return 0}

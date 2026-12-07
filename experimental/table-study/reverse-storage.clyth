@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// The aligned control directory is the indexing origin. Payload group zero
+// ends there, group one ends at group zero's start, and so on. Store the
+// allocation base solely for cloning and destruction.
+    private uint64 controls(uint64 tags,uint64 group) { return tags+group*16; }
+    private uint64 payloadGroup(uint64 tags,uint64 group) { return tags-(group+1)*15*this.width(); }
+    private uint64 payloadBytes(int32 capacity) { return tableAlign(this.rowBytes(capacity),16); }
+    private void allocateLayout(int32 capacity) {
+        uint64 bytes=this.payloadBytes(capacity);
+        uint64 data=intrinsic_SpanAllocate(bytes+cast<uint64>(capacity));
+        uint64 tags=data+bytes; intrinsic_SpanZero(tags,cast<uint64>(capacity));
+        this.data=data; this.tags=tags;
+    }
+    private void freeLayout(uint64 data,uint64 tags) { intrinsic_SpanFree(data); }
+    private void stageLayout(view<intrinsic_Buckets<K,Q,V,S>> out) {
+        uint64 offset=this.payloadBytes(this.cap); uint64 bytes=offset+cast<uint64>(this.cap);
+        uint64 data=intrinsic_SpanAllocate(bytes);
+        intrinsic_SpanClone(data,this.data,bytes); out.data=data; out.tags=data+offset;
+    }

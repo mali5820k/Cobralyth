@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Counter {
+    int32 value
+
+    int32 read() {
+        return this.value
+    }
+}
+
+int32 main() {
+    Counter counter = new Counter()
+    return counter.read()
+}

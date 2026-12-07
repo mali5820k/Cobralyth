@@ -1,0 +1,26 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    H2HpackTable table=new H2HpackTable(); H2HpackBlock request=new H2HpackBlock();
+    Vector<uint8> bytes=[130,134,132,65,1,97,64,1,120,1,65,190];
+    if (h2HpackParseRequest(table,bytes,true,request)!=0 || request.pseudoMap!=15 ||
+        request.method!="GET" || request.scheme!="http" || request.path!="/" ||
+        request.authority!="a" || request.count!=2) { return 1; }
+    view<H2HpackHeader> first=request.headers[0]; view<H2HpackHeader> second=request.headers[1];
+    table.resize(0); first.value[0]=98;
+    if (second.value[0]!=65 || second.name[0]!=120) { return 2; }
+    H2HpackBlock invalid=new H2HpackBlock(); Vector<uint8> misplaced=[0,1,120,0,130];
+    if (h2HpackParseRequest(table,misplaced,true,invalid)!=-1 || invalid.error!="invalid pseudo header") { return 3; }
+    H2HpackBlock duplicate=new H2HpackBlock(); Vector<uint8> dup=[130,130];
+    if (h2HpackParseRequest(table,dup,true,duplicate)!=-1) { return 4; }
+    H2HpackBlock response=new H2HpackBlock(); Vector<uint8> reply=[136,15,13,2,52,50];
+    if (h2HpackParseResponse(table,reply,false,response)!=0 || response.status!=200 || response.count!=1) { return 5; }
+    H2HpackBlock trailers=new H2HpackBlock();
+    if (h2HpackParseResponse(table,reply,true,trailers)!=-1) { return 6; }
+    H2HpackBlock length=new H2HpackBlock(); Vector<uint8> cl=[15,13,2,49,120];
+    if (h2HpackParseRequest(table,cl,true,length)!=-1 || length.error!="invalid content-length header") { return 7; }
+    H2HpackBlock empty=new H2HpackBlock(); Vector<uint8> zero=[];
+    if (h2HpackParseResponse(table,zero,false,empty)!=-1 || empty.error!="missing mandatory pseudo header") { return 8; }
+    return 0;
+}

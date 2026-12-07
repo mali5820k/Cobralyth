@@ -1,0 +1,21 @@
+// Destination replacement occurs before the old source is cleared. The
+// next-write index must not treat the first copy as an uninterrupted transfer.
+struct Queue {int64[] values}
+struct Node {Queue* queue}
+void interfere(Node* destination,Node* source,Node* replacement){
+ destination.queue=source.queue
+ destination.queue=replacement.queue
+ source.queue=null
+}
+int64 work(){
+ Node* source=new Node();Node* destination=new Node();Node* replacement=new Node()
+ Queue* first=new Queue();Queue* second=new Queue()
+ first.values=array<int64>(1);first.values[0]=17
+ second.values=array<int64>(1);second.values[0]=29
+ source.queue=first;replacement.queue=second
+ Queue* retained=source.queue
+ interfere(destination,source,replacement)
+ if destination.queue!=second||destination.queue==retained{return -1}
+ return retained.values[0]+destination.queue.values[0]
+}
+int32 main(){if work()!=46{return 1};return 0}

@@ -1,0 +1,9 @@
+import boxes
+import relay
+int32 main() {
+    Note n = new Note();
+    n.text.push(9);
+    view<vector<int32>> v = exported(n);
+    if (v[0] != 9) { return 1; }
+    return 0;
+}

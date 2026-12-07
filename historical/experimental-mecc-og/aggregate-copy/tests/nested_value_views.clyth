@@ -1,0 +1,9 @@
+struct Data {int64 value}
+struct View {Data* data}
+struct Nested {View inside}
+struct Root {Nested nested}
+Root* a
+Root* b
+Nested make_nested(){Nested result;result.inside.data=new Data();return result}
+void setup(){a=new Root();b=new Root();a.nested=make_nested();b.nested=a.nested}
+int32 main(){setup();a.nested.inside.data.value=47;if b.nested.inside.data.value!=47||a.nested.inside.data!=b.nested.inside.data{return 1};a=null;if b.nested.inside.data.value!=47{return 2};b=null;return 0}

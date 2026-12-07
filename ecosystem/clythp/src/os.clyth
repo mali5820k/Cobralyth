@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct PkgOS {
+    FileStream requests;
+    FileStream replies;
+    int32 status;
+    constructor(FileStream req, FileStream reply) {
+        this.requests=req.transfer(); this.replies=reply.transfer();
+    }
+    string call(int32 op,string a,string b,string content) {
+        if (a.length>4095 || b.length>4095 || content.length>33554432) { raise PackageError("package transaction limit exceeded"); }
+        Vector<uint8> header=new Vector<uint8>();
+        Vector<int32> words=[op,cast<int32>(a.length),cast<int32>(b.length),cast<int32>(content.length)];
+        int32 i=0;
+        while (i<4) {
+            int32 n=words[i];int32 j=0;
+            while(j<4) {header.push(cast<uint8>(n%256));n=n/256;j=j+1;} i=i+1;
+        }
+        Vector<uint8> aa=string_to_bytes(a);Vector<uint8> bb=string_to_bytes(b);Vector<uint8> body=string_to_bytes(content);
+        if(this.requests.write(header,0,16)!=16 || this.requests.write(aa,0,aa.size())!=aa.size() ||
+            this.requests.write(bb,0,bb.size())!=bb.size() || this.requests.write(body,0,body.size())!=body.size()) { raise PackageError("filesystem adapter write failed"); }
+        this.requests.flush();
+        if(this.replies.read(header,0,8)!=8) { raise PackageError("filesystem adapter disconnected"); }
+        string reply=string_from_bytes(header); this.status=cast<int32>(pkgLe(reply,0,4));uint32 size=pkgLe(reply,4,4);
+        if(this.status==1) { if(op>=15 && op<=18){raise PackageError("authenticated TLS transport failed");}raise PackageError("filesystem transaction failed: "+a+" "+b); }
+        if(size>33554432) { raise PackageError("invalid filesystem adapter response"); }
+        Vector<uint8> data=new Vector<uint8>();data.reserve(cast<int32>(size)); int32 fill=0;while (fill<cast<int32>(size)) { data.push(0);fill=fill+1; }
+        if(this.replies.read(data,0,data.size())!=data.size()) { raise PackageError("incomplete file read"); }
+        return string_from_bytes(data);
+    }
+}

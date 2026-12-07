@@ -1,0 +1,12 @@
+struct Entry : Protocols(Copyable<Entry>) {
+    NativeCell cell;
+    int32 value;
+    Entry deepCopy() { Entry out=new Entry(); out.value=this.value; return out; }
+}
+int32 main() {
+    Map<string,Entry> a=new Map<string,Entry>(); Entry entry=new Entry(); entry.value=17;
+    a.putCopy("first",entry); a.putCopy("second",entry); Map<string,Entry> b=a;
+    entry.value=99; a.putCopy("second",entry);
+    Entry saved=b.transfer("second"); Entry replaced=a.get("second"); a.clear(); b.clear();
+    if (saved.value!=17 || replaced.value!=99) { return 1; } return 0;
+}

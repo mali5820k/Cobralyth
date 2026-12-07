@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "complete": true,
+  "rows": [
+    {
+      "case": "aggregate_forwarded_uncaught_cleanup",
+      "lane": "og",
+      "features": [
+        "uncaught null exception drains native forwarded owner and copied views exactly once"
+      ],
+      "compilerSha256": "d1c1c4aad009f1a902a3cf69829d918167c008f8c261641ff909b93f08c1ef95",
+      "sourceSha256": "9e29615602b8db22adaf4ca5bcbd502266fac7c21ccec4409ccbbe67064f6c2a",
+      "buildReturnCode": 0,
+      "buildSeconds": 1.735889079000117,
+      "modeEvidence": {
+        "runtimeSha256": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "legacyRcPatterns": [],
+        "marker": "CLYTH_MECC_OG_RUNTIME=1",
+        "selection": "CLYTH_OG_SELECTED"
+      },
+      "buildPatterns": [],
+      "functionCalls": {
+        "main": {
+          "forward.og.unique": 1
+        }
+      },
+      "runReturnCode": 70,
+      "runSeconds": 0.0007717379994574003,
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 1,
+        "entitiesCreated": 1,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 0,
+        "guardsEnded": 0,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 4,
+        "metadataMutations": 4,
+        "metadataOperations": 8,
+        "cleanupDrains": 1,
+        "cleanupRegionsVisited": 2,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "case": "aggregate_multiple_aliases_fallback",
+      "lane": "og",
+      "features": [
+        "unrepresented multiple carrier aliases preserve original field custody and retirement"
+      ],
+      "compilerSha256": "d1c1c4aad009f1a902a3cf69829d918167c008f8c261641ff909b93f08c1ef95",
+      "sourceSha256": "055014cf1f96794ca127cdc4f81c9cad0f644e57ba3fc741d85437dacc8fec15",
+      "buildReturnCode": 0,
+      "buildSeconds": 1.700307924000299,
+      "modeEvidence": {
+        "runtimeSha256": "3e4c77116b9fee0c3f3a5c70aee3277fadfa0a44fda76a54b1193590c7499586",
+        "legacyRcPatterns": [],
+        "marker": "CLYTH_MECC_OG_RUNTIME=1",
+        "selection": "CLYTH_OG_SELECTED"
+      },
+      "buildPatterns": [],
+      "dynamicFunctions": {
+        "make_view": [
+          "clyth_estate_adopt",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_target",
+          "og_bind_borrow",
+          "clyth_estate_target",
+          "og_bind_borrow",
+          "clyth_estate_copy_init",
+          "clyth_estate_copy_init",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_store",
+          "clyth_estate_store"
+        ]
+      },
+      "functionCalls": {
+        "main": {
+          "make_view": 1
+        }
+      },
+      "runReturnCode": 0,
+      "runSeconds": 0.0011711869992723223,
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 1,
+        "entitiesCreated": 1,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 5,
+        "guardsEnded": 5,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 24,
+        "metadataMutations": 25,
+        "metadataOperations": 49,
+        "cleanupDrains": 6,
+        "cleanupRegionsVisited": 7,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    }
+  ],
+  "note": "Runtime marker and compiler selection are necessary evidence, not a proof by themselves of single-owner correctness. Dynamic runtime invariants require its native suite. No benchmark is run by this script.",
+  "selectedCases": [
+    "aggregate_forwarded_uncaught_cleanup",
+    "aggregate_multiple_aliases_fallback"
+  ],
+  "ogPassed": 2,
+  "ogFailed": 0
+}

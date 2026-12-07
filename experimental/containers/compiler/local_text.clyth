@@ -1,0 +1,41 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Provenance (stc): 22-byte cutoff follows LP64 cstr; independent Kite placement
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Original Kite placement for a bare string copy into a lexical binding.
+// The public ABI requires a four-byte count before the bytes. The scratch
+// uses that header so existing native observers can borrow the same value.
+// Ownership-consuming native placement and directory exchange publish the
+// physical value directly. Keep transferable backing throughout those bodies,
+// including any allocation failure before their container commit.
+int32 localTextScanBegin= -1;
+bool localTextOwnedOnly=false;
+bool localTextBuffer(int32 n) {
+    int32 begin=bodyBegin[activeFunction];
+    if (begin!=localTextScanBegin) {
+        localTextScanBegin=begin; localTextOwnedOnly=false; int32 i=begin;
+        while (i<bodyEnd[activeFunction]) {
+            if (named(i,"intrinsic_SpanPlace") || named(i,"swapWith")) { localTextOwnedOnly=true; }
+            i=i+1;
+        }
+    }
+    if (localTextOwnedOnly) { return false; }
+    if (n<=bodyBegin[activeFunction] || n+3>=bodyEnd[activeFunction]) { return false; }
+    if (kinds[n+1]!=61 || kinds[n+2]!=1) { return false; }
+    return kinds[n+3]==59;
+}
+int32 copyTextBinding(int32 n) {
+    int32 source=loadTextArgument(); addLocal(n,textType);
+    int32 owner=textAddress(makeTextSlot(0-n-1)); int32 copied=fresh(); result(copied);
+    emitText("call ptr @text.local.copy(ptr "); reg(source); emitText(",ptr %text.inline."); emitNumber(n);
+    emitText(",ptr "); reg(owner); emitText(",ptr %text.cap."); emitNumber(n); emitText(")\n");
+    kiteRequirePointer(copied);
+    emitText("  store ptr "); reg(copied); emitText(",ptr "); address(n); emitText("\n");
+    accept(59); return 0;
+}
+int32 localTextWrite(int32 name,int32 ptr,int32 owner,int32 index,int32 byte) {
+    if (!localTextBuffer(name)) { return emitTextWrite(ptr,owner,index,byte); }
+    int32 valid=fresh(); result(valid); emitText("call i1 @text.local.write(ptr "); reg(ptr);
+    emitText(",ptr "); reg(owner); emitText(",ptr %text.inline."); emitNumber(name);
+    emitText(",i64 "); reg(index); emitText(",i8 "); reg(byte); emitText(")\n"); return kiteRequire(valid,"");
+}

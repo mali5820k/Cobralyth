@@ -1,0 +1,13 @@
+protocol Copyable<T> { T deepCopy(); T shallowCopy(); }
+struct Revision : Protocols(Copyable) {
+    int32 n;
+    Revision shallowCopy() { Revision other = new Revision(); other.n = this.n; return other; }
+    view<Revision> self() { return this; }
+}
+int32 main() {
+    Revision original = new Revision(); original.n = 7;
+    view<Revision> borrowed = original.self();
+    Revision copy = borrowed.shallowCopy(); copy.n = 9;
+    if (borrowed.n != 7) { return 1; }
+    return 0;
+}

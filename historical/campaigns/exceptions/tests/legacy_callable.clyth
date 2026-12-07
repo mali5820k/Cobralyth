@@ -1,0 +1,2 @@
+void work(){raise IOException("callable catch")}
+int32 main(){Error e=catch(work);if !e.error||e.error_message!="callable catch"{return 1};return 0}

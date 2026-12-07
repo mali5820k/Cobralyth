@@ -1,0 +1,49 @@
+{
+  "cases": [
+    {
+      "name": "value_return_pointer_lineage",
+      "features": [
+        "by-value pointer lineage",
+        "publication/cleanup isolation"
+      ]
+    },
+    {
+      "name": "value_copy_publication_isolation",
+      "features": [
+        "by-value pointer lineage",
+        "publication/cleanup isolation"
+      ]
+    },
+    {
+      "name": "value_copy_old_generation",
+      "features": [
+        "whole-value replacement invalidates slot identity",
+        "old-generation borrow remains live",
+        "destructor isolation"
+      ]
+    },
+    {
+      "name": "receiver_field_lineage",
+      "features": [
+        "source-known receiver projection",
+        "pointer-preserving cast",
+        "returned parent/child slot lineage"
+      ]
+    },
+    {
+      "name": "array_drop_publication_isolation",
+      "features": [
+        "array pointer element cleanup is effectful",
+        "destructor publication preserves sibling frontier"
+      ]
+    },
+    {
+      "name": "receiver_replacement_isolation",
+      "features": [
+        "unknown receiver mutation invalidates native backing",
+        "old-generation borrow",
+        "no unrelated cleanup delay"
+      ]
+    }
+  ]
+}

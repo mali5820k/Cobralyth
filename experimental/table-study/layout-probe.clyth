@@ -1,0 +1,30 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSL-1.0
+// SPDX-FileCopyrightText: Copyright 2022-2025 Joaquin M Lopez Munoz.
+// SPDX-FileCopyrightText: Copyright 2023 Christian Mazakas.
+// SPDX-FileCopyrightText: Copyright 2024 Braden Ganetsky.
+// Provenance (tables-boost-unordered): First occupied-group candidate selection, fingerprint mask, conditional payload prefetch and overflow continuation adapted from Boost.Unordered FOA. Slot and payload projection are original Clyth code.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Distributed under the Boost Software License 1.0. See BOOST-LICENSE.txt.
+// Specialize the same first candidate for a payload consumer or slot consumer.
+// The group fingerprint, overflow policy and continuation are supplied by group15.
+    private uint64 firstCandidate(Q key,uint64 hash,bool slotResult) {
+        intrinsic_InlineBody();
+        uint64 group=intrinsic_ShiftRight64(hash,cast<uint64>(this.groupShift));
+        uint64 ctrl=this.controls(this.tags,group);
+        uint32 matched=bit_and(intrinsic_MatchAlignedPattern16(ctrl,this.matchWord(hash)),32767);
+        if (matched!=0) {
+            uint64 base=this.payloadGroup(this.data,group); intrinsic_PrefetchRead(base);
+            int32 lane=intrinsic_LowestLane(matched);
+            uint64 row=intrinsic_SpanOffset(base,cast<uint64>(lane),this.width());
+            if (intrinsic_Likely(this.matches(row,key,hash))) {
+                if (slotResult) { return group*16+cast<uint64>(lane)+1; }
+                return row;
+            }
+            matched=bit_and(matched,matched-1);
+        }
+        if (matched==0) {
+            if (bit_and(intrinsic_SpanLoad(ctrl+15,uint8),this.overflowMask(hash))==0) { return 0; }
+        }
+        return this.furtherRows(key,hash,cast<int32>(group),this.cap/16,matched,ctrl,slotResult);
+    }

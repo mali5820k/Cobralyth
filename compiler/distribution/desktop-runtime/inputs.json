@@ -1,0 +1,215 @@
+{
+  "gcc": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/fbf60319be3bbaf6dd32ef55cc6fb7189e05c266/main/gcc/APKBUILD",
+    "alpineRevision": "fbf60319be3bbaf6dd32ef55cc6fb7189e05c266",
+    "declaredSourcePackageLicense": "GPL-2.0-or-later AND LGPL-2.1-or-later",
+    "libraries": {
+      "libgcc_s.so.1": {
+        "path": "usr/lib/libgcc_s.so.1",
+        "sha256": "0cd532bd6739a5419c5a14e8897ad4e9de0df77c9f4e8e6ba202e369a8c8b4e5"
+      },
+      "libstdc++.so.6": {
+        "path": "usr/lib/libstdc++.so.6",
+        "sha256": "5d72f927924ae6b0b27febbab7598e0684b3cce9b377ef93315be96e11812f3a"
+      }
+    },
+    "runtimeLicense": "GPL-3.0-or-later WITH GCC-exception-3.1 (libgcc and libstdc++ runtime); full source notices included",
+    "sourceArchive": "gcc-14.2.0.tar.xz",
+    "sourceSha512": "932bdef0cda94bacedf452ab17f103c0cb511ff2cec55e9112fc0328cbf1d803b42595728ea7b200e0a057c03e85626f937012e49a7515bc5dd256b2bf4bc396",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/gcc-14.2.0.tar.xz",
+    "upstream": "https://gcc.gnu.org",
+    "version": "14.2.0-r6"
+  },
+  "libbsd": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/02365e78d654a7beb23fd35d7d69f4a649009ede/main/libbsd/APKBUILD",
+    "alpineRevision": "02365e78d654a7beb23fd35d7d69f4a649009ede",
+    "declaredSourcePackageLicense": "BSD-3-Clause",
+    "libraries": {
+      "libbsd.so.0": {
+        "path": "usr/lib/libbsd.so.0",
+        "sha256": "97c20792a33dff8415ec49cfe265b3c5f6ae4129f3732ca32dc9d5c439942cb2"
+      }
+    },
+    "sourceArchive": "libbsd-0.12.2.tar.xz",
+    "sourceSha512": "ce43e4f0486d5f00d4a8119ee863eaaa2f968cae4aa3d622976bb31ad601dfc565afacef7ebade5eba33fff1c329b5296c6387c008d1e1805d878431038f8b21",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/libbsd-0.12.2.tar.xz",
+    "upstream": "https://libbsd.freedesktop.org/",
+    "version": "0.12.2-r0"
+  },
+  "libdrm": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/b8caec52f2b5014431a3ac8e53e37414ec9836e4/main/libdrm/APKBUILD",
+    "alpineRevision": "b8caec52f2b5014431a3ac8e53e37414ec9836e4",
+    "declaredSourcePackageLicense": "MIT",
+    "libraries": {
+      "libdrm.so.2": {
+        "path": "usr/lib/libdrm.so.2",
+        "sha256": "df34737148653a1ce90df9f39917205e4a4f196613fb535d101631d25d599364"
+      }
+    },
+    "sourceArchive": "drm-libdrm-2.4.124.tar.gz",
+    "sourceSha512": "448178e7ac3f9228fc9defeeafe3cf03e0d0651372660392879795067c86e937a02c5375b805b0c7daa6825a496a36ce65871457ee8d87635c8c26d2ebaae65d",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/drm-libdrm-2.4.124.tar.gz",
+    "upstream": "https://gitlab.freedesktop.org/mesa/drm",
+    "version": "2.4.124-r0"
+  },
+  "libmd": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/73e716067b9edc32c4cc7818cb7d206e57fdde15/main/libmd/APKBUILD",
+    "alpineRevision": "73e716067b9edc32c4cc7818cb7d206e57fdde15",
+    "declaredSourcePackageLicense": "BSD-3-Clause AND BSD-2-Clause AND ISC AND Beerware AND Public Domain",
+    "libraries": {
+      "libmd.so.0": {
+        "path": "usr/lib/libmd.so.0",
+        "sha256": "21fd7d297ed47aada51615793f09c7536a52de574d5cdd039a001890f327d278"
+      }
+    },
+    "sourceArchive": "libmd-1.1.0.tar.xz",
+    "sourceSha512": "5d0da3337038e474fae7377bbc646d17214e72dc848a7aadc157f49333ce7b5ac1456e45d13674bd410ea08477c6115fc4282fed6c8e6a0bf63537a418c0df96",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/libmd-1.1.0.tar.xz",
+    "upstream": "https://www.hadrons.org/software/libmd/",
+    "version": "1.1.0-r0"
+  },
+  "libx11": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/857ef3b9553dcb3927c61119359520902fd2f710/main/libx11/APKBUILD",
+    "alpineRevision": "857ef3b9553dcb3927c61119359520902fd2f710",
+    "declaredSourcePackageLicense": "X11",
+    "libraries": {
+      "libX11.so.6": {
+        "path": "usr/lib/libX11.so.6",
+        "sha256": "07308cf9e1152fefd1d00bf92c715b322fb59022d0edf85f25a4720806fb7912"
+      }
+    },
+    "sourceArchive": "libX11-1.8.11.tar.xz",
+    "sourceSha512": "4e2191258039ad0ea7fe5d22b8b0ab5e1d101b20fa4cd0fb44c5e1ac8b2ffbb3a0ad80ac3a67a3803ca30b972476b739a0c244b2ac8b7de6a32b06dc4e2c674b",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/libX11-1.8.11.tar.xz",
+    "upstream": "https://xorg.freedesktop.org/",
+    "version": "1.8.11-r0"
+  },
+  "libxau": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/c911b00ecb8f42c3281d4be61ce9acb4fe985a14/main/libxau/APKBUILD",
+    "alpineRevision": "c911b00ecb8f42c3281d4be61ce9acb4fe985a14",
+    "declaredSourcePackageLicense": "MIT",
+    "libraries": {
+      "libXau.so.6": {
+        "path": "usr/lib/libXau.so.6",
+        "sha256": "d5d7809aba9aff07d2ae871dd9890a194eab162ff78b1e93086853c736cfc76e"
+      }
+    },
+    "sourceArchive": "libXau-1.0.12.tar.xz",
+    "sourceSha512": "4bbe8796f4a14340499d5f75046955905531ea2948944dfc3d6069f8b86c1710042bfc7918d459320557883e6631359d48e6173c69c62ff572314e864ff97c5e",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/libXau-1.0.12.tar.xz",
+    "upstream": "https://xorg.freedesktop.org/",
+    "version": "1.0.12-r0"
+  },
+  "libxcb": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/56abd9107430e190174cbc368cf4d9faa6bdd758/main/libxcb/APKBUILD",
+    "alpineRevision": "56abd9107430e190174cbc368cf4d9faa6bdd758",
+    "declaredSourcePackageLicense": "MIT",
+    "libraries": {
+      "libxcb.so.1": {
+        "path": "usr/lib/libxcb.so.1",
+        "sha256": "d7c721d4ee2f4341171095222b8a4f779d809d2e23a6d07a5c345f8af75d68f2"
+      }
+    },
+    "sourceArchive": "libxcb-1.17.0.tar.xz",
+    "sourceSha512": "945b1f28e8b407a4d0ebf88c99ef3cbef763fd75e6eaa8e971946e44ce8dbe9b478c56ae85aaaadab7fdb25987e88570d9d4fb9ad2febd6d6bf21d644a0e10d0",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/libxcb-1.17.0.tar.xz",
+    "upstream": "https://xcb.freedesktop.org/",
+    "version": "1.17.0-r0"
+  },
+  "libxdmcp": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/614e9166706cec427fc3d907b8d981390a42e088/main/libxdmcp/APKBUILD",
+    "alpineRevision": "614e9166706cec427fc3d907b8d981390a42e088",
+    "declaredSourcePackageLicense": "MIT",
+    "libraries": {
+      "libXdmcp.so.6": {
+        "path": "usr/lib/libXdmcp.so.6",
+        "sha256": "a00f29b95ee44a04813dc27d11e088ba26130090f10b751e7098f3bea77e8c51"
+      }
+    },
+    "sourceArchive": "libXdmcp-1.1.5.tar.xz",
+    "sourceSha512": "d7a1d70a58b7d34ddd01a91d3ccbc086a36626b7081cfcbb150d24288c6adad612b042ba7ea63a218595afb2ee04384c0f8ba84ee3c6bd29913724b54e898d83",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/libXdmcp-1.1.5.tar.xz",
+    "upstream": "https://xorg.freedesktop.org/",
+    "version": "1.1.5-r1"
+  },
+  "libxext": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/614e9166706cec427fc3d907b8d981390a42e088/main/libxext/APKBUILD",
+    "alpineRevision": "614e9166706cec427fc3d907b8d981390a42e088",
+    "declaredSourcePackageLicense": "MIT",
+    "libraries": {
+      "libXext.so.6": {
+        "path": "usr/lib/libXext.so.6",
+        "sha256": "1d5f2c4512e0f7c30e27c0c23a0782c9a75430f8e36b235d7fe972e4757bf01d"
+      }
+    },
+    "sourceArchive": "libXext-1.3.6.tar.xz",
+    "sourceSha512": "fd7693b5698cc4f5e80002a2cd4bd88e5d52c755c19a0417ee73029bd65f9d77b0969e765a1febc4d8fce1ba5dfb7278717f47be742e33d8fc5eb941e769792e",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/libXext-1.3.6.tar.xz",
+    "upstream": "https://xorg.freedesktop.org/",
+    "version": "1.3.6-r2"
+  },
+  "mesa": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/dd9d35b82a5100ea5a3440943a74ab3bf71db4e5/main/mesa/APKBUILD",
+    "alpineRevision": "dd9d35b82a5100ea5a3440943a74ab3bf71db4e5",
+    "declaredSourcePackageLicense": "MIT AND SGI-B-2.0 AND BSL-1.0",
+    "libraries": {
+      "libGL.so.1": {
+        "path": "usr/lib/libGL.so.1",
+        "sha256": "411c320cc7dcfe99af86d8ba0b1d04b6fa90ede5069d8afc0f8f85e5d22d11f0"
+      }
+    },
+    "sourceArchive": "mesa-25.1.9.tar.xz",
+    "sourceSha512": "27d7202968f5639dda590d3647d72c6857cac74031e273edd651fc8ed7f04bda335bccd8a65a961cec368d45d6fe20d004b5375f095266459074f4bc74f5ed98",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/mesa-25.1.9.tar.xz",
+    "upstream": "https://www.mesa3d.org",
+    "version": "25.1.9-r0"
+  },
+  "musl": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/ddaf59b84bc6983a37d6e24d2210c2c4791642bb/main/musl/APKBUILD",
+    "alpineRevision": "ddaf59b84bc6983a37d6e24d2210c2c4791642bb",
+    "declaredSourcePackageLicense": "MIT AND BSD-2-Clause AND GPL-2.0-or-later",
+    "libraries": {
+      "ld-musl-x86_64.so.1": {
+        "path": "lib/ld-musl-x86_64.so.1",
+        "sha256": "6600020aec4ea506e4310a4f48ce8a998e85885d90863bade0e7344dcb067552"
+      }
+    },
+    "sourceArchive": "musl-1.2.5.tar.gz",
+    "sourceSha512": "7bb7f7833923cd69c7a1a9b8a5f1784bfd5289663eb6061dcd43d583e45987df8a68a1be05d75cc1c88a3f5b610653d1a70f4a9cff4d8f7fd41ae73ee058c17c",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/musl-1.2.5.tar.gz",
+    "upstream": "https://musl.libc.org/",
+    "version": "1.2.5-r13"
+  },
+  "sdl2": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/af8a1d285ff6a0fb2de048e17b1b66d63f17104b/community/sdl2/APKBUILD",
+    "alpineRevision": "af8a1d285ff6a0fb2de048e17b1b66d63f17104b",
+    "declaredSourcePackageLicense": "Zlib",
+    "libraries": {
+      "libSDL2-2.0.so.0": {
+        "path": "usr/lib/libSDL2-2.0.so.0",
+        "sha256": "233ea9a0016aad1e7a193a0a5bb7d4fc0130f12ddf6ce2e61005317edbd1e4b6"
+      }
+    },
+    "sourceArchive": "SDL2-2.32.8.tar.gz",
+    "sourceSha512": "484c33638e7bd1002815bb1f6a47a292d1eaf0b963598dde65f4a3e077dfe75ee35b9ea4b3b767365b3ef4f613c4d69ce55b5e96675de562994344e83a978272",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/SDL2-2.32.8.tar.gz",
+    "upstream": "https://www.libsdl.org",
+    "version": "2.32.8-r0"
+  },
+  "zlib": {
+    "alpineRecipe": "https://raw.githubusercontent.com/alpinelinux/aports/a01d2885b6dc5443913a4a40f3689984ab66e7bb/main/zlib/APKBUILD",
+    "alpineRevision": "a01d2885b6dc5443913a4a40f3689984ab66e7bb",
+    "declaredSourcePackageLicense": "Zlib",
+    "libraries": {
+      "libz.so.1": {
+        "path": "usr/lib/libz.so.1",
+        "sha256": "fe2c7a1a9dda3d9286ec0971c8f5bdbdfd0fd6f5dcafd0c5bebbd27514e96b39"
+      }
+    },
+    "sourceArchive": "zlib-1.4.tar.gz",
+    "sourceSha512": "13f02285da85956ff722d814695b96807aff7a511ebf4b6d98cf708c353920666093cc18b6653cd7992c8e75c103f7b4baf2de3a105c2db9dcd62bab2c940859",
+    "sourceUrl": "https://distfiles.alpinelinux.org/distfiles/v3.22/zlib-1.4.tar.gz",
+    "upstream": "https://zlib.net/",
+    "version": "1.4-r0"
+  }
+}

@@ -1,0 +1,1 @@
+int32 main() { TcpSocket s=new TcpSocket(); return s.descriptor; }

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "method": "Inherited test-only native allocator interception and relink. No runtime source modification. Require zero native live allocations and balanced allocation/free events at process exit for statically solved fixtures.",
+  "rows": [
+    {
+      "case": "projected_return",
+      "buildLogSha256": "32aa5e90ce808d20ac540fe7f75a683d376ccda91c8ba025dc5ad1bcc94e268f",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 1,
+        "frees": 1,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 8
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "projected_return_repeated",
+      "buildLogSha256": "906474a6d0489012cbe6fad02ad9360fafb1492f2774f435f091a98cc533cb12",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 100,
+        "frees": 100,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 8
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    }
+  ]
+}

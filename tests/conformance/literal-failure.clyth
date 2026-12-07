@@ -1,0 +1,5 @@
+int32 main() {
+    vector<int32> empty = [];
+    vector<int32> partial = [1, empty[0]];
+    return 0;
+}

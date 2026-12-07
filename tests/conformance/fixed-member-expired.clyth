@@ -1,0 +1,7 @@
+struct Element { int32 value; }
+int32 main() {
+    array<Element> elements=new array<Element>(2);
+    view<Element> e=elements[1];
+    elements=null;
+    return e.value;
+}

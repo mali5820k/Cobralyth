@@ -1,0 +1,7 @@
+int64 destroyed=0
+int64 unfinished=0
+struct Item {on_free(){destroyed+=1}}
+struct Good {Item* item constructor(){this.item=new Item()} on_free(){destroyed+=10}}
+struct Bad {Item* item constructor(){this.item=new Item();raise IOException("parent")};on_free(){unfinished+=1}}
+struct Child : Parents(Good,Bad) {constructor(){Good.super();Bad.super()};on_free(){unfinished+=1}}
+int32 main(){try{Child c=Child();return 1}catch(IOException e){};if destroyed!=12{return 2};if unfinished!=0{return 3};return 0}

@@ -1,0 +1,37 @@
+import h2o_clyth
+// Public and inline sends snapshot descriptors. Asynchronous reads must
+// outlive the inline helper and the original caller-owned descriptors.
+H2Http2Stream* setup(H2Http2Connection* connection,bool head){
+ H2Http2Stream* stream=new H2Http2Stream();stream.connection=connection;stream.id=1;stream.state=4;stream.outputWindow=0
+ stream.request=new H2Request();stream.request.http2Stream=stream;stream.request.headOwner=new H2Buffer();stream.request.status=200
+ string method="GET";if head{method="HEAD"};stream.request.headOwner.append(cast<char*>(&method[0]),method.length);stream.request.parsed.methodLength=method.length
+ stream.scheduler.owner=cast<void*>(stream);connection.running=1;return stream
+}
+void send_temporary(H2Request* request,int64 size){
+ string body=string_storage(size);for int64 i=0;i<size;i+=1{body[i]=cast<char>(65+i%26)}
+ request.responseLength=cast<uint64>(size);h2SendInline(request,body)
+}
+int32 compare(bool head,int64 size){
+ H2Config config;config.serverName="test"
+ H2Http2Connection reference;reference.config=&config
+ H2Http2Connection candidate;candidate.config=&config
+ H2Http2Stream* old=setup(&reference,head);H2Http2Stream* fresh=setup(&candidate,head)
+ string body=string_storage(size);for int64 i=0;i<size;i+=1{body[i]=cast<char>(65+i%26)}
+ old.request.responseLength=cast<uint64>(size)
+ H2SendVector*[] input=array<H2SendVector*>(1);int64 count=0;if !head{input[0]=h2TextVector(body);count=1}
+ h2Http2FinalSend(old.request,input,count,1)
+ if !head&&size>0{if old.data[0]==input[0]{return 1};input[0].length=0;input[0].bytes=null}
+ send_temporary(fresh.request,size)
+ // No scheduler or socket can consume the text before its helper has returned.
+ if old.state!=fresh.state||old.dataCount!=fresh.dataCount||fresh.request.generator!=null{return 2}
+ old.outputWindow=65535;fresh.outputWindow=65535
+ H2ScheduleVisit a;a.node=&old.scheduler;H2ScheduleVisit b;b.node=&fresh.scheduler
+ while old.state!=7{h2Http2EmitStream(&a)}
+ while fresh.state!=7{h2Http2EmitStream(&b)}
+ if old.request.bytesSent!=fresh.request.bytesSent||reference.output.size!=candidate.output.size{return 3}
+ for int64 i=0;i<reference.output.size;i+=1{if reference.output.data()[i]!=candidate.output.data()[i]{return 4}}
+ if candidate.running!=0||reference.running!=0{return 5}
+ bool rejected=false;try{h2SendInline(fresh.request,"again")}catch(Exception e){rejected=true};if !rejected{return 6}
+ return 0
+}
+int32 main(){if compare(false,13)!=0{return 1};if compare(true,13)!=0{return 2};if compare(false,0)!=0{return 3};if compare(false,20000)!=0{return 4};return 0}

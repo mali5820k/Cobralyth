@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Item : Protocols(Copyable<Item>) {
+    int64 id; string text;
+    Item deepCopy() { Item v=new Item(); v.id=this.id; v.text=this.text; return v; }
+}
+void record(string name,uint64 start,int32 ops) {
+    uint64 ns=monotonicNanos()-start;
+    emitText(name); emitByte(32); emitUnsigned(ns); emitByte(32); emitNumber(ops); emitByte(10);
+}
+int32 main() {
+    int32 n=65536; Map<int64,Item> original=new Map<int64,Item>(); original.reserve(n);
+    Item value=new Item(); value.text="x".repeat(32); int32 i=0;
+    while (i<n) { value.id=cast<int64>(i); original.putCopy(cast<int64>(i),value); i=i+1; }
+    Map<int64,Item> clone=original;
+    uint64 t=monotonicNanos(); Vector<int64> keys=clone.snapshotKeys(); record("snapshot",t,n);
+    if (keys.size()!=n) { return 1; }
+    value.id= -1; t=monotonicNanos(); clone.putCopy(cast<int64>(n),value); record("first",t,1);
+    t=monotonicNanos(); i=1; while(i<=512) { clone.putCopy(cast<int64>(n+i),value); i=i+1; }
+    record("following",t,512);
+    if (clone.size()!=n+513 || original.size()!=n) { return 2; }
+    i=0; while (i<n+513) {
+        Item stored=clone.get(cast<int64>(i));
+        if ((i<n && stored.id!=cast<int64>(i)) || (i>=n && stored.id!= -1) || stored.text[31]!='x') { return 3; }
+        i=i+1;
+    } return 0;
+}

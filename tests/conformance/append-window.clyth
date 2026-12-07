@@ -1,0 +1,18 @@
+int32 appendBytes(view<Vector<uint8>> dest,view<Vector<uint8>> source,int32 first,int32 end) {
+    int32 i=first; while (i<end) { dest.push(source[i]); i=i+1; } return i;
+}
+int32 main() {
+    Vector<uint8> payload=new Vector<uint8>(); int32 i=0;
+    while (i<150) { payload.push(cast<uint8>(i)); i=i+1; }
+    Vector<uint8> out=new Vector<uint8>(); out.reserve(3); out.push(200);
+    if (appendBytes(out,payload,3,141)!=141 || out.size()!=139 || out[0]!=200 || out[138]!=140) { return 1; }
+    if (appendBytes(out,payload,7,3)!=7 || out.size()!=139) { return 2; }
+    // A self-append may read elements added during the loop. Every growth
+    // must reload the data pointer and every new run must see its new length.
+    Vector<uint8> self=[cast<uint8>(1),cast<uint8>(2),cast<uint8>(4)];
+    if (appendBytes(self,self,0,196)!=196 || self.size()!=199) { return 3; }
+    i=3; while (i<199) { if (self[i]!=self[i%3]) { return 4; } i=i+1; }
+    array<int64> wide=[cast<int64>(-7),cast<int64>(91)]; Vector<int64> dest=new Vector<int64>(); dest.reserve(40);
+    i=0; while (i<2) { dest.push(wide[i]); i=i+1; }
+    if (dest[1]!=91 || dest[0]!= -7) { return 5; } return 0;
+}

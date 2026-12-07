@@ -1,0 +1,70 @@
+// Runtime work metadata. Its allocation uses the platform allocator because
+// this code is built with MECC disabled.
+extern C void* realloc(void* storage, int64 bytes)
+extern C void free(void* storage)
+extern C void abort()
+
+struct OGCleanupRegion {
+    uint64 generation
+    bool pending
+    void* region
+}
+
+struct OGCleanupQueue {
+    OGCleanupRegion** heap
+    int64 count
+    int64 capacity
+}
+
+void og_cleanup_schedule(OGCleanupQueue* queue, OGCleanupRegion* region) {
+    if region.pending { return }
+    if queue.count == queue.capacity {
+        int64 capacity = queue.capacity
+        int64 pointer_size = sizeof(OGCleanupRegion*)
+        if capacity > 9223372036854775807 / pointer_size / 2 { abort() }
+        if capacity == 0 { capacity = 16 } else { capacity *= 2 }
+        void* heap = realloc(cast<void*>(queue.heap), capacity * pointer_size)
+        if heap == null { abort() }
+        queue.heap = cast<OGCleanupRegion**>(heap)
+        queue.capacity = capacity
+    }
+    int64 index = queue.count
+    queue.count += 1
+    while index > 0 {
+        int64 parent = (index - 1) / 2
+        if queue.heap[parent].generation >= region.generation { break }
+        queue.heap[index] = queue.heap[parent]
+        index = parent
+    }
+    queue.heap[index] = region
+    region.pending = true
+}
+
+OGCleanupRegion* og_cleanup_next(OGCleanupQueue* queue) {
+    if queue.count == 0 { return null }
+    OGCleanupRegion* region = queue.heap[0]
+    queue.count -= 1
+    OGCleanupRegion* last = queue.heap[queue.count]
+    if queue.count > 0 {
+        int64 index = 0
+        while index < queue.count / 2 {
+            int64 child = 2 * index + 1
+            if child + 1 < queue.count && queue.heap[child + 1].generation > queue.heap[child].generation {
+                child += 1
+            }
+            if last.generation >= queue.heap[child].generation { break }
+            queue.heap[index] = queue.heap[child]
+            index = child
+        }
+        queue.heap[index] = last
+    }
+    region.pending = false
+    return region
+}
+
+void og_cleanup_dispose(OGCleanupQueue* queue) {
+    if queue.count != 0 { abort() }
+    free(cast<void*>(queue.heap))
+    queue.heap = null
+    queue.capacity = 0
+}

@@ -1,0 +1,19 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/core/og_region_closure.clyth"
+
+int32 main() {
+    compiler_profile_enabled=true
+    if og_region_closure_self_test()!=0 { return 1 }
+    EstatePlan* plan=new_estate_plan()
+    if og_region_raw_field_reaches(plan,1,4) { return 2 }
+    if !og_record_region_field(plan,1,2,"head",1,false,1) || !og_record_region_field(plan,2,3,"next",1,false,2) { return 3 }
+    if !og_region_raw_field_reaches(plan,1,3) || og_region_raw_field_reaches(plan,1,4) { return 4 }
+    OGFieldReachIndex* before=plan.og_field_reach_index
+    if og_record_region_field(plan,2,3,"next",1,false,2) || plan.og_field_reach_index!=before { return 5 }
+    if !og_record_region_field(plan,2,3,"other",2,false,3) || plan.og_field_reach_index!=before { return 6 }
+    if !og_record_region_field(plan,3,4,"next",1,false,4) || plan.og_field_reach_index!=null { return 7 }
+    if !og_region_raw_field_reaches(plan,1,4) || og_region_raw_field_reaches(plan,1,5) { return 8 }
+    og_region_proven_alias(plan,4,5)
+    if plan.og_field_reach_index!=null || !og_region_raw_field_reaches(plan,1,5) { return 9 }
+    if plan.og_field_reach_builds!=3 || plan.og_field_reach_traversals!=3 { return 10 }
+    return 0
+}

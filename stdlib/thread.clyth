@@ -1,0 +1,19 @@
+// Callback arguments and results are native scalars. The compiler checks each
+// worker's transitive effects. One owner joins/releases the POSIX thread, even
+// if its scope exits before the result was requested.
+intrinsic_struct PosixThread {
+    private uint64 handle;
+    constructor(int32(int32) entry,int32 arg) { this.handle=intrinsic_ThreadStart(entry,arg); }
+    bool completed() { return intrinsic_ThreadDone(this.handle)!=0; }
+    int32 join() { return intrinsic_ThreadJoin(this.handle); }
+    void release() { intrinsic_ThreadRelease(this.handle); this.handle=0; }
+    void on_free() { intrinsic_ThreadRelease(this.handle); }
+}
+
+// Native completion handle. Failed joins unwind through the same destructor
+// as an unobserved worker. Successful joins release the provider exactly once.
+intrinsic_struct Routine<R> {
+    private uint64 handle;
+    R join() { return intrinsic_RoutineResult(); }
+    void on_free() { intrinsic_RoutineRelease(this.handle); }
+}

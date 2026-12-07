@@ -1,0 +1,18 @@
+struct Item { NativeCell resource; int32 key; }
+struct Less { bool less(view<Item> a,view<Item> b) { return a.key<b.key; } }
+int32 main() {
+    Vector<Item> values=new Vector<Item>(); int32 i=0;
+    while (i<3) { Item item=new Item(); item.key=3-i; values.push(item); i=i+1; }
+    Less cmp=new Less(); array<int32> order=stableSortOrder<Vector<Item>,Less>(values,cmp);
+    values.applyOrder(order);
+    array<int32> keys=new array<int32>(48); i=0;
+    while (i<48) { keys[i]=47-i; i=i+1; }
+    sortInt32<array<int32>>(keys);
+    i=0; while (i<48) {keys[i]=(i*7)%5;i=i+1;}
+    sortInt32<array<int32>>(keys);
+    if (keys[0]!=0 || keys[47]!=4) {return 1;}
+    i=0; while (i<48) {keys[i]=((i*7)%48)*1000-23000;i=i+1;}
+    sortInt32<array<int32>>(keys);
+    if (keys[0]!= -23000 || keys[47]!=24000) {return 2;}
+    return values[0].key-1;
+}

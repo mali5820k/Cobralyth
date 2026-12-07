@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Two independently joined Clythroutines recursively enter the same function.
+int32 descend(int32 n) {
+    if (n==0) { return 1; }
+    int32 child=descend(n-1);
+    return child+1;
+}
+clythroutine worker(int32 seed) -> int32 {
+    return descend(seed);
+}
+int32 main() {
+    Routine<int32> first=run worker(2);
+    Routine<int32> second=run worker(3);
+    int32 a=first.join(); int32 b=second.join();
+    return a+b-7;
+}

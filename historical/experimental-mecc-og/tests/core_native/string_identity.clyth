@@ -1,0 +1,2 @@
+int64 work(string text){return cast<int64>(&text[0])}
+int32 main(){int64 suffix=71;string input=`alpha-${suffix}`;int64 source=cast<int64>(&input[0]);int64 copied=work(input);if copied==source{return 1};return 0}

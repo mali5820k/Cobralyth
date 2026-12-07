@@ -1,0 +1,4 @@
+int32 main() {
+    NativeCell native = new NativeCell();
+    return 10 / 0;
+}

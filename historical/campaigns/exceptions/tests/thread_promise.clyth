@@ -1,0 +1,24 @@
+import concurrency
+int64 destroyed=0
+struct Payload {string text constructor(string text){this.text=text} on_free(){destroyed+=1}}
+struct WorkerException : Parents(Exception) {
+ Payload* payload
+ int64 code
+ constructor(string message,Payload* payload,int64 code){Exception.super(message);this.payload=payload;this.code=code}
+}
+int64 fail_worker(){Payload* p=new Payload("worker"+" data");raise WorkerException("thread"+" failure",p,73)}
+int32 run(){
+ Thread<int64>* worker=new Thread<int64>(()=>{return fail_worker()})
+ if !worker.launch(){return 1}
+ Promise<int64>* future=worker.async_join()
+ int64 failures=0
+ try {int64 value=worker.join();return 2}
+ catch(WorkerException e){if e.code!=73||e.payload.text!="worker data"||e.message!="thread failure"{return 3};failures+=1}
+ for int64 i=0;i<4;i+=1{
+  try {int64 value=future.get();return 4}
+  catch(WorkerException e){if e.payload.text!="worker data"{return 5};failures+=1}
+ }
+ if failures!=5||destroyed!=0{return 6}
+ return 0
+}
+int32 main(){int32 result=run();if result!=0{return result};if destroyed!=1{return 7};return 0}

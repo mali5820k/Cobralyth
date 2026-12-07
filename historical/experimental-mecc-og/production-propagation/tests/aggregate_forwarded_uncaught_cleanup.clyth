@@ -1,0 +1,7 @@
+struct Leaf {int64 value}
+struct View {Leaf* backing}
+Leaf* missing
+View make_view(int64 n){Leaf* p=new Leaf();p.value=n;View v;v.backing=p;return v}
+View forward(int64 n){View local=make_view(n);View copy=local;return copy}
+int64 fail(){return missing.value}
+int32 main(){View v=forward(37);View copy=v;int64 result=fail();return 0}

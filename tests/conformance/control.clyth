@@ -1,0 +1,9 @@
+int32 next(int32 n) { return n * 2 + 1; }
+int32 main() {
+    vectorResults.push(next(3));
+    int32 i = 0;
+    while (i < 3) { vectorResults[0] = vectorResults[0] + i; i = i + 1; }
+    if (vectorResults[0] == 10) { emitText("ok\n"); return 0; }
+    return 1;
+}
+vector<int32> vectorResults = new vector<int32>();

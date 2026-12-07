@@ -1,0 +1,5 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+Item* make(){Item* p=new Item();p.id=17;return p}
+void fail(Item* p){if p.id==17{raise(bounds_error,"probe")}}
+int32 main(){try{fail(make())}catch(Exception e){if drops!=1{return 1};return 0};return 2}

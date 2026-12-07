@@ -1,0 +1,22 @@
+int64 made=0
+int64 destroyed=0
+int64 incomplete=0
+struct Item {
+    constructor() { made+=1; if made==3 { raise IOException("third element") } }
+    on_free() { destroyed+=1 }
+}
+struct First { constructor() {} on_free() { destroyed+=10 } }
+struct Fails { constructor() { raise IOException("parent") } on_free() { incomplete+=1 } }
+struct Child : Parents(First,Fails) {
+    constructor() { First.super(); Fails.super() }
+    on_free() { incomplete+=100 }
+}
+int32 main() {
+    try { Item[] values=array<Item>(5); return 1 }
+    catch(IOException error) { if error.message!="third element" { return 2 } }
+    if made!=3 || destroyed!=2 { return 3 }
+    try { Child child=Child(); return 4 }
+    catch(IOException error) { if error.message!="parent" { return 5 } }
+    if destroyed!=12 || incomplete!=0 { return 6 }
+    return 0
+}

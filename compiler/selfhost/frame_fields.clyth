@@ -1,0 +1,90 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// The public record layout remains uniform. An activation may supply the
+// storage for its default children after every use of this construction has
+// been checked. Calls receiving views still see the ordinary record prefix.
+// Constructor adoption, escaping parents, returned values and replacement
+// of an owned field keep their independently addressable descriptors.
+vector<int32> frameMember=new vector<int32>();
+vector<int32> frameChildren=new vector<int32>();
+vector<int32> frameCandidate=new vector<int32>();
+vector<int32> frameRetired=new vector<int32>();
+
+bool frameLeaf(int32 kind) {
+    if (!owns(kind)) { return false; }
+    if (directory(kind)) { return true; } if (denseVector(kind)) { return true; }
+    if (!ordinary(kind)) { return false; }
+    int32 f=fieldStart(kind); int32 stop=f+recordFields(kind);
+    if (stop-f>12) { return false; }
+    while (f<stop) { if (managedType(fieldType[f])) { return false; } f=f+1; }
+    return true;
+}
+int32 prepareFrameFields() {
+    int32 f=0; while (f<fieldName.size()) { frameMember.push(0); f=f+1; }
+    int32 i=0; while (i<resourceName.size()) {
+        int32 t=100+i*4; int32 count=0;
+        if (ordinary(t)) {
+            bool supported=true; int32 ctor=constructorOf(t);
+            if (ctor>=0) { if (paramCount[ctor]!=1) { supported=false; } }
+            if (recordFields(t)>32) { supported=false; }
+            if (supported) {
+                f=fieldStart(t); int32 end=f+recordFields(t);
+                while (f<end) {
+                    if (frameLeaf(fieldType[f])) {
+                        if (fieldArgument[f]==0) { count=count+1; frameMember[f]=count; }
+                    }
+                    f=f+1;
+                }
+            }
+        }
+        frameChildren.push(count); i=i+1;
+    }
+    return 0;
+}
+int32 emitFrameLayout(int32 t) {
+    if (frameChildren[(t-100)/4]==0) { return 0; }
+    emitText("%frame."); nativeName(t); emitText(" = type {"); storageType(t);
+    int32 f=fieldStart(t); int32 end=f+recordFields(t);
+    while (f<end) { if (frameMember[f]!=0) { emitText(","); storageType(fieldType[f]); } f=f+1; }
+    return emitText("}\n");
+}
+int32 nativeLifecycleName(int32 t,bool construct,bool local) {
+    if (construct) { emitText("construct."); } else { emitText("drop."); }
+    if (local) { emitText("frame."); } return nativeName(t);
+}
+int32 siteLifecycleName(int32 site,bool construct) {
+    if (construct) { emitText("init.site."); } else { emitText("drop.site."); }
+    emitNumber(activeFunction); emitText("."); return emitNumber(site);
+}
+int32 frameConstructor(int32 site,int32 t) {
+    if (ordinary(t)) { if (frameChildren[(t-100)/4]>0) {
+        frameCandidate[storageIndex(site)]=1; return siteLifecycleName(site,true);
+    } }
+    return nativeLifecycleName(t,true,false);
+}
+int32 frameDestructor(int32 site,int32 t) {
+    int32 i=storageIndex(site); if (i>=0) { if (frameCandidate[i]!=0) { return siteLifecycleName(site,false); } }
+    return nativeLifecycleName(t,false,false);
+}
+int32 retireFrame(int32 site) {
+    int32 i=storageIndex(site); if (i>=0) { frameRetired[i]=1; } return 0;
+}
+bool usesFrame(int32 i) {
+    if (frameCandidate[i]==0) { return false; }
+    if (frameRetired[i]!=0) { return false; } return stableStorage[i]==0;
+}
+// Resolve both ends together, after all escape, move and replacement sites.
+// Each emitted call has a single concrete target with the ordinary ABI.
+int32 resolveFrameEntries() {
+    int32 i=0;
+    while (i<usedSites) {
+        if (frameCandidate[i]!=0) {
+            int32 site=storageSites[i]; int32 t=storageTypes[i]; bool local=usesFrame(i);
+            emitText("@"); siteLifecycleName(site,true); emitText(" = private alias i1 (ptr),ptr @");
+            nativeLifecycleName(t,true,local); emitText("\n@"); siteLifecycleName(site,false);
+            emitText(" = private alias void (ptr),ptr @"); nativeLifecycleName(t,false,local); emitText("\n");
+        }
+        i=i+1;
+    }
+    return 0;
+}

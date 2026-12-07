@@ -1,0 +1,137 @@
+{
+  "4af03a12ca286e9c41b2164034078858102d2aa9a7567c4a7aa721bec2e5a437": {
+    "implementation": "h2o-clyth",
+    "language": "clyth",
+    "release": "amendment1-2cdbf94906af356de3e30b9138d620695d1ab08fb7aa69c56cd5d7c946fb8ac8",
+    "frontend_sha256": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+    "source_sha256": {
+      "packages/amendment1/h2o/encode.clyth": "a93ff9b9990b415b4f2127da3e88a0e4a379b8c33ab2c27f13ffd8370e9e06fa",
+      "packages/amendment1/h2o/timerwheel.clyth": "7e74289baf1c73a884b3281506a0c2869e4d9224033e7ae2b8fc731d97fe3c19",
+      "packages/amendment1/h2o/priority.clyth": "08dec64707f4a0ab2712abe39ab5eb50f4165ea755c48408d4fd3caaa95a2d12",
+      "packages/amendment1/h2o/scheduler.clyth": "2812a4078628733ff2a64b0f2ff2f267b33ae1b2ea1fa1453029dbd101da99ad",
+      "packages/amendment1/h2o/streams.clyth": "7663a07e4df8c39644eb46bf1c6448436fe6099d119061d47d0da3f0d27f5c80",
+      "packages/amendment1/h2o/socket.clyth": "191f6c012a4ff4499e2947ac0e8fbdf88c991e8d9062dd4220094528c39b0e38",
+      "packages/amendment1/h2o/frame.clyth": "4e8027c055c4b38137240fb44803bf6cc2e575558f0e3ab72f57f2d44f1b2c2c",
+      "packages/amendment1/h2o/flatten.clyth": "d8c55961f59c04ea588021dc8ee9c6e96d71f88fb34f66b7832730d45e784a6a",
+      "packages/amendment1/h2o/block.clyth": "a79a64fe9ca0c38492724be596358719f091f2bc908d9e9d69e3435dc21ad395",
+      "packages/amendment1/h2o/dynamic.clyth": "a65d4a81d464ca624ec72d2cae7bdbce3c5185e110973c5aa89d16b1dd0f9fe0",
+      "packages/amendment1/h2o/tables.clyth": "bb02f511adfde2b9de6064b561ec55c5757296053dab183542873ae546052cab",
+      "packages/amendment1/h2o/hpack.clyth": "3cba1fedc4147ae541ae2db665ac0e3321f0faca22158635232a86e52c4e343e",
+      "packages/amendment1/h2o/buffer.clyth": "c63caa09237910599125f3c3d248bbe2767e29d8bb480cefe9ad3307051fbb87",
+      "packages/amendment1/h2o/connection.clyth": "f4695811c3edc6e344bee96553d9604b8f9602d22ac022038c22d5311476d2f8",
+      "packages/amendment1/h2o/sources.txt": "fb763961727e2cf93fda4a71713ac15d3e370bcb1e6d9a52d0407e2e31117fdf",
+      "packages/amendment1/server/plaintext.clyth": "a31b9b3554686e69cc8fc09f79713c387b5ca66cbbc62947c7c99a36a7cc72ad"
+    },
+    "version": "Amendment 1 / Zig 0.16.0",
+    "flags": [
+      "-O2",
+      "linux-musl",
+      "LTO off"
+    ]
+  },
+  "caaffce22ccaaadd129d38bfd0e8542377043be5963082b5595ef0d88fd71b00": {
+    "implementation": "h2o-clyth",
+    "language": "clyth",
+    "release": "amendment1-799f71152fd0832e53dd402d1ebbfa1e241e770011a21d98532561868cc061a3",
+    "frontend_sha256": "479c025f98a0b6db2ddb82b4c0648b926770290699360f781d0494ba0da66bdb",
+    "source_sha256": {
+      "packages/amendment1/h2o/encode.clyth": "a93ff9b9990b415b4f2127da3e88a0e4a379b8c33ab2c27f13ffd8370e9e06fa",
+      "packages/amendment1/h2o/timerwheel.clyth": "7e74289baf1c73a884b3281506a0c2869e4d9224033e7ae2b8fc731d97fe3c19",
+      "packages/amendment1/h2o/priority.clyth": "08dec64707f4a0ab2712abe39ab5eb50f4165ea755c48408d4fd3caaa95a2d12",
+      "packages/amendment1/h2o/scheduler.clyth": "2812a4078628733ff2a64b0f2ff2f267b33ae1b2ea1fa1453029dbd101da99ad",
+      "packages/amendment1/h2o/streams.clyth": "7663a07e4df8c39644eb46bf1c6448436fe6099d119061d47d0da3f0d27f5c80",
+      "packages/amendment1/h2o/socket.clyth": "191f6c012a4ff4499e2947ac0e8fbdf88c991e8d9062dd4220094528c39b0e38",
+      "packages/amendment1/h2o/frame.clyth": "4e8027c055c4b38137240fb44803bf6cc2e575558f0e3ab72f57f2d44f1b2c2c",
+      "packages/amendment1/h2o/flatten.clyth": "d8c55961f59c04ea588021dc8ee9c6e96d71f88fb34f66b7832730d45e784a6a",
+      "packages/amendment1/h2o/block.clyth": "a79a64fe9ca0c38492724be596358719f091f2bc908d9e9d69e3435dc21ad395",
+      "packages/amendment1/h2o/dynamic.clyth": "a65d4a81d464ca624ec72d2cae7bdbce3c5185e110973c5aa89d16b1dd0f9fe0",
+      "packages/amendment1/h2o/tables.clyth": "bb02f511adfde2b9de6064b561ec55c5757296053dab183542873ae546052cab",
+      "packages/amendment1/h2o/hpack.clyth": "3cba1fedc4147ae541ae2db665ac0e3321f0faca22158635232a86e52c4e343e",
+      "packages/amendment1/h2o/buffer.clyth": "c63caa09237910599125f3c3d248bbe2767e29d8bb480cefe9ad3307051fbb87",
+      "packages/amendment1/h2o/connection.clyth": "f4695811c3edc6e344bee96553d9604b8f9602d22ac022038c22d5311476d2f8",
+      "packages/amendment1/h2o/sources.txt": "fb763961727e2cf93fda4a71713ac15d3e370bcb1e6d9a52d0407e2e31117fdf",
+      "packages/amendment1/server/plaintext.clyth": "a31b9b3554686e69cc8fc09f79713c387b5ca66cbbc62947c7c99a36a7cc72ad"
+    },
+    "version": "Amendment 1 / Zig 0.16.0",
+    "flags": [
+      "-O2",
+      "linux-musl",
+      "LTO off"
+    ]
+  },
+  "20076ab4185e63bef7728143867ca4632037e589b35b1b324522a63b5508fa01": {
+    "language": "c",
+    "version": "H2O 8c95f0682c3ff573c8ab6451ed3587b82eb15a4d / Zig 0.16.0",
+    "flags": [
+      "-O2",
+      "linux-musl",
+      "plaintext"
+    ],
+    "source_sha256": {
+      "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c",
+      "openssl-3.5.9.tar.gz": "796831ec533bf41998eaaee9d632d921b8a69f57394fa4086ff01a941113d26d",
+      "zlib-1.3.1.tar.gz": "17e88863f3600672ab49182f217281b6fc4d3c762bde361935e436a95214d05c"
+    },
+    "implementation": "h2o-c-file"
+  },
+  "d42736bbe79b6561a355ade50a96c2f8bcae6107d45e292b3cd0c1f3b5ab43a5": {
+    "language": "c",
+    "version": "H2O 8c95f0682c3ff573c8ab6451ed3587b82eb15a4d / Zig 0.16.0",
+    "flags": [
+      "-O2",
+      "linux-musl",
+      "plaintext"
+    ],
+    "source_sha256": {
+      "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c",
+      "openssl-3.5.9.tar.gz": "796831ec533bf41998eaaee9d632d921b8a69f57394fa4086ff01a941113d26d",
+      "zlib-1.3.1.tar.gz": "17e88863f3600672ab49182f217281b6fc4d3c762bde361935e436a95214d05c",
+      "benchmarks/c/amendment1-h2o/inline-response.c": "0c4acad58cc9a2707291dc3395bddaa981378b2a4db983f894a8fdf972e15539"
+    },
+    "implementation": "h2o-c-inline"
+  },
+  "f9895ef877cfc64cabda9e57dfc2f565b5520891d6b33ed8f0f87deac067a92b": {
+    "implementation": "h2o-clyth",
+    "language": "clyth",
+    "release": null,
+    "frontend_sha256": null,
+    "source_sha256": {},
+    "version": "Amendment 1 / Zig 0.16.0",
+    "flags": [
+      "-O2",
+      "linux-musl",
+      "LTO off"
+    ]
+  },
+  "35b66b1787806bf0a863475e773b3ef437be39c818047550250e666dd69629a8": {
+    "language": "c",
+    "version": "H2O 8c95f0682c3ff573c8ab6451ed3587b82eb15a4d / Zig 0.16.0",
+    "flags": [
+      "-O2",
+      "linux-musl",
+      "plaintext"
+    ],
+    "source_sha256": {
+      "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c",
+      "openssl-3.5.9.tar.gz": "796831ec533bf41998eaaee9d632d921b8a69f57394fa4086ff01a941113d26d",
+      "zlib-1.3.1.tar.gz": "17e88863f3600672ab49182f217281b6fc4d3c762bde361935e436a95214d05c"
+    },
+    "implementation": "h2o-c-file"
+  },
+  "6091ee4977c30ef98359a51fb26876ef1cd3a5d237f8683c73f9e1c2cbef0adb": {
+    "language": "c",
+    "version": "H2O 8c95f0682c3ff573c8ab6451ed3587b82eb15a4d / Zig 0.16.0",
+    "flags": [
+      "-O2",
+      "linux-musl",
+      "plaintext"
+    ],
+    "source_sha256": {
+      "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c",
+      "openssl-3.5.9.tar.gz": "796831ec533bf41998eaaee9d632d921b8a69f57394fa4086ff01a941113d26d",
+      "zlib-1.3.1.tar.gz": "17e88863f3600672ab49182f217281b6fc4d3c762bde361935e436a95214d05c",
+      "benchmarks/c/amendment1-h2o/inline-response.c": "0c4acad58cc9a2707291dc3395bddaa981378b2a4db983f894a8fdf972e15539"
+    },
+    "implementation": "h2o-c-inline"
+  }
+}

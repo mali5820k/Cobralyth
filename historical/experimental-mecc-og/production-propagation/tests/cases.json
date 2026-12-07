@@ -1,0 +1,260 @@
+{
+  "cases": [
+    {
+      "name": "projected_return",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "requireStaticFunctions": [
+        "make_leaf.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_leaf.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_return_repeated",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "requireStaticFunctions": [
+        "make_leaf.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_leaf.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_replacement_fallback",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "requireDynamicFunctions": [
+        "make_leaf"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_publication_fallback",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "requireDynamicFunctions": [
+        "make_leaf"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_nested_copy",
+      "features": [
+        "ordinary nested value snapshots and lexical iteration cleanup"
+      ],
+      "requireStaticFunctions": [
+        "make_leaf.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_leaf.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_loop_cleanup",
+      "features": [
+        "ordinary nested value snapshots and lexical iteration cleanup"
+      ],
+      "requireStaticFunctions": [
+        "make_leaf.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_leaf.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_result",
+      "features": [
+        "ordinary aggregate result carries one native backing owner; value copies borrow"
+      ],
+      "requireStaticFunctions": [
+        "make_view.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_view.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_result_copies",
+      "features": [
+        "ordinary aggregate result carries one native backing owner; value copies borrow"
+      ],
+      "requireStaticFunctions": [
+        "make_view.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_view.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_result_escape_fallback",
+      "features": [
+        "public compatibility entry preserves escaped aggregate backing custody"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_view": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_factory_values",
+      "features": [
+        "source-derived tagged carrier; native strings; scalar record cleanup independent of non-default constructors; exact payload cast"
+      ],
+      "requireStaticFunctions": [
+        "make_view.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_view.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_factory_replacement_fallback",
+      "features": [
+        "independently retained old carrier generation remains on original transport"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_view": 2
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_factory_default_publication_fallback",
+      "features": [
+        "defaultable nested constructor remains conservatively effectful"
+      ],
+      "requireDynamicFunctions": [
+        "make_view"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_forwarded_result",
+      "features": [
+        "exact generation and cleanup obligation across aggregate forwarding and copied local views"
+      ],
+      "requireStaticFunctions": [
+        "make_view.og.unique",
+        "forward.og.unique",
+        "forward_again.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "forward_again.og.unique": 1
+        },
+        "forward_again.og.unique": {
+          "forward.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "pointer_forwarded_result",
+      "features": [
+        "exact unique pointer forwarding; borrowed local alias cannot duplicate ownership"
+      ],
+      "requireStaticFunctions": [
+        "make_leaf.og.unique",
+        "forward.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "forward.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "return_borrowed_leaf",
+      "features": [
+        "native unique returned owner carries one direct certified borrow without adopting or destroying the borrowed field"
+      ],
+      "requireStaticFunctions": [
+        "make_borrowed_leaf.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_borrowed_leaf.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_forwarded_escape_fallback",
+      "features": [
+        "uncertified caller uses original guarded forwarding entry"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "forward": 1
+        },
+        "forward": {
+          "make_view": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_forwarded_uncaught_cleanup",
+      "features": [
+        "uncaught null exception drains native forwarded owner and copied views exactly once"
+      ],
+      "expectedRunCode": 70,
+      "requireRunPatterns": [
+        "NullPointerException"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "forward.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_multiple_aliases_fallback",
+      "features": [
+        "multiple carrier aliases share one certified backing owner and remain independent views"
+      ],
+      "requireStaticFunctions": [
+        "make_view.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "main": {
+          "make_view.og.unique": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    }
+  ]
+}

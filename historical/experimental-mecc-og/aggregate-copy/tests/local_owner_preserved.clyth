@@ -1,0 +1,8 @@
+struct Data {int64 value}
+struct View {Data* data}
+struct Root {View view}
+Root* saved
+int64 local_read(){Data* local=new Data();local.value=8;return local.value}
+View create(){View result;result.data=new Data();result.data.value=67;return result}
+void setup(){saved=new Root();saved.view=create()}
+int32 main(){if local_read()!=8{return 1};setup();if saved.view.data.value!=67{return 2};saved=null;return 0}

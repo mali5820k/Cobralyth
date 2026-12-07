@@ -1,0 +1,17 @@
+import h2o_clyth
+int32 exercise(bool head){
+ H2Loop loop;H2Config config
+ H2Socket* socket=h2SocketCreate(&loop,-1)
+ H2Http1Connection* connection=new H2Http1Connection();connection.socket=socket;connection.config=&config;socket.connection=connection
+ H2Request* request=new H2Request();connection.request=request;request.connection=connection;request.headOwner=new H2Buffer()
+ string method="GET";if head{method="HEAD"}
+ request.headOwner.append(cast<char*>(&method[0]),method.length);request.parsed.methodLength=method.length;request.parsed.minorVersion=1;request.responseLength=13
+ h2SendInline(request,"Hello, World!")
+ if !request.sent||request.generator!=null{return 1}
+ uint64 expected=13;if head{expected=0};if request.bytesSent!=expected{return 2}
+ bool rejected=false;try{h2SendInline(request,"again")}catch(Exception e){rejected=true}
+ if !rejected{return 3}
+ h2LoopRunPending(&loop);h2SocketClose(socket);h2LoopDispose(&loop);h2ConfigDispose(&config)
+ return 0
+}
+int32 main(){if exercise(false)!=0{return 1};if exercise(true)!=0{return 2};return 0}

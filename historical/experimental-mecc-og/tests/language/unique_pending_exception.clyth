@@ -1,0 +1,6 @@
+struct Item {int64 value}
+Item* make(int64 v){Item* item=new Item();item.value=v;return item}
+int64 explode(){raise(bounds_error,"pending result");return 0}
+int64 consume(Item* item,int64 token){return item.value+token}
+int64 work(){return consume(make(9),explode())}
+int32 main(){try{work();return 1}catch(Exception e){return 0}}

@@ -1,0 +1,3 @@
+int64 drops=0
+struct Item {on_free(){drops+=1;raise(bounds_error,"destructor failed")}}
+int32 main(){try{Item* item=new Item()}catch(Exception e){if drops!=1{return 1};return 0};return 2}

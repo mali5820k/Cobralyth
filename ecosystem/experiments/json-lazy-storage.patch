@@ -1,0 +1,168 @@
+--- yyjson.clyth.before
++++ yyjson.clyth.experiment
+@@ -4,6 +4,7 @@
+ 
+ struct YYValue {int64 tag;int64 data}
+ struct YYMutableValue {int64 tag;int64 data;int64 next}
++struct YYMutableStorage {int64[] tape;string[] strings;int64 used}
+ struct YYDocument {
+  string buffer
+  int64[] tape
+@@ -11,10 +12,8 @@
+  bool valid
+  int64 error_offset
+  string error
+- int64[] mutable_tape
++ YYMutableStorage* mutation
+  bool mutated
+- string[] extra_strings
+- int64 extra_used
+ }
+ bool yy_ascii_skip(char c){return "0000000000000000000000000000000011011111111111111111111111111111111111111111111111111111111101111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"[cast<uint8>(c)]=='1'}
+ bool yy_space(char c){return c==' '||c=='\n'||c=='\r'||c=='\t'}
+@@ -103,7 +102,7 @@
+  bool literal(string text){if size-pos<text.length{return false};for int64 i=0;i<text.length;i+=1{if doc.buffer[pos+i]!=text[i]{return false}};pos+=text.length;return true}
+  bool literal4(int64 expected){
+   int64 cursor=pos;if size-cursor<4{return false};char* bytes=cast<char*>(&doc.buffer[0])
+-  int64 word=cast<int64>(cast<uint8>(bytes[cursor]))|cast<int64>(cast<uint8>(bytes[cursor+1]))<<8|cast<int64>(cast<uint8>(bytes[cursor+2]))<<16|cast<int64>(cast<uint8>(bytes[cursor+3]))<<24
++  int64 word=cast<int64>(cast<uint8>(bytes[cursor]))+cast<int64>(cast<uint8>(bytes[cursor+1]))*256+cast<int64>(cast<uint8>(bytes[cursor+2]))*65536+cast<int64>(cast<uint8>(bytes[cursor+3]))*16777216
+   if word!=expected{return false};pos=cursor+4;return true
+  }
+  void scalar(int64 index){
+--- mutable.clyth.before
++++ mutable.clyth.experiment
+@@ -1,53 +1,53 @@
+ // Mutable circular child lists translated from yyjson.h, MIT, pinned provenance.
+ // Index handles replace pointers so native array growth preserves value identity.
+-int64 yym_type(YYDocument* d,int64 i){if d.mutated{return cast<int64>(d.mutable_tape[(i)*3+0]%8)};return yy_type(d,i)}
+-int64 yym_length(YYDocument* d,int64 i){if d.mutated{return cast<int64>(d.mutable_tape[(i)*3+0]/256)};return yy_length(d,i)}
++int64 yym_type(YYDocument* d,int64 i){if d.mutated{return cast<int64>(d.mutation.tape[(i)*3+0]%8)};return yy_type(d,i)}
++int64 yym_length(YYDocument* d,int64 i){if d.mutated{return cast<int64>(d.mutation.tape[(i)*3+0]/256)};return yy_length(d,i)}
+ string yym_text(YYDocument* d,int64 i){
+- if !d.mutated{return yy_text(d,i)};int64 offset=d.mutable_tape[(i)*3+1]
+- if offset<0{return d.extra_strings[-offset-1]};return string_slice(d.buffer,offset,yym_length(d,i))
++ if !d.mutated{return yy_text(d,i)};int64 offset=d.mutation.tape[(i)*3+1]
++ if offset<0{return d.mutation.strings[-offset-1]};return string_slice(d.buffer,offset,yym_length(d,i))
+ }
+ int64 yym_first(YYDocument* d,int64 i){
+  if yym_length(d,i)==0{return -1};if !d.mutated{return i+1}
+- int64 last=d.mutable_tape[(i)*3+1]
+- if yym_type(d,i)==7{return d.mutable_tape[(d.mutable_tape[(last)*3+2])*3+2]}
+- return d.mutable_tape[(last)*3+2]
++ int64 last=d.mutation.tape[(i)*3+1]
++ if yym_type(d,i)==7{return d.mutation.tape[(d.mutation.tape[(last)*3+2])*3+2]}
++ return d.mutation.tape[(last)*3+2]
+ }
+-int64 yym_next(YYDocument* d,int64 i){if d.mutated{return d.mutable_tape[(i)*3+2]};return yy_next(d,i)}
+-int64 yym_key_value(YYDocument* d,int64 key){if d.mutated{return d.mutable_tape[(key)*3+2]};return key+1}
++int64 yym_next(YYDocument* d,int64 i){if d.mutated{return d.mutation.tape[(i)*3+2]};return yy_next(d,i)}
++int64 yym_key_value(YYDocument* d,int64 key){if d.mutated{return d.mutation.tape[(key)*3+2]};return key+1}
+ void yym_enable(YYDocument* d){
+- if d.mutated{return};d.mutable_tape=array<int64>((d.used+8)*3)
+- for int64 i=0;i<d.used;i+=1{d.mutable_tape[(i)*3+0]=d.tape[(i)*2+0];d.mutable_tape[(i)*3+1]=d.tape[(i)*2+1];d.mutable_tape[(i)*3+2]=-1}
++ if d.mutated{return};d.mutation=new YYMutableStorage();d.mutation.tape=array<int64>((d.used+8)*3)
++ for int64 i=0;i<d.used;i+=1{d.mutation.tape[(i)*3+0]=d.tape[(i)*2+0];d.mutation.tape[(i)*3+1]=d.tape[(i)*2+1];d.mutation.tape[(i)*3+2]=-1}
+  for int64 i=0;i<d.used;i+=1{
+-  int64 kind=yy_type(d,i);if kind!=6&&kind!=7{continue};int64 count=yy_length(d,i);if count==0{d.mutable_tape[(i)*3+1]=-1;continue}
++  int64 kind=yy_type(d,i);if kind!=6&&kind!=7{continue};int64 count=yy_length(d,i);if count==0{d.mutation.tape[(i)*3+1]=-1;continue}
+   int64 first=i+1;int64 item=first;int64 last=first
+   for int64 j=0;j<count;j+=1{
+    last=item
+-   if kind==7{d.mutable_tape[(item)*3+2]=item+1;int64 next=yy_next(d,item+1);if j+1==count{next=first};d.mutable_tape[(item+1)*3+2]=next;item=next}
+-   else{int64 next=yy_next(d,item);if j+1==count{next=first};d.mutable_tape[(item)*3+2]=next;item=next}
+-  };d.mutable_tape[(i)*3+1]=last
++   if kind==7{d.mutation.tape[(item)*3+2]=item+1;int64 next=yy_next(d,item+1);if j+1==count{next=first};d.mutation.tape[(item+1)*3+2]=next;item=next}
++   else{int64 next=yy_next(d,item);if j+1==count{next=first};d.mutation.tape[(item)*3+2]=next;item=next}
++  };d.mutation.tape[(i)*3+1]=last
+  };d.mutated=true
+ }
+ int64 yym_new(YYDocument* d,int64 tag,int64 data){
+- yym_enable(d);int64 i=d.used;if i==(d.mutable_tape.length/3){d.mutable_tape=array<int64>(d.mutable_tape,(i+i/2+8)*3)}
+- d.used=i+1;d.mutable_tape[(i)*3+0]=tag;d.mutable_tape[(i)*3+1]=data;d.mutable_tape[(i)*3+2]=-1;return i
++ yym_enable(d);int64 i=d.used;if i==(d.mutation.tape.length/3){d.mutation.tape=array<int64>(d.mutation.tape,(i+i/2+8)*3)}
++ d.used=i+1;d.mutation.tape[(i)*3+0]=tag;d.mutation.tape[(i)*3+1]=data;d.mutation.tape[(i)*3+2]=-1;return i
+ }
+ int64 yym_save_text(YYDocument* d,string text){
+- int64 i=d.extra_used;if i==d.extra_strings.length{d.extra_strings=array<string>(d.extra_strings,i+i/2+8)};d.extra_strings[i]=text;d.extra_used=i+1;return -i-1
++ yym_enable(d);int64 i=d.mutation.used;if i==d.mutation.strings.length{d.mutation.strings=array<string>(d.mutation.strings,i+i/2+8)};d.mutation.strings[i]=text;d.mutation.used=i+1;return -i-1
+ }
+ void yym_arr_add(YYDocument* d,int64 arr,int64 value){
+- int64 count=yym_length(d,arr);if count==0{d.mutable_tape[(value)*3+2]=value}
+- else{int64 prev=d.mutable_tape[(arr)*3+1];int64 next=d.mutable_tape[(prev)*3+2];d.mutable_tape[(prev)*3+2]=value;d.mutable_tape[(value)*3+2]=next}
+- d.mutable_tape[(arr)*3+1]=value;d.mutable_tape[(arr)*3+0]=cast<int64>(count+1)*256+6
++ int64 count=yym_length(d,arr);if count==0{d.mutation.tape[(value)*3+2]=value}
++ else{int64 prev=d.mutation.tape[(arr)*3+1];int64 next=d.mutation.tape[(prev)*3+2];d.mutation.tape[(prev)*3+2]=value;d.mutation.tape[(value)*3+2]=next}
++ d.mutation.tape[(arr)*3+1]=value;d.mutation.tape[(arr)*3+0]=cast<int64>(count+1)*256+6
+ }
+ void yym_obj_add(YYDocument* d,int64 obj,int64 key,int64 value){
+  int64 count=yym_length(d,obj)
+- if count>0{int64 prev_value=d.mutable_tape[(d.mutable_tape[(obj)*3+1])*3+2];int64 next_key=d.mutable_tape[(prev_value)*3+2];d.mutable_tape[(prev_value)*3+2]=key;d.mutable_tape[(value)*3+2]=next_key}
+- else{d.mutable_tape[(value)*3+2]=key}
+- d.mutable_tape[(key)*3+2]=value;d.mutable_tape[(obj)*3+1]=key;d.mutable_tape[(obj)*3+0]=cast<int64>(count+1)*256+7
++ if count>0{int64 prev_value=d.mutation.tape[(d.mutation.tape[(obj)*3+1])*3+2];int64 next_key=d.mutation.tape[(prev_value)*3+2];d.mutation.tape[(prev_value)*3+2]=key;d.mutation.tape[(value)*3+2]=next_key}
++ else{d.mutation.tape[(value)*3+2]=key}
++ d.mutation.tape[(key)*3+2]=value;d.mutation.tape[(obj)*3+1]=key;d.mutation.tape[(obj)*3+0]=cast<int64>(count+1)*256+7
+ }
+ int64 yym_clone_one(YYDocument* dst,YYDocument* src,int64 value){
+  int64 kind=yym_type(src,value);int64 tag=0
+- if src.mutated{tag=src.mutable_tape[(value)*3+0]}else{tag=src.tape[(value)*2+0]}
++ if src.mutated{tag=src.mutation.tape[(value)*3+0]}else{tag=src.tape[(value)*2+0]}
+  if kind==6||kind==7{return yym_new(dst,cast<int64>(kind),-1)}
+  int64 data=0;if kind==1||kind==5{string text=yym_text(src,value);data=yym_save_text(dst,text)}
+  return yym_new(dst,tag,data)
+@@ -73,8 +73,8 @@
+ }
+ bool yym_key_equal(YYDocument* d,int64 index,string key){
+  if yym_length(d,index)!=key.length{return false}
+- if d.mutated&&d.mutable_tape[(index)*3+1]<0{return yym_text(d,index)==key}
+- int64 start=0;if d.mutated{start=d.mutable_tape[(index)*3+1]}else{start=d.tape[(index)*2+1]}
++ if d.mutated&&d.mutation.tape[(index)*3+1]<0{return yym_text(d,index)==key}
++ int64 start=0;if d.mutated{start=d.mutation.tape[(index)*3+1]}else{start=d.tape[(index)*2+1]}
+  for int64 i=0;i<key.length;i+=1{if d.buffer[start+i]!=key[i]{return false}};return true
+ }
+ int64 yym_find(YYDocument* d,int64 object,string key){
+@@ -85,18 +85,18 @@
+  yym_enable(d);int64 value=yym_clone(d,src,source);int64 current=yym_first(d,object)
+  // Replace first matching member, consistent with upstream mutable replace.
+  for int64 i=0;i<yym_length(d,object);i+=1{
+-  int64 old=d.mutable_tape[(current)*3+2]
+-  if yym_key_equal(d,current,name){d.mutable_tape[(old)*3+0]=d.mutable_tape[(value)*3+0];d.mutable_tape[(old)*3+1]=d.mutable_tape[(value)*3+1];return}
+-  current=d.mutable_tape[(old)*3+2]
++  int64 old=d.mutation.tape[(current)*3+2]
++  if yym_key_equal(d,current,name){d.mutation.tape[(old)*3+0]=d.mutation.tape[(value)*3+0];d.mutation.tape[(old)*3+1]=d.mutation.tape[(value)*3+1];return}
++  current=d.mutation.tape[(old)*3+2]
+  }
+  int64 text=yym_save_text(d,name);int64 key=yym_new(d,cast<int64>(name.length)*256+5,text);yym_obj_add(d,object,key,value)
+ }
+ void yym_set_at(YYDocument* d,int64 array,int64 position,YYDocument* src,int64 source){
+  yym_enable(d);int64 count=yym_length(d,array);if position<0||position>=count{return};int64 value=yym_clone(d,src,source)
+- int64 prev=d.mutable_tape[(array)*3+1];int64 old=d.mutable_tape[(prev)*3+2]
+- for int64 i=0;i<position;i+=1{prev=old;old=d.mutable_tape[(old)*3+2]}
+- if count==1{d.mutable_tape[(value)*3+2]=value;d.mutable_tape[(array)*3+1]=value}
+- else{d.mutable_tape[(value)*3+2]=d.mutable_tape[(old)*3+2];d.mutable_tape[(prev)*3+2]=value;if position==count-1{d.mutable_tape[(array)*3+1]=value}}
++ int64 prev=d.mutation.tape[(array)*3+1];int64 old=d.mutation.tape[(prev)*3+2]
++ for int64 i=0;i<position;i+=1{prev=old;old=d.mutation.tape[(old)*3+2]}
++ if count==1{d.mutation.tape[(value)*3+2]=value;d.mutation.tape[(array)*3+1]=value}
++ else{d.mutation.tape[(value)*3+2]=d.mutation.tape[(old)*3+2];d.mutation.tape[(prev)*3+2]=value;if position==count-1{d.mutation.tape[(array)*3+1]=value}}
+ }
+ string yym_write(YYDocument* d,int64 root){
+  if d==null||!d.valid{return ""};YYWriter out
+@@ -113,6 +113,6 @@
+    cursors[depth]=yym_first(d,current);remaining[depth]=yym_length(d,current);kinds[depth]=kind;counts[depth]=0;depth+=1;if kind==6{out.byte('[')}else{out.byte('{')}
+   }else if kind==5{string text=yym_text(d,current);YYDocument temp;temp.buffer=text;temp.tape=array<int64>((1)*2);temp.tape[(0)*2+0]=cast<int64>(text.length)*256+5;out.quoted(&temp,0)}
+   else if kind==1{out.text(yym_text(d,current))}else if kind==2{out.text("null")}
+-  else{int64 tag=0;if d.mutated{tag=d.mutable_tape[(current)*3+0]}else{tag=d.tape[(current)*2+0]};if tag==11{out.text("true")}else{out.text("false")}}
++  else{int64 tag=0;if d.mutated{tag=d.mutation.tape[(current)*3+0]}else{tag=d.tape[(current)*2+0]};if tag==11{out.text("true")}else{out.text("false")}}
+  };return out.finish()
+ }
+--- api.clyth.before
++++ api.clyth.experiment
+@@ -7,7 +7,7 @@
+  constructor(YYDocument* d,int64 i){document=d;index=i}
+  int32 kind(){if document==null{return 0};int64 t=yym_type(document,index);if t==2{return 0};if t==3{return 1};if t==1||t==4{return 2};if t==5{return 3};if t==6{return 4};return 5}
+  int64 size(){if document==null{return 0};int64 t=yym_type(document,index);if t!=6&&t!=7{return 0};return yym_length(document,index)}
+- bool as_bool(){if this.kind()!=1{return false};if document.mutated{return document.mutable_tape[(index)*3+0]==11};return document.tape[(index)*2+0]==11}
++ bool as_bool(){if this.kind()!=1{return false};if document.mutated{return document.mutation.tape[(index)*3+0]==11};return document.tape[(index)*2+0]==11}
+  string as_string(){if this.kind()!=3{return ""};return yym_text(document,index)}
+  string number_text(){if this.kind()!=2{return ""};return yym_text(document,index)}
+  JSONValue get(string key){if this.kind()!=5{return JSONValue()};int64 i=yym_find(document,index,key);if i<0{return JSONValue()};return JSONValue(document,i)}

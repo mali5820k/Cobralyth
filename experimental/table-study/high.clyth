@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSL-1.0
+// SPDX-FileCopyrightText: Copyright 2022-2025 Joaquin M Lopez Munoz.
+// SPDX-FileCopyrightText: Copyright 2023 Christian Mazakas.
+// SPDX-FileCopyrightText: Copyright 2024 Braden Ganetsky.
+// Provenance (tables-boost-unordered): Upper-bit indexing and disjoint low-bit fingerprint adapted from the pow2_size_policy in Boost.Unordered; original CC displacement chain retained
+// See ExternalLicenses.json for revisions, original notices and license texts.
+    // Scalar specialization adopts Boost.Unordered's choice of the high hash
+    // bits for position and disjoint low hash bits for the fingerprint.
+    // Boost.Unordered 1.90.0 detail/foa/core.hpp. Copyright 2022-2025 Joaquin
+    // M Lopez Munoz, 2023 Christian Mazakas, 2024 Braden Ganetsky. BSL-1.0.
+    // See BOOST-LICENSE.txt. The CC chain representation stays unchanged.
+    private uint64 tableHome(uint64 hash,int32 capacity) {
+        intrinsic_for_integer(K) { return multiplyHigh(hash,cast<uint64>(capacity)); }
+        intrinsic_for_noninteger(K) {
+            if(capacity==0) { return 0; }
+            return bit_and(hash,cast<uint64>(capacity-1));
+        }
+    }
+    private uint16 tableFragment(uint64 hash) {
+        intrinsic_for_integer(K) { return cast<uint16>(bit_and(hash,15)*4096); }
+        intrinsic_for_noninteger(K) { return ccFragment(hash); }
+    }

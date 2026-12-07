@@ -1,0 +1,9 @@
+import collections
+struct Type {Info* structure;string name}
+struct Symbol {Type* type_info;string name}
+struct Info {Map<string,Symbol*> fields;string name}
+Info* make_info(){return new Info()}
+Type* make_type(Info* owner){Type* result=new Type();result.structure=owner;return result}
+Symbol* make_symbol(Info* owner){Symbol* result=new Symbol();result.type_info=make_type(owner);return result}
+int64 work(){Info* owner=make_info();owner.fields.put("field",make_symbol(owner));return owner.fields["field"].type_info.structure.fields.length}
+int32 main(){if work()!=1{return 1};return 0}

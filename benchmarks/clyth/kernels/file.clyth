@@ -1,0 +1,18 @@
+import fs;
+int32 main() {
+    string payload="x".repeat(4096);
+    string path="cached-write-read.data";
+    int32 i=0; uint64 total=0;
+    uint64 start=monotonicNanos();
+    while (i<100) {
+        write_text(path,payload);
+        string loaded=read_text(path);
+        total=total+cast<uint64>(loaded.length);
+        i=i+1;
+    }
+    uint64 elapsed=monotonicNanos()-start;
+    if (read_text(path)!=payload) { return 1; }
+    emitText("{\"elapsed_ns\":"); emitUnsigned(elapsed);
+    emitText(",\"operations\":100,\"bytes\":819200,\"checksum\":"); emitUnsigned(total);
+    emitText("}\n"); return 0;
+}

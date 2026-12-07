@@ -1,0 +1,2 @@
+struct Value {int64[] bytes;string name}
+int32 main(){Value first;first.bytes=array<int64>(2);first.bytes[0]=17;first.bytes[1]=29;first.name="original";Value second=first;first.bytes[0]=99;first.name="changed";if second.bytes[0]!=17||second.bytes[1]!=29||second.name!="original"{return 1};second.bytes[1]=71;if first.bytes[1]!=29{return 2};return 0}

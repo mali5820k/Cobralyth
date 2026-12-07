@@ -1,0 +1,75 @@
+// Each private field keeps its guard. Views in the same iteration reuse it
+// and publication installs independent protection before the next write.
+int64 destroyed=0
+struct Text {
+ int64 value
+ on_free(){destroyed+=1}
+}
+struct Output { Text* first; Text* second }
+void fill(Output* out,int64 round){
+ Text* a=new Text();a.value=round+1;out.first=a
+ // Partial output preserves the previous second field generation.
+ if round!=1{Text* b=new Text();b.value=round+10;out.second=b}
+}
+int64 interval(){
+ Output scratch;Output* out=&scratch
+ Output published
+ for int64 i=0;i<3;i+=1{
+  fill(out,i)
+  Text* first=out.first;Text* second=out.second
+  if first.value!=i+1{return 1}
+  if i==1{
+   if second!=published.second||second.value!=10{return 2}
+   continue
+  }
+  published.first=out.first;published.second=out.second
+  if published.first!=first||published.second!=second{return 3}
+ }
+ if published.first.value!=3||published.second.value!=12{return 4}
+ return 0
+}
+void reset(Text** slot){*slot=null}
+int64 exposed(){
+ Output scratch;Output* out=&scratch
+ fill(out,0)
+ Text* saved=out.first
+ reset(&out.first)
+ if saved.value!=1||out.first!=null{return 5}
+ return 0
+}
+int64 replacement(){
+ Output scratch;Output* out=&scratch
+ fill(out,0)
+ Text* saved=out.first
+ fill(out,2)
+ if saved.value!=1||out.first.value!=3{return 6}
+ return 0
+}
+void clear_output(Output* out){reset(&out.first)}
+void unsafe_fill(Output* out){fill(out,0);clear_output(out)}
+int64 forwarded(){
+ Output scratch;Output* out=&scratch
+ unsafe_fill(out)
+ if out.first!=null{return 7}
+ Text* saved=out.second
+ if saved.value!=10{return 8}
+ return 0
+}
+void fill_or_raise(Output* out){
+ Text* a=new Text();a.value=17;out.first=a
+ raise(bounds_error,"partial output")
+}
+void exceptional(){
+ Output scratch;Output* out=&scratch
+ fill_or_raise(out)
+ Text* unused=out.first
+ if unused.value==17{raise(bounds_error,"unexpected success")}
+}
+int32 main(){
+ if interval()!=0||destroyed!=5{return 1}
+ if exposed()!=0||destroyed!=7{return 2}
+ if replacement()!=0||destroyed!=11{return 3}
+ if forwarded()!=0||destroyed!=13{return 4}
+ try{exceptional();return 5}catch(Exception e){if destroyed!=14{return 6}}
+ return 0
+}

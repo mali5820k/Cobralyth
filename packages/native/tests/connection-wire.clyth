@@ -1,0 +1,39 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    H2Buffer input=new H2Buffer(); H2Buffer output=new H2Buffer();
+    // Retain consumed headroom and a trailing frame in the same receive area.
+    Vector<uint8> header=new Vector<uint8>(); h2StaticBytes(header,"xPRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+    input.append(header,0,2); input.consume(1);
+    int32 n=1; while (n<24) {
+        if (h2Http2AcceptPreface(input,output)!=-255 || output.size!=0) { return 1; }
+        input.append(header,1+n,1); n=n+1;
+    }
+    view<Vector<uint8>> storage=input.data(); storage[input.start]=0;
+    if (h2Http2AcceptPreface(input,output)!=-1 || output.size!=0) { return 2; }
+    storage[input.start]=80;
+    Vector<uint8> ping=new Vector<uint8>(); ping.resize(17); h2EncodeFrameHeader(ping,0,8,6,0,0);
+    int32 i=0; while (i<8) { ping[9+i]=cast<uint8>(i*33); i=i+1; }
+    input.append(ping,0,17);
+    if (h2Http2AcceptPreface(input,output)!=24 || output.size!=34) { return 3; }
+    input.consume(24);
+    H2Frame frame=new H2Frame(input.data()); H2FramePayload result=new H2FramePayload();
+    if (frame.decodeAvailable(input.start,input.size,16384)!=17 || h2Http2Ping(frame,result,output)!=0) { return 4; }
+    frame.flags=1;
+    if (h2Http2Ping(frame,result,output)!=0 || output.size!=51) { return 5; }
+    frame.streamId=1; if (h2Http2Ping(frame,result,output)!=-1 || output.size!=51) { return 6; }
+    Vector<uint8> setting=new Vector<uint8>(); setting.resize(15);
+    H2PeerSettings peer=new H2PeerSettings(); H2Frame update=new H2Frame(setting);
+    h2EncodeFrameHeader(setting,0,6,4,0,0); h2WriteWord(setting,9,4,2); h2WriteWord(setting,11,1024,4);
+    if (update.decode(0,16384)!=15 || h2Http2Settings(update,peer,result,output)!=0) { return 7; }
+    if (peer.initialWindowSize!=1024 || result.initialWindowDelta!=-64511 || output.size!=60) { return 8; }
+    h2EncodeFrameHeader(setting,0,6,4,1,0); update.decode(0,16384);
+    if (h2Http2Settings(update,peer,result,output)!=-6 || output.size!=60) { return 9; }
+    h2EncodeFrameHeader(setting,0,0,4,1,0); update.decode(0,16384);
+    if (h2Http2Settings(update,peer,result,output)!=0 || result.initialWindowDelta!=0 || output.size!=60) { return 10; }
+    h2Http2Goaway(output,17,-3,"ab\0z");
+    view<Vector<uint8>> bytes=output.data(); i=0;
+    while (i<output.size) { emitByte(cast<int32>(bytes[output.start+i])); i=i+1; }
+    return 0;
+}

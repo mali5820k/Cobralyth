@@ -1,0 +1,33 @@
+// A simple intrinsic hash projection needs only the independently owned key.
+// The other protocol has an observable effect and retains its published hash.
+int32 evaluations=0;
+struct Projected : Protocols(Hashable,Equalable,Copyable<Projected>) {
+    int64 id; string label;
+    uintptr hash() { return hash_value(this.id); }
+    bool equals(auto key) { return this.id==key.id && this.label==key.label; }
+    Projected deepCopy() { Projected x=new Projected(); x.label=this.label; x.id=this.id; return x; }
+}
+struct Observed : Protocols(Hashable,Equalable,Copyable<Observed>) {
+    int64 id;
+    uintptr hash() { evaluations=evaluations+1; return hash_value(this.id); }
+    bool equals(auto key) { return this.id==key.id; }
+    Observed deepCopy() { Observed x=new Observed(); x.id=this.id; return x; }
+}
+int32 main() {
+    Set<Observed> events=new Set<Observed>(); Observed a=new Observed();
+    Set<Projected> values=new Set<Projected>(); Projected b=new Projected(); b.label="a\0"+"b";
+    int32 i=0; while (i<64) {
+        a.id=cast<int64>(i)-32; b.id=a.id;
+        if (!events.add(a) || !values.add(b)) { return 1; } i=i+1;
+    }
+    if (evaluations!=64) { return 2; }
+    events.reserve(1024); values.reserve(1024);
+    Set<Observed> e=events; Set<Projected> v=values; values.clear(); events.clear();
+    if (evaluations!=64) { return 3; }
+    i=0; while (i<64) {
+        a.id=cast<int64>(i)-32; b.id=a.id;
+        if (!e.remove(a) || !v.remove(b)) { return 4; } i=i+1;
+    }
+    if (!v.empty() || !e.empty() || evaluations!=128) { return 5; }
+    return 0;
+}

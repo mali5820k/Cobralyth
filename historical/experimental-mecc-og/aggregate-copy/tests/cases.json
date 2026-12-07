@@ -1,0 +1,146 @@
+{
+  "cases": [
+    {
+      "name": "value_copy_index_backedge",
+      "features": [
+        "returned aggregate/indexed raw back edge"
+      ],
+      "requireNativeAllocationBalance": true,
+      "requireBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "copied_return_view",
+      "features": [
+        "backing identity through returned by-value parameter copy"
+      ],
+      "requireNativeAllocationBalance": true,
+      "requireBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "destructor_order_fallback",
+      "features": [
+        "independent descendant publication cannot delay unrelated destructor"
+      ],
+      "forbidBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "repeated_producer_fallback",
+      "features": [
+        "distinct executions never share a static construction slot"
+      ],
+      "forbidBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "default_constructor_fallback",
+      "features": [
+        "implicit unused default constructor must not bypass effect proof"
+      ],
+      "forbidBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "nested_value_views",
+      "features": [
+        "nested field copy preserves backing identity"
+      ],
+      "requireNativeAllocationBalance": true,
+      "requireBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "growing_indexed_views",
+      "features": [
+        "array growth and indexed aggregate copy preserve backing"
+      ],
+      "requireNativeAllocationBalance": true,
+      "requireBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "unique_pointer_composition",
+      "features": [
+        "existing unique-return bridge composes with closed aggregate view"
+      ],
+      "requireNativeAllocationBalance": true,
+      "requireBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "escaping_backing_fallback",
+      "features": [
+        "native value backing closure must remain conservative"
+      ],
+      "forbidBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "later_argument_backing_fallback",
+      "features": [
+        "native value backing closure must remain conservative"
+      ],
+      "forbidBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "call_duration_backing",
+      "features": [
+        "known intrinsic bit observation preserves bounded raw backing borrow"
+      ],
+      "requireBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "encoded_backing_fallback",
+      "features": [
+        "pointer-to-integer publication is not duration-only"
+      ],
+      "forbidBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "receiver_backing_fallback",
+      "features": [
+        "returning a value receiver address requires separate backing closure"
+      ],
+      "forbidBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "reinterpreted_backing_fallback",
+      "features": [
+        "layout casts cannot silently expose a separate backing owner"
+      ],
+      "forbidBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED"
+      ]
+    },
+    {
+      "name": "local_owner_preserved",
+      "features": [
+        "already-proven lexical Entity keeps its shorter cleanup"
+      ],
+      "requireBuildPatterns": [
+        "CLYTH_OG_ENTRY_CERTIFIED allocations=2"
+      ],
+      "requireNativeAllocationBalance": true
+    }
+  ]
+}

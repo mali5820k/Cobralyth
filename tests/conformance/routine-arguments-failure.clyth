@@ -1,0 +1,12 @@
+struct Payload { Vector<int32> data; }
+clythroutine child(int32 n) -> int32 { return 1/n; }
+clythroutine sum(Payload a,string s,Payload b) -> int32 { return a.data[0]+b.data[0]; }
+clythroutine forward(Payload a,Payload b) -> int32 {
+    Routine<int32> handle=run child(0);
+    run as sum(a.transfer(),"hello"+" world",b.transfer());
+}
+int32 main() {
+    Payload a=new Payload(); a.data.push(20);
+    Payload b=new Payload(); b.data.push(22);
+    Routine<int32> h=run forward(a.transfer(),b.transfer()); return h.join();
+}

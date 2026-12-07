@@ -1,0 +1,25 @@
+{
+  "inputArchiveSha256": "55c6dc73ee5a41eb167a0a39dc7b527d129e65d563a3d8b74cafe4b56e7fab33",
+  "unchanged": {
+    "og/runtime/og_runtime.c": true,
+    "og/runtime/og_runtime.h": true,
+    "compiler/clyth/bootstrap-v1/internal/compiler/core/og_ownership.clyth": true,
+    "compiler/clyth/bootstrap-v1/internal/compiler/core/og_entry_source.clyth": true,
+    "compiler/clyth/bootstrap-v1/internal/compiler/core/core_return_storage.clyth": true,
+    "og_source_trivial_cleanup": true,
+    "Go bootstrap sources": true
+  },
+  "changedCompilerAndSharedTestScripts": [
+    "compiler/clyth/bootstrap-v1/internal/compiler/core/og_owned_source.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/core/og_return_source.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/core/og_source.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/lowering/llvm_calls.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/lowering/llvm_expressions.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/lowering/llvm_lowering.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/lowering/llvm_ownership.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/lowering/og_lowering.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/lowering/og_return_lowering.clyth",
+    "og/scripts/validate_language.py",
+    "og/scripts/validate_native_allocations.py"
+  ]
+}

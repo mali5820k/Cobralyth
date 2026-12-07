@@ -1,0 +1,35 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/lifetime/estate_plan.clyth"
+
+int32 main() {
+    EstatePlan* plan = new_estate_plan()
+    EstateState state
+    state.edges = new EstateEdges()
+    estate_parameter(plan, -1, 0)
+    estate_parameter(plan, -2, 1)
+    EstateEdges* initial = state.edges
+    for int64 i = 0; i < 65; i += 1 { estate_store(plan, &state, -1, "scalar", 0) }
+    if state.edges != initial || plan.witnesses.length != 0 || plan.widened { return 1 }
+    if estate_class(plan, -1) == estate_class(plan, -2) { return 2 }
+
+    estate_store(plan, &state, -1, "cache", 1)
+    EstateEdges* populated = state.edges
+    if !estate_freeze_partition(plan) { return 3 }
+    int64 revision = plan.revision
+    for int64 i = 0; i < 65; i += 1 { estate_store(plan, &state, -1, "cache", 1) }
+    if !plan.partition_frozen || state.edges != populated || plan.witnesses.length != 1 || plan.revision != revision { return 4 }
+
+    estate_store(plan, &state, -1, "cache", 2)
+    if state.edges == populated || state.edges.values.length != 1 || state.edges.values[0].target != 2 { return 5 }
+    if plan.witnesses.length != 2 || plan.widened || !plan.parents.contains_key(2) { return 6 }
+    estate_store(plan, &state, -1, "cache", 0)
+    if state.edges.values.length != 0 || plan.witnesses.length != 3 { return 7 }
+
+    // A different path can perform a real store yet produce an already
+    // observed population. Keep the path's edge without charging it twice.
+    EstateState alternative
+    alternative.edges = initial
+    estate_store(plan, &alternative, -1, "cache", 1)
+    if alternative.edges.values.length != 1 || alternative.edges.values[0].target != 1 { return 8 }
+    if plan.witnesses.length != 3 || plan.widened { return 9 }
+    return 0
+}

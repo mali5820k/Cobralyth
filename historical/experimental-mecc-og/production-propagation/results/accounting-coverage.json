@@ -1,0 +1,10 @@
+{
+  "accountingEnabledDuringGeneration": true,
+  "staticCounterCallSites": 441,
+  "unitCount": 97,
+  "sameLLVMAsUninstrumented": false,
+  "scope": "Compiler native ownership transport coverage, not Core scalar/string lowering",
+  "staticEntityCounterCallSites": 0,
+  "staticBorrowCounterCallSites": 441,
+  "note": "Existing scalar/string Core observation borrows are counted separately from statically owned Entity transport."
+}

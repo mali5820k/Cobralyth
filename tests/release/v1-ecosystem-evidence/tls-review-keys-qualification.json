@@ -1,0 +1,10 @@
+{
+  "cases": 14,
+  "rfc5869Answers": 3,
+  "reinitializedHmacWorkspaces": 14,
+  "release": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "upstreamRevision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+  "scope": "functional SHA256 HKDF and TLS 1.3 Expand-Label; public test inputs",
+  "appSha256": "041134c3275e1e77bac3b05a3b64a9482c620342b8be8bd2ad6e0ae86bab767f",
+  "notices": true
+}

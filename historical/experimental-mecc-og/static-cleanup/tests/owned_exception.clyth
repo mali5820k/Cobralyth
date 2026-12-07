@@ -1,0 +1,5 @@
+struct Parent {Child* child;string name}
+struct Child {Parent* parent;string name;int64 value}
+int64 read(Child* p){return p.value}
+int64 work(){Parent* p=new Parent();Child* c=new Child();p.child=c;c.parent=p;p.name="before";c.name="throw";return read(null)}
+int32 main(){try{work();return 1}catch(Exception e){return 0}}

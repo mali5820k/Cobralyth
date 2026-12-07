@@ -1,0 +1,524 @@
+{
+  "schemaVersion": 1,
+  "status": "FAIL",
+  "method": "Inherited test-only native allocator interception and relink. No runtime source modification. Require zero native live allocations and balanced allocation/free events at process exit for statically solved fixtures.",
+  "rows": [
+    {
+      "case": "projected_return",
+      "buildLogSha256": "939472ea59195d8a86cdd5abe7a74bb88118bde9cdd13faded295a615d559e66",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 1,
+        "frees": 1,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 8
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "projected_return_repeated",
+      "buildLogSha256": "f37fea3ded598f22ad3eca3b626c470f8e23ce18065c66befd5b2073d2d0c3c1",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 100,
+        "frees": 100,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 8
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "projected_replacement_fallback",
+      "buildLogSha256": "23762fceecc9016fa7eb35df357ba459443e8b24ade06bc6a93af447d87611a0",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 18,
+        "frees": 18,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 816
+      },
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 2,
+        "entitiesCreated": 2,
+        "entitiesDestroyed": 2,
+        "guardsCreated": 5,
+        "guardsEnded": 5,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 23,
+        "metadataMutations": 26,
+        "metadataOperations": 49,
+        "cleanupDrains": 7,
+        "cleanupRegionsVisited": 13,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "case": "projected_publication_fallback",
+      "buildLogSha256": "6ef14e55f7a4e852ee432b103ec45690544fed2c19c7fa6d05144758a3096948",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 12,
+        "frees": 12,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 624
+      },
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 1,
+        "entitiesCreated": 1,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 4,
+        "guardsEnded": 4,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 18,
+        "metadataMutations": 20,
+        "metadataOperations": 38,
+        "cleanupDrains": 5,
+        "cleanupRegionsVisited": 6,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "case": "projected_nested_copy",
+      "buildLogSha256": "c47709781cdf53bbedbc54f10d65346303cad6b9a777e7196dbad8366ab4c211",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 1,
+        "frees": 1,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 8
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "projected_loop_cleanup",
+      "buildLogSha256": "0ba25435cc85e5fd80a94383a3357b5b9e87c24d5335751a93f970949de82fbf",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 42,
+        "frees": 42,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 8
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "aggregate_result",
+      "buildLogSha256": "9893afc92c667f885e276077d3e237e630fac824b828a60fd953dc1ba1d63f6e",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 2,
+        "frees": 2,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 16
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "aggregate_result_copies",
+      "buildLogSha256": "f77cae9964c19cc935082378f48a552b18091287fab0982407e9cb9fb910d2f3",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 4,
+        "frees": 4,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 32
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "aggregate_result_escape_fallback",
+      "buildLogSha256": "c40dd55c5ebe485df953d54d448cb7e82c8c0feee8a0d996db47eca7708e500c",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 12,
+        "frees": 11,
+        "live": 1,
+        "bytes": 8,
+        "peakBytes": 504
+      },
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 1,
+        "entitiesCreated": 1,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 2,
+        "guardsEnded": 2,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 19,
+        "metadataMutations": 15,
+        "metadataOperations": 34,
+        "cleanupDrains": 3,
+        "cleanupRegionsVisited": 4,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "FAIL",
+      "reason": "{'allocations': 12, 'frees': 11, 'live': 1, 'bytes': 8, 'peakBytes': 504}"
+    },
+    {
+      "case": "aggregate_factory_values",
+      "buildLogSha256": "951459fa0352cd0441c7a418257f7a1733cd673e2f16f24c078566f1474f89d2",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 8,
+        "frees": 8,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 106
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "aggregate_factory_replacement_fallback",
+      "buildLogSha256": "1d92530addf57b1d5c6bcfafb9f42e723e6c6e1e21ea12c6f88b114307c79c92",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 15,
+        "frees": 15,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 824
+      },
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 2,
+        "entitiesCreated": 2,
+        "entitiesDestroyed": 2,
+        "guardsCreated": 3,
+        "guardsEnded": 3,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 19,
+        "metadataMutations": 18,
+        "metadataOperations": 37,
+        "cleanupDrains": 5,
+        "cleanupRegionsVisited": 12,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "case": "aggregate_factory_default_publication_fallback",
+      "buildLogSha256": "7966e647ac92975cd7ca4d8ee62c40be0057a57b9eab9f7c02318f4423df33cc",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 12,
+        "frees": 12,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 640
+      },
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 1,
+        "entitiesCreated": 1,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 3,
+        "guardsEnded": 3,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 14,
+        "metadataMutations": 15,
+        "metadataOperations": 29,
+        "cleanupDrains": 4,
+        "cleanupRegionsVisited": 5,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "case": "aggregate_forwarded_result",
+      "buildLogSha256": "9767d4f9f1984d333dd7399bf5196f10aed8f81cf4bb6761f625487529c6c6d7",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 5,
+        "frees": 5,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 24
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "pointer_forwarded_result",
+      "buildLogSha256": "12532bdecca7102e7eb74daf1e02314432c4578c4cb7d8d76bcc3d6008d708a3",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 1,
+        "frees": 1,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 8
+      },
+      "runtimeAudit": null,
+      "status": "PASS"
+    },
+    {
+      "case": "aggregate_forwarded_escape_fallback",
+      "buildLogSha256": "c335ed92f9dfe10b1f51eb92b543a84cb4c256723f40d7b73b63768fc37093aa",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 18,
+        "frees": 17,
+        "live": 1,
+        "bytes": 8,
+        "peakBytes": 648
+      },
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 1,
+        "entitiesCreated": 1,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 4,
+        "guardsEnded": 4,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 27,
+        "metadataMutations": 23,
+        "metadataOperations": 50,
+        "cleanupDrains": 5,
+        "cleanupRegionsVisited": 6,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "FAIL",
+      "reason": "{'allocations': 18, 'frees': 17, 'live': 1, 'bytes': 8, 'peakBytes': 648}"
+    },
+    {
+      "case": "aggregate_forwarded_uncaught_cleanup",
+      "buildLogSha256": "2bc5cb08557f52a9373d577bca38cf011ed541d6134a399de60e5344bab78a77",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 70,
+      "nativeAllocationAudit": {
+        "allocations": 9,
+        "frees": 9,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 843
+      },
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 1,
+        "entitiesCreated": 1,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 0,
+        "guardsEnded": 0,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 4,
+        "metadataMutations": 4,
+        "metadataOperations": 8,
+        "cleanupDrains": 1,
+        "cleanupRegionsVisited": 2,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "case": "aggregate_multiple_aliases_fallback",
+      "buildLogSha256": "55ecd87388517b4ec4df81b38fb8ac1b3bb81be09f8c28cfb876887902ef81a3",
+      "instrumentation": {
+        "allocatorControlSha256": "e07ea87689547410ef908505245d0e7dd936e52790f136e2ae532b901fae6dad",
+        "runtimeModified": false,
+        "objectCount": 5
+      },
+      "runReturnCode": 0,
+      "nativeAllocationAudit": {
+        "allocations": 15,
+        "frees": 15,
+        "live": 0,
+        "bytes": 0,
+        "peakBytes": 936
+      },
+      "runtimeAudit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 1,
+        "entitiesCreated": 1,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 5,
+        "guardsEnded": 5,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 24,
+        "metadataMutations": 25,
+        "metadataOperations": 49,
+        "cleanupDrains": 6,
+        "cleanupRegionsVisited": 7,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      },
+      "status": "PASS"
+    }
+  ]
+}

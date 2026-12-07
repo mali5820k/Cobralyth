@@ -1,0 +1,3 @@
+import yyjson_clyth
+import file-io
+int32 main(string[] args){if args.length<2{return 2};string input=read_text(args[1]);for int64 i=-1;i<=input.length+1;i+=1{YYTextPosition p=yy_locate_position(&input,i);if p.valid{println(`1 ${p.line} ${p.column} ${p.character}`)}else{println("0 0 0 0")}};return 0}

@@ -1,0 +1,18 @@
+{
+  "oracle": "libsodium 1.0.22",
+  "acceptedAuthenticatedBoundaries": 6,
+  "rejectedRecords": 9,
+  "keyAndIvZeroWhileRetained": true,
+  "idempotentClose": true,
+  "failedModuleAllocationOrdinals": {
+    "fault-seal": 6,
+    "decrypt-fault": 6
+  },
+  "invalidLocalAlertDoesNotAdvanceSequence": true,
+  "implicitEpochCopyRejected": "CLY1401",
+  "terminalSequenceNumbers": [
+    "18446744073709551614",
+    "18446744073709551615"
+  ],
+  "sequenceTest": "same implementation with only initial sequence changed in a private test build"
+}

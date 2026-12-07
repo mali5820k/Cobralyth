@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "name": "returned_projection_cycle",
+      "features": [
+        "source-derived deferred closure regression"
+      ]
+    },
+    {
+      "name": "map_backing_cycle",
+      "features": [
+        "source-derived deferred closure regression"
+      ]
+    },
+    {
+      "name": "temporary_projection_cleanup",
+      "features": [
+        "full-expression projection cleanup",
+        "exactly once",
+        "preserve borrow until consumer finishes"
+      ]
+    },
+    {
+      "name": "temporary_projection_exception",
+      "features": [
+        "full-expression projection cleanup",
+        "exactly once",
+        "preserve borrow until consumer finishes"
+      ]
+    },
+    {
+      "name": "temporary_projection_loop",
+      "features": [
+        "full-expression projection cleanup",
+        "exactly once",
+        "preserve borrow until consumer finishes"
+      ]
+    },
+    {
+      "name": "temporary_projection_lambda",
+      "features": [
+        "full-expression projection cleanup",
+        "callback/publication/exception isolation",
+        "exactly once"
+      ]
+    },
+    {
+      "name": "temporary_projection_publication",
+      "features": [
+        "full-expression projection cleanup",
+        "callback/publication/exception isolation",
+        "exactly once"
+      ]
+    },
+    {
+      "name": "temporary_projection_drop_raises",
+      "features": [
+        "full-expression projection cleanup",
+        "callback/publication/exception isolation",
+        "exactly once"
+      ]
+    },
+    {
+      "name": "map_temporary_projection",
+      "features": [
+        "generic by-value Map result",
+        "full-expression projection cleanup"
+      ]
+    },
+    {
+      "name": "map_temporary_assignment",
+      "features": [
+        "indexed setter owned argument",
+        "temporary is retained only through setter",
+        "exactly once cleanup"
+      ]
+    },
+    {
+      "name": "default_container_initialization",
+      "features": [
+        "source-known default initialization",
+        "explicit defaultable constructor publication keeps fallback"
+      ]
+    },
+    {
+      "name": "defaultable_constructor_publication",
+      "features": [
+        "source-known default initialization",
+        "explicit defaultable constructor publication keeps fallback"
+      ]
+    },
+    {
+      "name": "raw_aggregate_copy",
+      "features": [
+        "raw aggregate replacement",
+        "owner rebinding",
+        "RHS temporary cleanup"
+      ]
+    },
+    {
+      "name": "raw_copy_destructor_publication",
+      "features": [
+        "raw aggregate copy",
+        "destructor/publication/exception isolation",
+        "exactly once"
+      ]
+    },
+    {
+      "name": "raw_copy_rhs_raises",
+      "features": [
+        "raw aggregate copy",
+        "destructor/publication/exception isolation",
+        "exactly once"
+      ]
+    }
+  ]
+}

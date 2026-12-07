@@ -1,0 +1,5 @@
+struct Calculator { int32 divide(int32 d) { return 1/d; } }
+struct Operation { Calculator child; void discard(int32 d) { this.child.divide(d); } }
+int32 main() {
+    NativeCell live=new NativeCell(); Operation op=new Operation(); op.discard(0); return 2;
+}

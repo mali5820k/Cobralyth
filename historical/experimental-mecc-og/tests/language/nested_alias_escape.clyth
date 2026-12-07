@@ -1,0 +1,3 @@
+struct Item {int64 id}
+int64 work(){Item* outeralias;{Item* owner=new Item();owner.id=73;outeralias=owner};return outeralias.id}
+int32 main(){if work()!=73{return 1};return 0}

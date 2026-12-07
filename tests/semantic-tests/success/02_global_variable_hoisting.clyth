@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 read_global() {
+    return global_value
+}
+
+int32 global_value = 17
+
+int32 main() {
+    return read_global()
+}

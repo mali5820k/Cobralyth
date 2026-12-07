@@ -1,0 +1,9 @@
+int32 calculate(int32 a) { return a*3; }
+int32 main() {
+    PosixThread one=new PosixThread(calculate,14);
+    PosixThread two=new PosixThread(calculate,2);
+    PosixThread moved=one.transfer();
+    if (moved.join()!=42 || !moved.completed() || moved.join()!=42) { return 1; }
+    moved.release(); moved.release();
+    return 0;
+}

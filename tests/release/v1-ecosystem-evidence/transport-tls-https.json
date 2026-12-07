@@ -1,0 +1,11 @@
+{
+  "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "executableSha256": "8ba145420d2fea12a2b16c10c6b33b319141cf80511b87c5e77fbb9c1d93cfdc",
+  "transport": "TCP IPv4 loopback",
+  "checks": {
+    "success": "binary HTTP/1.1 response, two TLS application records and mutual close_notify",
+    "wrong-dns": "client closed rejected peer",
+    "deadline": "client closed stalled peer"
+  }
+}

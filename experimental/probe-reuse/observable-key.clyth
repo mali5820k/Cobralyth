@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+exception LookupError { Missing }
+int32 hashes=0; int32 comparisons=0;
+struct Observable : Protocols(Hashable,Equalable,Copyable<Observable>) {
+    int32 id;
+    uintptr hash() { hashes=hashes+1; return hash_value(this.id); }
+    bool equals(auto other) { comparisons=comparisons+1; return this.id==other.id; }
+    Observable deepCopy() { Observable out=new Observable(); out.id=this.id; return out; }
+}
+int32 custom(view<Map<Observable,int32>> m,view<Observable> k) {
+    if (m.contains_key(k)) { return m.get(k); } else { m.put(k,10); } return 0;
+}
+int32 missingValue() { raise LookupError.Missing("absent\0key"); }
+int32 lookup(view<Map<string,int32>> m,string k) {
+    if (m.contains_key(k)) { return m.get(k); } else { m.put(k,missingValue()); }
+    return 0;
+}
+int32 main() {
+    Map<Observable,int32> values=new Map<Observable,int32>();
+    Observable k=new Observable(); k.id=8; values.put(k,19);
+    hashes=0; comparisons=0;
+    if (custom(values,k)!=19 || hashes!=2 || comparisons!=2) { return 1; }
+    Map<string,int32> m=new Map<string,int32>(); m.put("present",7);
+    if (lookup(m,"present")!=7) { return 2; }
+    try { lookup(m,"absent"); return 3; }
+    catch (LookupError.Missing e) { if (e.message!="absent\0key" || m.size()!=1) { return 4; } }
+    return 0;
+}

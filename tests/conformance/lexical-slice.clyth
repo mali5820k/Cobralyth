@@ -1,0 +1,22 @@
+struct Saved { string bytes; }
+string escapeSlice(string source,int32 start,int32 n) {
+    string s=source.slice(start,n); return s;
+}
+int32 verifyExchange(string source) {
+    string swapped=source.slice(0,2); Vector<string> rows=[source];
+    rows.swapWith(0,swapped); if (rows[0]!="A\0" || swapped!=source) { return 2; }
+    return 0;
+}
+int32 main() {
+    string source="A\0"+"bcdef"; string short=source.slice(1,3);
+    short[1]='z'; if (short!="\0zc" || source!="A\0bcdef") { return 1; }
+    if (verifyExchange(source)!=0) { return 2; } Vector<string> rows=[source];
+    int32 i=0; while (i<50) {
+        string text="x".repeat(i); string s=text.slice(0,1000);
+        if (s.length!=cast<int64>(i)) { return 3; }
+        if (i>0) { s[0]='Q'; if (text[0]!='x') { return 4; } }
+        Saved r=new Saved(); r.bytes=s; s="moved"; rows.push(r.bytes); i=i+1;
+    }
+    if (escapeSlice(source,-1,2)!="" || escapeSlice(source,1,0)!="" || escapeSlice(source,4,200)!="def") { return 5; }
+    return 0;
+}

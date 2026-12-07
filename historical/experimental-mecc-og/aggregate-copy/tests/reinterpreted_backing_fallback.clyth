@@ -1,0 +1,3 @@
+struct Holder {int64[] values}
+Holder* saved
+int32 main(){saved=new Holder();saved.values=array<int64>(1);uintptr* representation=cast<uintptr*>(saved);uintptr header=representation[0];saved=null;return 0}

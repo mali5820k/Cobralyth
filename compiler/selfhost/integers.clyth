@@ -1,0 +1,343 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Contextual integer literals retain their source magnitude. All arithmetic
+// uses the declared native width, including in specialized record fields.
+int32 i8Type = 11;
+int32 u8Type = 12;
+int32 i16Type = 13;
+int32 u16Type = 14;
+int32 i64Type = 15;
+int32 u32Type = 16;
+int32 charType = 17;
+int32 integerBits(int32 t) {
+    if (t == i8Type) { return 8; }
+    if (t == u8Type) { return 8; }
+    if (t == charType) { return 8; }
+    if (t == i16Type) { return 16; }
+    if (t == u16Type) { return 16; }
+    if (t == scalar) { return 32; }
+    if (t == u32Type) { return 32; }
+    if (t == i64Type) { return 64; }
+    if (t == wide) { return 64; }
+    return 0;
+}
+bool signedInteger(int32 t) {
+    if (t == scalar) { return true; }
+    if (t == i64Type) { return true; }
+    if (t == i16Type) { return true; }
+    return t == i8Type;
+}
+string magnitudeLimit(int32 t, bool neg) {
+    if (t == i8Type) { if (neg) { return "128"; } return "127"; }
+    if (t == i16Type) { if (neg) { return "32768"; } return "32767"; }
+    if (t == scalar) { if (neg) { return "2147483648"; } return "2147483647"; }
+    if (t == i64Type) { if (neg) { return "9223372036854775808"; } return "9223372036854775807"; }
+    int32 bits = integerBits(t);
+    if (bits == 8) { return "255"; }
+    if (bits == 16) { return "65535"; }
+    if (bits == 32) { return "4294967295"; }
+    return "18446744073709551615";
+}
+bool fitsNumber(int32 token,int32 t,bool neg) {
+    if (neg) { if (!signedInteger(t)) { return false; } }
+    string limit = magnitudeLimit(t,neg);
+    int32 i = starts[token];
+    while (i + 1 < ends[token]) { if (moduleByte(i) != 48) { return compareDigits(i,ends[token],limit); } i = i + 1; }
+    return compareDigits(i,ends[token],limit);
+}
+bool compareDigits(int32 i,int32 end,string limit) {
+    int32 n = 0; while (textByte(limit,n) >= 0) { n = n + 1; }
+    if (end - i != n) { return end - i < n; }
+    int32 j = 0;
+    while (i < end) {
+        int32 d = moduleByte(i) - textByte(limit,j);
+        if (d != 0) { return d < 0; }
+        i = i + 1; j = j + 1;
+    }
+    return true;
+}
+vector<int32> numberEpoch = new vector<int32>();
+vector<int32> numberToken = new vector<int32>();
+vector<int32> numberNegative = new vector<int32>();
+int32 rememberNumber(int32 id,int32 token,bool neg) {
+    while (id >= numberEpoch.size()) { numberEpoch.push(0); numberToken.push(0); numberNegative.push(0); }
+    numberEpoch[id] = epoch; numberToken[id] = token; numberNegative[id] = 0;
+    if (neg) { numberNegative[id] = 1; }
+    return id;
+}
+bool numberKnown(int32 id) {
+    if (id >= numberEpoch.size()) { return false; }
+    return numberEpoch[id] == epoch;
+}
+int32 emitMagnitude(int32 token,bool neg) {
+    if (neg) { emitText("-"); }
+    int32 i = starts[token];
+    bool leading = true;
+    while (i < ends[token]) {
+        if (i + 1 == ends[token]) { leading = false; }
+        if (moduleByte(i) != 48) { leading = false; }
+        if (!leading) { emitByte(moduleByte(i)); }
+        i = i + 1;
+    }
+    return 0;
+}
+int32 numberValue(int32 id,int32 token,int32 t,bool neg) {
+    if (!fitsNumber(token,t,neg)) { return error("integer literal outside declared range"); }
+    currentType = t;
+    rememberNumber(id,token,neg);
+    if (t == scalar) {
+        if (!neg) { return kiteInteger(id,checkedNumber(token)); }
+    }
+    result(id); emitText("add "); llvmType(t); emitText(" 0, ");
+    emitMagnitude(token,neg); emitText("\n");
+    return recordValue(id,t);
+}
+int32 defaultNumber(int32 id,int32 token,bool neg) {
+    int32 t = scalar;
+    if (!fitsNumber(token,t,neg)) { t = i64Type; }
+    if (!fitsNumber(token,t,neg)) { t = wide; }
+    return numberValue(id,token,t,neg);
+}
+int32 diagnosticType(int32 t) {
+    if (t==scalar) { return emitText("int32"); } if (t==truth) { return emitText("bool"); }
+    if (t==textType) { return emitText("string"); } if (t==wide) { return emitText("uint64"); }
+    if (t==i64Type) { return emitText("int64"); } if (t==u32Type) { return emitText("uint32"); }
+    if (t==i16Type) { return emitText("int16"); } if (t==u16Type) { return emitText("uint16"); }
+    if (t==i8Type) { return emitText("int8"); } if (t==u8Type) { return emitText("uint8"); }
+    if (t==charType) { return emitText("char"); } if (t==voidType) { return emitText("void"); }
+    if (isBorrow(t)) { emitText("view<"); diagnosticType(backingType(t)); return emitText(">"); }
+    if (t==vectorType) { return emitText("Vector<int32>"); }
+    if (directory(t)) {
+        if (fixedDirectory(t)) { emitText("array<"); } else { emitText("Vector<"); }
+        diagnosticType(element(t)); return emitText(">");
+    }
+    if (ordinary(t)) {
+        int32 n=resourceName[(t-100)/4]; int32 i=starts[n];
+        while (i<ends[n]) { emitByte(moduleByte(i)); i=i+1; } return 0;
+    }
+    return emitText("managed value");
+}
+int32 typeMismatch(int32 actual,int32 expected) {
+    if (diagnosticMode) {
+        emitText("\n;!clyth-types "); diagnosticType(actual); emitText("|"); diagnosticType(expected); emitText("\n");
+        if (cursor>0) { diagnosticSpan(cursor-1,"token"); return sourceError(starts[cursor-1],"type mismatch"); }
+    }
+    return error("type mismatch");
+}
+int32 contextual(int32 id,int32 actual,int32 expected) {
+    if (actual != expected) {
+        if (integerBits(expected) > 0) {
+            if (numberKnown(id)) { return numberValue(fresh(), numberToken[id],expected,numberNegative[id] != 0); }
+        }
+        return typeMismatch(actual,expected);
+    }
+    return id;
+}
+int32 integerCast(int32 dest) {
+    need(40); int32 id = expression(1); need(41);
+    int32 source = currentType;
+    int32 a = integerBits(source); int32 b = integerBits(dest);
+    if (a == 0) { return error("cast requires an integer source"); }
+    if (b == 0) { return error("cast requires an integer destination"); }
+    if (diagnosticMode) { if (a>b) { if (numberKnown(id)) {
+        if (!fitsNumber(numberToken[id],dest,numberNegative[id]!=0)) { diagnosticSpan(numberToken[id],"narrow-literal"); }
+    } } }
+    currentType = dest;
+    int32 v = fresh(); result(v);
+    if (a == b) { emitText("add "); llvmType(dest); emitText(" 0, "); reg(id); }
+    else {
+        if (a > b) { emitText("trunc "); }
+        else { if (signedInteger(source)) { emitText("sext "); } else { emitText("zext "); } }
+        llvmType(source); emitText(" "); reg(id); emitText(" to "); llvmType(dest);
+    }
+    emitText("\n");
+    if (a>=32) { if (b>=32) { copyMask(v,id); setCeiling(v,unsignedCeiling(id)); } }
+    return recordValue(v,dest);
+}
+// The native arithmetic instruction is reached only with a legal divisor.
+// Preserve MIN % -1 == 0 without issuing an overflowing signed remainder.
+int32 integerDivision(int32 t,int32 op,int32 a,int32 b) {
+    if (!positiveLiteral(b)) {
+        int32 nonzero=fresh(); result(nonzero); emitText("icmp ne "); llvmType(t); emitText(" "); reg(b); emitText(",0\n");
+        kiteRequire(nonzero,"@arith.zero");
+        if (signedInteger(t)) {
+            int32 negativeOne=fresh(); result(negativeOne); emitText("icmp eq "); llvmType(t); emitText(" "); reg(b); emitText(",-1\n");
+            if (op==37) {
+                int32 safe=fresh(); result(safe); emitText("select i1 "); reg(negativeOne); emitText(","); llvmType(t);
+                emitText(" 1,"); llvmType(t); emitText(" "); reg(b); emitText("\n"); b=safe;
+            } else {
+                int32 aboveMin=fresh(); result(aboveMin); emitText("icmp ne "); llvmType(t); emitText(" "); reg(a);
+                emitText(",-"); emitText(magnitudeLimit(t,true)); emitText("\n");
+                int32 ok=fresh(); result(ok); emitText("select i1 "); reg(negativeOne);
+                emitText(",i1 "); reg(aboveMin); emitText(",i1 true\n"); kiteRequire(ok,"@arith.overflow");
+            }
+        }
+    }
+    int32 id=fresh(); result(id);
+    if (signedInteger(t)) { opcode(op); }
+    else { if (op==47) { emitText("udiv"); } else { emitText("urem"); } }
+    emitText(" "); llvmType(t); emitText(" "); reg(a); emitText(","); reg(b); emitText("\n");
+    currentType=t; return recordValue(id,t);
+}
+int32 fixedBinary(int32 t,int32 op,int32 a,int32 b) {
+    if (op==47) { return integerDivision(t,op,a,b); } if (op==37) { return integerDivision(t,op,a,b); }
+    int32 id=fresh(); result(id);
+    if (signedInteger(t)) { opcode(op); }
+    else {
+        if (op==60) { emitText("icmp ult"); }
+        else { if (op==62) { emitText("icmp ugt"); }
+        else { if (op==360) { emitText("icmp ule"); }
+        else { if (op==362) { emitText("icmp uge"); } else { opcode(op); } } } }
+    }
+    emitText(" "); llvmType(t); emitText(" "); reg(a); emitText(","); reg(b); emitText("\n");
+    if (op==42) { if (integerBits(t)>=32) { recordProductCeiling(id,a,b); } }
+    currentType=t; if (precedence(op)<5) { currentType=truth; }
+    return recordValue(id,currentType);
+}
+
+// Bit operations preserve the exact width and signedness of their operands.
+int32 bitwiseValue(int32 op) {
+    int32 left = expression(1);
+    int32 t = currentType;
+    if (integerBits(t) == 0) { return error("bit operation requires integer operands"); }
+    need(44);
+    int32 right = expression(1);
+    if (t != currentType) {
+        if (numberKnown(left)) { if (!numberKnown(right)) { left = contextual(left,t,currentType); t = currentType; } }
+        right = contextual(right,currentType,t);
+    }
+    need(41);
+    int32 id = fresh(); result(id);
+    if (op == 16) {
+        int32 a=unsignedCeiling(left); int32 b=unsignedCeiling(right);
+        if (a<0) { a=b; } else { if (b>=0) { if (b<a) { a=b; } } } setCeiling(id,a);
+        if (a<0) { if (maskRoot(right)!=0) { copyMask(id,right); } else { copyMask(id,left); } } emitText("and ");
+    }
+    else { if (op == 17) { emitText("or "); } else { emitText("xor "); } }
+    llvmType(t); emitText(" "); reg(left); emitText(", "); reg(right); emitText("\n");
+    currentType = t;
+    return recordValue(id,t);
+}
+
+// Scalar Hashable dispatch. The compiler supplies the element type; the
+// embedded Clyth RapidHash routines own the algorithm and its constants.
+int32 hashScalar() {
+    int32 value=0;
+    if (kiteBorrowBindingArgument()) { value=loadTextArgument(); } else { value=expression(1); }
+    int32 t=currentType; need(41); return hashTypedValue(value,t);
+}
+int32 hashTypedValue(int32 value,int32 t) {
+    if (ordinary(t)) { return recordProtocolCall(t,value,0,0); }
+    int32 fn=0; string symbol="hash_u64";
+    if (t==textType) { symbol="hash_native_rapidhash"; }
+    while (fn<declName.size()) {
+        if (starts[declName[fn]]<trustedLength()) { if (named(declName[fn],symbol)) { return lowerScalarHash(value,t,fn); } }
+        fn=fn+1;
+    }
+    return error("hash_value requires the production hashing library");
+}
+int32 lowerScalarHash(int32 value,int32 t,int32 fn) {
+    recordCall(fn,0);
+    if (t!=textType) {
+        if (integerBits(t)==0) { return error("hash_value requires an integer or counted string key"); }
+        if (integerBits(t)<64) {
+            int32 converted=fresh(); result(converted);
+            if (signedInteger(t)) { emitText("sext "); } else { emitText("zext "); }
+            llvmType(t); emitText(" "); reg(value); emitText(" to i64\n"); value=converted;
+        }
+    }
+    int32 reply=fresh(); result(reply); emitText("call {i64,i1} @k.result."); methodSymbol(fn);
+    if (t==textType) { emitText("(ptr "); reg(value); emitText(",i64 0)\n"); }
+    else { emitText("(i64 "); reg(value); emitText(")\n"); }
+    if (noFailureExit[fn]==0) {
+        int32 ok=fresh(); result(ok); emitText("extractvalue {i64,i1} "); reg(reply); emitText(",1\n"); requireCalleeResult(fn,ok, -1);
+    }
+    int32 id=fresh(); result(id); emitText("extractvalue {i64,i1} "); reg(reply); emitText(",0\n");
+    currentType=wide; return recordValue(id,wide);
+}
+
+// Vector storage has a signed 32-bit extent. Widened source indexes must
+// pass the shape check before a native index is narrowed.
+int32 storageIndexExpression() {
+    int32 value=expression(1);
+    int32 t=currentType;
+    if (t==scalar) { return value; }
+    int32 bits=integerBits(t);
+    if (bits==0) { return error("storage index requires an integer"); }
+    if (bits<32) {
+        int32 id=fresh(); result(id);
+        if (signedInteger(t)) { emitText("sext "); } else { emitText("zext "); }
+        llvmType(t); emitText(" "); reg(value); emitText(" to i32\n"); return id;
+    }
+    if (bits==32) { return value; }
+    int32 fits=fresh(); result(fits); emitText("icmp ule i64 "); reg(value); emitText(", 2147483647\n");
+    kiteRequire(fits,"@dense.bounds");
+    int32 id=fresh(); result(id); emitText("trunc i64 "); reg(value); emitText(" to i32\n"); copyMask(id,value); return setCeiling(id,unsignedCeiling(value));
+}
+
+
+// A positive literal divisor can neither be zero nor cause signed MIN/-1 overflow.
+bool positiveLiteral(int32 value) {
+    if (!numberKnown(value)) { return false; }
+    if (numberNegative[value]!=0) { return false; }
+    int32 token=numberToken[value]; int32 i=starts[token];
+    while (i<ends[token]) { if (moduleByte(i)!=48) { return true; } i=i+1; }
+    return false;
+}
+int32 unsignedMultiplyHigh() {
+    int32 a=expression(1); a=contextual(a,currentType,wide); need(44);
+    int32 b=expression(1); b=contextual(b,currentType,wide); need(41);
+    int32 product=fullWordProduct(a,b); return productWord(product,true);
+}
+int32 fullWordProduct(int32 a,int32 b) {
+    int32 x=fresh(); result(x); emitText("zext i64 "); reg(a); emitText(" to i128\n");
+    int32 y=fresh(); result(y); emitText("zext i64 "); reg(b); emitText(" to i128\n");
+    int32 p=fresh(); result(p); emitText("mul nuw i128 "); reg(x); emitText(","); reg(y); emitText("\n"); return p;
+}
+int32 productWord(int32 prod,bool high) {
+    if (high) { int32 upper=fresh(); result(upper); emitText("lshr i128 "); reg(prod); emitText(",64\n"); prod=upper; }
+    int32 id=fresh(); result(id); emitText("trunc i128 "); reg(prod); emitText(" to i64\n");
+    currentType=wide; return recordValue(id,wide);
+}
+// A checked two-word native result retains both halves of one multiplication.
+// Only an intrinsic constructor may write its fresh, plain uint64 fields.
+int32 constructWordProduct() {
+    int32 t=methodOwner[activeFunction]; if (constructorOf(t)!=activeFunction) { return error("wide product requires a constructor"); }
+    if (recordFields(t)!=2) { return error("wide product requires two uint64 fields"); }
+    int32 f=fieldStart(t); require(fieldType[f],wide); require(fieldType[f+1],wide);
+    int32 a=spanWord(); need(44); int32 b=spanWord(); need(41);
+    int32 prod=fullWordProduct(a,b); int32 base=paramName[paramBase[activeFunction]];
+    int32 lo=recordSlotPointer(base,t,f); int32 hi=recordSlotPointer(base,t,f+1);
+    storeNodeValue(lo,productWord(prod,false),wide); storeNodeValue(hi,productWord(prod,true),wide);
+    currentType=voidType; return 0;
+}
+
+// The same specialized method implements a direct call and the Core protocol
+// operator. Both operands remain borrowed throughout a synchronous invocation.
+int32 recordProtocolCall(int32 t,int32 left,int32 right,int32 op) {
+    int32 typeIndex=(backingType(t)-100)/4;
+    int32 fn=hashMethod[typeIndex]; int32 ret=wide;
+    if (op!=0) { fn=equalMethod[typeIndex]; ret=truth; }
+    if (fn<0) {
+        if (diagnosticMode) {
+            int32 declaration=resourceName[typeIndex];
+            if (op==0) { diagnosticSpan(declaration,"missing-hash"); }
+            else { diagnosticSpan(declaration,"missing-equality"); }
+            if (starts[cursor]<=trustedLength()) {
+                return sourceError(starts[declaration],"record lacks the required Hashable or Equalable contract");
+            }
+        }
+        return error("record lacks the required Hashable or Equalable contract");
+    }
+    recordCall(fn,0); int32 value=fresh(); int32 reply=fresh();
+    result(reply); emitText("call "); outcomeType(ret); emitText(" @k.result.");
+    methodSymbol(fn); emitText("(ptr "); reg(left);
+    if (op!=0) { emitText(",ptr "); reg(right); } emitText(")\n");
+    if (noFailureExit[fn]==0) {
+        int32 ok=fresh(); result(ok); emitText("extractvalue "); outcomeType(ret); emitText(" "); reg(reply); emitText(",1\n");
+        requireCalleeResult(fn,ok, -1);
+    }
+    result(value); emitText("extractvalue "); outcomeType(ret); emitText(" "); reg(reply); emitText(",0\n");
+    if (op==333) { int32 inv=fresh(); result(inv); emitText("xor i1 true,"); reg(value); emitText("\n"); value=inv; }
+    currentType=ret; return recordValue(value,ret);
+}

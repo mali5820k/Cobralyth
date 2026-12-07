@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Owner : Protocols(Copyable<Owner>) {
+    int64 id; string body;
+    Owner deepCopy() { Owner out=new Owner(); out.id=this.id; out.body=this.body; return out; }
+}
+int32 main() {
+    int32 n=4096; Owner v=new Owner(); v.body="abc\0".repeat(8);
+    Map<int64,Owner> source=new Map<int64,Owner>(); source.reserve(n);
+    int32 i=0; while (i<n) { v.id=cast<int64>(i); source.putCopy(cast<int64>(i),v); i=i+1; }
+    Map<int64,Owner> held=source; if (!held.remove(87)) { return 1; }
+    i=0; while (i<2625) { held.putCopy(cast<int64>(65536+i),v); i=i+1; }
+    v.id=918; held.putCopy(87,v);
+    if (held.size()!=6721 || !held.contains_key(87)) { return 2; }
+    Owner got=held.get(87); if (got.id!=918 || got.body[3]!=0) { return 3; }
+    return 0;
+}

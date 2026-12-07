@@ -1,0 +1,7 @@
+extern C char* getenv(string name)
+extern C int32 getpid()
+extern C void og_runtime_report()
+int64 destroyed=0
+struct Value {int64 value;on_free(){destroyed+=1}}
+int64 work(bool active){Value* item=null;if active{item=new Value();item.value=31};getpid();if item!=null{return item.value};return 0}
+int32 main(){bool active=getenv("H2_MAKE")!=null;int64 value=work(active);og_runtime_report();if active{if value!=31||destroyed!=1{return 1}}else{if value!=0||destroyed!=0{return 2}};return 0}

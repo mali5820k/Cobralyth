@@ -1,0 +1,11 @@
+extern C uint64 clyth_static_hold(void* slot,void* holder)
+extern C void clyth_static_resume(void* slot,void* holder,uint64 generation)
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+struct Owner {Item* pending}
+struct Hold {void* slot;void* held;uint64 generation;on_free(){clyth_static_resume(this.slot,cast<void*>(&this.held),this.generation)}}
+Item* make(int64 id){Item* p=new Item();p.id=id;return p}
+void replace(Owner* owner){owner.pending=make(2)}
+int32 progress(Owner* owner){Hold hold;hold.slot=cast<void*>(&owner.pending);hold.generation=clyth_static_hold(hold.slot,cast<void*>(&hold.held));Item* old=owner.pending;replace(owner);if old.id!=1||owner.pending.id!=2{return 1};return 0}
+int32 work(){Owner* owner=new Owner();owner.pending=make(1);if progress(owner)!=0{return 1};if drops!=1||owner.pending.id!=2{return 2};owner.pending=null;if drops!=2{return 3};return 0}
+int32 main(){return work()}

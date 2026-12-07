@@ -1,34 +1,28 @@
 #!/usr/bin/env bash
-set -euo pipefail
-
-INSTALL_ROOT="${CLYTH_INSTALL_ROOT:-$HOME/.local/share/clyth}"
-BIN_DIR="${CLYTH_BIN_DIR:-$HOME/.local/bin}"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-mkdir -p "$INSTALL_ROOT" "$BIN_DIR"
-
-# Install the current distribution directory contents. This script is intended
-# to live inside clyth-dist. Avoid requiring rsync so the installer works on
-# minimal Linux/WSL environments.
-find "$INSTALL_ROOT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
-cp -a "$SCRIPT_DIR/." "$INSTALL_ROOT/"
-
-if [[ -x "$INSTALL_ROOT/clyth_compiler_bin" ]]; then
-  ln -sf "$INSTALL_ROOT/clyth_compiler_bin" "$BIN_DIR/clyth"
-elif [[ -x "$INSTALL_ROOT/bin/clyth_compiler_bin" ]]; then
-  ln -sf "$INSTALL_ROOT/bin/clyth_compiler_bin" "$BIN_DIR/clyth"
+# SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+# SPDX-License-Identifier: MIT
+set -Eeuo pipefail
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+public="$root/dist/clythc"
+[[ -x "$public" ]] || { echo 'Build the validated release first.' >&2; exit 1; }
+release="$(dirname -- "$(dirname -- "$(realpath -- "$public")")")"
+[[ -s "$release/bootstrap-receipt.json" && "$release" == "$root/dist/releases/"* ]] || exit 1
+prefix="${PREFIX:-$HOME/.local}"; name="${release##*/}"
+[[ "$name" == "$(cat "$root/compiler/production-release.txt")" ]] || { echo 'Public SDK differs from the production pin.' >&2; exit 1; }
+mkdir -p -- "$prefix/lib/clyth/releases" "$prefix/bin"
+destination="$prefix/lib/clyth/releases/$name"
+if [[ -L "$destination" ]]; then
+  echo 'Refusing to reuse a linked release directory.' >&2; exit 1
+elif [[ -d "$destination" ]]; then
+  diff -qr -- "$release" "$destination" >/dev/null || { echo 'Installed SDK differs from its qualified source.' >&2; exit 1; }
 else
-  echo "[WARN] Could not find clyth_compiler_bin in $INSTALL_ROOT. Install copied files, but no clyth symlink was created." >&2
+  temp="$(mktemp -d "$prefix/lib/clyth/releases/.install.XXXXXXXX")"
+  trap 'rm -rf -- "$temp"' EXIT
+  cp -aL -- "$release/." "$temp/"
+  mv -T -- "$temp" "$destination"
 fi
-
-echo "Installed Clyth to: $INSTALL_ROOT"
-echo "Symlink target: $BIN_DIR/clyth"
-
-case ":$PATH:" in
-  *":$BIN_DIR:"*) ;;
-  *)
-    echo
-    echo "Add this to your shell config if needed:"
-    echo "export PATH=\"$BIN_DIR:\$PATH\""
-    ;;
-esac
+entry="$prefix/bin/clythc"
+if [[ -e "$entry" || -L "$entry" ]]; then
+  [[ -L "$entry" && "$(readlink -- "$entry")" == ../lib/clyth/releases/*/bin/clythc ]] || { echo 'Existing bin/clythc belongs to another installation.' >&2; exit 1; }
+fi
+ln -sfnT -- "../lib/clyth/releases/$name/bin/clythc" "$entry"

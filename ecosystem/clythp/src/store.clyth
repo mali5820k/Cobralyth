@@ -1,0 +1,194 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Public metadata has stable, credential-free locators. Redirects issued by
+// release hosts are used in memory by pkgGet and never become lock entries.
+void pkgPublicUrl(string url) {
+    if (core_string_find_from(url,"?",0)>=0) {raise PackageError("persistent release URLs cannot include a query");}
+    PkgUrl parsed=new PkgUrl();parsed.parse(url);
+}
+bool pkgRemote(string value) {return core_string_find_from(value,"://",0)>=0;}
+void pkgCheckLocation(string location) {
+    if (pkgRemote(location)) {pkgPublicUrl(location);return;}
+    if (location.length<2 || location[0]!='/' || !pkgPath(location.slice(1,cast<int32>(location.length)-1))) {
+        raise PackageError("invalid locked local asset location");
+    }
+}
+void pkgCheckLicense(string license) {
+    if (license.length==0 || license.length>256) {raise PackageError("invalid package license");}
+    int32 i=0;
+    while (cast<int64>(i)<license.length) {
+        int32 c=textByte(license,i);
+        if (c<32 || c>126) {raise PackageError("invalid package license character");}
+        i=i+1;
+    }
+}
+string pkgTargetCompiler() {return "1.0.0";}
+bool pkgSupportsCompiler(string requirement) {
+    Requirement spec=new Requirement();
+    if (!spec.parse("clyth@"+requirement)) {raise PackageError("invalid compiler version requirement");}
+    PackageVersion target=new PackageVersion();target.parse(pkgTargetCompiler());
+    return spec.accepts(target);
+}
+string pkgDirectory(string file) {
+    int32 end=cast<int32>(file.length)-1;
+    while (end>=0 && file[end]!='/') {end=end-1;}
+    return file.slice(0,end+1);
+}
+string pkgAssetLocation(string index,string value) {
+    if (pkgRemote(value)) {pkgPublicUrl(value);return value;}
+    if (!pkgPath(value) || core_string_find_from(value,"?",0)>=0 || core_string_find_from(value,"#",0)>=0 ||
+        core_string_find_from(value,":",0)>=0) {raise PackageError("invalid relative asset path");}
+    string result=pkgDirectory(index)+value;
+    pkgCheckLocation(result);return result;
+}
+string pkgLockedAsset(view<PkgOS> os,string locator,string digest,string mirror,bool offline) {
+    if (offline && mirror!="" && !pkgRemote(mirror) && string_ends_with(mirror,".json")==0) {return os.call(1,mirror,"objects/"+digest,"");}
+    if (pkgRemote(locator)) {
+        if (offline) {raise PackageError("offline sync requires installed bytes or a local object registry");}
+        return pkgGet(locator,os);
+    }
+    return os.call(1,"/",locator.slice(1,cast<int32>(locator.length)-1),"");
+}
+string pkgStoreDependencies(view<JSONValue> list) {
+    if (list.kind()!=6) {raise PackageError("expected package dependency array");}
+    Vector<string> deps=new Vector<string>();Set<string> seen=new Set<string>();
+    int32 i=0;
+    while (i<list.size()) {
+        JSONValue item=list.at(i);string dep=pkgString(item);
+        Requirement spec=new Requirement();
+        if (!spec.parse(dep) || seen.contains(dep)) {raise PackageError("invalid or duplicate package dependency");}
+        seen.add(dep);deps.push(dep);i=i+1;
+    }
+    if (deps.size()==0) {return "-";}
+    Vector<uint8> bytes=new Vector<uint8>();i=0;
+    while (i<deps.size()) {
+        if (i>0) {bytes.push(44);}
+        pkgAppend(bytes,deps[i]);i=i+1;
+    }
+    return string_from_bytes(bytes);
+}
+struct PkgStores {
+    Vector<uint8> index;
+    Set<string> releases;
+    void add(view<PkgOS> os,string address) {
+        string location=address;string bytes="";
+        if (pkgRemote(address)) {
+            pkgPublicUrl(address);
+            PkgUrl url=new PkgUrl();url.parse(address);
+            if (url.path=="/") {raise PackageError("expected a registry JSON file URL");}
+            bytes=pkgGet(address,os);
+        } else {location=os.call(21,address,"","");bytes=os.call(3,location,"","");}
+        JSONModel model=JSON.parse(bytes);JSONValue doc=model.root();
+        JSONValue schema=doc["schemaVersion"];JSONValue rows=doc["packages"];
+        if (schema.write()!="1" || rows.kind()!=6) {raise PackageError("expected a version-1 JSON release registry");}
+        int32 i=0;
+        while (i<rows.size()) {
+            JSONValue row=rows.at(i);
+            string key=pkgField(row,"name")+"@"+pkgField(row,"version");
+            if (!validPackageId(key)) {raise PackageError("invalid release identity");}
+            if (this.releases.contains(key)) {raise PackageError("duplicate package version across sources: "+key);}
+            this.releases.add(key);
+            string src=pkgField(row,"sourceBlake2b256");string notice=pkgField(row,"noticesBlake2b256");
+            if (!validChecksum(src) || !validChecksum(notice)) {raise PackageError("invalid release checksum");}
+            JSONValue dependencies=row["dependencies"];string deps=pkgStoreDependencies(dependencies);
+            string asset=pkgAssetLocation(location,pkgField(row,"source"));
+            string attribution=pkgAssetLocation(location,pkgField(row,"notices"));
+            string license=pkgField(row,"license");pkgCheckLicense(license);
+            if (row.contains("repository")) {pkgPublicUrl(pkgField(row,"repository"));}
+            string compiler=pkgField(row,"compiler");
+            if (pkgSupportsCompiler(compiler)) {
+                pkgAppend(this.index,key+"\t"+src+"\t"+notice+"\t"+deps+"\t"+asset+"\t"+attribution+"\t"+license+"\t"+compiler+"\n");
+            }
+            i=i+1;
+        }
+    }
+}
+string pkgLegacyCatalog(view<PkgOS> os,string registry) {
+    string bytes=pkgRead(os,registry,"index");
+    if (string_starts_with(bytes,"clythp-index-v1\n")==0 && string_starts_with(bytes,"clythp-index-v2\n")==0) {
+        raise PackageError("expected a legacy v1 or v2 registry index");
+    }
+    return bytes;
+}
+void pkgLoadCatalog(view<PkgOS> os,view<Catalog> catalog,string registry) {
+    string listing="";
+    if (registry!="" && string_ends_with(registry,".json")==0) {
+        listing=pkgLegacyCatalog(os,registry);
+    } else {
+        PkgStores stores=new PkgStores();pkgAppend(stores.index,"clythp-lock-v3\n");
+        if (registry!="") {stores.add(os,registry);} else {
+            string config=os.call(20,"","","");
+            if (os.status==2) {listing=pkgLegacyCatalog(os,"./registry");} else {
+                JSONModel model=JSON.parse(config);JSONValue doc=model.root();
+                JSONValue version=doc["schemaVersion"];JSONValue sources=doc["sources"];
+                Vector<string> configKeys=doc.keys();
+                if (configKeys.size()!=2 || version.write()!="1" || sources.kind()!=6 || sources.size()==0 || sources.size()>64) {
+                    raise PackageError("expected 1 to 64 sources in ~/.clythp.json");
+                }
+                int32 i=0;
+                while (i<sources.size()) {
+                    JSONValue source=sources.at(i);
+                    Vector<string> keys=source.keys();
+                    if (keys.size()!=1 || keys[0]!="index") {raise PackageError("source configuration accepts only the index field");}
+                    string address=pkgField(source,"index");
+                    if (!pkgRemote(address) && (address.length<1 || address[0]!='/')) {
+                        raise PackageError("configured local indexes require an absolute path");
+                    }
+                    stores.add(os,address);i=i+1;
+                }
+            }
+        }
+        if (listing=="") {listing=string_from_bytes(stores.index);}
+    }
+    if (!catalog.parse(listing)) {raise PackageError(catalog.problem);}
+}
+string pkgNoticeComponents(string notice) {
+    JSONModel model=JSON.parse(notice);JSONValue root=model.root();JSONValue components=root["components"];
+    Vector<uint8> out=string_to_bytes("[");int32 i=0;
+    while (i<components.size()) {
+        JSONValue component=components.at(i);
+        if (i>0) {out.push(44);}
+        pkgAppend(out,"{\"id\":"+pkgQuote(pkgField(component,"id"))+",\"spdx\":"+pkgQuote(pkgField(component,"spdx"))+"}");
+        i=i+1;
+    }
+    out.push(93);return string_from_bytes(out);
+}
+void pkgExport(view<PkgOS> os,string registry,string base,string path) {
+    if (pkgRemote(registry) || string_ends_with(registry,".json")!=0) {raise PackageError("export requires a local publication registry");}
+    string prefix="objects/";
+    if (base!=".") {
+        pkgPublicUrl(base);
+        int32 end=cast<int32>(base.length);while (end>8 && base[end-1]=='/') {end=end-1;}
+        prefix=base.slice(0,end)+"/";
+    }
+    Catalog catalog=new Catalog();
+    if (!catalog.parse(os.call(1,registry,"index",""))) {raise PackageError(catalog.problem);}
+    Vector<uint8> out=string_to_bytes("{\"schemaVersion\":1,\"packages\":[\n");
+    int32 i=0;
+    while (i<catalog.records.size()) {
+        Vector<string> fields=core_string_split(catalog.records[i].line,"\t");
+        string data=os.call(1,registry,"objects/"+fields[1],"");
+        string notice=os.call(1,registry,"objects/"+fields[2],"");
+        if (pkgHash(data)!=fields[1] || pkgHash(notice)!=fields[2]) {raise PackageError("corrupt release objects during export");}
+        pkgCheckNotices(notice);
+        PkgArchive archive=new PkgArchive();archive.parse(data);
+        string metadata=archive.file(data,"package.json");
+        PkgManifest manifest=new PkgManifest();manifest.parse(metadata,archive.file(data,"sources.txt"),archive.positions.get("LICENSE")!=0);
+        if (manifest.key!=fields[0] || manifest.dependencies!=fields[3] || manifest.names.size()!=archive.members.size()) {raise PackageError("publication metadata mismatch");}
+        JSONModel model=JSON.parse(metadata);JSONValue doc=model.root();
+        string license="NOASSERTION";if (doc.contains("license")) {license=pkgField(doc,"license");}
+        pkgCheckLicense(license);
+        string compiler=pkgTargetCompiler();if (doc.contains("compiler")) {compiler=pkgField(doc,"compiler");}
+        pkgSupportsCompiler(compiler);
+        string dependencies="[]";if (doc.contains("dependencies")) {JSONValue deps=doc["dependencies"];dependencies=pkgCanonical(deps);}
+        if (i>0) {pkgAppend(out,",\n");}
+        pkgAppend(out,"{\"name\":"+pkgQuote(pkgField(doc,"name"))+",\"version\":"+pkgQuote(pkgField(doc,"version"))+
+            ",\"source\":"+pkgQuote(prefix+fields[1])+",\"notices\":"+pkgQuote(prefix+fields[2])+
+            ",\"sourceBlake2b256\":"+pkgQuote(fields[1])+",\"noticesBlake2b256\":"+pkgQuote(fields[2])+
+            ",\"dependencies\":"+dependencies+",\"license\":"+pkgQuote(license)+",\"compiler\":"+pkgQuote(compiler)+
+            ",\"noticeComponents\":"+pkgNoticeComponents(notice));
+        if (doc.contains("repository")) {string repo=pkgField(doc,"repository");pkgPublicUrl(repo);pkgAppend(out,",\"repository\":"+pkgQuote(repo));}
+        pkgAppend(out,"}");i=i+1;
+    }
+    pkgAppend(out,"\n]}\n");os.call(6,path,"",string_from_bytes(out));
+}

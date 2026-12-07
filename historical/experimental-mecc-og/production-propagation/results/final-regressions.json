@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "complete": true,
+  "rows": [
+    {
+      "name": "language",
+      "code": 0,
+      "seconds": 70.345
+    },
+    {
+      "name": "closure",
+      "code": 0,
+      "seconds": 21.693
+    },
+    {
+      "name": "cleanup",
+      "code": 0,
+      "seconds": 28.974
+    },
+    {
+      "name": "core-native",
+      "code": 0,
+      "seconds": 20.822
+    },
+    {
+      "name": "static-cleanup",
+      "code": 0,
+      "seconds": 80.15
+    },
+    {
+      "name": "move-evidence",
+      "code": 0,
+      "seconds": 0.043
+    },
+    {
+      "name": "native-balance",
+      "code": 0,
+      "seconds": 2.604
+    }
+  ]
+}

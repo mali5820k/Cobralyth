@@ -1,0 +1,11 @@
+import wire
+int32 main() {
+    try { readService(); }
+    catch (Transport.Closed wrong) { return 1; }
+    catch (Transport.Protocol error) {
+        if (error.identity!="wire::Transport.Protocol.Timeout") { return 2; }
+        if (error.message!="peer\0timeout") { return 3; }
+        return 0;
+    }
+    return 4;
+}

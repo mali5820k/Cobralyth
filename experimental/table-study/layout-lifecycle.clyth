@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Tagged : Protocols(Hashable,Equalable,Copyable<Tagged>) {
+    int32 id;
+    string text;
+    uintptr hash() { return hash_value(this.id%2); }
+    bool equals(auto other) { return this.id==other.id && this.text==other.text; }
+    Tagged deepCopy() { Tagged c=new Tagged(); c.id=this.id; c.text=this.text; return c; }
+}
+int32 main() {
+    Map<Tagged,string> table=new Map<Tagged,string>();
+    Tagged k=new Tagged(); k.text="a".repeat(24); k.text[2]='\0';
+    if (table.contains_key(k) || table.remove(k)) { return 1; }
+    table.reserve(128); Map<Tagged,string> vacant=table;
+    string value="v".repeat(24); value[1]='\0';
+    int32 i=0;
+    while (i<35) { k.id=i; value[2]=cast<char>(i); table.put(k,value); i=i+1; }
+    i=0; while (i<35) { k.id=i; if (!table.remove(k)) { return 2; } i=i+4; }
+    Map<Tagged,string> saved=table; table.clear(); table.put(k,"after clear");
+    if (table.get(k)!="after clear" || !vacant.empty()) { return 3; }
+    i=0; while (i<35) {
+        k.id=i;
+        if (i%4==0) { if (saved.contains_key(k)) { return 4; } }
+        else { string s=saved.get(k); if (s.length!=24 || s[1]!=0 || s[2]!=cast<char>(i)) { return 5; } }
+        i=i+1;
+    }
+    k.id=1; saved.put(k,"updated"); if (saved.get(k)!="updated") { return 6; }
+    saved.reserve(512); if (!saved.remove(k) || saved.contains_key(k)) { return 7; }
+    saved.clear(); if (saved.contains_key(k) || saved.remove(k)) { return 8; }
+    return 0;
+}

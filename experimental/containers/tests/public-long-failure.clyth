@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+string run(string input) {
+    string saved=input; saved[0]='X'; saved=saved+saved; return saved;
+}
+int32 main() {
+    string src="a".repeat(29); string result=run(src);
+    if (result.length!=58 || result[29]!='X' || src[0]!='a') { return 1; }
+    return 0;
+}

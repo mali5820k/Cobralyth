@@ -1,0 +1,7 @@
+string made(){return "live"+" temporary"}
+string failure(){raise IOException("expression");return ""}
+int64 index(){raise IOException("index");return 0}
+int32 main(){int64 caught=0
+ try{string s=`${made()} ${failure()}`}catch(IOException e){caught+=1}
+ try{string[] a=["old"];a[index()]=made()}catch(IOException e){caught+=1}
+ if caught!=2{return 1};return 0}

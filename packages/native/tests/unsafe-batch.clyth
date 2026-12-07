@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import workers
+int32 shared=0;
+int32 touchesGlobal(int32 v) { shared=v; return shared; }
+int32 main() {
+    vector<int32> values=[1,2]; ParallelBatch batch=new ParallelBatch(2);
+    return batch.apply(values,touchesGlobal);
+}

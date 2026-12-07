@@ -1,0 +1,9 @@
+{
+  "enclosing_filesystem_sandbox": true,
+  "source_files": 291,
+  "stage2": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+  "stage3": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+  "stage3_llvm": "1afd058c6afeb75b7a52b20207aeb69e73613ff7ca2544364662184bc0b68730",
+  "release": "amendment1-2cdbf94906af356de3e30b9138d620695d1ab08fb7aa69c56cd5d7c946fb8ac8",
+  "matches_current_package": true
+}

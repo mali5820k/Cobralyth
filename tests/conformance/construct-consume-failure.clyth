@@ -1,0 +1,12 @@
+struct Batch {
+    NativeCell first; NativeCell second; NativeCell last; int32 count;
+    constructor(NativeCell a, NativeCell b, int32 divisor) {
+        this.first = a.transfer(); this.second = b.transfer();
+        this.count = 1/divisor;
+    }
+}
+int32 main() {
+    NativeCell a = new NativeCell();
+    Batch partial = new Batch(a, new NativeCell(), 0);
+    return 0;
+}

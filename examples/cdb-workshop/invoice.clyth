@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import cdb
+
+struct Invoice { int32 total; }
+
+clythroutine price(int32 quantity) -> Vector<int32> {
+    Vector<int32> result=new Vector<int32>();
+    result.push(quantity*7);
+    result.push(2);
+    return result;
+}
+
+void entry(view<CdbTrace> trace,string kind,int32 thread,int32 frame,int32 line,
+           string name,string value,int32 object) {
+    CdbEvent event=cdbEvent(kind,thread,frame,"invoice.clyth",line,5);
+    event.name=name; event.value=value; event.object=object;
+    if (kind=="move") { event.target=frame; }
+    trace.record(event);
+}
+
+void post(view<Invoice> invoice,view<Vector<int32>> parts,view<CdbTrace> trace) {
+    entry(trace,"enter",1,3,23,"post","",0);
+    invoice.total=parts[0]+parts[1]; entry(trace,"local",1,3,24,"total",cdbDecimal(invoice.total),0);
+    entry(trace,"leave",1,3,25,"post","",0);
+}
+
+CdbTrace loadRecording(string path) {
+    if (path.length==0) { return new CdbTrace(); }
+    return cdbLoad(path);
+}
+
+int32 checkout() {
+    ProcessControl process=new ProcessControl();
+    string path=cdbArg(process,1); string argument=cdbArg(process,2);
+    string source=cdbArg(process,3); string selected=cdbArg(process,4);
+    if (path.length==0 || path==source || (source.length==0 && argument.length==0)) {
+        emitText("invoice TRACE QUANTITY or invoice TRACE REPLACEMENT ORIGINAL [INPUT-STEP]\n"); return 2;
+    }
+    CdbTrace old=loadRecording(source);
+    string input=argument;
+    if (source.length>0) {
+        CdbEvent previous=old.event(3); input=previous.value;
+        if (selected.length>0) {
+            if (cdbNumber(selected)!=3) { raise CdbError.Replay("select the quantity input at step 3"); }
+            input=argument;
+        }
+    }
+    CdbTrace trace=new CdbTrace();
+    entry(trace,"enter",1,1,50,"checkout","",0);
+    Invoice draft=new Invoice(); entry(trace,"own",1,1,51,"draft","Invoice",1);
+    view<Invoice> preview=draft; entry(trace,"borrow",1,1,52,"preview","Invoice",1);
+    int32 quantity=cdbNumber(input); entry(trace,"input",1,1,53,"quantity",input,0);
+    if (quantity<1 || quantity>1000) { raise CdbError.Replay("quantity must be 1 through 1000"); }
+    Vector<Invoice> pending=new Vector<Invoice>();
+    pending.push(draft); entry(trace,"move",1,1,56,"pending[0]","Invoice",1);
+    Routine<Vector<int32>> worker=run price(quantity);
+    Vector<int32> parts=worker.join();
+    // Publish the joined worker's result in logical order. The trace does not timestamp scheduler events.
+    entry(trace,"enter",2,2,7,"price","",0);
+    entry(trace,"local",2,2,9,"subtotal",cdbDecimal(parts[0]),0);
+    entry(trace,"local",2,2,10,"shipping",cdbDecimal(parts[1]),0);
+    entry(trace,"leave",2,2,11,"price","",0);
+    post(preview,parts,trace);
+    Invoice paid=pending.transfer(0); entry(trace,"move",1,1,65,"paid","Invoice",1);
+    int32 total=paid.total; entry(trace,"local",1,1,66,"total",cdbDecimal(total),0);
+    paid=null; entry(trace,"destroy",1,1,67,"paid","",1);
+    printInvoice(total,trace);
+    int32 status=0; entry(trace,"line",1,1,69,"checkout complete","",0);
+    entry(trace,"leave",1,1,70,"checkout","",0);
+    if (source.length>0) {
+        if (selected.length>0) { cdbVerifyTape(old,trace,3,input); }
+        else { if (cdbDifference(old,trace)>=0) { raise CdbError.Replay("replay diverged"); } }
+    }
+    trace.save(path); return status;
+}
+int32 main() {
+    try { return checkout(); } catch (Exception fault) { emitText(fault.message); emitByte(10); return 1; }
+}
+
+void printInvoice(int32 total,view<CdbTrace> trace) {
+    entry(trace,"enter",1,4,82,"printInvoice","",0);
+    emitText("Invoice total: "); entry(trace,"line",1,4,83,"print label","",0);
+    emitNumber(total); emitByte(10); entry(trace,"line",1,4,84,"print total","",0);
+    entry(trace,"leave",1,4,85,"printInvoice","",0);
+}

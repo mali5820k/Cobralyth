@@ -1,0 +1,9 @@
+struct Tape {
+    Vector<uint8> bytes;
+}
+int32 main() {
+    Tape out=new Tape(); out.bytes.reserve(8);
+    Vector<uint8> source=[cast<uint8>(3),cast<uint8>(4),cast<uint8>(5)];
+    view<Vector<uint8>> destination=out.bytes;
+    int32 i=1; while (i<6) { destination.push(source[i]); i=i+1; } return 0;
+}

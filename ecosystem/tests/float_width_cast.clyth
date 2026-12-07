@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 main(){
+ float64 a=2.0;float32 b=cast<float32>(a);if b!=cast<float32>(2){return 1};float64 c=cast<float64>(b);if c!=2.0{return 2}
+ float64 d=-3.25;float32 e=cast<float32>(d);if cast<float64>(e)!=d{return 3}
+ float64 zero=-0.0;float32 narrow=cast<float32>(zero);if *cast<uint32*>(&narrow)!=2147483648{return 4}
+ float64 value=1.000000059604644775390625;float32 rounded=cast<float32>(value);if rounded!=cast<float32>(1){return 5}
+ return 0
+}

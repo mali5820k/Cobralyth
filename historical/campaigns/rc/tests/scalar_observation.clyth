@@ -1,0 +1,20 @@
+import string
+import concurrency
+struct Box {int64 value;constructor(int64 v){this.value=v}}
+int64 effects=0
+int64 effectIndex(){effects+=1;return 0}
+string copyBytes(char* input,int64 count){string out=string_storage(count);for int64 i=0;i<count;i+=1{out[i]=input[i]};return out}
+string copyWithEffect(char* input,int64 count){string out=string_storage(count);if count>0{out[0]=input[effectIndex()]};return out}
+int64 readNumber(int64* input,int64 index){return input[index]}
+Box* readPointer(Box** input,int64 index){return input[index]}
+int32 main(){
+ char[] bytes=array<char>(4);bytes[0]='t';bytes[1]='e';bytes[2]='s';bytes[3]='t'
+ if copyBytes(&bytes[0],4)!="test"{return 1};if copyWithEffect(&bytes[0],1)!="t"||effects!=1{return 2}
+ try {copyBytes(null,1);return 3} catch (NullPointerException e) {}
+ if copyBytes(null,0)!=""{return 4}
+ effects=0;try{copyWithEffect(null,1);return 7}catch(NullPointerException e){};if effects!=1{return 8}
+ effects=0;if copyWithEffect(null,0)!=""||effects!=0{return 9}
+ int64[] numbers=array<int64>(2);numbers[0]=21;numbers[1]=42;if readNumber(&numbers[0],1)!=42{return 5}
+ Box*[] boxes=array<Box*>(1);boxes[0]=new Box(73);Box* kept=readPointer(&boxes[0],0);boxes[0]=null;if kept.value!=73{return 6}
+ return 0
+}

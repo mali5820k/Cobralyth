@@ -1,0 +1,11 @@
+int32 inner() {
+    vector<int32> numbers = new vector<int32>();
+    numbers.push(12);
+    vector<int32> duplicate = numbers.deepCopy();
+    return duplicate[100];
+}
+int32 main() {
+    vector<int32> outer = new vector<int32>();
+    outer.push(9);
+    return inner();
+}

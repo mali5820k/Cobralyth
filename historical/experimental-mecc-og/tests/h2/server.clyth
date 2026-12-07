@@ -1,0 +1,11 @@
+import h2o_clyth
+extern C int32 h2o_clyth_os_signals()
+extern C int32 h2o_clyth_os_stopping()
+int32 handle(H2Request* request){request.status=200;request.responseLength=13;request.contentType="text/plain";h2SendInline(request,"Hello, World!");return 0}
+int32 main(string[] args){
+ if args.length<2{return 2};string text=args[1];int32 port=cast<int32>(h2ParseSize(cast<char*>(&text[0]),text.length))
+ H2Loop* loop=new H2Loop();H2Config* config=new H2Config();config.handler=handle;config.serverName="h2o/2.3.0-DEV@8c95f06";h2o_clyth_os_signals()
+ H2Socket* listener=h2Listen(loop,config,port);if listener==null{h2LoopDispose(loop);return 3}
+ while h2o_clyth_os_stopping()==0{if h2LoopRun(loop,10)!=0{h2LoopDispose(loop);return 4}}
+ h2LoopDispose(loop);h2ConfigDispose(config);return 0
+}

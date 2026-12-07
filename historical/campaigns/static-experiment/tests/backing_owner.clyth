@@ -1,0 +1,6 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+struct Box {void* backing;Item* view}
+Box* build(){Item* source=new Item();source.id=11;Box* box=new Box();box.view=source;box.backing=cast<void*>(source);return box}
+int32 work(){Box* box=build();if box.view.id!=11||drops!=0{return 1};box.view=null;box.backing=null;if drops!=1{return 2};return 0}
+int32 main(){if work()!=0{return 1};return 0}

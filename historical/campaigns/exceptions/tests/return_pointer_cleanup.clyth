@@ -1,0 +1,6 @@
+int64 destroyed=0
+struct Item {string text constructor(){this.text="owned"+" pointer"} on_free(){destroyed+=1}}
+struct Fails {on_free(){raise IOException("pointer return cleanup")}}
+Item* make(){Item* result=new Item();Fails cleanup;return result}
+int32 exercise(){try{Item* r=make();return 1}catch(IOException e){return 0};return 2}
+int32 main(){int32 code=exercise();if code!=0{return code};if destroyed!=1{return 3};return 0}

@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "byte-identical v1 stored ZIP, UTF-8 filenames, ASCII-escaped Unicode notices and lock digests",
+    "complete local publication and installation with empty executable search path",
+    "HTTPS chunk framing, trailers and authenticated same-origin redirect",
+    "peer identity mismatch and absent trusted CA rejected",
+    "framing/status/redirect rejections: downgrade, partialstatus, ambiguous, limit, short, duplicate, encoding, misnamed"
+  ],
+  "executableSha256": "bb65fc2305ba7f0458cef8b28237d4215b262d299a1d224992c76bba2d19ff60",
+  "coreSha256": "24253ebfc3a0392f11073fbcadc3a810f05a27c055887a9817be8508b15a802d"
+}

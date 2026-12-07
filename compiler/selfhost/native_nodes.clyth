@@ -1,0 +1,195 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Generic compiler-owned intrinsic records use normal record methods, layout,
+// and destruction. Raw node storage is available only within their bodies.
+bool nativeRecordDeclaration(int32 token) {
+    if (!named(token,"intrinsic_struct")) { return false; }
+    if (specialTag(token+1)!=0) { return true; }
+    // A private managed field distinguishes a method-bearing native record
+    // from the raw ABI-pair form, whose first declaration is a pointer.
+    if (kinds[token+2]==123) { return named(token+3,"private"); }
+    return false;
+}
+int32 nodeLinkSlot(int32 address,int32 field) {
+    int32 ptr=fresh(); result(ptr); emitText("inttoptr i64 "); reg(address); emitText(" to ptr\n");
+    if (field==0) { return ptr; }
+    int32 slot=fresh(); result(slot); emitText("getelementptr i64, ptr "); reg(ptr);
+    emitText(", i32 "); emitNumber(field); emitText("\n"); return slot;
+}
+int32 checkTrustedStorage(int32 name) {
+    int32 owner=methodOwner[activeFunction];
+    if (owner==0) { return error("compiler-reserved native storage operation"); }
+    if (starts[name]>=trustedLength()) { return error("compiler-reserved native storage operation"); }
+    int32 declaration=resourceName[(owner-100)/4];
+    if (!nativeRecordDeclaration(declaration-1)) { return error("native storage requires an intrinsic_struct method"); }
+    return 0;
+}
+int32 requireTrustedStorage(int32 name) {
+    checkTrustedStorage(name); usesSharedState[activeFunction]=1;
+    return 0;
+}
+int32 intrinsicStorageCall(int32 name) {
+    // Raw storage adapters do not export a borrow-preservation contract.
+    int32 span=spanOp(name);
+    if (span!=0) {
+        // The trusted library owns these extents and keeps their addresses
+        // private. Loads, hashing and equality cannot change live backing.
+        checkTrustedStorage(name);
+        if (!observesSpan(span)) { mayChangeBacking[activeFunction]=1; }
+        return emitSpanOp(span);
+    }
+    mayChangeBacking[activeFunction]=1;
+    int32 net=netOperation(name); if (net!=0) {
+        // Installing signal handlers requires the coordinating thread. Stop flag
+        // reads and writes are lock-free atomics supported in workers.
+        bool shared=net==13;
+        if (shared) { requireTrustedStorage(name); }
+        else { checkTrustedStorage(name); }
+        return emitNetCall(net);
+    }
+    requireTrustedStorage(name);
+    if (named(name,"intrinsic_NodeOwn")) { return packOwnedNode(false); }
+    if (named(name,"intrinsic_OwnerPack")) { return packOwnedNode(true); }
+    if (named(name,"intrinsic_OwnerEquals")) {
+        int32 address=expression(1); require(currentType,wide); need(44);
+        int32 value=expression(1); int32 kind=currentType; need(41);
+        if (!ordinary(kind)) { return error("record key requires Equalable conformance"); }
+        int32 ptr=nodeLinkSlot(address,0);
+        return recordProtocolCall(kind,ptr,value,361);
+    }
+    if (named(name,"intrinsic_OwnerDrop")) {
+        int32 address=expression(1); require(currentType,wide); need(44); int32 payload=parseType(); need(41);
+        if (!owns(payload)) { return error("expected owned payload"); }
+        int32 empty=fresh(); result(empty); emitText("icmp eq i64 "); reg(address); emitText(",0\n");
+        int32 end=fresh(); int32 drop=fresh(); conditional(empty,end,drop); label(drop);
+        int32 ptr=nodeLinkSlot(address,0); releaseSite(viewAddress(symbolicSite(),ptr),payload); branch(end); label(end);
+        currentType=voidType; return 0;
+    }
+    if (named(name,"intrinsic_OwnerClear")) { return clearOwnedSlots(); }
+    int32 adapter=nativeAdapter(name);
+    if (adapter!=0) { return emitNativeAdapter(adapter); }
+    if (named(name,"intrinsic_NodeNew")) {
+        if (inCleanupHook()) { return error("cleanup hook cannot allocate a node"); }
+        int32 value=expression(1); int32 kind=currentType; need(41); requireNodeValue(kind);
+        int32 ptr=fresh(); result(ptr); emitText("call ptr @realloc(ptr null, i64 ");
+        emitNumber(16+denseWidth(kind)); emitText(")\n");
+        int32 bad=fresh(); result(bad); emitText("icmp eq ptr "); reg(ptr); emitText(", null\n");
+        int32 fail=fresh(); int32 ok=fresh(); conditional(bad,fail,ok); label(fail);
+        emitText("  call void @clyth_acquire_failed()\n"); emitFailureExit( -1); label(ok);
+        int32 addr=fresh(); result(addr); emitText("ptrtoint ptr "); reg(ptr); emitText(" to i64\n");
+        if (kind==textType) { takeText(value); }
+        int32 slot=nodeLinkSlot(addr,2); storeNodeValue(slot,value,kind);
+        currentType=wide; return recordValue(addr,wide);
+    }
+    int32 address=expression(1); require(currentType,wide);
+    if (named(name,"intrinsic_NodeTake")) {
+        need(44); int32 payload=parseType(); need(41); requireNodeValue(payload);
+        int32 slot=nodeLinkSlot(address,2); int32 value=nativeLoad(payload,slot);
+        int32 ptr=nodeLinkSlot(address,0); emitText("  call void @free(ptr "); reg(ptr); emitText(")\n");
+        currentType=payload; if (payload==textType) { return ownText(value); } return value;
+    }
+    if (named(name,"intrinsic_NodeFree")) {
+        need(44); int32 payload=parseType(); need(41);
+        if (owns(payload)) {
+            int32 p=nodeLinkSlot(address,2); int32 value=fresh(); result(value);
+            emitText("load ptr,ptr "); reg(p); emitText("\n"); int32 owned=viewAddress(symbolicSite(),value);
+            releaseSite(owned,payload);
+        } else { requireNodeValue(payload); }
+        if (payload==textType) { int32 p=nodeLinkSlot(address,2); emitText("  call void @text.reset(ptr "); reg(p); emitText(")\n"); }
+        int32 ptr=nodeLinkSlot(address,0); emitText("  call void @free(ptr "); reg(ptr);
+        emitText(")\n"); currentType=voidType; return 0;
+    }
+    bool write=false; int32 field=0;
+    if (named(name,"intrinsic_NodePrev")) { field=0; }
+    else { if (named(name,"intrinsic_NodeNext")) { field=1; }
+    else { if (named(name,"intrinsic_NodeSetPrev")) { field=0; write=true; }
+    else { if (named(name,"intrinsic_NodeSetNext")) { field=1; write=true; }
+    else { if (named(name,"intrinsic_NodeRead")) { field=2; }
+    else { if (named(name,"intrinsic_NodeWrite")) { field=2; write=true; }
+    else { return error("unknown compiler-reserved native storage operation"); } } } } } }
+    int32 kind=wide; int32 value=0;
+    bool argument=write; if (field==2) { argument=true; }
+    if (argument) {
+        need(44); if (write) { value=expression(1); kind=currentType; } else { kind=parseType(); }
+        if (field==2) { requireNodeValue(kind); }
+        else { value=contextual(value,kind,wide); kind=wide; }
+    }
+    need(41); int32 slot=nodeLinkSlot(address,field);
+    if (write) { if (kind==textType) { takeText(value); emitText("  call void @text.reset(ptr "); reg(slot); emitText(")\n"); } storeNodeValue(slot,value,kind); currentType=voidType; return 0; }
+    int32 id=fresh(); result(id); emitText("load "); llvmType(kind); emitText(", ptr "); reg(slot);
+    emitText("\n"); currentType=kind; if (kind==textType) { return cloneText(id); } return recordValue(id,kind);
+}
+int32 requireNodeValue(int32 kind) {
+    if (integerBits(kind)>0) { return 0; }
+    if (kind==textType) { return 0; }
+    if (kind==truth) { return 0; }
+    return error("node payload requires an independent native scalar or counted string");
+}
+int32 storeStorage(int32 slot,int32 value,int32 kind,int32 domain) {
+    emitText("  store "); llvmType(kind); emitText(" "); reg(value); emitText(", ptr "); reg(slot); return storageAccess(domain);
+}
+int32 storeNodeValue(int32 slot,int32 value,int32 kind) { return storeStorage(slot,value,kind,0); }
+
+int32 checkNodeOwner(int32 t) {
+    if (carriesViews(t)) { return error("node publication needs a captured element contract"); }
+    if (directory(t)) {
+        if (!owns(element(t))) { return error("native slot publication requires independently owned elements"); }
+        if (carriesViews(element(t))) { return error("native slot publication requires self-contained elements"); }
+    }
+    return 0;
+}
+int32 packOwnedNode(bool bare) {
+    if (inCleanupHook()) { return error("cleanup hook cannot allocate a node"); }
+    int32 local=findLocal(need(1)); need(41); if (local<scopeBegin) { return error("node adoption needs a local owner"); }
+    int32 t=localType[local]; if (!owns(t)) { return error("node adoption requires ownership"); }
+    checkNodeOwner(t);
+    int32 item=liveSite(local); stableAddress(item);
+    if (bare) {
+        int32 h=fresh(); result(h); emitText("ptrtoint ptr "); managedAddress(item); emitText(" to i64\n");
+        localStorage[local]=emptySite; currentType=wide; return h;
+    }
+    int32 raw=fresh(); result(raw); emitText("call ptr @realloc(ptr null,i64 24)\n");
+    int32 bad=fresh(); result(bad); emitText("icmp eq ptr "); reg(raw); emitText(",null\n");
+    int32 fail=fresh(); int32 ready=fresh(); conditional(bad,fail,ready); label(fail);
+    emitText("  call void @clyth_acquire_failed()\n"); emitFailureExit( -1); label(ready);
+    int32 addr=fresh(); result(addr); emitText("ptrtoint ptr "); reg(raw); emitText(" to i64\n");
+    int32 slot=nodeLinkSlot(addr,2); emitText("  store ptr "); managedAddress(item); emitText(",ptr "); reg(slot); emitText("\n");
+    localStorage[local]=emptySite; currentType=wide; return addr;
+}
+int32 ownedNodeValue(int32 token,int32 t,bool extract) {
+    requireTrustedStorage(token);
+    if (!owns(t)) { return error("node extraction requires an owning destination"); }
+    need(40); int32 addr=expression(1); require(currentType,wide); need(44); require(parseType(),t); need(41);
+    int32 empty=fresh(); result(empty); emitText("icmp eq i64 "); reg(addr); emitText(",0\n");
+    int32 fail=fresh(); int32 good=fresh(); conditional(empty,fail,good); label(fail);
+    emitText("  call i32 @clyth_io_failed(ptr @dense.bounds)\n"); emitFailureExit( -1); label(good);
+    bool bare=named(token,"intrinsic_OwnerCopy"); if (named(token,"intrinsic_OwnerExtract")) { bare=true; }
+    int32 p=0;
+    if (bare) { p=nodeLinkSlot(addr,0); }
+    else { int32 slot=nodeLinkSlot(addr,2); p=fresh(); result(p); emitText("load ptr,ptr "); reg(slot); emitText("\n"); }
+    int32 site=viewAddress(symbolicSite(),p);
+    if (extract) {
+        lastDetachedSite=site;
+        if (!bare) { int32 ptr=nodeLinkSlot(addr,0); emitText("  call void @free(ptr "); reg(ptr); emitText(")\n"); } return site;
+    }
+    return copyOwnedSite(token,site,t,false,false);
+}
+
+// The vector stores one nullable exclusive descriptor per slot. Clear before
+// running each destructor. Vacant and not-yet-initialized slots are zero.
+int32 clearOwnedSlots() {
+    int32 buf=ownedInit(denseKind(wide,false)+1); need(44); int32 payload=parseType(); need(41);
+    if (!owns(payload)) { return error("expected owned payload"); }
+    int32 base=fresh(); result(base); emitText("load ptr,ptr "); managedAddress(buf); emitText("\n");
+    int32 n=fresh(); result(n); emitText("call i32 @dir.size(ptr "); managedAddress(buf); emitText(")\n");
+    int32 pred=fresh(); branch(pred); label(pred); int32 test=fresh(); int32 get=fresh(); int32 drop=fresh(); int32 back=fresh(); int32 end=fresh();
+    int32 index=fresh(); int32 prev=fresh(); branch(test); label(test); result(index);
+    emitText("phi i32 ["); reg(n); emitText(",%b"); emitNumber(pred); emitText("],["); reg(prev); emitText(",%b"); emitNumber(back); emitText("]\n");
+    int32 done=fresh(); result(done); emitText("icmp eq i32 "); reg(index); emitText(",0\n"); conditional(done,end,get); label(get);
+    result(prev); emitText("sub i32 "); reg(index); emitText(",1\n"); int32 p=fresh(); result(p);
+    emitText("getelementptr ptr,ptr "); reg(base); emitText(",i32 "); reg(prev); emitText("\n");
+    int32 item=fresh(); result(item); emitText("load ptr,ptr "); reg(p); emitText("\n");
+    int32 empty=fresh(); result(empty); emitText("icmp eq ptr "); reg(item); emitText(",null\n"); conditional(empty,back,drop); label(drop);
+    emitText("  store ptr null,ptr "); reg(p); emitText("\n"); releaseSite(viewAddress(symbolicSite(),item),payload);
+    branch(back); label(back); branch(test); label(end); currentType=voidType; return 0;
+}

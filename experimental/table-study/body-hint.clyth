@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+    int32 hint=bodyBegin[f]+1;
+    bool inlineBody=false; bool outlineBody=false;
+    if (starts[hint]<trustedLength()) {
+        if (methodOwner[f]!=0) {
+            inlineBody=named(hint,"intrinsic_InlineBody"); outlineBody=named(hint,"intrinsic_OutlineBody");
+        }
+    }
+    if (activeRecordField>=0) { if (delegateTarget[f]>=0) { inlineBody=true; } }
+    if (outlineBody) { emitText(" noinline"); }
+    else { if (inlineBody) { emitText(" alwaysinline"); } }

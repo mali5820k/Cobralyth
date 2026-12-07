@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Entry : Protocols(Copyable<Entry>) {
+    int64 id; string bytes;
+    Entry deepCopy() { Entry v=new Entry(); v.id=this.id; v.bytes=this.bytes; return v; }
+}
+bool ordinaryErase(view<Map<int64,Entry>> source) {
+    Map<int64,Entry> local=source; Entry v=new Entry(); local.putCopy(67,v); return local.remove(67);
+}
+bool aliasedErase(view<Map<int64,Entry>> source) {
+    Map<int64,Entry> local=source; view<Map<int64,Entry>> alias=local;
+    Entry v=new Entry(); alias.putCopy(67,v); return local.remove(67);
+}
+bool compactErase(view<Map<int64,Entry>> source) {
+    Map<int64,Entry> local=source; return local.remove(67);
+}
+int32 main() {
+    Map<int64,Entry> m=new Map<int64,Entry>(); m.reserve(4096);
+    Entry v=new Entry(); v.bytes="sample".repeat(8);
+    int32 i=0; while(i<4096) { m.putCopy(cast<int64>(i),v); i=i+1; }
+    if(!ordinaryErase(m) || !aliasedErase(m) || !compactErase(m) || !m.contains_key(67)) { return 1; } return 0;
+}

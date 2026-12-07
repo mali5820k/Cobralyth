@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A counted-byte snapshot used only as a string argument lives through the
+// call, including evaluation of later operands. The ordinary string ABI
+// already makes the callee copy a nonliteral input before retaining it.
+// Only the caller can release the input; a stack snapshot has no release.
+vector<int32> byteFactories=new vector<int32>();
+int32 argumentFactorySite=0;
+int32 argumentBuffers=0;
+vector<int32> argumentBufferDepth=new vector<int32>();
+
+bool byteFactory(int32 fn) {
+    if (declKind[fn]!=1) { return false; } if (declType[fn]!=textType) { return false; }
+    if (methodOwner[fn]!=0) { return false; } if (modulePrototype(fn)) { return false; }
+    if (starts[declName[fn]]>=trustedLength()) { return false; }
+    if (paramCount[fn]!=1) { return false; }
+    if (paramType[paramBase[fn]]!=byteVector+1) { return false; }
+    int32 p=bodyBegin[fn]+1;
+    if (!named(p,"return")) { return false; } if (!named(p+1,"intrinsic_TextFromBytes")) { return false; }
+    if (kinds[p+2]!=40) { return false; } if (!sameName(p+3,paramName[paramBase[fn]])) { return false; }
+    if (kinds[p+4]!=41) { return false; } return methodEnd(p+5,bodyEnd[fn]-1);
+}
+int32 prepareByteFactories() {
+    int32 i=0; while (i<declName.size()) {
+        if (byteFactory(i)) { byteFactories.push(1); } else { byteFactories.push(0); } i=i+1;
+    } return 0;
+}
+int32 directByteArgument(int32 callee) {
+    if (modulePrototype(callee)) { return 0; }
+    int32 p=cursor; if (kinds[p]!=1) { return 0; } if (kinds[p+1]!=40) { return 0; }
+    int32 factory=top(p); if (factory<0) { return 0; } if (byteFactories[factory]==0) { return 0; }
+    int32 depth=1; int32 end=p+2;
+    while (depth>0) {
+        if (end>=bodyEnd[activeFunction]) { return 0; }
+        if (kinds[end]==40) { depth=depth+1; } if (kinds[end]==41) { depth=depth-1; } end=end+1;
+    }
+    if (kinds[end]==44) { return p; } if (kinds[end]==41) { return p; } return 0;
+}
+// Argument depth orders outstanding operands, including nested calls. Reuse
+// a scratch slot only after the call reading that operand has returned.
+// Eight independent slots bound added stack space to 544 bytes per activation.
+int32 byteArgumentSlot(int32 depth) {
+    int32 slot=0; while (slot<argumentBuffers) {
+        if (argumentBufferDepth[slot]==depth) { return slot; } slot=slot+1;
+    }
+    if (slot==8) { return -1; }
+    planPut(argumentBufferDepth,slot,depth); argumentBuffers=slot+1; return slot;
+}
+int32 emitByteArgument(int32 base,int32 slot) {
+    int32 id=fresh(); int32 owner=textAddress(makeTextSlot(id));
+    result(id); emitText("call ptr @text.argument.from.bytes(ptr "); managedAddress(argValues[base]);
+    emitText(",ptr %text.argument."); emitNumber(slot); emitText(",ptr "); reg(owner); emitText(")\n");
+    kiteRequirePointer(id); argDepth=base; currentType=textType; return id;
+}
+int32 argumentBufferFrame() {
+    int32 i=0; while (i<argumentBuffers) {
+        emitText("  %text.argument."); emitNumber(i); emitText(" = alloca [68 x i8],align 8\n"); i=i+1;
+    } return 0;
+}
+int32 argumentBufferDefinition() {
+    emitText("define internal ptr @text.argument.from.bytes(ptr %v,ptr %scratch,ptr %owner) {\n");
+    emitText("  %n = call i32 @dir.size(ptr %v)\n  %zero = icmp eq i32 %n,0\n");
+    emitText("  br i1 %zero,label %empty,label %size\nempty:\n  ret ptr @empty.text\nsize:\n");
+    emitText("  %small = icmp ule i32 %n,64\n  br i1 %small,label %local,label %large\nlocal:\n");
+    emitText("  store i32 %n,ptr %scratch\n  %to = getelementptr i8,ptr %scratch,i64 4\n");
+    emitText("  %len = zext i32 %n to i64\n  %from = load ptr,ptr %v\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %to,ptr %from,i64 %len,i1 false)\n");
+    // The low bit denotes nonliteral backing to observers. The scratch is
+    // never placed in an owning slot. Retaining callees duplicate its bytes.
+    emitText("  %borrowed = getelementptr inbounds i8,ptr %scratch,i64 1\n  ret ptr %borrowed\nlarge:\n");
+    emitText("  %copy = call ptr @text.from.bytes(ptr %v)\n  store ptr %copy,ptr %owner\n  ret ptr %copy\n}\n");
+    return 0;
+}

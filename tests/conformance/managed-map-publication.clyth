@@ -1,0 +1,36 @@
+// Force bucket growth, then replace a committed fieldwise-copy row.
+// The native audit repeats this program with each acquisition failing in turn.
+struct Item : Protocols(Copyable<Item>) {
+    string first;
+    string second;
+    Item deepCopy() {
+        Item out=new Item();
+        out.first=this.first;
+        out.second=this.second;
+        return out;
+    }
+}
+int32 main() {
+    Map<int32,Item> table=new Map<int32,Item>();
+    Item input=new Item();
+    input.first="a".repeat(32);
+    input.second="b".repeat(17);
+    int32 i=0;
+    while (i<9) {
+        input.first[0]=cast<char>(65+i);
+        table.putCopy(i,input);
+        i=i+1;
+    }
+    Item prior=table.get(3);
+    input.second[1]='\0';
+    table.putCopy(3,input);
+    Item replacement=table.get(3);
+    Item neighbor=table.get(2);
+    if (table.size()!=9) { return 2; }
+    table.clear();
+    replacement.first[0]='Z';
+    if (prior.first[0]!='D' || prior.second[1]!='b') { return 3; }
+    if (replacement.second[1]!=0 || input.first[0]!='I') { return 4; }
+    if (neighbor.first[0]!='C' || neighbor.second[1]!='b') { return 5; }
+    return 0;
+}

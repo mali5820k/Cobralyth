@@ -1,0 +1,12 @@
+SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+SPDX-License-Identifier: MIT AND BSL-1.0
+SPDX-FileCopyrightText: Jackson L. Allan, copyright (c) 2022–2025 (LICENSE); 2022–2024 (cc.h)
+Provenance (cc): CC-derived row storage, independent element copying and payload publication. Clyth owns transaction ordering and deterministic rollback.
+SPDX-FileCopyrightText: Copyright (c) 2022 Martin Leitner-Ankerl <martin.ankerl@gmail.com>
+Provenance (tables-unordered-dense): Private scalarHash for integer key insert, rehash and query. Ordinary hash_value, record hashing and public byte hashing keep their previous definitions.
+Provenance (tables-wyhash-lineage): Origin of multiply-and-fold named by the upstream unordered_dense header.
+SPDX-FileCopyrightText: Copyright 2022-2025 Joaquin M Lopez Munoz.
+SPDX-FileCopyrightText: Copyright 2023 Christian Mazakas.
+SPDX-FileCopyrightText: Copyright 2024 Braden Ganetsky.
+Provenance (tables-boost-unordered): Boost.Unordered FOA grouped storage and mask probing, cached shift, prefetch, validated group/lane/payload lookup and update, available-lane insertion, anti-drift erase, and same-layout fast copy. Clyth supplies typed ownership and rollback.
+See ExternalLicenses.json for revisions, original notices and license texts.

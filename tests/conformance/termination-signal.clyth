@@ -1,0 +1,9 @@
+// The harness signals this process after it publishes the readiness file.
+int32 main() {
+    ProcessControl process=new ProcessControl();
+    if (process.watchTermination()!=0) { return 1; }
+    Vector<int32> values=new Vector<int32>(); values.push(42);
+    if (writeFile("ready","1")!=1) { return 2; }
+    while (!process.stopping()) { }
+    return values[0]-42;
+}

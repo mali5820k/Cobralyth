@@ -1,0 +1,4 @@
+int32 shared=0;
+int32 readShared() { return shared; }
+clythroutine worker(int32 x) -> int32 { return readShared()+x; }
+int32 main() { Routine<int32> child=run worker(7); return child.join(); }

@@ -1,0 +1,18 @@
+{
+  "startUtc": "2026-11-03T12:20:57Z",
+  "checkpointUtc": "2026-11-03T15:13:43.344633+00:00",
+  "ceilingUtc": "2026-11-03T15:20:57Z",
+  "elapsedSeconds": 10548.743236,
+  "clock": "actual shell/system UTC; UI timer ignored",
+  "production": {
+    "zig": "0.16.0",
+    "core": true,
+    "llvm": "O2",
+    "lto": false,
+    "mecc": true,
+    "jobs": 4
+  },
+  "status": "PARTIAL_PRIMARY_GATE_FAIL",
+  "stopUtc": "2026-11-03T15:16:45.743222+00:00",
+  "stopReason": "Safe partial checkpoint; primary ordinary compiler ownership closure remains failed. No further optimization in this session."
+}

@@ -1,0 +1,9 @@
+int32 main() {
+    vector<NativeCell> first = new vector<NativeCell>();
+    vector<NativeCell> second = new vector<NativeCell>();
+    view<NativeCell> initial = first.push(new NativeCell());
+    first.push(new NativeCell());
+    second.push(first.transfer(first.size() - 2));
+    view<NativeCell> stillLive = initial;
+    return 0;
+}

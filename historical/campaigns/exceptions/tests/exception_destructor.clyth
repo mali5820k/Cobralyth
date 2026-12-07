@@ -1,0 +1,3 @@
+int64 destroyed=0
+struct E : Parents(Exception){string detail constructor(){Exception.super("first");this.detail="owned"+" detail"} on_free(){destroyed+=1;raise IOException("handler cleanup")}}
+int32 main(){try{try{raise E()}catch(E e){if e.detail!="owned detail"{return 1}}}catch(IOException e){if e.message!="handler cleanup"||destroyed!=1{return 2};return 0};return 3}

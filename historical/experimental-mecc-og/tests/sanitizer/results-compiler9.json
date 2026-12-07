@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "iterationsPerCase": 10000,
+  "generatedLLVM": "ASAN/O0, same emitted code; target GNU for sanitizer availability",
+  "nativeRuntime": "ASAN+UBSan/O0",
+  "leakSanitizer": false,
+  "productionSettingsChanged": false,
+  "cases": [
+    {
+      "case": "static_scalar",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "cdbe8933e10f5be800d899ddf4f829600534aede4156d2e4a77c7d60fe6012f7",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.513
+    },
+    {
+      "case": "static_indexed",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "3e97c8642405fb694150031c8c546753f98638c82e8d3d29cdca4b9f2a984bd4",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.586
+    },
+    {
+      "case": "static_short_circuit",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "59a72ebfaf4fe52deed7897d495704e6c066ea36c3bafd06bd846bedba42bf8e",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.597
+    },
+    {
+      "case": "unique_direct",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "54eec7a00eead9636a94b5a5a1648886032db6fde8a6d9e000891d61678d94c9",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.56
+    },
+    {
+      "case": "unique_discard",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "cbc9d7c5f252bc627c9e7126516b2249fc25e542f98302c4dac9aab964ec8ec6",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.55
+    },
+    {
+      "case": "unique_null",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "283ccc3f7fc711edfd9f73874ba10e0ed967dc62a147b446d786b060e3f6aa8d",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.579
+    },
+    {
+      "case": "unique_two",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "9d8e60de5e37a3bc129e51c655d79abad40a76821afeee3395db7efaedde74d6",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.636
+    },
+    {
+      "case": "unique_twoarguments",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "f767ebf70156fe33d0e360154457c765e174cf772226fbf306be6b3440e750fb",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.504
+    },
+    {
+      "case": "unique_pending_exception",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "db64135d26c16a57a735b45051f3129588f1d970869419934f890558df5221b2",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.568
+    },
+    {
+      "case": "unique_local_exception",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "fb7baf979148e661bd596ce92a8c5bfd2532ab813a9975e7d61478a3dfbadba2",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.595
+    }
+  ]
+}

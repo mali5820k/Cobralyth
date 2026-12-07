@@ -1,0 +1,4 @@
+struct Leaf {int64 value}
+struct View {Leaf* backing}
+Leaf* make_leaf(int64 n){View v;v.backing=new Leaf();v.backing.value=n;View copy=v;return copy.backing}
+int32 main(){int64 total=0;for int64 i=0;i<100;i+=1{if i==13{continue};Leaf* p=make_leaf(i);total+=p.value;if i==42{break}};if total!=890{return 1};return 0}

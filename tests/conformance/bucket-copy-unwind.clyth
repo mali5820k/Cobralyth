@@ -1,0 +1,20 @@
+struct BucketKey : Protocols(Hashable,Equalable,Copyable<BucketKey>) {
+    NativeCell cell; int32 ordinal;
+    uintptr hash() { return hash_value(this.ordinal%2); }
+    bool equals(auto candidate) { return this.ordinal==candidate.ordinal; }
+    BucketKey deepCopy() { BucketKey out=new BucketKey(); out.ordinal=this.ordinal; return out; }
+}
+struct BucketValue : Protocols(Copyable<BucketValue>) {
+    NativeCell cell; int32 ordinal;
+    BucketValue deepCopy() { BucketValue out=new BucketValue(); out.ordinal=this.ordinal; return out; }
+}
+int32 main() {
+    Map<BucketKey,BucketValue> rows=new Map<BucketKey,BucketValue>();
+    BucketKey k=new BucketKey(); BucketValue v=new BucketValue();
+    int32 i=0; while (i<3) { k.ordinal=i; v.ordinal=i+8; rows.putCopy(k,v); i=i+1; }
+    rows.reserve(64); Map<BucketKey,BucketValue> copy=rows;
+    rows.clear(); k.ordinal=1; BucketValue x=copy.transfer(k);
+    if (x.ordinal!=9 || copy.size()!=2 || !rows.empty()) { return 1; }
+    copy.clear(); if (copy.contains_key(k)) { return 2; } rows.putCopy(k,v);
+    return 0;
+}

@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Summarize actual H2 Core admission and same-source 1.x/OG LLVM. Not a benchmark."""
+from pathlib import Path
+import argparse,collections,json,os,re,subprocess
+from validate_language import digest,og_runtime_evidence
+ROOT=Path(__file__).resolve().parents[2]
+def llvm(build):
+ files=sorted(p for p in build.glob('unit-*.ll') if re.fullmatch(r'unit-[0-9]+\.ll',p.name));assert files,'no generated LLVM units'
+ text='\n'.join(p.read_text() for p in files);calls=collections.Counter(re.findall(r'\bcall\b[^\n]*@([A-Za-z0-9_.$]+)\(',text));functions=re.findall(r'^define [^\n]*@([^ (]+)\(',text,re.M)
+ return {'unitSha256':{p.name:digest(p) for p in files},'units':len(files),'llvmBytes':sum(p.stat().st_size for p in files),'definedFunctions':len(functions),'nativeUniqueProducers':[n for n in functions if n.endswith('.og.unique')],'estateAdoptAbiCallSites':calls['clyth_estate_adopt'],'nativeHeapAllocationCallSites':calls['calloc']+calls['malloc'],'ownershipCallSites':{k:v for k,v in sorted(calls.items()) if k.startswith(('og_','clyth_estate_'))},'meaning':'Whole-program static IR counts; not executed operations per request and not a throughput claim'}
+def main():
+ p=argparse.ArgumentParser();p.add_argument('--og-build-log',type=Path,required=True);p.add_argument('--control',type=Path,required=True);p.add_argument('--zig',type=Path,required=True);p.add_argument('--work',type=Path,required=True);a=p.parse_args();w=a.work.resolve();w.mkdir(parents=True,exist_ok=True)
+ oglog=a.og_build_log.read_text();evidence=og_runtime_evidence(oglog);ogbuild=Path(re.findall(r'temporary build directory:\s*(.+)',oglog)[-1].strip())
+ env=dict(os.environ,CLYTH_HOME=str(ROOT),CLYTH_DISTRIBUTION_ROOT=str(ROOT),CLYTH_ZIG=str(a.zig.resolve()),CLYTH_CORE_IR='1',CLYTH_CORE_IR_STATS='',CLYTH_PRODUCTION_LTO='off',CLYTH_OWNERSHIP_MODE='',CLYTH_OG_ACCOUNTING='0',CLYTH_KEEP_TEMP='1',CLYTH_STATIC_OWNERSHIP_DEBUG='0',CLYTH_EXPERIMENT_STATIC_TYPES='',CLYTH_EXPERIMENT_STATIC_OWNERS='')
+ for k,n in [('CLYTH_ZIG_CC','zig-c.sh'),('CLYTH_ZIG_CXX','zig-c++.sh'),('CLYTH_ZIG_AR','zig-ar.sh')]:env[k]=str(ROOT/'scripts'/n)
+ source=ROOT/'og/tests/h2/server.clyth';q=subprocess.run([str(a.control.resolve()),'build',str(source),'--mecc=true','-j4','-o',str(w/'control')],env=env,cwd=ROOT,capture_output=True,text=True,timeout=600);text=q.stdout+q.stderr;(w/'control-build.log').write_text(text);assert q.returncode==0,text[-3000:];assert 'CLYTH_OG_SELECTED' not in text
+ controlbuild=Path(re.findall(r'temporary build directory:\s*(.+)',text)[-1].strip());control=llvm(controlbuild);og=llvm(ogbuild)
+ native=re.findall(r'^CLYTH_OG_CORE_NATIVE (\S+)\s*$',oglog,re.M);post=re.findall(r'^CLYTH_OG_CORE_REJECT (\S+) (.+)$',oglog,re.M);early=re.findall(r'^CLYTH_CORE_REJECT (\S+)(?: (.*))?$',oglog,re.M)
+ result={'schemaVersion':1,'status':'PASS','benchmarkRun':False,'sourceSha256':digest(source),'controlCompilerSha256':digest(a.control),'ogModeEvidence':evidence,'admission':{'nativeFunctions':native,'nativeCount':len(native),'h2NativeFunctions':[n for n in native if n.startswith(('h2','H2'))],'postPassRejectionReasons':dict(collections.Counter(reason for _,reason in post)),'constructionRejectionReasons':dict(collections.Counter(reason or '(unsupported construction)' for _,reason in early)),'postPassRejectedFunctions':[{'name':n,'reason':r} for n,r in post],'constructionRejectedCount':len(early)},'control':control,'og':og,'h2LLVMChanged':control['unitSha256']!=og['unitSha256'],'pointerEstateTransportStillPresent':og['estateAdoptAbiCallSites']>0,'note':'Control is production MECC 1.x using the same H2 source, not upstream C. Runtime adoption counts cannot be inferred from static call sites. OG static event counters are opt-in and were disabled for this IR comparison.'}
+ (w/'h2-codegen-profile.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps({k:result[k] for k in ['status','h2LLVMChanged','pointerEstateTransportStillPresent']},indent=2));print('Core-native',len(native),'H2-native',len(result['admission']['h2NativeFunctions']),'adopt call sites',control['estateAdoptAbiCallSites'],'->',og['estateAdoptAbiCallSites']);return 0
+if __name__=='__main__':raise SystemExit(main())

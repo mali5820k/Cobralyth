@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    Vector<uint8> b=[0,0,0,4,0,0,0,0,0];
+    H2Frame h=new H2Frame(b);
+    if(h.decode(0,16384)!=9 || h.type!=4 || h.streamId!=0 || h.length!=0){return 1;}
+    if(h.decodeAvailable(0,8,16384)!= -255){return 2;}
+    return 0;
+}

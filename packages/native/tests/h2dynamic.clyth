@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    H2HpackTable table=new H2HpackTable(); H2HpackCursor cur=new H2HpackCursor();
+    H2HpackHeader field=new H2HpackHeader(); H2HpackHeader retained=new H2HpackHeader();
+    Vector<uint8> request=[64,1,120,1,65,190,126,1,66,191];
+    if (h2HpackDecodeHeader(table,request,10,cur,field)!=0 || table.size()!=1 || field.name[0]!=120 || field.value[0]!=65) { return 1; }
+    if (h2HpackDecodeHeader(table,request,10,cur,retained)!=0 || retained.value[0]!=65) { return 2; }
+    if (h2HpackDecodeHeader(table,request,10,cur,field)!=0 || table.size()!=2 || field.value[0]!=66) { return 3; }
+    if (h2HpackDecodeHeader(table,request,10,cur,field)!=0 || field.value[0]!=65 || cur.at!=10) { return 4; }
+    int32 i=0;
+    while (i<70) { field.value[0]=cast<uint8>(i); table.add(field); i=i+1; }
+    if (table.size()!=72 || table.byteSize()!=2448 || retained.value[0]!=65) { return 5; }
+    i=0; while (i<70) { if (!table.lookup(i,field,true) || field.value[0]!=cast<uint8>(69-i)) { return 6; } i=i+1; }
+    if (!table.resize(34) || table.size()!=1 || !table.lookup(0,field,true) || field.value[0]!=69) { return 7; }
+    if (!table.resize(0) || table.size()!=0 || retained.value[0]!=65 || table.add(field)) { return 8; }
+    cur.at=0; Vector<uint8> stale=[190];
+    if (h2HpackDecodeHeader(table,stale,1,cur,field)!=-9) { return 9; }
+    return 0;
+}

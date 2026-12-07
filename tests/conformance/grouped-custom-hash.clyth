@@ -1,0 +1,51 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+int32 hashCalls=0;
+struct UserKey : Protocols(Hashable,Equalable,Copyable<UserKey>) {
+    int32 id;
+    uint64 bits;
+    uintptr hash() { hashCalls=hashCalls+1; return cast<uintptr>(this.bits); }
+    bool equals(auto other) { return this.id==other.id; }
+    UserKey deepCopy() { UserKey result=new UserKey(); result.id=this.id; result.bits=this.bits; return result; }
+}
+uint64 testHash(int32 mode,int32 id) {
+    uint64 n=cast<uint64>(id);
+    if(mode==0) { return n; }
+    if(mode==1) { return n*72057594037927936; }
+    if(mode==2) { return 0; }
+    if(mode==3) { return n/16; }
+    if(mode==4) { return n*4099; }
+    if(mode==5) { return hash_value(n); }
+    return 18446744073709551615-n;
+}
+int32 exercise(int32 mode) {
+    Map<UserKey,string> map=new Map<UserKey,string>(); Set<UserKey> set=new Set<UserKey>();
+    UserKey key=new UserKey(); string first="first"+"\0value"; string second="another"+"\0value";
+    int32 i=0; hashCalls=0;
+    while(i<256) {
+        key.id=bit_and(i*73+11,255); key.bits=testHash(mode,key.id);
+        if (hash_value(key)!=key.bits) { return 1; }
+        map.put(key,first); if (!set.add(key)) { return 2; }
+        i=i+1;
+    }
+    if(hashCalls!=768) { return 3; }
+    map.reserve(1024); set.reserve(1024);
+    Map<UserKey,string> other=map; Set<UserKey> otherSet=set;
+    if(hashCalls!=768 || other.size()!=256 || otherSet.size()!=256) { return 4; }
+    i=0;
+    while(i<256) {
+        key.id=i; key.bits=testHash(mode,i);
+        map.put(key,second);
+        if(map.get(key)!=second || other.get(key)!=first || set.add(key)) { return 5; }
+        if(!map.remove(key) || !set.remove(key) || !otherSet.contains(key)) { return 6; }
+        if(map.contains_key(key) || set.contains(key)) { return 7; }
+        i=i+1;
+    }
+    if(map.size()!=0 || set.size()!=0 || other.size()!=256 || otherSet.size()!=256) { return 8; }
+    return 0;
+}
+int32 main() {
+    int32 mode=0;
+    while(mode<7) { int32 result=exercise(mode); if(result!=0) { return result; } mode=mode+1; }
+    return 0;
+}

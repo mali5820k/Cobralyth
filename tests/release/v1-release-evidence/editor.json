@@ -1,0 +1,254 @@
+{
+  "diagnostic": {
+    "code": "CLY2101",
+    "data": {
+      "hints": [
+        "Keep the owner alive through this access.",
+        "An independent copy would keep its own value and mutations would no longer affect the original."
+      ],
+      "suggestions": [
+        {
+          "changesSemantics": true,
+          "expectedText": "view<Person>",
+          "newText": "Person",
+          "range": {
+            "end": {
+              "character": 16,
+              "line": 7
+            },
+            "start": {
+              "character": 4,
+              "line": 7
+            }
+          },
+          "title": "Create an independent copy (mutations affect the copy)",
+          "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+        }
+      ]
+    },
+    "message": "'person' refers to an object that no longer exists.",
+    "range": {
+      "end": {
+        "character": 30,
+        "line": 9
+      },
+      "start": {
+        "character": 24,
+        "line": 9
+      }
+    },
+    "relatedInformation": [
+      {
+        "location": {
+          "range": {
+            "end": {
+              "character": 25,
+              "line": 6
+            },
+            "start": {
+              "character": 19,
+              "line": 6
+            }
+          },
+          "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+        },
+        "message": "'people' owned the collection when this view was created."
+      },
+      {
+        "location": {
+          "range": {
+            "end": {
+              "character": 23,
+              "line": 7
+            },
+            "start": {
+              "character": 17,
+              "line": 7
+            }
+          },
+          "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+        },
+        "message": "View bound here."
+      },
+      {
+        "location": {
+          "range": {
+            "end": {
+              "character": 16,
+              "line": 8
+            },
+            "start": {
+              "character": 11,
+              "line": 8
+            }
+          },
+          "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+        },
+        "message": "Backing lifetime ended here."
+      }
+    ],
+    "severity": 1,
+    "source": "clythc",
+    "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+  },
+  "action": {
+    "edit": {
+      "documentChanges": [
+        {
+          "edits": [
+            {
+              "newText": "Person",
+              "range": {
+                "start": {
+                  "line": 7,
+                  "character": 4
+                },
+                "end": {
+                  "line": 7,
+                  "character": 16
+                }
+              }
+            }
+          ],
+          "textDocument": {
+            "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth",
+            "version": 1
+          }
+        }
+      ]
+    },
+    "kind": "quickfix",
+    "title": "Create an independent copy (mutations affect the copy)"
+  },
+  "compiler": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/releases/clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47/bin/clythc",
+  "server": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/lsp/bin/linux-x64/clyth-lsp",
+  "unsavedProjectPeerRechecked": true,
+  "languageGateDiagnostics": {
+    "CLY2301": [
+      {
+        "code": "CLY2301",
+        "data": {
+          "hints": [
+            "Use a declared exception path. Raise a leaf and catch its leaf or an enclosing category."
+          ]
+        },
+        "message": "unknown exception category",
+        "range": {
+          "end": {
+            "character": 31,
+            "line": 1
+          },
+          "start": {
+            "character": 28,
+            "line": 1
+          }
+        },
+        "relatedInformation": [
+          {
+            "location": {
+              "range": {
+                "end": {
+                  "character": 16,
+                  "line": 0
+                },
+                "start": {
+                  "character": 10,
+                  "line": 0
+                }
+              },
+              "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+            },
+            "message": "Exception category declared here."
+          }
+        ],
+        "severity": 1,
+        "source": "clythc",
+        "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+      }
+    ],
+    "CLY3301": [
+      {
+        "code": "CLY3301",
+        "data": {
+          "hints": [
+            "Place the specific category before its parent to select specialized recovery."
+          ]
+        },
+        "message": "An earlier catch already handles this exception category.",
+        "range": {
+          "end": {
+            "character": 89,
+            "line": 1
+          },
+          "start": {
+            "character": 85,
+            "line": 1
+          }
+        },
+        "relatedInformation": [
+          {
+            "location": {
+              "range": {
+                "end": {
+                  "character": 58,
+                  "line": 1
+                },
+                "start": {
+                  "character": 49,
+                  "line": 1
+                }
+              },
+              "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+            },
+            "message": "This handler matches first."
+          }
+        ],
+        "severity": 2,
+        "source": "clythc",
+        "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+      }
+    ],
+    "CLY2201": [
+      {
+        "code": "CLY2201",
+        "data": {
+          "hints": [
+            "Join the worker before accessing shared backing. Moving the join earlier serializes this part of the program."
+          ]
+        },
+        "message": "routine view requires immediate join before an unverified access",
+        "range": {
+          "end": {
+            "character": 24,
+            "line": 5
+          },
+          "start": {
+            "character": 17,
+            "line": 5
+          }
+        },
+        "relatedInformation": [
+          {
+            "location": {
+              "range": {
+                "end": {
+                  "character": 22,
+                  "line": 4
+                },
+                "start": {
+                  "character": 18,
+                  "line": 4
+                }
+              },
+              "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+            },
+            "message": "This joinable worker holds the concurrent borrow."
+          }
+        ],
+        "severity": 1,
+        "source": "clythc",
+        "uri": "file:///home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/release-prep/ship/editor/unsaved.clyth"
+      }
+    ]
+  }
+}

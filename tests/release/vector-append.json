@@ -1,0 +1,25 @@
+{
+  "release": "clyth-v1.0.0-12aadc35fde2442269a8d8eda3987bce83861a4723d6bcedd7708326922c86ec",
+  "previous": "clyth-v1.0.0-c084ebd503a362cb2e69f2cd240a2c6030a1727527d3addb58b41c36325e51d4",
+  "source_sha256": "7f95a8a534160f7ac691e28cd72ce31e6745de0525b054c34ff0a1ad715e843f",
+  "frontend_sha256": "bf0ef1969adab6d3172129e9a2f6a86b04b1a14f1a4bde20f2e0addb2d71ac18",
+  "llvm_sha256": "0a255026f07576065fef38dd0ace5c20587c040a4af3a855060fb43123cd35e1",
+  "bootstrap_receipt": "vector-append-bootstrap.json.gz",
+  "bootstrap_sha256": "52983334cc74e9d9ae05f8137748afc7b2e66c45bb1229361348fe545bc32748",
+  "measurements": [
+    "c8302086214319fc03a33f22422b50559b29b06fee22c92916c3648784a92027",
+    "0d592429ecc8d8c1e898dd72dca1bc53f942a8d0b9a7f1b87d69b64bc5b86540",
+    "7acd89d1fc68938198e55c7e75320f7620eca0efa4ec5696925a8a18ee2d3e8b",
+    "e278129416f919db0847eacd9a039984c0353f2e301497c1002ac7d453f0c02c"
+  ],
+  "append_receipts": {
+    "append-seed911": "2f738a6f051a990b5ee68985db319ca58b372aec52206f9327320090c9066f33",
+    "append-seed541": "d7564cad3c81d00c75099d7d49ee609b9052e33c0acf66708fbaf9444c3a2513"
+  },
+  "codegen_and_samples": "benchmarks/results/raw/evidence/95d359c9d89905002bdec51b810908dda488b87bd9fc36f0a34df66afb4078cc.json",
+  "failure_injection": "The initial and next two int32 vector reallocations failed separately, preserved the diagnostic and exited with balanced heap counts.",
+  "shutdown_checks": [
+    "HEAP live=0 183 317 213 676 24",
+    "HEAP live=0 8375 317 9432 18087 1051"
+  ]
+}

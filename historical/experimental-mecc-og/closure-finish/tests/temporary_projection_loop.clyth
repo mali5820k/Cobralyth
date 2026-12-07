@@ -1,0 +1,5 @@
+int64 drops=0
+struct Node {int64 value}
+struct Box {Node* node;on_free(){drops+=1}}
+Box make(Node* node){Box box;box.node=node;return box}
+int32 main(){Node* node=new Node();node.value=0;int64 before=drops;while make(node).node.value<5{node.value+=1;if drops!=before+(node.value*2){return 1}};if drops!=before+12{return 2};return 0}

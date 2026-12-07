@@ -1,0 +1,3 @@
+struct Item {int64 value}
+bool work(bool enabled){return enabled&&(new Item()).value==0}
+int32 main(){if work(false){return 1};if !work(true){return 2};return 0}

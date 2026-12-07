@@ -1,0 +1,19 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Test-only trusted implementation compiled into an isolated prelude.
+intrinsic_struct AliasTestStorage {
+    private uint64 data;
+    constructor() { this.data=intrinsic_SpanAllocate(16); }
+    void on_free() { intrinsic_SpanFree(this.data); }
+    int32 exercise() {
+        intrinsic_TagWrite(this.data,0,0);
+        intrinsic_SpanWrite(this.data,uint8,185);
+        if (intrinsic_TagLoad(this.data,0)!=185) { return 1; }
+        intrinsic_SpanWrite(this.data+1,uint64,258);
+        if (intrinsic_SpanLoad(this.data+1,uint8)!=2) { return 2; }
+        if (intrinsic_SpanLoad(this.data+2,uint8)!=1) { return 3; }
+        intrinsic_SpanWrite(this.data+2,uint8,3);
+        if (intrinsic_SpanLoad(this.data+1,uint64)!=770) { return 4; }
+        return 0;
+    }
+}

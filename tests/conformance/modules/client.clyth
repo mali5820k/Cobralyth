@@ -1,0 +1,32 @@
+import boxes
+int32 main() {
+    Note n = new Note();
+    n.text.push(12);
+    Note m = n;
+    view<vector<int32>> text = contents(m);
+    text[0] = 15;
+    Box<vector<int32>> words = new Box<vector<int32>>();
+    words.contents.push(10);
+    Box<int32> count = new Box<int32>();
+    count.contents = 6;
+    vector<NativeCell> first = new vector<NativeCell>();
+    view<NativeCell> held = first.push(new NativeCell());
+    NativeCell moved = first.transfer(boxRead(count) - 9);
+    view<NativeCell> returned = cellView(held);
+    if (m.text[0] != 15) { return 1; }
+    if (n.text[0] != 12) { return 2; }
+    Map<ModuleKey,int64> keys=makeKeyMap(); ModuleKey key=new ModuleKey();
+    key.id=19; key.label="f\0"+"key"; keys.reserve(2048);
+    if (keys.get(key)!=29) { return 3; }
+    Map<ModuleKey,int64> copied=keys;
+    if (!removePublicKey(keys,key) || keys.contains_key(key) || !copied.contains_key(key)) { return 4; }
+    Vector<ModuleKey> independent=copied.snapshotKeys(); copied.clear();
+    view<ModuleKey> exportedKey=independent[0]; exportedKey.label[0]='x';
+    if (exportedKey.label!="x\0key" || key.label!="f\0key" || independent.size()!=32) { return 5; }
+    Map<int32,ModuleKey> mapped=makeValueMap(); Map<int32,ModuleKey> backup=mapped; mapped.reserve(1024);
+    ModuleKey extracted=withdrawPublicValue(mapped,15); if (extracted.label!="v\0a" || extracted.id!=15) { return 6; }
+    key.label="updated"; mapped.putCopy(11,key); ModuleKey old=backup.get(11);
+    ModuleKey changed=mapped.get(11); mapped.clear(); backup.clear();
+    if (changed.label!="updated" || old.label!="v\0a" || extracted.id!=15) { return 7; }
+    return 0;
+}

@@ -1,0 +1,15 @@
+int64 order=0
+struct Owner {int64 id;constructor(int64 id){this.id=id};on_free(){order=order*10+this.id}}
+int64 fail(int64 at,int64 here){if at==here{raise Exception("chosen")};return here}
+int64 consume(Owner a,int64 x,int64 y){return a.id+x+y}
+void run(int64 at){
+ Owner a=Owner(1)
+ int64 x=consume(Owner(2),fail(at,1),fail(at,2))
+ Owner b=Owner(3)
+ if at==3{int64 y=consume(Owner(4),fail(at,3),5)}
+}
+int32 main(){
+ int64 caught=0
+ for int64 at=1;at<=3;at+=1{order=0;try{run(at)}catch(Exception e){caught+=1};if at<3&&order!=21{return 1};if at==3&&order!=22431{return 2}}
+ if caught!=3{return 3};return 0
+}

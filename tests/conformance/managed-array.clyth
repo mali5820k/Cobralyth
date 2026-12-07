@@ -1,0 +1,16 @@
+struct Row : Protocols(Copyable<Row>) {
+    NativeCell cell;
+    int32 key;
+    Row deepCopy() { Row r=new Row(); r.key=this.key; return r; }
+}
+int32 main() {
+    int32 n=3;
+    array<Row> rows=new array<Row>(n);
+    view<Row> last=rows[n-1]; last.key=27;
+    array<Row> copy=rows; view<Row> c=copy[2]; c.key=5;
+    if (rows.size()!=3 || last.key!=27 || c.key!=5) { return 1; }
+    Row source=new Row(); source.key=9;
+    array<Row> literal=[source.transfer(),new Row()]; view<Row> first=literal[0];
+    if (first.key!=9 || literal.size()!=2) { return 2; }
+    return 0;
+}

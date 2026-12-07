@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A populated tag in the copied directory initially describes borrowed bytes.
+// cap publishes complete rows in increasing slot order to ordinary release().
+    private void acquireChildOwners(view<intrinsic_Buckets<K,Q,V,S>> out,int32 slot) {
+        uint64 row=out.address(out.data,out.tags,slot); uint64 key=row+this.keyOffset();
+        intrinsic_for_string(K) { K k=intrinsic_SpanLoad(key,K); }
+        intrinsic_for_owned(K) { K k=intrinsic_KeyCopy(key,K); }
+        intrinsic_for_plain(S) {
+            intrinsic_for_string(V) { V v=intrinsic_SpanLoad(row,V); intrinsic_SpanPlace(row,v); }
+            intrinsic_for_owned(V) { V v=intrinsic_ValueCopy(row,V); intrinsic_ValuePlace(row,v); }
+        }
+        intrinsic_for_string(K) { intrinsic_SpanPlace(key,k); }
+        intrinsic_for_owned(K) { intrinsic_KeyPlace(key,k); }
+        out.cap=slot+1;
+    }
+    void cloneIntoEmpty(view<intrinsic_Buckets<K,Q,V,S>> out) {
+        if (out.data!=0) { failAt(0,"clone requires empty destination"); return; }
+        if (this.cap==0) { return; }
+        bool certified=true; bool children=false;
+        intrinsic_for_string(K) { children=true; }
+        intrinsic_for_owned(K) { children=true; certified=intrinsic_FieldwiseCopy(K); }
+        intrinsic_for_plain(S) {
+            intrinsic_for_string(V) { children=true; }
+            intrinsic_for_owned(V) { children=true; certified=certified && intrinsic_FieldwiseCopy(V); }
+        }
+        if (!certified) { this.copyWithHooks(out); return; }
+        this.stageLayout(out);
+        if (children) {
+            int32 group=0; int32 groups=this.cap/16;
+            while (group<groups) {
+                uint64 ctrl=this.controls(out.tags,cast<uint64>(group));
+                uint32 empty=intrinsic_MatchBytes16(ctrl,cast<uint8>(0));
+                uint32 live=bit_and(bit_xor(empty,32767),32767);
+                while (live!=0) {
+                    this.acquireChildOwners(out,group*16+intrinsic_LowestLane(live));
+                    live=bit_and(live,live-1);
+                }
+                group=group+1;
+            }
+        }
+        out.limit=this.limit; out.groupShift=this.groupShift; out.count=this.count; out.cap=this.cap;
+    }

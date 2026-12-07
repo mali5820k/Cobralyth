@@ -1,0 +1,25 @@
+{
+  "cases": [
+    {
+      "name": "escape",
+      "features": [
+        "return ordinary local address"
+      ],
+      "expectedBuildError": "MECC OG cannot prove a lifetime extension for local backing 'local'"
+    },
+    {
+      "name": "escape_alias",
+      "features": [
+        "return ordinary local address through alias"
+      ],
+      "expectedBuildError": "MECC OG cannot prove a lifetime extension for local backing 'local'"
+    },
+    {
+      "name": "escape_out",
+      "features": [
+        "publish ordinary local address to caller field"
+      ],
+      "expectedBuildError": "MECC OG cannot prove a lifetime extension for local backing 'local'"
+    }
+  ]
+}

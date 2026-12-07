@@ -1,0 +1,24 @@
+{
+  "release": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "platform": "linux",
+  "architecture": "x86_64",
+  "hostArchitecture": "x86_64",
+  "execution": "native",
+  "tested": "Linux PTY",
+  "cases": [
+    "timeout, two binary writes/fragmented reads with offsets, invalid span, explicit close",
+    "automatic scope restoration with child alive",
+    "nonzero child and exec failure restore settings",
+    "exclusive access, software flow and two stop bits, SIGTERM while client never attaches",
+    "invalid baud, format, flow and timeout",
+    "driver refusing requested format does not start a falsely configured session"
+  ],
+  "helperSha256": "cd3f254bc4efe0da07493247e82d1a88dd329c0f33385ac0e72a14bf4e0fb068",
+  "clientSha256": "ff87c486e745180b6acab9ba134896ceeca7bb36a0f09514bf7b24c5030165b3",
+  "physicalDeviceTested": false,
+  "arm64ClientUserModeTested": false,
+  "arm64HelperPtyGroupsPassed": false,
+  "guestTtyLimitation": null,
+  "testedHelperSha256": "cd3f254bc4efe0da07493247e82d1a88dd329c0f33385ac0e72a14bf4e0fb068",
+  "arm64HardwareTested": false
+}

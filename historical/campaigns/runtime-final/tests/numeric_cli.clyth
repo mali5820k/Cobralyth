@@ -1,0 +1,7 @@
+import file-io
+import yyjson_clyth
+import string
+extern C void* fopen(string path,string mode)
+extern C int64 fread(void* buffer,int64 size,int64 count,void* file)
+extern C int32 fclose(void* file)
+int32 main(string[] args){if args.length<2{return 2};void* f=fopen(args[1],"rb");if f==null{return 2};int64 flags=8;if args.length>2{flags=0;for int64 i=0;i<args[2].length;i+=1{flags=flags*10+args[2][i]-'0'}};uint64 bits=0;while fread(cast<void*>(&bits),8,1,f)==1{float64 value=*cast<float64*>(&bits);println(yy_float_text(value,flags))};fclose(f);return 0}

@@ -1,0 +1,116 @@
+{
+  "releases": {
+    "aesgcm@0.1.0": {
+      "lockSha256": "dc06bdb4ed0ca5572791a4051ffdd2d3c15ca1a8ee9fc073494dc44bf8d9296b",
+      "noticesSha256": "81631c519983917eb83406488fa2e31c143b5cf7cbacee29c6215c7b7d1ff4d3",
+      "sourceSha256": "78405231c24a5a0c739443e1212350ec09ec642ce70ee66dc664f11d432fc768"
+    },
+    "cdb@0.1.0": {
+      "lockSha256": "899669c87974ece23d81c71c72cc533c0646c7507435358f6b7e3ca7a03aee9e",
+      "noticesSha256": "e5ebf13fd431cc2fabdd079e7c7748e7688c902492101fa4ccff253a4534cbbb",
+      "sourceSha256": "1647bc7d3aefce7febcfde96393c9d8bad452e0e2651f9ae9838faaae49996b6"
+    },
+    "cdb_cli@0.1.0": {
+      "lockSha256": "903d0bf5d2836e16af0dd4d4ff80f8416fb2f9ff9dd194b97c8ce945e99b3a7b",
+      "noticesSha256": "8e0a8d021b319467d36ad12cb4ef0c7c8ae5eb22e1425314e98ed9a382702445",
+      "sourceSha256": "7a9eb1725e99afff669fd00a2855064893d0ea5f6b94f2e9d712b8c4d3b97917"
+    },
+    "cdb_fingerprint@0.1.0": {
+      "lockSha256": "76758971c6f84c6bd69d3f159df245d71dda424044ce8de28aab1e95095db05f",
+      "noticesSha256": "b5e4e9902ace4d50aa96ad26b8839b1828e9c5558133f4a155c23df81c25b24d",
+      "sourceSha256": "f4e859820a0160d8b0583b5ba38618ba6b3e574e4f34d264f4dd73028619477e"
+    },
+    "cdb_gui@0.1.0": {
+      "noticesSha256": "4495df0cc7dd1cec995bac922468847c9f3050e632a412ed37b2c949ea2b3509",
+      "sourceSha256": "9d4ef702665bb40384ac046d897764c48178026087e55414c599bc6f6347a834"
+    },
+    "cdb_gui@0.2.0": {
+      "lockSha256": "678307df0960b031827f5dcc1035e44c22a9fc26d8b94648d34777a7459a4013",
+      "noticesSha256": "be56e12595ed39d17a36d8944cca48e167ef97b1ab79df4d0fb2c8abff14b625",
+      "sourceSha256": "8ac27bdf16a427f56981ce632b0519dbbee543025add1c99c89464781e212991"
+    },
+    "digest@0.1.0": {
+      "lockSha256": "57b2972d88eecce0cc9f8cf0402cdb03f2708a785423fb4ba92458652ab0b8fb",
+      "noticesSha256": "b25a1d10e5c4efa2ed79a4e09b5928f3c98f2da34b7b531f5f1823bd8c057f9e",
+      "sourceSha256": "4aa230f2f16feda88657e13a9c3e8ee3e834b695584ff94c10f6cd697fd16f8b"
+    },
+    "graphics@0.1.0": {
+      "lockSha256": "6a0fd14f401cec2ec9e10bc66fcfa4021558fd77eeaff01b184807d54e82bba0",
+      "noticesSha256": "61b0661139956870a810b214bf28255d75ad296a4fbdce0e32fa596904a2896f",
+      "sourceSha256": "33ae835cd840a0db41bd25de8a8339dc4b651fa471da8750ede1b2f9fb7e2275"
+    },
+    "gui@0.1.0": {
+      "noticesSha256": "efc46213ba39736fc049f62bc6413a8222cbf2e2a4e49c73f9750207af10e98d",
+      "sourceSha256": "8836811b9ec8f34fcfd82ce21e49fb6259bb161933b1b55fcd142275060f418c"
+    },
+    "gui@0.2.0": {
+      "lockSha256": "c85f0d91597cd5faa5e70da92f7b426c7cf9d28934597882ee3de21540d0ea1e",
+      "noticesSha256": "077a99024ab6c7042c9005a632c67460f3d18a694cbba515476bd05a622a78e8",
+      "sourceSha256": "a52190dbb59774cd28e79c833b07792d733629854c02aad38136e55303c925d9"
+    },
+    "h2wire@0.1.0": {
+      "lockSha256": "dda580608e3d5a0267cbce6be4df113e8120e49108f92d3011a1139ddc2c6eb0",
+      "noticesSha256": "dbb72b4d9d5c81539422616e326e232e10293349513880684d051586f04b35c6",
+      "sourceSha256": "9cce0114367947c08defba275d6139667379b8cfca5fa229fba94e3a8d3bd5c4"
+    },
+    "p256@0.1.0": {
+      "lockSha256": "6ff7c3ac76358b95f878729ecef75d316e15d0115ca7874fa3464f905a0e75c0",
+      "noticesSha256": "b1d0ea2e1c1e49bb45d95ff2b8fc2dd918289ce68eb29370df7492702000f206",
+      "sourceSha256": "d4f5615fd3f91f6a7d1c39b2f418475e22d4fa7672d5ddfb9e4fbab8e7a05078"
+    },
+    "serial@0.1.2": {
+      "lockSha256": "752fb887acbd09a3ca470d55b42493506631530fb7e469223293bebc71ade8bb",
+      "noticesSha256": "e3646c7f54ae228f3e3cb8130b5fcc0f3f2cc473b74ce68de2ef9892945f77c6",
+      "sourceSha256": "cc6e161fe877a9e6673c7f102785b23c4fbb5d6ba03306d9b315a984cba317fb"
+    },
+    "sha256@0.1.0": {
+      "lockSha256": "c47f04270f4abaf8d8895f4a359ede05b8162f72463b6d890a333f9875c5521f",
+      "noticesSha256": "e8638fe1a2ac7418b8f3b5e3886196a3bfd3d8757b75ec546bc16ea66b8701f1",
+      "sourceSha256": "3018dfdfefb767ac1b4d31db72b67f4c4bc7a5ea7a2309dd9679d0a3a54ccdf2"
+    },
+    "tlsclient@0.3.0": {
+      "lockSha256": "3c3279421f5708f2ebe00e0c757acffb2bf8aa2b386fa72e5054278707f3697f",
+      "noticesSha256": "dceb0eb4155c9e11e201b7070c2bd2c02922e04e03ebc256561b14c8fd946cdc",
+      "sourceSha256": "2a81161485e4db8aaac05887a9a51febc89b565776cd43e2cc742d82f178469f"
+    },
+    "tlsio@0.2.1": {
+      "lockSha256": "4f11088e6dd431308c68beb6bd6395a0a2be6eefc9e55a543a315ee0cea7d8ac",
+      "noticesSha256": "18548b2787a9dae3fc0d812f79ff372713db7e99d7fb9d451c838e3020eaeb3c",
+      "sourceSha256": "3de7c0103adc29526f2e706089f2d3e6ee42e3135bf4024eb38138a5b88b48c9"
+    },
+    "tlskeys@0.1.0": {
+      "lockSha256": "0663621f127f31b42c0b3849cf2d4596842e309920b14f48250e19b69f69e8ff",
+      "noticesSha256": "9bb415018bcf2f9e9449ed4c48950f74c3fc400586792f6e378a9c4f0faa1da7",
+      "sourceSha256": "c89122137c1de17f7b1defeb58f2c0fd6055f0a3cac791ac9a35725b89b3cf4e"
+    },
+    "tlsrecords@0.2.0": {
+      "lockSha256": "c1405f1f83ad5fff964a8adee871fae51c6f0949bf4f5919759c70b641ac4b45",
+      "noticesSha256": "55323fef1cec468cdaa1c5c289e06c0af5f096837d12bd636dd074ca527fccd4",
+      "sourceSha256": "8938ff3a6877c7727b96babb54559c9ffd67001403475d8ac96961a04f34cdec"
+    },
+    "tlsserver@0.1.0": {
+      "lockSha256": "c6baaaffba689ffe52887f080ae908a2c0c36b8504c615f5bd6777f82a1fa6be",
+      "noticesSha256": "f75378c5b426df823c1141a76a60dced5f3c34e5439e746b0096d63cf104d26d",
+      "sourceSha256": "5f8735a390553fe856bfc72800a5d515304373c1369f31d461deb4e4b8c4c862"
+    },
+    "web@0.1.0": {
+      "lockSha256": "b743eab6afbd3da837853e7322d3492394748dc25698210833c2903a6fcae47a",
+      "noticesSha256": "403a646638acfbfa4b1b7c6b22c902d87941c1eca98b229c4eb686881abe52e8",
+      "sourceSha256": "692311fe3d117aff39eb4c9461d25c94d323bee1bc56f983a098bf45ec3161cf"
+    },
+    "x25519@0.1.0": {
+      "lockSha256": "9b66d5fd5bf0a72e0313611bd5d3ba008ba375a3a7e5081c50a7e3b2aec5f35b",
+      "noticesSha256": "e58b1b4b54cfc2349fe2f4dff12aa2b232e68c51a4926505dd628e0075ab48cf",
+      "sourceSha256": "8df87c8abdece387be170c78938ad295ff42690d83920564094757d402e25025"
+    },
+    "x509@0.2.0": {
+      "lockSha256": "8fb131bbcfc9cd187c2ae4f5472b7e0089f710d2d961e4df0022fca5dd06b0c0",
+      "noticesSha256": "b0db2380212b5c96774590822a96ab28ac6f767264ed107bccb1ca3801fc0f4f",
+      "sourceSha256": "44ea37a52e69881a26a5b9ec374e8f8db1aa4db127fcbba67b4821553ad6f639"
+    }
+  },
+  "sourceDistributions": [
+    "clyth-source-packages-1.0.0-3",
+    "clyth-source-packages-1.0.0-4"
+  ]
+}

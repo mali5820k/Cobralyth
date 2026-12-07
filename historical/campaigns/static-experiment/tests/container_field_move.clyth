@@ -1,0 +1,6 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+struct Bag {Item*[] elements}
+void fill(Bag* bag){Item*[] values=array<Item*>(2);values[0]=new Item();values[0].id=27;bag.elements=values}
+int32 work(){Bag bag;fill(&bag);if bag.elements[0].id!=27||drops!=0{return 1};return 0}
+int32 main(){if work()!=0{return 1};if drops!=1{return 2};return 0}

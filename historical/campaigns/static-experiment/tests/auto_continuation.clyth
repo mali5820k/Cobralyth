@@ -1,0 +1,8 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+struct Owner {Item* pending}
+Item* make(int64 id){Item* p=new Item();p.id=id;return p}
+void replace(Owner* owner){owner.pending=make(2)}
+int32 progress(Owner* owner){Item* old=owner.pending;replace(owner);if old.id!=1||owner.pending.id!=2{return 1};return 0}
+int32 work(){Owner* owner=new Owner();owner.pending=make(1);if progress(owner)!=0{return 1};if drops!=1||owner.pending.id!=2{return 2};owner.pending=null;if drops!=2{return 3};return 0}
+int32 main(){return work()}

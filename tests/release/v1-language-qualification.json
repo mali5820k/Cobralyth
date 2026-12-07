@@ -1,0 +1,132 @@
+{
+  "release": "clyth-v1.0.0-72561301e69937bc3f069f31b2ff8aba7230f332f9ac5b8f1053539d2423710c",
+  "previous": "clyth-v1.0.0-279e0fc7fe94264be4dab25f141e9f27df39dac1fbd3ed9211a53453c7b4675b",
+  "development_release": "clyth-v1.0.0-d8d608b22aecd289dcd2000eac662561c7cc79f6002941b3231a0b9fda097ee1",
+  "previous_development": "clyth-v1.0.0-b287340fe089b5ad152a63db4bd5dc15a9c0f47cdf25b883587c22fda4d9c492",
+  "source_only": "v1-language-production-source-only.json",
+  "development_source_only": "v1-language-development-source-only.json",
+  "frontend_sha256": "6775614d8d611a32cbf5f69f29643a804fe0d983dc5be25e9a0118791d30e040",
+  "llvm_sha256": "d9d96c4ce6c7295c3635aec67003143244f96195c8029321888844ef74794d0e",
+  "source_sha256": "249efe6968dc5b456d867e99a6877fea3c397727e3f66a2d01277251aa373635",
+  "prelude_sha256": "d569c26ec6c4e8bf91ff98bd3561a1be432fb37b3aa48f575e612f2f810cabb8",
+  "allocator_sha256": "b480921298dc2a0e157bbd9e0f07acacd916bf5ff98fc46188d99d38ccf0a255",
+  "assets": {
+    "ExternalLicenses.json": "a9a078891a20fbb89460fc0a35a2e4ff7fa2ac76b38755d8a291b87832f1a671",
+    "LICENSE": "5a70de71ec2ec82a2a16789b5814fe8d35897d2129a5ad659bf3c2c0d6b525bf",
+    "THIRD_PARTY_PROVENANCE.md": "b0cdfa5c0c60c85f11186b30826686ee228e3cdd9c3ac26fc880e8109e5ba15f",
+    "bin/clythc": "f2400b060919d8e4f6f4770acabd0be7591b1771d7f7f7ddbd56157d43ee7b22",
+    "lib/allocator.o": "b480921298dc2a0e157bbd9e0f07acacd916bf5ff98fc46188d99d38ccf0a255",
+    "lib/platform.o": "c0ba5de63b402b6ec7674c43f7b5dc962655e569df3b4a95ba8a283d451389e4",
+    "lib/standard.o": "17678966ddf131c0ba5bdcad7a87a925f75f770aa952674933f6cf1e2053aacd",
+    "libexec/audit_no_gnu_abi.sh": "1dcabe1a9b45c71ae60619890d485a70dcec483899f215fda4720579b4a7d21e",
+    "libexec/diagnostics.py": "3e2fdb975293c8a3e97366d6c35b7350f1ce0f94e5306e610289a19c06e34e8b",
+    "libexec/frontend": "6775614d8d611a32cbf5f69f29643a804fe0d983dc5be25e9a0118791d30e040",
+    "libexec/notices.py": "de4e35f4715edd5e5ab4e3bd2d0c07c18518006dfda5f229dde296b2308f3512",
+    "libexec/resolve-zig.sh": "aca5d90a60bc7346b40453e53254591e258de856e71dafa51bd546342781c520",
+    "libexec/zig-c++.sh": "063d0c62a85e393bec452af92864d373efa0b61e3bbb141618aa2f8911c2fb80",
+    "libexec/zig-c.sh": "c03777a37e4116eda24fab86fb924118c185dd65e5654d92c17a4752075a0516",
+    "licenses/CC-LICENSE": "f2770af6d82d2edf52f94855f84468ca5effc3d48e546a076d78e76c29aa6b16",
+    "licenses/rapidhash-LICENSE": "66bd64605a9dd4830c15ecdbef51ad0af49e467958e543fcd712c330646e7bfd",
+    "licenses/zig-embedded/Clang-LICENSE.txt": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+    "licenses/zig-embedded/LLD-LICENSE.txt": "f7891568956e34643eb6a0db1462db30820d40d7266e2a78063f2fe233ece5a0",
+    "licenses/zig-embedded/LLVM-LICENSE.txt": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+    "licenses/zig-embedded/sources.json": "f7e4ced6e199fbf79ab8d39f9b6b74ee977d4a6d7f50c612dfd2e3203cfd74aa",
+    "licenses/zig-embedded/zlib-LICENSE.txt": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243",
+    "licenses/zig-embedded/zstd-LICENSE.txt": "2c1a7fa704df8f3a606f6fc010b8b5aaebf403f3aeec339a12048f1ba7331a0b"
+  },
+  "bootstrap_receipt": "v1-language-bootstrap.json.gz",
+  "bootstrap_sha256": "49efd13699b2261887da69539f215bc5d22a0228b27ed771073e72b04f9725c3",
+  "validation_receipt": "v1-language-validation.json.gz",
+  "validation_sha256": "8fecea1b8aa27ce3025ac43b6d66e4f1953e7ff8b1c89a210f8f75d375a500c6",
+  "native_target": "x86_64-linux-musl",
+  "flags": [
+    "-O2",
+    "-g0",
+    "-static",
+    "-s",
+    "-Wl,--gc-sections"
+  ],
+  "native_executions_per_generation": 136,
+  "rejections_per_generation": 50,
+  "audit_paths": 20,
+  "audit_executions": 521,
+  "json_cases": 9943,
+  "h2o_binary_sha256": "7d95b4f2baa6697c60f9d92c28ffd2cfed2ac8cae4b11d1390e391d5d0faa800",
+  "h2o": {
+    "Clyth H2O": {
+      "requests_per_second": {
+        "median": 423228.0903643298,
+        "min": 420328.24803881877,
+        "max": 426920.3284951809
+      },
+      "p50_us": {
+        "median": 31.0505,
+        "min": 30.839,
+        "max": 31.158
+      },
+      "p95_us": {
+        "median": 36.1815,
+        "min": 35.916,
+        "max": 36.55
+      },
+      "p99_us": {
+        "median": 51.248000000000005,
+        "min": 45.728,
+        "max": 54.343
+      },
+      "server_cpu_ns_per_request": {
+        "median": 580.5121527777777,
+        "min": 573.4592013888889,
+        "max": 593.532986111111
+      }
+    },
+    "Clyth H2O baseline": {
+      "requests_per_second": {
+        "median": 421747.8889528343,
+        "min": 410183.9173154945,
+        "max": 427819.48420073406
+      },
+      "p50_us": {
+        "median": 31.121499999999997,
+        "min": 30.883,
+        "max": 31.348
+      },
+      "p95_us": {
+        "median": 36.488,
+        "min": 35.851,
+        "max": 37.184
+      },
+      "p99_us": {
+        "median": 50.8785,
+        "min": 47.667,
+        "max": 55.048
+      },
+      "server_cpu_ns_per_request": {
+        "median": 583.0620659722222,
+        "min": 565.9722222222222,
+        "max": 596.5711805555554
+      }
+    }
+  },
+  "routine_ns_per_lifecycle": {
+    "language": 13926.57421875,
+    "posix": 13864.6796875,
+    "pthread": 13820.11328125
+  },
+  "collection_candidate_over_previous": {
+    "array.owned_copy_lifecycle": 0.9987350921575714,
+    "array.preallocated_copy": 1.0008665511265165,
+    "array.scatter": 0.99950914222604,
+    "array.sort": 1.004603144981907,
+    "list.append": 1.0044203081586258,
+    "list.prepend": 0.9999745080044866,
+    "map.collision_insert": 1.005986787893868,
+    "map.replace": 0.9952783693337389,
+    "scalar.recurrence": 1.0000379211619044,
+    "set.miss": 1.0084005250328145,
+    "string.counted_search": 0.9998285068041084,
+    "string.find": 0.8832387144774937,
+    "vector.growth": 1.0
+  },
+  "scope": "Conservative worker loans of local dense values and scalar-field records; unknown effects and unsafe concurrent access are diagnosed."
+}

@@ -1,0 +1,12 @@
+struct Item : Protocols(Copyable<Item>) {
+    NativeCell resource;
+    int32 id;
+    Item deepCopy() { Item copy=new Item(); copy.id=this.id; return copy; }
+}
+int32 main() {
+    Item source=new Item(); source.id=7;
+    List<Item> items=new List<Item>(); items.appendCopy(source);
+    Item first=items.transfer(0); if (first.id!=7 || items.size()!=0) { return 2; }
+    Item missing=items.transfer(0);
+    return 3;
+}

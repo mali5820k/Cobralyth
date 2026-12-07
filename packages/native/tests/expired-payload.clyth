@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    Vector<uint8> bytes=new Vector<uint8>(); bytes.resize(256);
+    h2EncodeFrameHeader(bytes,0,8,6,0,0); bytes[9]=123;
+    H2Frame frame=new H2Frame(bytes);
+    if (frame.decodeAvailable(0,17,16384)!=17 || frame.payloadByte(0)!=123) { return 2; }
+    if (frame.decodeAvailable(0,16,16384)!=-255) { return 3; }
+    // Spare receive capacity and the previous successful decode both survive.
+    // Neither establishes that this incomplete frame owns a readable payload.
+    emitNumber(cast<int32>(frame.payloadByte(0))); return 0;
+}

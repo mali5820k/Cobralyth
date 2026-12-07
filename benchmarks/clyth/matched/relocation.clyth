@@ -1,0 +1,12 @@
+// Feed 'r' to resize both populated tables, or 'n' for the same setup and teardown.
+int32 main() {
+    Map<string,string> map=new Map<string,string>(); Set<string> set=new Set<string>();
+    map.reserve(16); set.reserve(16);
+    string key="k".repeat(13); string value="v".repeat(33); int32 i=0;
+    while (i<12) {
+        key[5]=cast<char>(i); value[7]=cast<char>(i);
+        map.put(key,value); set.add(key); i=i+1;
+    }
+    if (sourceByte(0)==114) { map.reserve(256); set.reserve(256); }
+    if (map.size()!=12 || set.size()!=12) { return 1; } return 0;
+}

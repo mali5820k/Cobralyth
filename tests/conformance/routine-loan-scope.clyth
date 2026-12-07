@@ -1,0 +1,8 @@
+clythroutine setAnswer(view<Vector<int32>> values) -> void { values[0]=42; }
+int32 main() {
+    Vector<int32> values=[0];
+    if (values.size()==1) {
+        Routine<void> task=run setAnswer(values);
+    }
+    return values[0]-42;
+}

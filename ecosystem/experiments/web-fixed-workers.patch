@@ -1,0 +1,40 @@
+--- web.clyth.before
++++ web.clyth.fixed-workers
+@@ -92,7 +92,14 @@
+  return head+"\r\n"+response.body
+ }
+ int64 web_connection(int32 fd,Router* router){string pending="";for int64 n=0;n<100&&clyth_web_stopping()==0;n+=1{HTTPRead read=web_read_request(fd,pending);if !read.ok{string wire=web_response(Response.error(read.error,"Invalid request"),false);clyth_web_send(fd,wire,wire.length);break};pending=read.rest;Response response=router.dispatch(read.request);bool keep=read.keep_alive&&n<99;string wire=web_response(response,keep);if clyth_web_send(fd,wire,wire.length)<0||!keep{break}};clyth_web_close(fd);return 0}
+-struct ConnectionTask {int32 socket;Router* router}
++// Exactly one context/task per worker. Per-connection allocations live inside
++// web_connection's call estate, not a server-duration task submission loop.
++struct WebWorker {int32 listener;Router* router}
++int64 web_worker(void* raw){
++ WebWorker* worker=cast<WebWorker*>(raw)
++ while clyth_web_stopping()==0{int32 client=clyth_web_accept(worker.listener);if client<0{break};web_connection(client,worker.router)}
++ return 0
++}
+ struct Server {
+  Router* router
+  int32 workers
+@@ -105,15 +112,12 @@
+   Router* active_router=this.router;
+   if active_router.frozen{return -1};active_router.frozen=true;int32 fd=clyth_web_listen(port);if fd<0{return -1}
+   if this.workers<=0{while clyth_web_stopping()==0{int32 client=clyth_web_accept(fd);if client<0{break};web_connection(client,active_router)};clyth_web_close(fd);return 0}
+-  ThreadPool<int64>* pool=new ThreadPool<int64>(this.workers,0);int64 capacity=this.workers*2;Promise<int64>*[] pending=array<Promise<int64>*>(capacity);int64 index=0;Router* frozen=active_router
+-  while clyth_web_stopping()==0{
+-   Promise<int64>* previous=pending[index];if previous!=null{previous.wait()}
+-   int32 client=clyth_web_accept(fd);if client<0{break};int32 socket=client
+-   ConnectionTask* connection=new ConnectionTask();connection.socket=socket;connection.router=frozen
+-   int64(void*) task=(void* raw)=>{ConnectionTask* current=cast<ConnectionTask*>(raw);return web_connection(current.socket,current.router)}
+-   Promise<int64>* promise=pool.submit_context(task,cast<void*>(connection));if promise==null{clyth_web_close(client);break}
+-   pending[index]=promise;index=(index+1)%capacity
++  ThreadPool<int64>* pool=new ThreadPool<int64>(this.workers,0)
++  for int32 i=0;i<this.workers;i+=1{
++   WebWorker* context=new WebWorker();context.listener=fd;context.router=active_router
++   Promise<int64>* started=pool.submit_context(web_worker,cast<void*>(context))
++   if started==null{clyth_web_close(fd);pool.shutdown();pool.join();return -1}
+   }
+-  clyth_web_close(fd);pool.shutdown();pool.join();return 0
++  pool.shutdown();pool.join();clyth_web_close(fd);return 0
+  }
+ }

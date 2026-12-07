@@ -1,0 +1,33 @@
+int64 history=0
+struct Resource {
+ int64 id
+ constructor(int64 id){this.id=id}
+ on_free(){history=history*10+this.id}
+}
+struct ParseException : Parents(Exception) {
+ int64 detail
+ constructor(string message,int64 detail){Exception.super(message);this.detail=detail}
+}
+void inner(){Resource a=Resource(1);Resource b=Resource(2);raise ParseException("managed"+" payload",42)}
+void middle(){Resource c=Resource(3);inner()}
+int32 main(){
+ try {
+  Resource d=Resource(4)
+  try {middle()}
+  catch(NullPointerException e){return 1}
+ }
+ catch(ParseException e){if history!=2134{return 2};if e.detail!=42||e.message!="managed payload"{return 3}}
+ history=0
+ try {
+  try {raise ParseException("dynamic",17)}
+  catch(Exception e){Resource r=Resource(5);e.message="changed";raise e}
+ }
+ catch(ParseException e){if e.detail!=17||e.message!="changed"||history!=5{return 4}}
+ int64 caught=0
+ for int64 i=0;i<3;i+=1{
+  try {Resource r=Resource(6);if i==1{raise IOException("branch")}}
+  catch(IOException e){caught+=1}
+ }
+ if caught!=1{return 5}
+ return 0
+}

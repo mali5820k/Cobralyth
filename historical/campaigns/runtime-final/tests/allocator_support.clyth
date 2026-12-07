@@ -1,0 +1,15 @@
+import yyjson_clyth
+import file-io
+import string
+extern C void* malloc(int64 size)
+extern C void* realloc(void* p,int64 size)
+extern C void free(void* p)
+int64 liveBlocks=0
+int64 allocCount=0
+int64 freeCount=0
+int64 resizeCount=0
+struct AllocStats {int64 calls;int64 allocations;int64 frees;int64 resizes;int64 failAt;int64 live;int64 bytes}
+void* testAllocate(void* context,int64 size){AllocStats* s=cast<AllocStats*>(context);s.calls+=1;if s.failAt==s.calls{return null};void* p=malloc(size);if p!=null{s.allocations+=1;s.live+=1;liveBlocks+=1;allocCount+=1;s.bytes+=size};return p}
+void* testResize(void* context,void* p,int64 oldSize,int64 newSize){AllocStats* s=cast<AllocStats*>(context);s.calls+=1;if s.failAt==s.calls{return null};void* next=realloc(p,newSize);if next!=null{s.resizes+=1;resizeCount+=1;s.bytes+=newSize-oldSize};return next}
+void testRelease(void* context,void* p){AllocStats* s=cast<AllocStats*>(context);s.frees+=1;s.live-=1;liveBlocks-=1;freeCount+=1;void(void*) release=free;release(p)}
+YYAllocator* testAllocator(AllocStats* stats){YYAllocator* a=new YYAllocator();a.context=cast<void*>(stats);a.allocate=testAllocate;a.resize=testResize;a.release=testRelease;return a}

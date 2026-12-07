@@ -1,0 +1,6 @@
+struct Holder { vector<uint8> data; constructor(vector<uint8> source) { this.data = source.transfer(); } }
+int32 main() {
+    vector<uint8> source = [1]; view<vector<uint8>> alias = source;
+    Holder box = new Holder(source); box = null;
+    return cast<int32>(alias[0]);
+}

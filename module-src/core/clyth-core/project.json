@@ -1,0 +1,19 @@
+{
+  "ProjectName": "clyth-core",
+  "ProjectType": "Module",
+  "Version": "1.0.0",
+  "Sources": {
+    "Clyth": [
+      "src"
+    ]
+  },
+  "Build": {
+    "BuildTool": "Clyth"
+  },
+  "License": "MIT",
+  "LicensePath": "licenses/clyth-license.md",
+  "TargetArchitectures": [
+    "x86_64_linux",
+    "aarch64_linux"
+  ]
+}

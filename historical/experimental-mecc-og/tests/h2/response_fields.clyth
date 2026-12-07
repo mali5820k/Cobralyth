@@ -1,0 +1,28 @@
+import h2o_clyth
+// Independent preserved materialization path: the new borrowed-field encoder
+// must emit exactly these bytes and leave the same HPACK table for later calls.
+void materialized(H2Buffer* buffer,H2HpackTable* table,H2Request* request,string server,int64 capacity,int64 stream,int64 maximum,bool end){
+ H2HpackBlock block;block.status=request.status;block.contentLength=request.responseLength
+ if request.contentType.length>0{H2HpackHeader* h=new H2HpackHeader();h.name=h2HpackText("content-type",true);h.value=h2HpackText(request.contentType,false);h2HpackAppendHeader(&block,h)}
+ for int64 i=0;i<request.responseHeaderCount;i+=1{H2HpackHeader* h=new H2HpackHeader();h.name=h2HpackText(h2ConfigLower(request.responseHeaders[i].name),true);h.value=h2HpackText(request.responseHeaders[i].value,false);h2HpackAppendHeader(&block,h)}
+ h2HpackFlattenResponse(buffer,table,capacity,stream,maximum,&block,h2HpackText(server,false),end)
+}
+int32 main(){
+ H2HpackTable reference;H2HpackTable candidate
+ for int64 cycle=0;cycle<12;cycle+=1{
+  H2Request request;request.status=200+cycle%2;request.responseLength=cast<uint64>(13+cycle)
+  if cycle%3==0{request.contentType=""}
+  int64 headers=3;if cycle==8{headers=105}
+  for int64 i=0;i<headers;i+=1{h2AddResponseHeader(&request,"X-Check-"+`${i}`,"value-"+`${cycle%2}`)}
+  string server="native-test";if cycle%4==0{server=""}
+  int64 capacity=4096;if cycle>=6{capacity=128}
+  H2Buffer old;H2Buffer fresh
+  materialized(&old,&reference,&request,server,capacity,cycle*2+1,32,cycle%2==0)
+  h2Http2EncodeResponseFields(&fresh,&candidate,capacity,cycle*2+1,32,&request,&server,cycle%2==0)
+  if old.size!=fresh.size{return 1}
+  for int64 i=0;i<old.size;i+=1{if old.data()[i]!=fresh.data()[i]{return 2}}
+  if reference.count!=candidate.count||reference.size!=candidate.size{return 3}
+  for int64 i=0;i<reference.count;i+=1{H2HpackEntry* a=h2HpackGet(&reference,i);H2HpackEntry* b=h2HpackGet(&candidate,i);if a.name.text!=b.name.text||a.value.text!=b.value.text||a.softErrors!=b.softErrors{return 4}}
+ }
+ return 0
+}

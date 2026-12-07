@@ -1,0 +1,276 @@
+// Original Clyth implementations of stable LSD radix sorting and bottom-up
+// indirect natural-run merge sorting. All scratch storage belongs to this invocation.
+int32 core_sort_digit(int32 value,int32 pass) {
+    uint32 bits=cast<uint32>(value);
+    if (pass==0) { return cast<int32>(bit_and(bits,255)); }
+    if (pass==1) { return cast<int32>(bit_and(bits/256,255)); }
+    if (pass==2) { return cast<int32>(bit_and(bits/65536,255)); }
+    return cast<int32>(bit_xor(bits/16777216,128));
+}
+
+void core_sort_scatter<S,D>(view<S> source,view<D> dest,view<array<int32>> offsets,int32 pass) {
+    int32 n=source.size(); int32 i=0;
+    while (i<n) {
+        int32 value=source[i]; int32 digit=core_sort_digit(value,pass);
+        int32 at=offsets[digit]; dest[at]=value; offsets[digit]=at+1; i=i+1;
+    }
+}
+
+void core_sort_radix<C>(view<C> values) {
+    int32 n=values.size();
+    if (n<2) { return; }
+    if (n<=24) {
+        int32 i=1;
+        while (i<n) {
+            int32 x=values[i]; int32 j=i;
+            while (j>0 && x<values[j-1]) { values[j]=values[j-1]; j=j-1; }
+            values[j]=x; i=i+1;
+        }
+        return;
+    }
+    int32 first=values[0]; int32 previous=first; int32 changes=0;
+    bool ordered=true; int32 i=1;
+    while (i<n) {
+        int32 value=values[i]; changes=bit_or(changes,bit_xor(first,value));
+        if (value<previous) { ordered=false; } previous=value; i=i+1;
+    }
+    if (ordered) { return; }
+    array<int32> scratch=new array<int32>(n);
+    array<int32> offsets=new array<int32>(256);
+    bool inScratch=false; int32 pass=0;
+    while (pass<4) {
+        // Any byte common to every key is already stably ordered.
+        if (core_sort_digit(changes,pass)!=core_sort_digit(0,pass)) {
+            int32 d=0; while (d<256) { offsets[d]=0; d=d+1; }
+            i=0;
+            while (i<n) {
+                int32 bucket=core_sort_digit(values[i],pass);
+                offsets[bucket]=offsets[bucket]+1; i=i+1;
+            }
+            int32 total=0; d=0;
+            while (d<256) {
+                int32 frequency=offsets[d]; offsets[d]=total; total=total+frequency; d=d+1;
+            }
+            if (inScratch) { core_sort_scatter<array<int32>,C>(scratch,values,offsets,pass); }
+            else { core_sort_scatter<C,array<int32>>(values,scratch,offsets,pass); }
+            inScratch=!inScratch;
+        }
+        pass=pass+1;
+    }
+    if (inScratch) { i=0; while (i<n) { values[i]=scratch[i]; i=i+1; } }
+}
+
+void core_sort_counting<C>(view<C> values, int32 low, int32 width) {
+    array<int32> counts=new array<int32>(width);
+    int32 n=values.size();
+    int32 i=0;
+    while (i<n) {
+        int32 key=values[i]-low;
+        counts[key]=counts[key]+1;
+        i=i+1;
+    }
+    int32 pos=0;
+    int32 k=0;
+    while (k<width) {
+        int32 end=pos+counts[k];
+        while (pos<end) {
+            values[pos]=low+k;
+            pos=pos+1;
+        }
+        k=k+1;
+    }
+}
+void core_sort_rebased<C>(view<C> values, int32 low) {
+    int32 n=values.size();
+    array<int32> scratch=new array<int32>(n);
+    array<int32> offsets=new array<int32>(512);
+    int32 i=0;
+    while (i<n) {
+        int32 delta=values[i]-low;
+        int32 first=bit_and(delta,255);
+        int32 second=256+delta/256;
+        offsets[first]=offsets[first]+1;
+        offsets[second]=offsets[second]+1;
+        i=i+1;
+    }
+    int32 firstTotal=0;
+    int32 secondTotal=0;
+    int32 k=0;
+    while (k<256) {
+        int32 firstCount=offsets[k];
+        int32 secondCount=offsets[k+256];
+        offsets[k]=firstTotal;
+        offsets[k+256]=secondTotal;
+        firstTotal=firstTotal+firstCount;
+        secondTotal=secondTotal+secondCount;
+        k=k+1;
+    }
+    i=0;
+    while (i<n) {
+        int32 x=values[i];
+        int32 digit=bit_and(x-low,255);
+        int32 dest=offsets[digit];
+        scratch[dest]=x;
+        offsets[digit]=dest+1;
+        i=i+1;
+    }
+    i=0;
+    while (i<n) {
+        int32 x=scratch[i];
+        int32 digit=256+(x-low)/256;
+        int32 dest=offsets[digit];
+        values[dest]=x;
+        offsets[digit]=dest+1;
+        i=i+1;
+    }
+}
+void sortInt32<C>(view<C> values) {
+    int32 n=values.size();
+    if (n<=24) {core_sort_radix<C>(values);return;}
+    // A short prefix can rule out a dense range and a monotone descent.
+    // It only selects an algorithm. The full range is proved before using
+    // a bounded histogram, including when a late outlier follows the prefix.
+    int32 sampleLow=values[0];
+    int32 sampleHigh=sampleLow;
+    int32 previous=sampleLow;
+    bool mayDescend=true;
+    int32 sample=1;
+    while (sample<8) {
+        int32 x=values[sample];
+        if (x>previous) {mayDescend=false;}
+        if (x>sampleHigh) {sampleHigh=x;}
+        if (x<sampleLow) {sampleLow=x;}
+        previous=x;sample=sample+1;
+    }
+    if (!mayDescend && cast<uint32>(sampleHigh)-cast<uint32>(sampleLow)>=65536) {
+        core_sort_radix<C>(values);return;
+    }
+    int32 prev=values[0];
+    int32 low=prev;
+    int32 high=prev;
+    bool ascending=true;
+    bool descending=true;
+    int32 i=1;
+    while (i<n) {
+        int32 x=values[i];
+        if (prev>x) {ascending=false;}
+        if (prev<x) {descending=false;}
+        if (x<low) {low=x;}
+        if (x>high) {high=x;}
+        prev=x;
+        i=i+1;
+    }
+    if (ascending) {return;}
+    if (descending) {
+        i=0;
+        while (i<n/2) {
+            int32 j=n-1-i;
+            int32 x=values[i];values[i]=values[j];values[j]=x;
+            i=i+1;
+        }
+        return;
+    }
+    uint32 span=cast<uint32>(high)-cast<uint32>(low);
+    if (span<cast<uint32>(n) && span<16384) {
+        core_sort_counting<C>(values,low,cast<int32>(span)+1);
+        return;
+    }
+    if (span<65536) {core_sort_rebased<C>(values,low);return;}
+    core_sort_radix<C>(values);
+}
+
+void core_sort_merge_runs<C,P>(view<C> values,view<P> policy,view<array<int32>> order,view<array<int32>> scratch,int32 lo,int32 mid,int32 hi) {
+    if (!policy.less(values[order[mid]],values[order[mid-1]])) {return;}
+    int32 left=lo;
+    int32 right=mid;
+    int32 dst=0;
+    while (left<mid && right<hi) {
+        int32 x=order[left];
+        int32 y=order[right];
+        if (policy.less(values[y],values[x])) {
+            scratch[dst]=y;
+            right=right+1;
+        } else {
+            scratch[dst]=x;
+            left=left+1;
+        }
+        dst=dst+1;
+    }
+    scratch.copyRange(dst,order,left,mid-left);
+    dst=dst+(mid-left);
+    // The unconsumed suffix of the right run already occupies its final slots.
+    order.copyRange(lo,scratch,0,dst);
+}
+int32 core_sort_next_run<C,P>(view<C> values,view<P> policy,view<array<int32>> order,int32 lo,int32 n) {
+    if (n-lo<2) {return n;}
+    int32 hi=lo+2;
+    if (policy.less(values[lo+1],values[lo])) {
+        while (hi<n && policy.less(values[hi],values[hi-1])) {hi=hi+1;}
+        int32 j=0;
+        while (j<(hi-lo)/2) {
+            order[lo+j]=hi-1-j;order[hi-1-j]=lo+j;
+            j=j+1;
+        }
+    } else {
+        while (hi<n && !policy.less(values[hi],values[hi-1])) {hi=hi+1;}
+    }
+    int32 end=n;
+    if (n-lo>16) {end=lo+16;}
+    while (hi<end) {
+        int32 x=order[hi];
+        int32 pos=hi;
+        while (pos>lo && policy.less(values[x],values[order[pos-1]])) {
+            order[pos]=order[pos-1];pos=pos-1;
+        }
+        order[pos]=x;hi=hi+1;
+    }
+    return hi;
+}
+array<int32> stableSortOrder<C,P>(view<C> values,view<P> policy) {
+    int32 n=values.size();
+    array<int32> order=new array<int32>(n);
+    int32 i=0;
+    while (i<n) {order[i]=i;i=i+1;}
+    int32 end=core_sort_next_run<C,P>(values,policy,order,0,n);
+    if (end<n) {
+        array<int32> scratch=new array<int32>(n);
+        // Bit k of the processed run count denotes a completed block of
+        // 2^k runs. Its start stays in this slot until the next carry.
+        array<int32> starts=new array<int32>(32);
+        starts[0]=0;
+        int32 runs=1;
+        while (end<n) {
+            int32 lo=end;
+            end=core_sort_next_run<C,P>(values,policy,order,lo,n);
+            int32 level=0;
+            int32 bits=runs;
+            while (bit_and(bits,1)==1) {
+                int32 start=starts[level];
+                core_sort_merge_runs<C,P>(values,policy,order,scratch,start,lo,end);
+                lo=start;level=level+1;bits=bits/2;
+            }
+            starts[level]=lo;
+            runs=runs+1;
+        }
+        int32 level=0;
+        int32 lo=n;
+        while (runs>0) {
+            if (bit_and(runs,1)==1) {
+                int32 start=starts[level];
+                if (lo<n) {core_sort_merge_runs<C,P>(values,policy,order,scratch,start,lo,n);}
+                lo=start;
+            }
+            runs=runs/2;
+            level=level+1;
+        }
+    }
+    return order.transfer();
+}
+
+
+// Scalar and string containers can publish through a view. Managed record
+// containers publish the computed order at their owning local binding.
+void stableSort<C,P>(view<C> values,view<P> policy) {
+    array<int32> order=stableSortOrder<C,P>(values,policy);
+    values.applyOrder(order);
+}

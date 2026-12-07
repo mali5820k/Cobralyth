@@ -1,0 +1,309 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// An address used in LLVM and the storage that keeps it alive are separate.
+// Each derived site has a finite set of possible allocation origins. Facts
+// belong to one function activation. No origin tag is emitted at runtime.
+vector<int32> originSite = new vector<int32>();
+vector<int32> originLeaf = new vector<int32>();
+int32 origins = 0;
+int32 syntheticSites = 0;
+int32 symbolicSite() {
+    syntheticSites = syntheticSites + 1;
+    return kinds.size() + syntheticSites;
+}
+int32 addOrigin(int32 site, int32 leaf) {
+    int32 i = origins;
+    while (i > 0) {
+        i = i - 1;
+        if (originSite[i] == site) {
+            if (originLeaf[i] == leaf) { return 0; }
+        }
+    }
+    if (origins == originSite.size()) {
+        originSite.push(site);
+        originLeaf.push(leaf);
+    } else {
+        originSite[origins] = site;
+        originLeaf[origins] = leaf;
+    }
+    origins = origins + 1;
+    return 0;
+}
+// A successful exclusive removal partitions the identities that were in the
+// directory. Signed certificates name the two disjoint sides of one commit.
+// A union of alternative origins retains only certificates common to all.
+vector<int32> partitionSite = new vector<int32>();
+vector<int32> partitionSide = new vector<int32>();
+int32 partitions = 0;
+bool onSide(int32 site, int32 side) {
+    int32 i = 0;
+    while (i < partitions) {
+        if (partitionSite[i] == site) { if (partitionSide[i] == side) { return true; } }
+        i = i + 1;
+    }
+    return false;
+}
+int32 markSide(int32 site, int32 side) {
+    if (onSide(site,side)) { return 0; }
+    if (partitions == partitionSite.size()) { partitionSite.push(site); partitionSide.push(side); }
+    else { partitionSite[partitions] = site; partitionSide[partitions] = side; }
+    partitions = partitions + 1;
+    return 0;
+}
+int32 mergeSides(int32 dst, int32 src) {
+    if (partitions == 0) { return 0; }
+    bool first = true;
+    int32 i = 0;
+    while (i < origins) { if (originSite[i] == dst) { first = false; } i = i + 1; }
+    i = 0;
+    int32 limit = partitions;
+    while (i < limit) {
+        if (first) {
+            if (partitionSite[i] == src) { markSide(dst,partitionSide[i]); }
+        } else {
+            if (partitionSite[i] == dst) {
+                if (!onSide(src,partitionSide[i])) { partitionSite[i] = emptySite; }
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+bool separateOwners(int32 a, int32 b) {
+    int32 i = 0;
+    while (i < partitions) {
+        if (partitionSite[i] == a) {
+            if (onSide(b,0 - partitionSide[i])) { return true; }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+int32 includeOrigins(int32 dst, int32 src) {
+    if (dst == src) { return 0; }
+    mergeSides(dst,src);
+    int32 i = 0;
+    int32 limit = origins;
+    bool found = false;
+    while (i < limit) {
+        if (originSite[i] == src) {
+            addOrigin(dst, originLeaf[i]);
+            found = true;
+        }
+        i = i + 1;
+    }
+    if (!found) { addOrigin(dst, src); }
+    return 0;
+}
+bool hasOrigin(int32 site, int32 leaf) {
+    if (site == leaf) { return true; }
+    int32 i = 0;
+    while (i < origins) {
+        if (originSite[i] == site) {
+            if (originLeaf[i] == leaf) { return true; }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+bool mayAlias(int32 a, int32 b) {
+    if (separateOwners(a,b)) { return false; }
+    if (hasOrigin(a, b)) { return true; }
+    int32 i = 0;
+    while (i < origins) {
+        if (originSite[i] == b) {
+            if (hasOrigin(a, originLeaf[i])) { return true; }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+// These diagnostic witnesses use the same identity/alias test as admission.
+vector<int32> expiredAt=new vector<int32>();
+int32 destructionToken=0;
+int32 diagnosticSpan(int32 token, string role) {
+    if (!diagnosticMode) { return 0; }
+    if (token<0) { return 0; }
+    if (token>=starts.size()) { return 0; }
+    int32 first=starts[token]-trustedLength()-1;
+    if (first<0) { return 0; }
+    emitText("\n;!clyth-diagnostic "); emitText(role); emitText(" "); emitNumber(first);
+    emitText(" "); emitNumber(ends[token]-trustedLength()-1); return emitText("\n");
+}
+int32 endLifetime(int32 site, int32 kind) {
+    checkPlaceDestruction(site);
+    if (ordinary(kind)) {
+        int32 f = fieldStart(kind);
+        int32 i = 0;
+        while (i < adopted) {
+            if (adoptedField[i] >= f) {
+                if (adoptedField[i] < f + recordFields(kind)) {
+                    if (hasOrigin(site,adoptedParent[i])) {
+                        endLifetime(adoptedSite[i],fieldType[adoptedField[i]]);
+                    }
+                }
+            }
+            i = i + 1;
+        }
+    }
+    if (directory(kind)) {
+        int32 j = 0;
+        while (j < memberships) {
+            if (hasOrigin(site,parentSite[j])) {
+                if (owns(element(kind))) { endLifetime(childSite[j], element(kind)); }
+            }
+            j = j + 1;
+        }
+    }
+    int32 c = 0;
+    while (c < captures) {
+        if (mayAlias(captureTarget[c], site)) { captureValid[c] = 0; }
+        c = c + 1;
+    }
+    int32 j = 0;
+    while (j < memberships) {
+        if (memberBorrowed[j] != 0) {
+            if (mayAlias(childSite[j], site)) { memberExpired[j] = 1; }
+        }
+        j = j + 1;
+    }
+    int32 i = 0;
+    while (i < liveLocals) {
+        if (isBorrow(localType[i])) {
+            if (localStorage[i]!=emptySite) { if (mayAlias(localStorage[i], site)) {
+                while (expiredAt.size()<=i) { expiredAt.push( -1); }
+                expiredAt[i]=destructionToken;
+                if (expiredAt[i]<=0) { expiredAt[i]=cursor; }
+                localStorage[i] = emptySite;
+            } }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+bool formalOrigin(int32 site) {
+    if (site < 0) { return true; }
+    int32 j = 0;
+    while (j < formals) { if (formalLeaves[j] == site) { return true; } j = j + 1; }
+    int32 i = 0;
+    while (i < paramCount[activeFunction]) {
+        int32 p = paramBase[activeFunction] + i;
+        if (isBorrow(paramType[p])) {
+            if (site == paramName[p]) { return true; }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+int32 verifyReturnView(int32 site) {
+    bool found = false;
+    int32 i = 0;
+    while (i < origins) {
+        if (originSite[i] == site) {
+            if (!formalOrigin(originLeaf[i])) { return error("returned view outlives local backing"); }
+            found = true;
+        }
+        i = i + 1;
+    }
+    if (!found) {
+        if (!formalOrigin(site)) { return error("returned view outlives local backing"); }
+    }
+    return 0;
+}
+int32 viewAddress(int32 site, int32 id) {
+    emitText("  ");
+    managedAddress(site);
+    emitText(" = getelementptr i8, ptr ");
+    reg(id);
+    emitText(", i64 0\n");
+    return site;
+}
+int32 includeMembers(int32 dst, int32 dir) {
+    bool found = false;
+    int32 i = 0;
+    while (i < memberships) {
+        if (parentSite[i] != emptySite) {
+            if (hasOrigin(dir, parentSite[i])) {
+                includeOrigins(dst, childSite[i]);
+                found = true;
+            }
+        }
+        i = i + 1;
+    }
+    // An incoming directory formal carries the caller's element obligation,
+    // even if another alternative is a directory populated in this function.
+    i = 0;
+    while (i < paramCount[activeFunction]) {
+        int32 p = paramBase[activeFunction] + i;
+        if (directory(backingType(paramType[p]))) {
+            if (hasOrigin(dir, paramName[p])) { includeOrigins(dst, paramName[p]); found = true; }
+        }
+        i = i + 1;
+    }
+    if (!found) { includeOrigins(dst, dir); }
+    return 0;
+}
+
+// A field owns the adopted descriptor itself. A pre-existing view can still
+// name it using its former owner's origin even after the field has adopted it.
+vector<int32> adoptedParent = new vector<int32>();
+vector<int32> adoptedField = new vector<int32>();
+vector<int32> adoptedSite = new vector<int32>();
+int32 adopted = 0;
+int32 fieldLeaf(int32 dst, int32 parent, int32 f) {
+    int32 i = 0;
+    while (i < adopted) {
+        if (adoptedField[i] == f) {
+            if (adoptedParent[i] == parent) {
+                includeOrigins(dst,adoptedSite[i]);
+                return 0;
+            }
+        }
+        i = i + 1;
+    }
+    int32 child = symbolicSite();
+    adoptField(parent,f,child);
+    if (formalOrigin(parent)) { allowFormalLeaf(child); }
+    return includeOrigins(dst,child);
+}
+int32 fieldOrigins(int32 dst, int32 base, int32 f) {
+    bool found = false;
+    int32 i = 0;
+    int32 limit = origins;
+    while (i < limit) {
+        if (originSite[i] == base) {
+            fieldLeaf(dst,originLeaf[i],f);
+            found = true;
+        }
+        i = i + 1;
+    }
+    if (!found) { fieldLeaf(dst,base,f); }
+    return 0;
+}
+int32 adoptField(int32 base, int32 f, int32 from) {
+    // Methods may append default owners through a growable field. Retain
+    // exact existing origins and model the additional directory-owned tail.
+    if (directory(fieldType[f])) { if (!fixedDirectory(fieldType[f])) {
+        if (!imprecise(from)) { openDirectory(from); }
+        addMember(from,symbolicSite(),element(fieldType[f]));
+    } }
+    int32 i = 0;
+    while (i < origins) {
+        if (originSite[i] == base) { return error("field replacement requires exact receiver identity"); }
+        i = i + 1;
+    }
+    i = 0;
+    while (i < adopted) {
+        if (adoptedParent[i] == base) {
+            if (adoptedField[i] == f) { adoptedSite[i] = from; return 0; }
+        }
+        i = i + 1;
+    }
+    if (adopted == adoptedSite.size()) {
+        adoptedSite.push(from); adoptedParent.push(base); adoptedField.push(f);
+    } else {
+        adoptedSite[adopted] = from; adoptedParent[adopted] = base; adoptedField[adopted] = f;
+    }
+    adopted = adopted + 1;
+    return 0;
+}

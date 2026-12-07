@@ -1,0 +1,60 @@
+struct Row { NativeCell resource; int32 rank; int32 id; }
+struct RankOrder {
+    bool less(view<Row> left,view<Row> right) { return left.rank<right.rank; }
+}
+struct ByteOrder {
+    bool less(string left,string right) {
+        int64 i=0;
+        while (i<left.length && i<right.length) {
+            if (left[i]!=right[i]) { return left[i]<right[i]; }
+            i=i+1;
+        }
+        return left.length<right.length;
+    }
+}
+void verifyOrder(int32 shape,int32 n) {
+    array<int32> data=new array<int32>(n); Vector<int32> list=new Vector<int32>();
+    array<int32> reference=new array<int32>(n); uint32 state=351; int32 i=0;
+    while (i<n) {
+        int32 v=i; state=state*1664525+1013904223;
+        if (shape==1) { v=n-i; }
+        if (shape==2) { v=cast<int32>(state); }
+        if (shape==3) { v=cast<int32>(state%5)-2; }
+        if (shape==4 && i>=n/2) { v=n-i; }
+        if (shape==5 && i%31==0) { v= -2147483648; }
+        if (shape==6) { v=2147483647; }
+        if (shape==7) { v=2147483647-cast<int32>(state%65536); }
+        if (shape==8) { v= -2147483648+cast<int32>(state%65536); }
+        if (shape==9) { v=cast<int32>(state%8); if (i==n-1) {v= -2147483648;} }
+        if (shape==10) { v=100-i; if (i==n-1) {v=2147483647;} }
+        data[i]=v; list.push(v);
+        int32 j=i;
+        while (j>0 && reference[j-1]>v) { reference[j]=reference[j-1]; j=j-1; }
+        reference[j]=v; i=i+1;
+    }
+    sortInt32<array<int32>>(data); sortInt32<Vector<int32>>(list);
+    i=0; while (i<n) {
+        if (data[i]!=reference[i] || list[i]!=reference[i]) { failAt(0,"incorrect integer sort"); }
+        i=i+1;
+    }
+}
+int32 main() {
+    verifyOrder(0,0); verifyOrder(1,1); verifyOrder(1,24); verifyOrder(1,25);
+    int32 shape=0; while (shape<11) { verifyOrder(shape,257); shape=shape+1; }
+    array<Row> rows=new array<Row>(8); int32 i=0;
+    while (i<8) { view<Row> row=rows[i]; row.rank=i%2; row.id=i; i=i+1; }
+    view<Row> original=rows[3]; RankOrder rank=new RankOrder();
+    array<int32> order=stableSortOrder<array<Row>,RankOrder>(rows,rank);
+    rows.applyOrder(order);
+    if (rows[5].id!=3 || original.id!=3) { return 1; }
+    i=0; while (i<8) {
+        if (rows[i].id!=(i%4)*2+i/4) { return 2; }
+        i=i+1;
+    }
+    Vector<string> words=["a\0z","a","a\0b"];
+    ByteOrder less=new ByteOrder(); stableSort<Vector<string>,ByteOrder>(words,less);
+    if (words[0]!="a" || words[1]!="a\0b" || words[2]!="a\0z") { return 3; }
+    array<int32> alias=[2,0,1]; alias.applyOrder(alias);
+    if (alias[0]!=1 || alias[1]!=2 || alias[2]!=0) { return 4; }
+    return 0;
+}

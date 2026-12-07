@@ -1,0 +1,3 @@
+extern C int32 getpid()
+string work(string text){getpid();return text}
+int32 main(){string original="alpha";string output=work(original);original[0]=cast<char>(122);if output!="alpha"{return 1};return 0}

@@ -1,0 +1,13 @@
+struct Packet : Protocols(Copyable<Packet>) {
+    NativeCell owner;
+    Packet deepCopy() {
+        Packet other = new Packet();
+        int32 failure = 10 / 0;
+        return other;
+    }
+}
+int32 main() {
+    Packet a = new Packet();
+    Packet b = a;
+    return 0;
+}

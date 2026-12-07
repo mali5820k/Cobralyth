@@ -1,0 +1,2 @@
+exception Device { Protocol { Frame } }
+int32 main() { raise Device.Protocol("should name Frame"); }

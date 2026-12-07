@@ -1,0 +1,21 @@
+// A short-circuit operand may never publish its temporary. Backedges cross
+// a complete expression, and replacing a text parameter owns only the copy.
+int32 visits=0;
+string observed(string s) { visits=visits+1; return s+"!"; }
+void rebind(string name) {
+    int32 i=0;
+    while (i<9) {
+        i=i+1;
+        if (i==2 || observed(name).length>100) { continue; }
+        if (i==8) { break; }
+        name=observed(name);
+    }
+}
+int32 main() {
+    string s="kept".repeat(2); rebind(s);
+    if (s!="keptkept" || visits!=13) { return 1; }
+    int32 i=0; Vector<string> values=new Vector<string>();
+    while (i<6) { values.push(observed(s).slice(cast<int64>(i),4)); i=i+1; }
+    if (values.size()!=6 || values[0]!="kept" || values[5]!="ept!") { return 2; }
+    return 0;
+}

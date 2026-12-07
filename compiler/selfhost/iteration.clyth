@@ -1,0 +1,175 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Surface protocols resolve against the receiver's instantiated method table.
+// Synthetic calls enter the ordinary checked-result ABI and effect graph.
+int32 surfaceMethod(int32 t,string member) {
+    int32 i=0;
+    while (i<declName.size()) {
+        if (methodOwner[i]==backingType(t)) { if (named(declName[i],member)) { return i; } }
+        i=i+1;
+    }
+    return -1;
+}
+int32 suppliedArgument=0;
+int32 observedKeySite=0;
+int32 observedKeyValue=0;
+int32 observeRecordPlace(int32 site,int32 kind) {
+    checkCaptures(site,kind,false); currentType=backingType(kind)+1;
+    int32 v=fresh(); result(v); emitText("getelementptr i8,ptr "); managedAddress(site); emitText(",i64 0\n");
+    observedKeyValue=v; observedKeySite=site; return v;
+}
+// A result used as a membership key stays an owner through evaluation of the
+// receiver and the call. Its checked exceptional edges use normal local cleanup.
+int32 membershipResult(int32 site,int32 kind) {
+    if (!named(cursor,"in")) { return error("owning call result requires a destination"); }
+    if (!ordinary(kind)) { return error("membership key needs a comparable value"); }
+    bindLocal(cursor,kind); localStorage[liveLocals-1]=site;
+    return observeRecordPlace(site,kind);
+}
+int32 sourceKind=0;
+int32 sequenceOperand(int32 mark) {
+    int32 first=cursor; int32 kind=0; int32 site=0;
+    if (kinds[first]!=1) { return error("expected iterable binding or factory"); }
+    if (kinds[first+1]==40) {
+        int32 fn=top(first); if (fn<0) { return error("unknown iterable factory"); }
+        kind=declType[fn];
+    } else {
+        site=binding(first); kind=bindingType;
+        if (kinds[first+1]==46) {
+            if (!ordinary(kind)) { return error("expected an iterable record method"); }
+            int32 member=first+2; int32 fn=methodLookup(kind,member);
+            if (fn<0) { return error("unknown iterable method"); }
+            kind=declType[fn];
+        } else { if (kinds[first+1]==91) {
+            if (!ordinary(kind)) { return error("nested sequence requires an indexed result contract"); }
+            int32 idx=(backingType(kind)-100)/4;
+            if (idx>=readIndexMethod.size()) { return error("missing Indexable contract"); }
+            int32 fn=readIndexMethod[idx]; if (fn<0) { return error("missing Indexable contract"); }
+            kind=declType[fn];
+        } else {
+            sourceKind=backingType(kind); cursor=first+1; return site;
+        } }
+    }
+    if (!managedType(kind)) { return error("iterable result must carry a collection contract"); }
+    site=ownedInit(kind); bindLocal(mark,kind); localStorage[liveLocals-1]=site;
+    sourceKind=backingType(kind); return site;
+}
+int32 sequenceSize(int32 site) {
+    int32 size=fresh(); result(size); emitText("call i32 @dir.size(ptr "); managedAddress(site); emitText(")\n");
+    return size;
+}
+int32 sequenceLoopIndex(int32 entry,int32 step,int32 next) {
+    int32 index=fresh(); result(index); emitText("phi i32 [0,%b"); emitNumber(entry);
+    emitText("],["); reg(next); emitText(",%b"); emitNumber(step); emitText("]\n"); return index;
+}
+int32 nextSequenceIndex(int32 next,int32 index) {
+    result(next); emitText("add nuw i32 "); reg(index); return emitText(",1\n");
+}
+int32 sequenceMembership(int32 site,int32 kind,int32 lhs,int32 lhsType) {
+    int32 item=denseItem(kind);
+    if (directory(kind)) { item=element(kind); require(backingType(lhsType),backingType(item)); }
+    else { lhs=contextual(lhs,lhsType,item); }
+    int32 entry=fresh(); int32 test=fresh(); int32 body=fresh(); int32 step=fresh();
+    int32 hit=fresh(); int32 miss=fresh(); int32 done=fresh(); int32 next=fresh();
+    branch(entry); label(entry); branch(test); label(test);
+    int32 index=sequenceLoopIndex(entry,step,next); int32 count=sequenceSize(site);
+    int32 inside=fresh(); result(inside); emitText("icmp ult i32 "); reg(index); emitText(","); reg(count); emitText("\n");
+    conditional(inside,body,miss); label(body);
+    int32 slot=directorySlotAddress(site,index,item); int32 value=nativeLoad(item,slot); int32 equal=fresh();
+    if (directory(kind)) {
+        if (!ordinary(item)) { return error("membership requires an Equalable element"); }
+        requireMembersLive(site); enterPlace(site); equal=recordProtocolCall(item,lhs,value,361); leavePlace();
+    } else { if (item==textType) {
+        result(equal); emitText("call i1 @text.equal(ptr "); reg(lhs); emitText(",ptr "); reg(value); emitText(")\n");
+    } else {
+        result(equal); emitText("icmp eq "); llvmType(item); emitText(" "); reg(lhs); emitText(","); reg(value); emitText("\n");
+    } }
+    conditional(equal,hit,step); label(step); nextSequenceIndex(next,index); branch(test);
+    label(hit); branch(done); label(miss); branch(done); label(done);
+    int32 found=fresh(); result(found); emitText("phi i1 [true,%b"); emitNumber(hit);
+    emitText("],[false,%b"); emitNumber(miss); emitText("]\n"); currentType=truth; return found;
+}
+int32 membershipPredicate(int32 mark,int32 lhs,int32 lhsType,int32 keySite,int32 power) {
+    bool stringSource=kinds[cursor]==3;
+    if (kinds[cursor]==1) {
+        int32 local=findLocal(cursor);
+        if (local>=0) { if (localType[local]==textType) { stringSource=true; }
+            if (ordinary(localType[local])) { if (kinds[cursor+1]==46) {
+                int32 kind=localType[local]; int32 member=cursor+2;
+                if (kinds[member+1]==40) {
+                    int32 method=methodLookup(kind,member);
+                    if (method>=0) { stringSource=declType[method]==textType; }
+                } else { stringSource=fieldType[fieldLookup(kind,member)]==textType; }
+            } } }
+        int32 fn=top(cursor);
+        if (fn>=0) { if (declType[fn]==textType) { stringSource=true; } }
+    }
+    if (stringSource) {
+        require(lhsType,textType); int32 haystack=expression(power+1); require(currentType,textType);
+        int32 fn=surfaceMethod(0,"string_contains");
+        if (fn<0) { return error("missing counted-string contains implementation"); }
+        suppliedArgument=lhs;
+        int32 match=invokeSyntax(mark,fn,0,false,haystack,3);
+        int32 yes=fresh(); result(yes); emitText("icmp ne i32 "); reg(match); emitText(",0\n"); currentType=truth; return yes;
+    }
+    int32 locals=liveLocals; int32 site=sequenceOperand(mark); int32 kind=sourceKind;
+    int32 value=0;
+    if (ordinary(kind)) {
+        int32 fn=surfaceMethod(kind,"contains_key");
+        if (fn<0) { fn=surfaceMethod(kind,"contains"); }
+        if (fn<0) { return error("membership requires a contains method"); }
+        if (paramCount[fn]!=2) { return error("membership method requires one query parameter"); }
+        require(declType[fn],truth);
+        int32 expected=paramType[paramBase[fn]+1];
+        if (isBorrow(expected)) {
+            if (keySite==emptySite) { return error("membership view requires a verified key backing"); }
+            require(backingType(lhsType),backingType(expected)); suppliedArgument=keySite;
+        } else {
+            if (owns(expected)) { return error("membership must observe its operand"); }
+            suppliedArgument=contextual(lhs,lhsType,expected);
+        }
+        value=invokeSyntax(mark,fn,0,true,site,3);
+    } else {
+        if (!denseVector(kind)) { if (!directory(kind)) { return error("value has no membership contract"); } }
+        value=sequenceMembership(site,kind,lhs,lhsType);
+    }
+    dropChecked(locals,emptySite,0); liveLocals=locals; currentType=truth; return value;
+}
+int32 forStatement() {
+    int32 start=need(40); int32 name=need(1); int32 member=cursor;
+    if (!keyword("in")) { return error("foreach requires in"); }
+    int32 outer=liveLocals; int32 site=sequenceOperand(start); int32 kind=sourceKind;
+    need(41);
+    if (ordinary(kind)) {
+        int32 fn=surfaceMethod(kind,"values");
+        if (fn<0) { return error("iteration requires a sequence or values method"); }
+        if (paramCount[fn]!=1) { return error("iteration values method takes no arguments"); }
+        kind=declType[fn]; if (!owns(kind)) { return error("values must return an owned sequence"); }
+        invokeSyntax(member,fn,0,true,site,3); site=member;
+        bindLocal(start,kind); localStorage[liveLocals-1]=site;
+    }
+    if (!denseVector(kind)) { if (!directory(kind)) { return error("foreach requires a sequence"); } }
+    int32 entry=fresh(); int32 test=fresh(); int32 body=fresh(); int32 step=fresh(); int32 end=fresh(); int32 next=fresh();
+    branch(entry); label(entry); branch(test); label(test);
+    int32 index=sequenceLoopIndex(entry,step,next); int32 size=sequenceSize(site);
+    int32 inside=fresh(); result(inside); emitText("icmp ult i32 "); reg(index); emitText(","); reg(size); emitText("\n");
+    conditional(inside,body,end); label(body);
+    int32 base=liveLocals; int32 oldScope=scopeBegin; scopeBegin=base;
+    if (directory(kind)) {
+        int32 item=element(kind); requireMembersLive(site); includeMembers(name,site);
+        int32 slot=directorySlotAddress(site,index,item); viewAddress(name,nativeLoad(item,slot));
+        addLocal(name,backingType(item)+1); localStorage[liveLocals-1]=name;
+    } else {
+        int32 item=denseItem(kind); int32 slot=directorySlotAddress(site,index,item); int32 value=nativeLoad(item,slot);
+        if (item==textType) { value=cloneText(value); }
+        addLocal(name,item); store(item,value,name);
+    }
+    int32 oldBreak=breakTarget; int32 oldContinue=continueTarget; int32 oldLocals=loopLocals;
+    breakTarget=end; continueTarget=step; loopLocals=base;
+    enterPlace(site); int32 ended=block(); leavePlace();
+    if (ended==0) { dropChecked(base,emptySite,0); branch(step); }
+    liveLocals=base; scopeBegin=oldScope;
+    breakTarget=oldBreak; continueTarget=oldContinue; loopLocals=oldLocals;
+    label(step); nextSequenceIndex(next,index); branch(test); label(end);
+    dropChecked(outer,emptySite,0); liveLocals=outer; return 0;
+}

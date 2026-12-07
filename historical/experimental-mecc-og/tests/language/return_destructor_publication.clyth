@@ -1,0 +1,6 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1;published=&this}}
+Item* published
+Item* make(){Item* item=new Item();item.id=91;return item}
+void consume(){Item* item=make();if item.id!=91{drops=100}}
+int32 main(){consume();if published==null||published.id!=91||drops!=1{return 1};published=null;if drops!=1{return 2};return 0}

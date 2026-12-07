@@ -1,0 +1,4 @@
+struct Leaf {int64 value}
+Leaf* make_leaf(int64 n){Leaf* p=new Leaf();p.value=n;return p}
+Leaf* forward(int64 n){Leaf* local=make_leaf(n);Leaf* copy=local;return copy}
+int32 main(){Leaf* p=forward(37);if p.value!=37{return 1};return 0}

@@ -1,0 +1,5 @@
+int64 destroyed=0
+struct Item {int64 id constructor(int64 id){this.id=id} on_free(){destroyed=destroyed*10+this.id}}
+struct ManagedException : Parents(Exception){Item* item constructor(Item* item){Exception.super("managed");this.item=item}}
+void work(){Item* a=new Item(1);Item* b=new Item(2);raise ManagedException(a)}
+int32 main(){try {work();return 1}catch(ManagedException e){if destroyed!=2||e.item.id!=1{return 2}};if destroyed!=21{return 3};return 0}

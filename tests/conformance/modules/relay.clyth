@@ -1,0 +1,2 @@
+import boxes
+view<vector<int32>> exported(view<Note> note) { return contents(note); }

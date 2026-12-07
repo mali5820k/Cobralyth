@@ -1,0 +1,17 @@
+struct Words {
+    bool contains(int32 key) { return key==42; }
+    Vector<int32> values() { return [3,5,7]; }
+}
+int32 calls=0;
+Words factory() { calls=calls+1; return new Words(); }
+int32 key() { return 42; }
+int32 main() {
+    Words words=new Words();
+    if (!(key() in words)) { return 1; }
+    Vector<int32> v=[1,2]; if (3 in v || !(2 in v)) { return 2; }
+    string s="a\0b"; if (!("\0b" in s)) { return 3; }
+    int32 answer=0;
+    for (n in factory()) { if (n==3) { continue; } answer=answer+n; if (n==5) { break; } }
+    if (calls!=1 || answer!=5) { return 4; }
+    return 0;
+}

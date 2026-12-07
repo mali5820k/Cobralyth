@@ -1,0 +1,324 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Unsigned upper bounds on successful integer results. A bound belongs to an
+// SSA value in one function generation. Only a completed, nonrecursive local
+// summary is imported at a call; every reachable normal return contributes.
+vector<int32> ceilingEpoch=new vector<int32>();
+vector<int32> ceilingValue=new vector<int32>();
+vector<int32> returnedCeiling=new vector<int32>();
+int32 currentReturnedCeiling=0;
+
+// A mask may come from a private i32 global, optionally minus one literal.
+// Its actual unsigned value is checked on loop entry. Only bodies verified
+// to leave that storage alone may use the resulting predicated upper bound.
+vector<int32> maskEpoch=new vector<int32>();
+vector<int32> maskGlobal=new vector<int32>();
+vector<int32> maskSubtract=new vector<int32>();
+vector<int32> maskExact=new vector<int32>();
+vector<int32> returnedGlobal=new vector<int32>();
+vector<int32> returnedSubtract=new vector<int32>();
+vector<int32> rangeReaders=new vector<int32>();
+int32 currentGlobal=0;
+int32 currentSubtract=0;
+int32 selectedGlobal=0;
+int32 selectedSubtract=0;
+int32 maskRoot(int32 id) {
+    if (id>=maskEpoch.size()) { return 0; } if (maskEpoch[id]!=epoch) { return 0; }
+    return maskGlobal[id];
+}
+int32 rangeMask(int32 id,int32 root,int32 sub,bool exact) {
+    while (id>=maskEpoch.size()) { maskEpoch.push(0); maskGlobal.push(0); maskSubtract.push(0); maskExact.push(0); }
+    maskEpoch[id]=epoch; maskGlobal[id]=root; maskSubtract[id]=sub; maskExact[id]=0;
+    if (exact) { maskExact[id]=1; } return id;
+}
+int32 copyMask(int32 id,int32 source) {
+    int32 root=maskRoot(source); if (root!=0) { rangeMask(id,root,maskSubtract[source],false); }
+    return id;
+}
+bool arithmeticReader(int32 fn) {
+    if (integerBits(declType[fn])==0) { return false; }
+    if (methodOwner[fn]!=0) { return false; } if (emittedFailure) { return false; }
+    int32 lo=bodyBegin[fn]+1; int32 end=bodyEnd[fn]-1;
+    if (!named(lo,"return")) { return false; }
+    int32 j=0; while (j<paramCount[fn]) {
+        if (integerBits(paramType[paramBase[fn]+j])==0) { return false; } j=j+1;
+    }
+    int32 i=lo+1;
+    while (i<end) {
+        int32 k=kinds[i];
+        if (k==59) { return i==end-1; }
+        if (k==1) {
+            if (kinds[i+1]==40) {
+                bool bit=named(i,"bit_and"); if (named(i,"bit_xor")) { bit=true; } if (named(i,"bit_or")) { bit=true; }
+                if (!bit) { return false; }
+            } else {
+                bool valid=named(i,"cast"); if (integerBits(simpleType(i))>0) { valid=true; }
+                j=0; while (j<paramCount[fn]) { if (sameName(i,paramName[paramBase[fn]+j])) { valid=true; } j=j+1; }
+                if (!valid) {
+                    int32 d=top(i); if (d<0) { return false; } if (declKind[d]!=2) { return false; }
+                    if (declType[d]!=scalar) { return false; }
+                    if (buildingModule) { return false; } if (imported(declName[d])) { return false; }
+                }
+            }
+        } else {
+            bool safe=k==2; if (k==40) { safe=true; } if (k==41) { safe=true; }
+            if (k==60) { safe=true; } if (k==62) { safe=true; } if (k==44) { safe=true; }
+            if (k==43) { safe=true; } if (k==45) { safe=true; } if (k==42) { safe=true; } if (!safe) { return false; }
+        }
+        i=i+1;
+    }
+    return true;
+}
+int32 unsignedCeiling(int32 id) {
+    if (numberKnown(id)) {
+        if (numberNegative[id]==0) {
+            if (fitsNumber(numberToken[id],scalar,false)) { return checkedNumber(numberToken[id]); }
+        }
+    }
+    if (id>=ceilingEpoch.size()) { return -1; }
+    if (ceilingEpoch[id]!=epoch) { return -1; }
+    return ceilingValue[id];
+}
+int32 setCeiling(int32 id,int32 bound) {
+    if (bound<0) { return id; }
+    while (id>=ceilingEpoch.size()) { ceilingEpoch.push(0); ceilingValue.push(0); }
+    ceilingEpoch[id]=epoch; ceilingValue[id]=bound; return id;
+}
+int32 observeReturnCeiling(int32 id) {
+    int32 root=maskRoot(id);
+    if (currentGlobal>=0) {
+        if (root==0) { currentGlobal= -1; } else {
+            if (currentGlobal==0) { currentGlobal=root; currentSubtract=maskSubtract[id]; }
+            else { if (root!=currentGlobal) { currentGlobal= -1; } if (maskSubtract[id]!=currentSubtract) { currentGlobal= -1; } }
+        }
+    }
+    if (currentReturnedCeiling== -1) { return 0; }
+    int32 bound=unsignedCeiling(id);
+    if (bound<0) { currentReturnedCeiling= -1; }
+    else { if (bound>currentReturnedCeiling) { currentReturnedCeiling=bound; } }
+    return 0;
+}
+
+// Version only straight-line loops whose writes are to activation-local
+// integer slots. No part of the loop can replace a container, mutate a
+// captured string, publish an address, invoke user callbacks or re-enter the
+// loop. A taken first iteration may select the fast loop. An unavailable
+// projection selects the original body, preserving exception and effect order.
+int32 rangeMode=0;
+int32 rangeBody=0;
+int32 selectedRead=0;
+int32 selectedRoot=0;
+int32 selectedElement=0;
+int32 selectedWidth=0;
+int32 selectedCeiling=0;
+int32 currentRead=0;
+
+int32 scalarLoopBody(int32 start) {
+    return scalarLoopTail(start,start,0);
+}
+int32 scalarLoopTail(int32 start,int32 i,int32 body) {
+    while (i<bodyEnd[activeFunction]) {
+        int32 k=kinds[i]; if (i-start>192) { return 0; }
+        if (k==123) { if (body!=0) { return 0; } body=i+1; }
+        if (k==125) { return body; }
+        if (k==400) { return 0; } if (k==401) { return 0; }
+        if (k==61) {
+            if (body==0) { return 0; } if (i<body+1) { return 0; }
+            if (i-1!=body) { if (kinds[i-2]!=59) { return 0; } }
+            int32 local=findLocal(i-1); if (local<0) { return 0; }
+            if (integerBits(localType[local])==0) { return 0; }
+        }
+        if (k==1) {
+            if (named(i,"return")) { return 0; } if (named(i,"break")) { return 0; }
+            if (named(i,"continue")) { return 0; } if (named(i,"if")) { return 0; }
+            if (named(i,"while")) { return 0; } if (named(i,"new")) { return 0; }
+            if (kinds[i+1]==1) { return 0; }
+            if (kinds[i+1]==40) {
+                if (kinds[i-1]==46) { return 0; }
+                if (findLocal(i)>=0) { return 0; }
+                bool pure=observingCall(i);
+                if (!pure) { int32 f=top(i); if (f>=0) { if (rangeReaders[f]!=0) { pure=true; } } }
+                if (named(i,"bit_and")) { pure=true; } if (named(i,"bit_or")) { pure=true; }
+                if (named(i,"bit_xor")) { pure=true; } if (!pure) { return 0; }
+            }
+        }
+        i=i+1;
+    }
+    return 0;
+}
+
+bool invariantAccessRoot(int32 bracket,int32 width) {
+    // A root binding or a literal projection has the same backing on every
+    // iteration. Dynamic outer selectors and escaped or computed receivers
+    // need a different proof.
+    int32 root=bracket-1; int32 elementIndex= -1;
+    if (kinds[root]==93) {
+        if (root<rangeBody+3) { return false; } if (kinds[root-1]!=2) { return false; } if (kinds[root-2]!=91) { return false; }
+        if (!fitsNumber(root-1,scalar,false)) { return false; }
+        elementIndex=checkedNumber(root-1); root=root-3;
+    }
+    if (root<rangeBody) { return false; } if (kinds[root]!=1) { return false; } if (kinds[root-1]==46) { return false; }
+    int32 local=findLocal(root); if (local<0) { return false; }
+    int32 kind=backingType(localType[local]);
+    if (elementIndex>=0) {
+        if (!denseVector(kind)) { return false; } if (denseItem(kind)!=textType) { return false; } if (width!=i64Type) { return false; }
+    } else {
+        if (width==i64Type) { if (kind!=textType) { return false; } }
+        else { if (!denseVector(kind)) { return false; } }
+    }
+    selectedRoot=root; selectedElement=elementIndex; return true;
+}
+
+int32 guardLoopExtent(int32 fast,int32 slow) {
+    int32 site=binding(selectedRoot); int32 extent=0; int32 text=0;
+    if (bindingType==textType) {
+        text=fresh(); result(text); emitText("load ptr,ptr "); address(site); emitText("\n");
+    } else {
+        int32 valid=fresh(); result(valid); emitText("icmp ne ptr "); managedAddress(site); emitText(",null\n");
+        int32 ready=fresh(); conditional(valid,ready,slow); label(ready);
+        extent=fresh(); result(extent); emitText("call i32 @dir.size(ptr "); managedAddress(site); emitText(")\n");
+        if (selectedElement>=0) {
+            int32 has=fresh(); result(has); emitText("icmp ugt i32 "); reg(extent); emitText(","); emitNumber(selectedElement); emitText("\n");
+            int32 load=fresh(); conditional(has,load,slow); label(load);
+            int32 data=fresh(); result(data); emitText("load ptr,ptr "); managedAddress(site); emitText("\n");
+            int32 slot=fresh(); result(slot); emitText("getelementptr ptr,ptr "); reg(data);
+            emitText(",i32 "); emitNumber(selectedElement); emitText("\n");
+            text=nativeLoad(textType,slot);
+        }
+    }
+    if (selectedWidth==i64Type) {
+        int32 valid=fresh(); result(valid); emitText("icmp ne ptr "); reg(text); emitText(",null\n");
+        int32 ready=fresh(); conditional(valid,ready,slow); label(ready);
+        extent=fresh(); result(extent); emitText("call i64 @text.length(ptr "); reg(text); emitText(")\n");
+    }
+    int32 mask=0; int32 nonnegative=0;
+    if (selectedGlobal!=0) {
+        int32 live=fresh(); result(live); emitText("load i32,ptr "); globalSlot(selectedGlobal); emitText("\n");
+        mask=fresh(); result(mask); emitText("sub i32 "); reg(live); emitText(","); emitNumber(selectedSubtract); emitText("\n");
+        // A signed narrow index may later be sign-extended by its access.
+        // Its unsigned ceiling is valid in both widths on this arm.
+        nonnegative=fresh(); result(nonnegative); emitText("icmp sge i32 "); reg(mask); emitText(",0\n");
+        if (selectedWidth==i64Type) {
+            int32 w=fresh(); result(w); emitText("zext i32 "); reg(mask); emitText(" to i64\n"); mask=w;
+        }
+    }
+    int32 all=fresh(); result(all); emitText("icmp ugt "); llvmType(selectedWidth);
+    emitText(" "); reg(extent); emitText(", "); if (selectedGlobal!=0) { reg(mask); } else { emitNumber(selectedCeiling); } emitText("\n");
+    if (selectedGlobal!=0) {
+        int32 both=fresh(); result(both); emitText("and i1 "); reg(all); emitText(","); reg(nonnegative); emitText("\n"); all=both;
+    }
+    return conditional(all,fast,slow);
+}
+
+bool guardCoversRead(int32 index,int32 width) {
+    if (currentRead<rangeBody) { return false; } if (rangeMode==0) { return false; }
+    if (rangeMode==2) { return currentRead==selectedRead; }
+    if (selectedRead>=0) { return false; } if (numberKnown(index)) { return false; }
+    int32 ceiling=unsignedCeiling(index);
+    int32 root=0; if (ceiling<0) { root=maskRoot(index); if (root==0) { return false; } }
+    if (!invariantAccessRoot(currentRead,width)) { return false; }
+    selectedGlobal=root; if (root!=0) { selectedSubtract=maskSubtract[index]; }
+    selectedRead=currentRead; selectedWidth=width; selectedCeiling=ceiling;
+    return false;
+}
+
+int32 emitWhileTest(int32 body,int32 end) {
+    int32 saved=scopeBegin; scopeBegin=liveLocals;
+    bool parens=accept(40); int32 mark=textSlots; int32 enclosing=textStatementBegin; textStatementBegin=mark; int32 value=expression(1);
+    require(currentType,truth); drainTextTemps(mark); if (parens) { need(41); }
+    textStatementBegin=enclosing; scopeBegin=saved; return conditional(value,body,end);
+}
+
+// A unit-stride loop beginning with a borrowed directory element may stop at
+// min(requested end,extent). Any short-directory diagnostic is raised after
+// all originally valid iterations. Other checks in the body keep their order.
+int32 directoryRead=0;
+int32 directoryRoot=0;
+int32 directoryAlias=0;
+int32 directoryLoop=0;
+int32 admittedBracket=0;
+int32 countedDirectory(int32 start) {
+    int32 header=countedHeader(start); if (header==0) { return 0; } int32 p=header+1;
+    if (!named(p,"view")) { return 0; } if (kinds[p+1]!=60) { return 0; }
+    int32 depth=1; p=p+2;
+    while (depth>0) {
+        if (p>=bodyEnd[activeFunction]) { return 0; }
+        int32 k=kinds[p];
+        if (k==60) { depth=depth+1; } else { if (k==62) { depth=depth-1; }
+        else { if (k!=1) { if (k!=44) { return 0; } } } }
+        p=p+1;
+    }
+    if (kinds[p]!=1) { return 0; } if (findLocal(p)>=0) { return 0; }
+    if (sameName(p,appendLimit)) { return 0; }
+    if (kinds[p+1]!=61) { return 0; } int32 root=p+2;
+    if (kinds[root]!=1) { return 0; } int32 local=findLocal(root); if (local<0) { return 0; }
+    int32 kind=backingType(localType[local]); if (!directory(kind)) { return 0; }
+    if (!owns(element(kind))) { return 0; }
+    if (kinds[root+1]!=91) { return 0; } if (!sameName(root+2,appendCounter)) { return 0; }
+    if (kinds[root+3]!=93) { return 0; } if (kinds[root+4]!=59) { return 0; }
+    int32 rest=root+5;
+    if (scalarLoopTail(start,rest,rest)==0) { return 0; }
+    p=rest; bool stepped=false;
+    while (kinds[p]!=125) {
+        if (kinds[p]==61) {
+            if (sameName(p-1,appendLimit)) { return 0; }
+            if (sameName(p-1,appendCounter)) {
+                if (!endsWithUnitStep(p-1,appendCounter)) { return 0; } stepped=true;
+            }
+        }
+        p=p+1;
+    }
+    if (!stepped) { return 0; }
+    directoryRoot=root; directoryAlias=root-2; directoryLoop=start-1; directoryRead=root+1; return header;
+}
+int32 emitClippedDirectory(int32 start,int32 header) {
+    int32 probe=fresh(); int32 body=fresh(); int32 done=fresh(); int32 end=fresh();
+    cursor=start; emitWhileTest(probe,end); label(probe);
+    int32 first=batchScalar(appendCounter); int32 limit=batchScalar(appendLimit);
+    int32 site=binding(directoryRoot); int32 extent=nativeLoad(scalar,denseHeaderField(site,1));
+    int32 valid=fresh(); result(valid); emitText("icmp ult i32 "); reg(first); emitText(","); reg(extent); emitText("\n");
+    kiteRequire(valid,"@directory.bounds");
+    int32 complete=fresh(); result(complete); emitText("icmp sle i32 "); reg(limit); emitText(","); reg(extent); emitText("\n");
+    int32 upper=fresh(); result(upper); emitText("select i1 "); reg(complete);
+    emitText(",i32 "); reg(limit); emitText(",i32 "); reg(extent); emitText("\n");
+    branch(body); label(body); cursor=header; admittedBracket=directoryRead; block(); admittedBracket=0;
+    int32 next=batchScalar(appendCounter); int32 more=fresh(); result(more); emitText("icmp slt i32 ");
+    reg(next); emitText(","); reg(upper); emitText("\n"); conditional(more,body,done);
+    label(done); kiteRequire(complete,"@directory.bounds"); branch(end); label(end); return 0;
+}
+
+int32 emitWhile() {
+    int32 start=cursor; bool batch=countedAppend(start); int32 candidate=0;
+    if (!batch) {
+        int32 span=spanAppendHeader(start); if (span!=0) { return emitSpanAppendLoop(start,span); }
+        int32 clipped=countedDirectory(start); if (clipped!=0) { return emitClippedDirectory(start,clipped); }
+        candidate=scalarLoopBody(start);
+    }
+    int32 test=fresh(); int32 body=fresh(); int32 end=fresh();
+    int32 oldBreak=breakTarget; int32 oldContinue=continueTarget; int32 oldLocals=loopLocals;
+    bool split=batch; if (candidate!=0) { split=true; }
+    int32 entry=0; if (split) { entry=fresh(); branch(entry); } else { branch(test); }
+    label(test); emitWhileTest(body,end); label(body);
+    breakTarget=end; continueTarget=test; loopLocals=liveLocals;
+    int32 sites=usedSites; int32 slots=textSlots; int32 bodyToken=cursor;
+    if (candidate!=0) { rangeBody=candidate; selectedRead= -1; rangeMode=1; }
+    bool chunked=batch; if (appendPiece!=0) { chunked=false; }
+    int32 restart=entry; if (chunked) { restart=fresh(); }
+    int32 done=block(); rangeMode=0; int32 finish=cursor;
+    if (done==0) { if (chunked) { branch(restart); } else { branch(test); } }
+    if (batch) { label(entry); emitBatchLoop(start,bodyToken,body,restart,end); cursor=finish; }
+    if (candidate!=0) {
+        label(entry);
+        bool version=selectedRead>=0;
+        if (sites!=usedSites) { version=false; } if (slots!=textSlots) { version=false; }
+        if (done!=0) { version=false; }
+        if (version) {
+            int32 probe=fresh(); int32 fast=fresh(); int32 next=fresh();
+            cursor=start; emitWhileTest(probe,end); label(probe); guardLoopExtent(fast,body);
+            label(fast); cursor=bodyToken; continueTarget=next; rangeMode=2; block(); rangeMode=0; branch(next);
+            label(next); cursor=start; emitWhileTest(fast,end); cursor=finish;
+        } else { branch(test); }
+    }
+    breakTarget=oldBreak; continueTarget=oldContinue; loopLocals=oldLocals;
+    label(end); return 0;
+}

@@ -1,0 +1,127 @@
+{
+  "Cobralyth": {
+    "localLinks": 23,
+    "missing": [],
+    "sha256": "b8076a57983ec66a8d95ac7b1b835e71011ca35561b9b8b4471c2d6275007430"
+  },
+  "clyth-aesgcm": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "f4ef1531fd0b88cc18062a4b79c57388177c7b98d2729399649b602753aaea4a"
+  },
+  "clyth-cdb": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "ee859a9cf071c2512b86f71619684cb4d4b415b95ad2b9d72290946ab9155916"
+  },
+  "clyth-cdb-cli": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "000b8ec3569d247a5e680c806bab00590d53dec109f52b5dd864dd8f21ad8366"
+  },
+  "clyth-cdb-fingerprint": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "f5b480738744a0ddb253f81b173c5527478c3fd8a21c711ebe491dfd2a9738dd"
+  },
+  "clyth-cdb-gui": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "589209b51f3b6ad3e2cce1e1a113e592506faca4a21d08a19a5ff64ede64eb8d"
+  },
+  "clyth-digest": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "e5292dcc0bcc62b8d524e356cf19290a647c1cd3cea9b6246231110ac6a266b4"
+  },
+  "clyth-docs": {
+    "localLinks": 8,
+    "missing": [],
+    "sha256": "944baf575ccf5b1815b56018e47bc17e5f695ab814ccc0940f583526e91c1683"
+  },
+  "clyth-graphics": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "13fcd47a2a5b3848f4593e9236780402b4507df0d4b948b90b1c74b4a8318da4"
+  },
+  "clyth-gui": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "991332d216e91d0409d044761efebf1769355c59171e7ba914b5b525f5f7e4b3"
+  },
+  "clyth-h2o": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "c6aa2c74f8ee9d86d1582c8e31ab7236af0f14ae19b2567a43ec63f661ba355d"
+  },
+  "clyth-http": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "c1594f0ea480ecb3665d063dfc37da3fae967c1b6c4dd56f20a59d31d35f41c6"
+  },
+  "clyth-native-service-tools": {
+    "localLinks": 4,
+    "missing": [],
+    "sha256": "acb0d4cc33023f42e6713d2cee8406908568a3e2ab0728d10255bd6a478464e3"
+  },
+  "clyth-native-tls-preview": {
+    "localLinks": 4,
+    "missing": [],
+    "sha256": "66ed2a19a1981e12c66c7e4babb9d947166303ce0163e7edb9dc8df8635c4ee1"
+  },
+  "clyth-p256": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "0b8416d91666a78442786dab6f8f9f300feedf8233f63ff08aa821f28019696d"
+  },
+  "clyth-raycore": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "bdbea8d81e07499afe8d3adb06abf8e9f8b74b77cb5dffe96df538de4e1b6b3e"
+  },
+  "clyth-serial": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "1d195dea1bfe9a780ba8d29c0967154afb19b1eded85922c0f325bff09c10767"
+  },
+  "clyth-sha256": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "179fb662bda6cdb6961f76b4f330aae564272bea19e3a1ef9b81efb47071127e"
+  },
+  "clyth-tlsclient": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "41465c4f6fc99af899efc4ab917c075ac4f01226b8fc260dada573886e0e29e0"
+  },
+  "clyth-tlsio": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "36a49fab811fc538da3771478f7252f1525a73da4aac07dda21034def8aa6fb0"
+  },
+  "clyth-tlskeys": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "f371d3f20c092a63480ee285e0ac08bf3533618db5f680dc5334a025602a4d40"
+  },
+  "clyth-tlsrecords": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "7ff8a835f6a6fca2238dc8e8ae0b12936c1095d74f8adb81ee04dac9e9c97769"
+  },
+  "clyth-tlsserver": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "120b8682c07022a5d9c201852dfa6bb0cafde367bf1ec8322e275bbc1e2eba4d"
+  },
+  "clyth-x25519": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "9dbb95c1c0e8c4cb9f39880561d474c30287d1bd68cb99e41b215de76725cbf6"
+  },
+  "clyth-x509": {
+    "localLinks": 6,
+    "missing": [],
+    "sha256": "4dc7f773427f1b2a1315193638e7514fb1b0c066cbe99e32d2ce420451012e70"
+  }
+}

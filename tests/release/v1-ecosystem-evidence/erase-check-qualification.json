@@ -1,0 +1,27 @@
+{
+  "candidate": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "baseline": "clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47",
+  "unchangedExecutables": {
+    "value-view": "5c37ec3feba1e88383249e3f650bfeff82931ae4313ae6d49841eab33c7ca4e3",
+    "vector-methods": "b572d1591f47e8c0b6b09b984fb7db6033fa46a1724fe10ce044eb4341111780",
+    "json-model": "b4dba25a617403828713a61ef4b0ff3da518e9d20d961282ec064a8ea88773cc",
+    "native-sort-exception": "bfa43ef5798c87a23937ff085e979671d3fe425f9fd04745e5afa2ecbd1a0226",
+    "record-map": "7ee239fb14bef439fb9e9bfe4df0d7d7ece031f37268fa7e3e3045e3ea50e346"
+  },
+  "secretCases": {
+    "erase": {
+      "originalElf": "8dbb73d5a466b6119179f1d6dc6810a790fa7ba6cf3205884e2d138995e11797",
+      "observedAllocations": "2 2 0"
+    },
+    "entropy": {
+      "originalElf": "cc5e54af3c7d26905347e5d4322614b733033d13f5f2e78b8027e644fa219906",
+      "observedAllocations": "1 1 3"
+    },
+    "worker": {
+      "originalElf": "498b7ffeae6d33648d43d4902e9f358983957f9de6faab24b5cb9d21927bec37",
+      "observedAllocations": "2 2 0"
+    }
+  },
+  "optimizedIr": "0a8d30940a934c675d84295d41a5bd9d5bce88fa9358216002739e10cf018db0",
+  "targetAssembly": "6dc43651047105a1f5d4e2b6d8a967839a3b80da06871d46354d8a620ace3560"
+}

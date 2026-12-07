@@ -1,0 +1,78 @@
+--- runtime-final/baseline/module-src/runtime/web/src/web.clyth	2026-10-24 12:52:59.001115798 +0900
++++ runtime-final/source/module-src/runtime/web/src/web.clyth	2026-10-24 20:20:42.719086608 +0900
+@@ -1,4 +1,4 @@
+-// First-party Clyth HTTP prototype. MIT. Native parsing, routing and JSON.
++// First-party web_clyth HTTP framework. MIT. Native parsing, routing and JSON.
+ import string
+ import collections
+ import concurrency
+@@ -21,17 +21,56 @@
+ bool web_token(string text){if text.length==0{return false};for int64 i=0;i<text.length;i+=1{char c=text[i];bool alpha=c>='a'&&c<='z'||c>='A'&&c<='Z';bool digit=c>='0'&&c<='9';if !alpha&&!digit&&c!='!'&&c!='#'&&c!='$'&&c!='%'&&c!='&'&&c!='\''&&c!='*'&&c!='+'&&c!='-'&&c!='.'&&c!='^'&&c!='_'&&c!='`'&&c!='|'&&c!='~'{return false}};return true}
+ bool web_header_value(string text){for int64 i=0;i<text.length;i+=1{int64 c=cast<uint8>(text[i]);if c==127||c<32&&c!=9{return false}};return true}
+ bool web_target(string text){for int64 i=0;i<text.length;i+=1{int64 c=cast<uint8>(text[i]);if c<=32||c==127{return false};if text[i]=='%'{if i+2>=text.length||web_hex(text[i+1])<0||web_hex(text[i+2])<0{return false};i+=2}};return true}
++// Owned header block with compact offsets. The connection may immediately reuse
++// its receive buffer; values returned to application code remain owned strings.
++struct WebHeaders {
++ private string storage
++ private int64[] spans
++ private int64 count
++ private Map<string,string> valuesMap
++ private bool materialized
++ int64 length
++ // Parser-only plumbing: bytes/start/size and all subsequent spans refer to
++ // initialized, validated extents; capacity is the bounded header-line count.
++ void initialize(char* bytes,int64 start,int64 size,int64 capacity){this.valuesMap.clear();this.storage=webByteSlice(bytes,start,size);this.spans=array<int64>(capacity*5);this.count=0;this.length=0;this.materialized=false}
++ void addSpan(int64 name,int64 nameSize,int64 value,int64 valueSize){
++  // Modulo keeps the accumulator below 2^32; multiply-by-33 fits int64.
++  // A hash match is only a filter: exact case-folded comparison remains below.
++  int64 hash=5381;for int64 j=0;j<nameSize;j+=1{char c=this.storage[name+j];if c>='A'&&c<='Z'{c=cast<char>(c+32)};hash=(hash*33+cast<uint8>(c))%4294967296};int64 slot=this.count
++  for int64 i=0;i<this.count;i+=1{int64 at=i*5;if this.spans[at+4]!=hash||this.spans[at+1]!=nameSize{continue};bool equal=true;for int64 j=0;j<nameSize;j+=1{char a=this.storage[this.spans[at]+j];char b=this.storage[name+j];if a>='A'&&a<='Z'{a=cast<char>(a+32)};if b>='A'&&b<='Z'{b=cast<char>(b+32)};if a!=b{equal=false;break}};if equal{slot=i;break}}
++  int64 at=slot*5;this.spans[at]=name;this.spans[at+1]=nameSize;this.spans[at+2]=value;this.spans[at+3]=valueSize;this.spans[at+4]=hash
++  if slot==this.count{this.count+=1;this.length=this.count}
++ }
++ private int64 find(string name){for int64 i=0;i<this.count;i+=1{int64 at=i*5;if this.spans[at+1]!=name.length{continue};bool equal=true;for int64 j=0;j<name.length;j+=1{char a=this.storage[this.spans[at]+j];char b=name[j];if a>='A'&&a<='Z'{a=cast<char>(a+32)};if b>='A'&&b<='Z'{b=cast<char>(b+32)};if a!=b{equal=false;break}};if equal{return at}};return -1}
++ string get(string name){if this.materialized{return this.valuesMap.get(name.lowercase())};int64 at=this.find(name);if at<0{return ""};return string_slice(this.storage,this.spans[at+2],this.spans[at+3])}
++ bool contains_key(string name){if this.materialized{return this.valuesMap.contains_key(name.lowercase())};return this.find(name)>=0}
++ private void materialize(){if this.materialized{return};this.valuesMap.reserve(this.count);for int64 i=0;i<this.count;i+=1{int64 at=i*5;string name=string_slice(this.storage,this.spans[at],this.spans[at+1]).lowercase();this.valuesMap.put(name,string_slice(this.storage,this.spans[at+2],this.spans[at+3]))};this.materialized=true}
++ void put(string name,string value){this.materialize();this.valuesMap.put(name.lowercase(),value);this.length=this.valuesMap.length}
++ bool remove(string name){this.materialize();bool removed=this.valuesMap.remove(name.lowercase());this.length=this.valuesMap.length;return removed}
++ void clear(){this.valuesMap.clear();this.storage="";this.spans=array<int64>(0);this.count=0;this.length=0;this.materialized=false}
++ string[] keys(){this.materialize();return this.valuesMap.keys()}
++ string[] values(){this.materialize();return this.valuesMap.values()}
++ Map<string,string> toMap(){this.materialize();return this.valuesMap}
++}
++char webAsciiLower(char c){if c>='A'&&c<='Z'{return cast<char>(c+32)};return c}
++int32 webHeaderKind(char* bytes,int64 start,int64 end){int64 size=end-start;if size==4&&webAsciiLower(bytes[start+0])=='h'&&webAsciiLower(bytes[start+1])=='o'&&webAsciiLower(bytes[start+2])=='s'&&webAsciiLower(bytes[start+3])=='t'{return 1};if size==10&&webAsciiLower(bytes[start+0])=='c'&&webAsciiLower(bytes[start+1])=='o'&&webAsciiLower(bytes[start+2])=='n'&&webAsciiLower(bytes[start+3])=='n'&&webAsciiLower(bytes[start+4])=='e'&&webAsciiLower(bytes[start+5])=='c'&&webAsciiLower(bytes[start+6])=='t'&&webAsciiLower(bytes[start+7])=='i'&&webAsciiLower(bytes[start+8])=='o'&&webAsciiLower(bytes[start+9])=='n'{return 2};if size==14&&webAsciiLower(bytes[start+0])=='c'&&webAsciiLower(bytes[start+1])=='o'&&webAsciiLower(bytes[start+2])=='n'&&webAsciiLower(bytes[start+3])=='t'&&webAsciiLower(bytes[start+4])=='e'&&webAsciiLower(bytes[start+5])=='n'&&webAsciiLower(bytes[start+6])=='t'&&webAsciiLower(bytes[start+7])=='-'&&webAsciiLower(bytes[start+8])=='l'&&webAsciiLower(bytes[start+9])=='e'&&webAsciiLower(bytes[start+10])=='n'&&webAsciiLower(bytes[start+11])=='g'&&webAsciiLower(bytes[start+12])=='t'&&webAsciiLower(bytes[start+13])=='h'{return 3};if size==17&&webAsciiLower(bytes[start+0])=='t'&&webAsciiLower(bytes[start+1])=='r'&&webAsciiLower(bytes[start+2])=='a'&&webAsciiLower(bytes[start+3])=='n'&&webAsciiLower(bytes[start+4])=='s'&&webAsciiLower(bytes[start+5])=='f'&&webAsciiLower(bytes[start+6])=='e'&&webAsciiLower(bytes[start+7])=='r'&&webAsciiLower(bytes[start+8])=='-'&&webAsciiLower(bytes[start+9])=='e'&&webAsciiLower(bytes[start+10])=='n'&&webAsciiLower(bytes[start+11])=='c'&&webAsciiLower(bytes[start+12])=='o'&&webAsciiLower(bytes[start+13])=='d'&&webAsciiLower(bytes[start+14])=='i'&&webAsciiLower(bytes[start+15])=='n'&&webAsciiLower(bytes[start+16])=='g'{return 4};return 0}
++bool webBufferToken(char* bytes,int64 start,int64 end){if start>=end{return false};for int64 i=start;i<end;i+=1{char c=bytes[i];bool alpha=c>='a'&&c<='z'||c>='A'&&c<='Z';bool digit=c>='0'&&c<='9';if !alpha&&!digit&&c!='!'&&c!='#'&&c!='$'&&c!='%'&&c!='&'&&c!='\''&&c!='*'&&c!='+'&&c!='-'&&c!='.'&&c!='^'&&c!='_'&&c!='`'&&c!='|'&&c!='~'{return false}};return true}
++bool webBufferValue(char* bytes,int64 start,int64 end){for int64 i=start;i<end;i+=1{int64 c=cast<uint8>(bytes[i]);if c==127||c<32&&c!=9{return false}};return true}
++bool webBufferLowerEqual(char* bytes,int64 start,int64 end,string lower){if end-start!=lower.length{return false};for int64 i=0;i<lower.length;i+=1{char c=bytes[start+i];if c>='A'&&c<='Z'{c=cast<char>(c+32)};if c!=lower[i]{return false}};return true}
++int64 webBufferBodyLength(char* bytes,int64 start,int64 end){if start>=end{return -1};int64 length=0;for int64 i=start;i<end;i+=1{char c=bytes[i];if c<'0'||c>'9'{return -1};length=length*10+cast<int64>(c-'0');if length>1048576{return -2}};return length}
++bool webBufferClose(char* bytes,int64 start,int64 end){int64 first=start;for int64 i=start;i<=end;i+=1{if i==end||bytes[i]==','{int64 begin=first;int64 last=i;while begin<last&&(bytes[begin]==' '||bytes[begin]=='\t'){begin+=1};while last>begin&&(bytes[last-1]==' '||bytes[last-1]=='\t'){last-=1};if last-begin==5&&webAsciiLower(bytes[begin+0])=='c'&&webAsciiLower(bytes[begin+1])=='l'&&webAsciiLower(bytes[begin+2])=='o'&&webAsciiLower(bytes[begin+3])=='s'&&webAsciiLower(bytes[begin+4])=='e'{return true};first=i+1}};return false}
++
+ struct Request {
+  void* context
+  string method
+  string path
+  string raw_query
+  string body
+- Map<string,string> headers
++ WebHeaders headers
+  Map<string,string> params
+  Map<string,string> query
+  JSONModel json(){return JSON.parse(this.body)}
+- string header(string name){return this.headers.get(name.lowercase())}
++ string header(string name){return this.headers.get(name)}
+ }
+ struct Response {
+  int32 status
+@@ -105,8 +144,9 @@
+  if boundary>16384{return result};int64 lineEnd=webBufferLineEnd(&state.buffer[0],0,boundary+2);if lineEnd<0{return result};int64 firstSpace=webBufferFindByte(&state.buffer[0],0,lineEnd,' ');if firstSpace<=0{return result};int64 secondSpace=webBufferFindByte(&state.buffer[0],firstSpace+1,lineEnd,' ');if secondSpace<=firstSpace+1||lineEnd-secondSpace!=9{return result};if !webBytesEqual(&state.buffer[0],secondSpace+1,8,"HTTP/1.1"){return result}
+  Request* request=new Request();request.method=webByteSlice(&state.buffer[0],0,firstSpace);if !web_token(request.method){return result};if !webBufferTarget(&state.buffer[0],firstSpace+1,secondSpace){return result};int64 question=webBufferFindByte(&state.buffer[0],firstSpace+1,secondSpace,'?');int64 pathEnd=secondSpace;if question>=0{pathEnd=question};request.path=webByteSlice(&state.buffer[0],firstSpace+1,pathEnd-firstSpace-1)
+  if question>=0{request.raw_query=webByteSlice(&state.buffer[0],question+1,secondSpace-question-1);int64 begin=0;for int64 end=0;end<=request.raw_query.length;end+=1{if end==request.raw_query.length||request.raw_query[end]=='&'{int64 eq=webFindByte(request.raw_query,begin,end,'=');if eq>=0{request.query.put(web_decode(string_slice(request.raw_query,begin,eq-begin)),web_decode(string_slice(request.raw_query,eq+1,end-eq-1)))};begin=end+1}}}
++ int64 headerStart=lineEnd+2;if headerStart>=boundary{return result};int64 headerCount=1;for int64 h=headerStart;h<boundary;h+=1{if state.buffer[h]=='\n'{headerCount+=1}};request.headers.initialize(&state.buffer[0],headerStart,boundary-headerStart,headerCount)
+  bool lengthSeen=false;bool hostSeen=false;bool closeSeen=false;int64 length=0;int64 cursor=lineEnd+2
+- while cursor<boundary{lineEnd=webBufferLineEnd(&state.buffer[0],cursor,boundary+2);if lineEnd<0{return result};int64 colon=webBufferFindByte(&state.buffer[0],cursor,lineEnd,':');if colon<=cursor{return result};string key=webByteLower(&state.buffer[0],cursor,colon-cursor);int64 begin=colon+1;int64 end=lineEnd;while begin<end&&(state.buffer[begin]==' '||state.buffer[begin]=='\t'){begin+=1};while end>begin&&(state.buffer[end-1]==' '||state.buffer[end-1]=='\t'){end-=1};string value=webByteSlice(&state.buffer[0],begin,end-begin);if !web_token(key)||!web_header_value(value){return result};if key=="transfer-encoding"{return result};if key=="content-length"{if lengthSeen{return result};lengthSeen=true;length=webBodyLength(value);if length==-2{result.error=413;return result};if length<0{return result}};if key=="host"{if hostSeen||value.length==0{return result};hostSeen=true};if key=="connection"&&webConnectionClose(value){closeSeen=true};request.headers.put(key,value);cursor=lineEnd+2}
++ while cursor<boundary{lineEnd=webBufferLineEnd(&state.buffer[0],cursor,boundary+2);if lineEnd<0{return result};int64 colon=webBufferFindByte(&state.buffer[0],cursor,lineEnd,':');if colon<=cursor{return result};int64 begin=colon+1;int64 end=lineEnd;while begin<end&&(state.buffer[begin]==' '||state.buffer[begin]=='\t'){begin+=1};while end>begin&&(state.buffer[end-1]==' '||state.buffer[end-1]=='\t'){end-=1};if !webBufferToken(&state.buffer[0],cursor,colon)||!webBufferValue(&state.buffer[0],begin,end){return result};int32 headerKind=webHeaderKind(&state.buffer[0],cursor,colon);if headerKind==4{return result};if headerKind==3{if lengthSeen{return result};lengthSeen=true;length=webBufferBodyLength(&state.buffer[0],begin,end);if length==-2{result.error=413;return result};if length<0{return result}};if headerKind==1{if hostSeen||begin==end{return result};hostSeen=true};if headerKind==2&&webBufferClose(&state.buffer[0],begin,end){closeSeen=true};request.headers.addSpan(cursor-headerStart,colon-cursor,begin-headerStart,end-begin);cursor=lineEnd+2}
+  if !hostSeen{return result};int64 needed=boundary+4+length
+  while state.used<needed{if !webReceiveMore(fd,state,needed){return result}}
+  if length>0{request.body=webByteSlice(&state.buffer[0],boundary+4,length)};state.consumed=needed;result.request=request;result.keep_alive=!closeSeen;result.ok=true;return result

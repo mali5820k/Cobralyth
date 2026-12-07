@@ -1,0 +1,226 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Independent Clyth candidates. Dense counting and integer rebasing apply only
+// to scalar values. Comparison sorting works on private indices and calls the
+// user's ordering policy. See PROVENANCE.md for the separate upstream ports.
+void studyCounting<C>(view<C> values, int32 low, int32 width) {
+    array<int32> counts=new array<int32>(width);
+    int32 n=values.size();
+    int32 i=0;
+    while (i<n) {
+        int32 key=values[i]-low;
+        counts[key]=counts[key]+1;
+        i=i+1;
+    }
+    int32 pos=0;
+    int32 k=0;
+    while (k<width) {
+        int32 end=pos+counts[k];
+        while (pos<end) {
+            values[pos]=low+k;
+            pos=pos+1;
+        }
+        k=k+1;
+    }
+}
+void studyTwoByte<C>(view<C> values, int32 low) {
+    int32 n=values.size();
+    array<int32> scratch=new array<int32>(n);
+    array<int32> offsets=new array<int32>(512);
+    int32 i=0;
+    while (i<n) {
+        int32 delta=values[i]-low;
+        int32 first=bit_and(delta,255);
+        int32 second=256+delta/256;
+        offsets[first]=offsets[first]+1;
+        offsets[second]=offsets[second]+1;
+        i=i+1;
+    }
+    int32 firstTotal=0;
+    int32 secondTotal=0;
+    int32 k=0;
+    while (k<256) {
+        int32 firstCount=offsets[k];
+        int32 secondCount=offsets[k+256];
+        offsets[k]=firstTotal;
+        offsets[k+256]=secondTotal;
+        firstTotal=firstTotal+firstCount;
+        secondTotal=secondTotal+secondCount;
+        k=k+1;
+    }
+    i=0;
+    while (i<n) {
+        int32 x=values[i];
+        int32 digit=bit_and(x-low,255);
+        int32 dest=offsets[digit];
+        scratch[dest]=x;
+        offsets[digit]=dest+1;
+        i=i+1;
+    }
+    i=0;
+    while (i<n) {
+        int32 x=scratch[i];
+        int32 digit=256+(x-low)/256;
+        int32 dest=offsets[digit];
+        values[dest]=x;
+        offsets[digit]=dest+1;
+        i=i+1;
+    }
+}
+void studyIntSort<C>(view<C> values) {
+    int32 n=values.size();
+    if (n<=24) {sortInt32<C>(values);return;}
+    int32 prev=values[0];
+    int32 first=prev;
+    int32 changing=0;
+    int32 low=prev;
+    int32 high=prev;
+    bool ascending=true;
+    bool descending=true;
+    int32 i=1;
+    while (i<n) {
+        int32 x=values[i];
+        changing=bit_or(changing,bit_xor(x,first));
+        if (prev>x) {ascending=false;}
+        if (prev<x) {descending=false;}
+        if (x<low) {low=x;}
+        if (x>high) {high=x;}
+        prev=x;
+        i=i+1;
+    }
+    if (ascending) {return;}
+    if (descending) {
+        i=0;
+        while (i<n/2) {
+            int32 j=n-1-i;
+            int32 x=values[i];values[i]=values[j];values[j]=x;
+            i=i+1;
+        }
+        return;
+    }
+    uint32 span=cast<uint32>(high)-cast<uint32>(low);
+    if (span<cast<uint32>(n) && span<16384) {
+        studyCounting<C>(values,low,cast<int32>(span)+1);
+        return;
+    }
+    if (span<65536) {studyTwoByte<C>(values,low);return;}
+    array<int32> scratch=new array<int32>(n);
+    array<int32> offsets=new array<int32>(256);
+    bool inScratch=false; int32 pass=0;
+    while (pass<4) {
+        // Any byte common to every key is already stably ordered.
+        if (core_sort_digit(changing,pass)!=core_sort_digit(0,pass)) {
+            int32 d=0; while (d<256) { offsets[d]=0; d=d+1; }
+            i=0;
+            while (i<n) {
+                int32 bucket=core_sort_digit(values[i],pass);
+                offsets[bucket]=offsets[bucket]+1; i=i+1;
+            }
+            int32 total=0; d=0;
+            while (d<256) {
+                int32 frequency=offsets[d]; offsets[d]=total; total=total+frequency; d=d+1;
+            }
+            if (inScratch) { core_sort_scatter<array<int32>,C>(scratch,values,offsets,pass); }
+            else { core_sort_scatter<C,array<int32>>(values,scratch,offsets,pass); }
+            inScratch=!inScratch;
+        }
+        pass=pass+1;
+    }
+    if (inScratch) { i=0; while (i<n) { values[i]=scratch[i]; i=i+1; } }
+}
+void studyMerge<C,P>(view<C> values,view<P> policy,view<array<int32>> order,view<array<int32>> scratch,int32 lo,int32 mid,int32 hi) {
+    if (!policy.less(values[order[mid]],values[order[mid-1]])) {return;}
+    int32 left=lo;
+    int32 right=mid;
+    int32 dst=0;
+    while (left<mid && right<hi) {
+        int32 x=order[left];
+        int32 y=order[right];
+        if (policy.less(values[y],values[x])) {
+            scratch[dst]=y;
+            right=right+1;
+        } else {
+            scratch[dst]=x;
+            left=left+1;
+        }
+        dst=dst+1;
+    }
+    scratch.copyRange(dst,order,left,mid-left);
+    dst=dst+(mid-left);
+    // The unconsumed suffix of the right run already occupies its final slots.
+    order.copyRange(lo,scratch,0,dst);
+}
+int32 studyNaturalRun<C,P>(view<C> values,view<P> policy,view<array<int32>> order,int32 lo,int32 n) {
+    if (n-lo<2) {return n;}
+    int32 hi=lo+2;
+    if (policy.less(values[lo+1],values[lo])) {
+        while (hi<n && policy.less(values[hi],values[hi-1])) {hi=hi+1;}
+        int32 j=0;
+        while (j<(hi-lo)/2) {
+            order[lo+j]=hi-1-j;order[hi-1-j]=lo+j;
+            j=j+1;
+        }
+    } else {
+        while (hi<n && !policy.less(values[hi],values[hi-1])) {hi=hi+1;}
+    }
+    int32 end=n;
+    if (n-lo>16) {end=lo+16;}
+    while (hi<end) {
+        int32 x=order[hi];
+        int32 pos=hi;
+        while (pos>lo && policy.less(values[x],values[order[pos-1]])) {
+            order[pos]=order[pos-1];pos=pos-1;
+        }
+        order[pos]=x;hi=hi+1;
+    }
+    return hi;
+}
+array<int32> studyNaturalOrder<C,P>(view<C> values,view<P> policy) {
+    int32 n=values.size();
+    array<int32> order=new array<int32>(n);
+    int32 i=0;
+    while (i<n) {order[i]=i;i=i+1;}
+    int32 end=studyNaturalRun<C,P>(values,policy,order,0,n);
+    if (end<n) {
+        array<int32> scratch=new array<int32>(n);
+        array<int32> starts=new array<int32>(32);
+        int32 runs=1;
+        while (end<n) {
+            int32 lo=end;
+            end=studyNaturalRun<C,P>(values,policy,order,lo,n);
+            int32 level=0;
+            int32 bits=runs;
+            while (bit_and(bits,1)==1) {
+                int32 start=starts[level];
+                studyMerge<C,P>(values,policy,order,scratch,start,lo,end);
+                lo=start;level=level+1;bits=bits/2;
+            }
+            starts[level]=lo;
+            runs=runs+1;
+        }
+        int32 level=0;
+        int32 lo=n;
+        while (runs>0) {
+            if (bit_and(runs,1)==1) {
+                int32 start=starts[level];
+                if (lo<n) {studyMerge<C,P>(values,policy,order,scratch,start,lo,n);}
+                lo=start;
+            }
+            runs=runs/2;
+            level=level+1;
+        }
+    }
+    return order.transfer();
+}
+
+// Original ordinal policy over the separately attributed ipnsort port.
+// For distinct ordinals a total ordering by (user key, original position)
+// needs exactly one strict comparator invocation. Equal keys retain input order.
+struct StudyOrdinal<C,P> {
+    view<P> policy;
+    constructor(view<P> source) { this.policy=source; }
+    bool before(view<C> ctx,int32 i,int32 j) {
+        if (i<j) {return !this.policy.less(ctx[j],ctx[i]);}
+        return this.policy.less(ctx[i],ctx[j]);
+    }
+}

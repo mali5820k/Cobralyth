@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import cdb
+int32 main() {
+    ProcessControl process=new ProcessControl();
+    string path=cdbArg(process,1); if (path.length==0) { return 2; }
+    FileStream input=new FileStream("/dev/stdin","rb");
+    FileStream console=new FileStream("/dev/stdout","wb");
+    CdbTrace trace=new CdbTrace();
+    CdbEvent enter=cdbEvent("enter",1,1,"live.clyth",10,5); enter.name="main"; trace.record(enter);
+    bool stepping=false; int32 value=0;
+    while (value<3) {
+        value=value+1; CdbEvent local=cdbEvent("local",1,1,"live.clyth",13,9);
+        local.name="value"; local.value=cdbDecimal(value); trace.record(local);
+        int32 action=cdbLiveStop(trace,"live.clyth",13,stepping,input,console);
+        if (action==2) { break; } stepping=action==1;
+        CdbEvent next=cdbEvent("line",1,1,"live.clyth",17,9); trace.record(next);
+        action=cdbLiveStop(trace,"live.clyth",13,stepping,input,console);
+        if (action==2) { break; } stepping=action==1;
+    }
+    CdbEvent leave=cdbEvent("leave",1,1,"live.clyth",21,5); trace.record(leave);
+    trace.save(path); return 0;
+}

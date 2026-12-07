@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+protocol Indexable {
+    auto on_read_index(auto index)
+    void on_write_index(auto index, auto value)
+}
+protocol Hashable {
+    uintptr hash()
+}
+protocol Equalable {
+    bool equals(auto other)
+}

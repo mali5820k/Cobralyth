@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 main() {
+    SecretBytes key = new SecretBytes(513);
+    key.set(512, 99);
+    try { key.randomize(); }
+    catch (SecretBytesError.EntropyUnavailable failed) {
+        int32 i = 0;
+        while (i < key.size()) {
+            if (key.get(i) != 0) { return 2; }
+            i = i + 1;
+        }
+        return 7;
+    }
+    return 0;
+}

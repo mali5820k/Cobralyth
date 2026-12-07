@@ -1,0 +1,32 @@
+{
+  "release": "clyth-v1.0.0-1a5a581f03fd6382965ed675e8efc5f56814f01b276cba8bb514b7da43ab8bc8",
+  "previous": "clyth-v1.0.0-d12952f26f06d8b490983a51d21d1ad8c6ccab9838b114dbb29ea31bcafc8594",
+  "frontend": "fbad03adf31a2f1f8b4fbbaa2f64108f00a7208b488a42c01c6090da41187714",
+  "llvm": "cccfaa00c2b53a871ae548016c5f82408579834f8cd7c28a5be9228793cf775f",
+  "checks": {
+    "stage2-run-routine-nested": {
+      "exit": 0,
+      "stderr": ""
+    },
+    "stage2-run-routine-nested-failure": {
+      "exit": 1,
+      "stderr": "division by zero\n"
+    },
+    "stage2-reject-routine-nested-shared": {
+      "exit": 1,
+      "stderr": "byte 29: worker reaches shared state or an unverified native effect\n"
+    },
+    "stage3-run-routine-nested": {
+      "exit": 0,
+      "stderr": ""
+    },
+    "stage3-run-routine-nested-failure": {
+      "exit": 1,
+      "stderr": "division by zero\n"
+    },
+    "stage3-reject-routine-nested-shared": {
+      "exit": 1,
+      "stderr": "byte 29: worker reaches shared state or an unverified native effect\n"
+    }
+  }
+}

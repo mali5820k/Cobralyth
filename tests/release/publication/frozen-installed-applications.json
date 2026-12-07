@@ -1,0 +1,480 @@
+{
+  "applications": {
+    "aes": {
+      "containsNoDynamicInterpreter": true,
+      "elfNeeded": [],
+      "executableSha256": "f78b967a86bb4efcd5eb5ce4f0259276f683cc7070bf2cfa4297055a9a63a604",
+      "noticeSha256": "1f48844aae9b58c33af0bf0011cb2cb79381bfe6f0d0a7ba7d45961e1dcc7027",
+      "notices": [
+        "aesgcm@0.1.0",
+        "bearssl-ct-aes-sbox",
+        "cc",
+        "cifra-gf128",
+        "clyth",
+        "mimalloc",
+        "musl",
+        "rapidhash",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "zig"
+      ],
+      "roots": [
+        "aesgcm@0.1.0"
+      ],
+      "source": "aes.clyth"
+    },
+    "canvas": {
+      "containsNoDynamicInterpreter": true,
+      "elfNeeded": [],
+      "executableSha256": "4526a7dd82a6255829f48a8782869a7e154c1148c98e472b072218d19b7ed224",
+      "noticeSha256": "5b6c18d769736294e6c25bf931ee4f61f2ae3e1d949512d29689aacf1d8b696c",
+      "notices": [
+        "cc",
+        "clyth",
+        "mimalloc",
+        "musl",
+        "rapidhash",
+        "raycore@0.1.0",
+        "raygui",
+        "raylib",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "zig"
+      ],
+      "roots": [
+        "raycore@0.1.0"
+      ],
+      "source": "raycore@0.1.0/examples/specimen.clyth"
+    },
+    "graphics": {
+      "containsNoDynamicInterpreter": true,
+      "elfNeeded": [],
+      "executableSha256": "5fb2a31f05c014103cd80bd739d5424f9ecdca5de4af8edb5ec9d9188242224f",
+      "noticeSha256": "26e441343fdc32c0c01254d45f4d7773062f8d1a8bfc401eece1c7ab50095c72",
+      "notices": [
+        "cc",
+        "clyth",
+        "graphics@0.1.0",
+        "gui-glad",
+        "gui-inter-fonts",
+        "gui-liberation-mono",
+        "gui-msf-gif",
+        "gui-qoi",
+        "gui-rl-gputex",
+        "gui-rprand",
+        "gui-sdefl",
+        "gui-sdl2",
+        "gui-stb",
+        "gui@0.2.0",
+        "mimalloc",
+        "mimalloc",
+        "musl",
+        "musl",
+        "rapidhash",
+        "raygui",
+        "raylib",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "zig",
+        "zig"
+      ],
+      "roots": [
+        "graphics@0.1.0"
+      ],
+      "source": "@graphics"
+    },
+    "gui": {
+      "containsNoDynamicInterpreter": true,
+      "elfNeeded": [],
+      "executableSha256": "9295cb118d1b8aa7593460d43e5351fb204a0ab376103576d7aed97df194c1a6",
+      "noticeSha256": "c265b9788d2dccda42bec3ff1b11f9791037cc21af433d4431849252504bd78a",
+      "notices": [
+        "cc",
+        "clyth",
+        "gui@0.2.0",
+        "mimalloc",
+        "musl",
+        "rapidhash",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "zig"
+      ],
+      "roots": [
+        "gui@0.2.0"
+      ],
+      "source": "gui@0.2.0/examples/studio.clyth"
+    },
+    "h2frame": {
+      "containsNoDynamicInterpreter": true,
+      "elfNeeded": [],
+      "executableSha256": "63b8676686ff252bf75630421e15d4d223816d005619d5424e27378a540c5f47",
+      "noticeSha256": "e688326fe5b0044c3faa417190674e3ba505cbe94c32e445d8c8b92bc68ceebd",
+      "notices": [
+        "cc",
+        "clyth",
+        "h2o",
+        "h2wire@0.1.0",
+        "mimalloc",
+        "musl",
+        "rapidhash",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "zig"
+      ],
+      "roots": [
+        "h2wire@0.1.0"
+      ],
+      "source": "h2frame.clyth"
+    },
+    "https-get": {
+      "containsNoDynamicInterpreter": true,
+      "elfNeeded": [],
+      "executableSha256": "692478d7792d218ef746bddb5be552c3513b84b4a8bec474aef570f86e62e5cb",
+      "noticeSha256": "9e50e3b01c4bced0277cdf3dfc0300e6475bf61079b801adc4ea4d4513c7ca21",
+      "notices": [
+        "cc",
+        "clyth",
+        "mbedtls-hkdf",
+        "mbedtls-sha256",
+        "mbedtls-x509-profile",
+        "mimalloc",
+        "monocypher-ietf-aead",
+        "monocypher-x25519",
+        "musl",
+        "rapidhash",
+        "sha256@0.1.0",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "tlsclient@0.3.0",
+        "tlskeys@0.1.0",
+        "tlsrecords@0.2.0",
+        "x25519@0.1.0",
+        "x509@0.2.0",
+        "zig"
+      ],
+      "roots": [
+        "tlsclient@0.3.0"
+      ],
+      "source": "tlsclient@0.3.0/examples/get.clyth"
+    },
+    "https-serve": {
+      "containsNoDynamicInterpreter": true,
+      "elfNeeded": [],
+      "executableSha256": "16f091718d14c92325e15597486c1130b4e32b0a134fad2d60f854359180e714",
+      "noticeSha256": "adc812ccaf023f00fda79b95d3705b9f470ff716c54088272af7f38d5e15bde5",
+      "notices": [
+        "cc",
+        "clyth",
+        "h2o",
+        "h2wire@0.1.0",
+        "mbedtls-hkdf",
+        "mbedtls-sha256",
+        "mbedtls-x509-profile",
+        "mimalloc",
+        "monocypher-ietf-aead",
+        "monocypher-x25519",
+        "musl",
+        "rapidhash",
+        "sdkfixture@0.1.0",
+        "sha256@0.1.0",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "tlsclient@0.3.0",
+        "tlskeys@0.1.0",
+        "tlsrecords@0.2.0",
+        "tlsserver@0.1.0",
+        "web@0.1.0",
+        "x25519@0.1.0",
+        "x509@0.2.0",
+        "zig"
+      ],
+      "roots": [
+        "tlsserver@0.1.0",
+        "web@0.1.0"
+      ],
+      "source": "tlsserver@0.1.0/examples/https.clyth"
+    },
+    "serial": {
+      "containsNoDynamicInterpreter": true,
+      "elfNeeded": [],
+      "executableSha256": "946c2e18ab2f6d754185aff2e26cf65f8afaee9e17103cc19f3b989697eb1c4a",
+      "noticeSha256": "ee6de7b2111ca7d430bd78ffade4998a4682350dfcf74171d641b883cb80b99f",
+      "notices": [
+        "cc",
+        "clyth",
+        "mimalloc",
+        "musl",
+        "rapidhash",
+        "serial@0.1.2",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "zig"
+      ],
+      "roots": [
+        "serial@0.1.2"
+      ],
+      "source": "serial@0.1.2/tests/client.clyth"
+    },
+    "web": {
+      "containsNoDynamicInterpreter": true,
+      "elfNeeded": [],
+      "executableSha256": "d0a87bff5bf20daf2a2da71b21a1a9f2f95378d5df08a722bcbd541fe9451c58",
+      "noticeSha256": "d53be21f1e5d495f5155f38d2ed1bc5a4e92630d0eec63aec2f3951901f2f9c4",
+      "notices": [
+        "cc",
+        "clyth",
+        "h2o",
+        "h2wire@0.1.0",
+        "mimalloc",
+        "musl",
+        "rapidhash",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "web@0.1.0",
+        "zig"
+      ],
+      "roots": [
+        "web@0.1.0"
+      ],
+      "source": "web@0.1.0/examples/service.clyth"
+    }
+  },
+  "comparedWithOverlay": {
+    "allNineElfsLocksAndNoticesByteIdentical": true,
+    "files": {
+      "aes": {
+        "application": "f78b967a86bb4efcd5eb5ce4f0259276f683cc7070bf2cfa4297055a9a63a604",
+        "application.licenses.json": "1f48844aae9b58c33af0bf0011cb2cb79381bfe6f0d0a7ba7d45961e1dcc7027",
+        "clyth.lock": "dc06bdb4ed0ca5572791a4051ffdd2d3c15ca1a8ee9fc073494dc44bf8d9296b"
+      },
+      "canvas": {
+        "application": "4526a7dd82a6255829f48a8782869a7e154c1148c98e472b072218d19b7ed224",
+        "application.licenses.json": "5b6c18d769736294e6c25bf931ee4f61f2ae3e1d949512d29689aacf1d8b696c",
+        "clyth.lock": "8d9cf73a98f1d4876877fb90b844c257132ec655f932ed3ffadf36a8de328086"
+      },
+      "graphics": {
+        "application": "5fb2a31f05c014103cd80bd739d5424f9ecdca5de4af8edb5ec9d9188242224f",
+        "application.licenses.json": "26e441343fdc32c0c01254d45f4d7773062f8d1a8bfc401eece1c7ab50095c72",
+        "clyth.lock": "6a0fd14f401cec2ec9e10bc66fcfa4021558fd77eeaff01b184807d54e82bba0"
+      },
+      "gui": {
+        "application": "9295cb118d1b8aa7593460d43e5351fb204a0ab376103576d7aed97df194c1a6",
+        "application.licenses.json": "c265b9788d2dccda42bec3ff1b11f9791037cc21af433d4431849252504bd78a",
+        "clyth.lock": "c85f0d91597cd5faa5e70da92f7b426c7cf9d28934597882ee3de21540d0ea1e"
+      },
+      "h2frame": {
+        "application": "63b8676686ff252bf75630421e15d4d223816d005619d5424e27378a540c5f47",
+        "application.licenses.json": "e688326fe5b0044c3faa417190674e3ba505cbe94c32e445d8c8b92bc68ceebd",
+        "clyth.lock": "dda580608e3d5a0267cbce6be4df113e8120e49108f92d3011a1139ddc2c6eb0"
+      },
+      "https-get": {
+        "application": "692478d7792d218ef746bddb5be552c3513b84b4a8bec474aef570f86e62e5cb",
+        "application.licenses.json": "9e50e3b01c4bced0277cdf3dfc0300e6475bf61079b801adc4ea4d4513c7ca21",
+        "clyth.lock": "3c3279421f5708f2ebe00e0c757acffb2bf8aa2b386fa72e5054278707f3697f"
+      },
+      "https-serve": {
+        "application": "16f091718d14c92325e15597486c1130b4e32b0a134fad2d60f854359180e714",
+        "application.licenses.json": "adc812ccaf023f00fda79b95d3705b9f470ff716c54088272af7f38d5e15bde5",
+        "clyth.lock": "6fc90978d94356ff757f225803ef18658681966bdc0a8d0421693606f032e2ac"
+      },
+      "serial": {
+        "application": "946c2e18ab2f6d754185aff2e26cf65f8afaee9e17103cc19f3b989697eb1c4a",
+        "application.licenses.json": "ee6de7b2111ca7d430bd78ffade4998a4682350dfcf74171d641b883cb80b99f",
+        "clyth.lock": "752fb887acbd09a3ca470d55b42493506631530fb7e469223293bebc71ade8bb"
+      },
+      "web": {
+        "application": "d0a87bff5bf20daf2a2da71b21a1a9f2f95378d5df08a722bcbd541fe9451c58",
+        "application.licenses.json": "d53be21f1e5d495f5155f38d2ed1bc5a4e92630d0eec63aec2f3951901f2f9c4",
+        "clyth.lock": "b743eab6afbd3da837853e7322d3492394748dc25698210833c2903a6fcae47a"
+      }
+    },
+    "runtimeOutcomesIdentical": true
+  },
+  "kernel": "7.3.7-201.nobara.fc44.x86_64",
+  "limits": [
+    "TLS tests cover the named experimental RSA profile and local reference peers. They are not a general Web PKI security evaluation.",
+    "Physical serial ports and ARM64 not exercised.",
+    "Real X11 events and software-rendered frames, not a physical GPU measurement."
+  ],
+  "machine": "x86_64",
+  "observations": {
+    "aes": {
+      "passed": "NIST zero-key/empty-message GCM tag, decrypt, altered-tag rejection"
+    },
+    "canvas": {
+      "passed": "200 \u00d7 70 portable native canvas PPM SHA-256 57f0e28bed565bcca191d6c664b5b02e98a80308f33caecb5c52e9f0157e4d1e"
+    },
+    "graphics": {
+      "passed": "installed @graphics command produced Ready then Active on a real application event"
+    },
+    "gui": {
+      "passed": "studio client used native syntax spans, theme switch, resize, text entry/backspace and clean exit"
+    },
+    "h2frame": {
+      "passed": "HTTP/2 SETTINGS frame and truncated input"
+    },
+    "https-get": {
+      "passed": "TLS 1.3, verified local trust root and DNS SAN, binary HTTP response; incorrect DNS rejected with authenticated bad_certificate"
+    },
+    "https-serve": {
+      "passed": "TLS 1.3 with verified peer certificate, negotiated HTTP/1.1 and h2, exact routed bodies; service companion tls-signer uses OpenSSL"
+    },
+    "serial": {
+      "passed": "Linux PTY binary roundtrip including 0x00/0xff, fragmented reads, timeout, invalid span, explicit close, original termios restored"
+    },
+    "web": {
+      "passed": "separate plaintext HTTP/1.1 and prior-knowledge HTTP/2 sessions, route parameter and middleware response"
+    }
+  },
+  "portableArchiveSha256": "bbe60405d5350e2d23b377bd0c450ff9e2e31f7c8963920336ac56fcec6d8889",
+  "presenter": {
+    "exactSdkBinary": true,
+    "publicBuildInvocation": "/projects/graphics/.clythp/current/graphics@0.1.0/build-presenter.py --compiler \"/opt/Clyth SDK/bin/clythc\" --musl-sdl-so \"/opt/Clyth SDK/lib/clyth/cdb-desktop/lib/libSDL2-2.0.so.0\" --out /projects/graphics/presenter",
+    "rebuild": {
+      "binarySha256": "ec5868a894cce991c58cc86a332df040130009059dc2eeb0a12045fa91542805",
+      "inputs": {
+        "qualifiedRenderer": "clyth-cdb-renderer-1.0.0-4-x86_64-linux-musl.tar.gz",
+        "qualifiedRendererSha256": "40ebfaad91d2d765c1dc9af87d07dda531a35da034e069d6144e244be2e66e9d",
+        "sdlLinkInput": "Alpine 3.22 x86_64 sdl2 2.32.8 libSDL2-2.0.so.0",
+        "sdlLinkInputSha256": "233ea9a0016aad1e7a193a0a5bb7d4fc0130f12ddf6ce2e61005317edbd1e4b6",
+        "sourceBundleSha256": "709723bb13bb384d1623a1fd0a18e9d5dfd042a363ce566625dce1d48c75a771"
+      },
+      "originalNotices": "graphics.notices.zip"
+    }
+  },
+  "qualificationContext": "Final R6 portable archive extracted at a fresh absolute path and sealed official R5 offline package sources; the same package versions are qualified against V1.0.0. Fresh user and network namespace, loopback only, separate test home, empty /etc, read-only SDK and registry, no compiler checkout. Captures use a separate virtual X11 server.",
+  "schemaVersion": 1,
+  "screens": {
+    "graphics": {
+      "after": "graphics-after.png",
+      "afterSha256": "9da5d6a01cfb404ecbf298e4742add414d2c91d2bbd226b11172451da1aa034a",
+      "afterSize": [
+        680,
+        520
+      ],
+      "before": "graphics-before.png",
+      "beforeSha256": "8b61f89b50a33e5ca48204620f8cad3e35c3f47f8f4e3dc7c30979f3f39cac93",
+      "beforeSize": [
+        680,
+        520
+      ]
+    },
+    "gui": {
+      "after": "gui-after.png",
+      "afterSha256": "75f48b883acc06478af62b162ea908f6cb1e70c2248bbca2eb2c2cc1bf5b7ff3",
+      "afterSize": [
+        860,
+        580
+      ],
+      "before": "gui-before.png",
+      "beforeSha256": "a16c9660797926cd5d08908bc2e4d1e0dc30800126a70970fd9d55a95d423db9",
+      "beforeSize": [
+        1160,
+        760
+      ]
+    }
+  },
+  "sdk": {
+    "builtInModules": [
+      "json"
+    ],
+    "diagnosticsSchemaVersion": 1,
+    "frontendSha256": "21e11cd6fcfee9319fc5e568a2bcc4d47fa123abb9cd5ff785cbbc0ad560d979",
+    "languageCapabilities": {
+      "diagnosticFormats": [
+        "json",
+        "text"
+      ],
+      "foreach": true,
+      "membership": true,
+      "nominalExceptions": true,
+      "optimizationRemarks": [
+        "KITE4001",
+        "KITE4002",
+        "KITE4003",
+        "KITE4004",
+        "KITE4005",
+        "KITE4006"
+      ],
+      "routineExceptionTransport": true,
+      "threadBackend": "pthread",
+      "warningCodes": [
+        "CLY3101",
+        "CLY3102",
+        "CLY3103",
+        "CLY3301"
+      ]
+    },
+    "languageVersion": "1.0.0",
+    "positionEncoding": "utf-16",
+    "release": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+    "schemaVersion": 1
+  },
+  "serviceArchiveSha256": "e2632284648feaf7100887a019a60611dc87170cd8da10f1083549aef68c2b1f",
+  "serviceTools": {
+    "serial-session": {
+      "elfSha256": "500b3ebcfbeee86d4791c01e9d63862853dbe4aa77f8c49c0911a5dc4d277ae2",
+      "externalComponents": [
+        "cc",
+        "clyth",
+        "mimalloc",
+        "musl",
+        "rapidhash",
+        "serial@0.1.2",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "zig"
+      ],
+      "noticeSha256": "ee6de7b2111ca7d430bd78ffade4998a4682350dfcf74171d641b883cb80b99f"
+    },
+    "tls-signer": {
+      "elfSha256": "b49895a24a95d24e93f286b8d998e298b6b4afce32797da39b461583f423da84",
+      "externalComponents": [
+        "cc",
+        "clyth",
+        "mimalloc",
+        "musl",
+        "openssl",
+        "rapidhash",
+        "stc",
+        "stringzilla",
+        "tables-boost-unordered",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "tlsserver@0.1.0",
+        "zig"
+      ],
+      "noticeSha256": "67cf360dc6c7884a59d03e90c825018d1a8e6721f037c05382643902fcd4bea2"
+    }
+  }
+}

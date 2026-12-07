@@ -1,0 +1,29 @@
+{
+  "release": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "groups": [
+    "native-source-witnesses",
+    "forward-reverse-breakpoint-and-edges",
+    "scope-view-transfer-destruction",
+    "frame-stepping-binding-enumeration-object-history",
+    "session-and-trace-roundtrip",
+    "changed-input-reexecution-atomic-branch",
+    "two-input-tape-exact-replay-rebranch-and-site-mismatch",
+    "two-native-workers-returned-observations",
+    "live-breakpoint-step-continue-quit",
+    "gui-next-break-and-back",
+    "gui-select-live-view-follow-object-to-acquisition",
+    "counted-binary-values-and-terminal-escaping",
+    "malformed-or-invalid-lifecycle-rejections",
+    "independent-prefix-verification"
+  ],
+  "malformedInputs": 12,
+  "elfAndModuleSha256": {
+    "cdb": "84131af3ae3ac957e2fb55431ad1b0290cd63b121ad52ab72fb65637d5c9ca03",
+    "cdb-gui": "2c9c0e9466b2a1c04afcfb4060572df2a3565765db08c6a5b616b69e4e6f81fc",
+    "ledger": "6aef07452c60bd496485fa6da2a4bee080a720dab04b3d12a17d58b03ba69211",
+    "live": "8c67f3dea19f4353e89e59784b8e5a0a088cf68e910cb401ac3a4560c1e8a5d1",
+    "workers": "708abb2106b58a1007f87b9cddf83436b101d22961de2ea64f508b6074122a97",
+    "cdb.cmod": "39f1013069b9638f9e818cf68840be754ee00730ced4ac6c27e9dda24ac21db3"
+  },
+  "referenceTraceSha256": "937e4cc46cceb127dc4f8d342acc10e7a3ece1ce937f280309d4fa574a1a2f6a"
+}

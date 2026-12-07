@@ -1,0 +1,22 @@
+int32 main() {
+    // Split every token at every byte boundary, including UTF-8 and the
+    // surrogate pair. Reuse the document after a failed finalization.
+    string input="{\"é\":[true,false,null,-0.2E+12,\"\\uD83D\\uDE00\\u0000\"]}";
+    JsonDocument doc=new JsonDocument(); int32 split=0; int32 n=cast<int32>(input.length);
+    while (split<=n) {
+        doc.begin();
+        if (!doc.feed(input.slice(0,cast<int64>(split))) || !doc.feed(input.slice(cast<int64>(split),cast<int64>(n-split)))) { return 1; }
+        if (!doc.finish() || !doc.finish()) { return 2; }
+        if (doc.write()!="{\"é\":[true,false,null,-0.2E+12,\"😀\\u0000\"]}") { return 3; }
+        split=split+1;
+    }
+    doc.begin(); int32 i=0;
+    while (i<n) { if (!doc.feed(input.slice(cast<int64>(i),1))) { return 4; } i=i+1; }
+    if (!doc.finish()) { return 5; }
+    doc.begin(); if (!doc.feed("[1e+")) { return 6; }
+    if (doc.finish() || doc.feed("2]") || doc.isValid()) { return 7; }
+    doc.begin(); if (!doc.feed("\"\\uD800")) { return 8; }
+    if (doc.feed("\"") || doc.finish()) { return 9; }
+    if (!doc.parse("null") || doc.rootKind()!=2) { return 10; }
+    return 0;
+}

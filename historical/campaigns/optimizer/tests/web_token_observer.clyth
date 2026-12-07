@@ -1,0 +1,6 @@
+import web
+import file-io
+extern C int32 clock_gettime(int32 clock,int64* value)
+int64 stamp(){int64[] t=array<int64>(2);clock_gettime(1,&t[0]);return t[0]*1000000000+t[1]}
+int64 decimal(string s){int64 n=0;for int64 i=0;i<s.length;i+=1{n=n*10+cast<int64>(s[i])-48};return n}
+int32 main(string[] args){if args.length<3{return 2};string input=read_text(args[1]);int64 count=decimal(args[2]);int64 sum=0;int64 start=stamp();for int64 i=0;i<count;i+=1{if web_token(input){sum+=1}};int64 elapsed=stamp()-start;println(`{"elapsed_ns":${elapsed},"checksum":${sum}}`);return 0}

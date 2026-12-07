@@ -1,0 +1,2 @@
+clythroutine divide(int32 x) -> int32 { return 1/x; }
+int32 main() { Routine<int32> child=run divide(0); return child.join(); }

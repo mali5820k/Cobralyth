@@ -1,0 +1,7 @@
+int32 main() {
+    vector<NativeCell> dir = new vector<NativeCell>();
+    dir.push(new NativeCell()); dir.push(new NativeCell()); dir.push(new NativeCell());
+    NativeCell middle = dir.transfer(dir.size() / 2);
+    middle = null;
+    return 0;
+}

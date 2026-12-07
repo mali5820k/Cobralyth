@@ -1,0 +1,13 @@
+struct Row : Protocols(Copyable<Row>) {
+    NativeCell cell; string text;
+    Row deepCopy() { Row out=new Row(); out.text=this.text; return out; }
+}
+int32 main() {
+    Row r=new Row(); r.text="A"+"B"; List<Row> a=new List<Row>(); a.appendCopy(r);
+    r.text="other"; a.insertCopy(0,r); List<Row> b=a; List<Row> c=new List<Row>();
+    if (!c.splice(0,b,1) || !a.remove_index(1)) { return 1; }
+    Row copied=a.get(0); Row moved=c.transfer(0); Vector<Row> snapshot=b.values();
+    b.clear(); a.clear(); view<Row> item=snapshot[0];
+    if (copied.text!="other" || moved.text!="AB" || item.text!="other" || c.size()!=0) { return 2; }
+    return 0;
+}

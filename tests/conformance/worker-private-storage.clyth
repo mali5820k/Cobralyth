@@ -1,0 +1,15 @@
+struct Message { Vector<uint8> data; }
+int32 exchange(int32 n) {
+    PosixPoller p=new PosixPoller();
+    if (p.open()!=0 || p.open()!=-16) { return 1; }
+    TcpSocket socket=new TcpSocket();
+    Vector<int32> events=[0]; Vector<uint64> tokens=[0];
+    if (socket.open() || p.wait(tokens,events,0)!=0) { return 2; }
+    Message message=new Message(); message.data.resize(1); message.data[0]=32;
+    if (socket.read(message.data,2,1)!=-22 || socket.close()!=0) { return 3; }
+    return n+cast<int32>(message.data[0]);
+}
+int32 main() {
+    PosixThread t=new PosixThread(exchange,10);
+    if (t.join()!=42) { return 1; } return 0;
+}

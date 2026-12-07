@@ -1,0 +1,35 @@
+// Production-entry counterpart to the oracle's recursive forwarding case.
+// The source slot is overwritten while the first borrowed result is live.
+struct TransferLeaf { int64 value }
+struct TransferResult { TransferLeaf* view }
+
+TransferResult* make_transfer_result(TransferLeaf* source) {
+    TransferResult* result = new TransferResult()
+    result.view = source
+    return result
+}
+
+TransferResult* transfer_relay(TransferLeaf* spare, TransferLeaf* source, int64 depth) {
+    if depth == 0 { return make_transfer_result(source) }
+    return transfer_bounce(source, spare, depth - 1)
+}
+
+TransferResult* transfer_bounce(TransferLeaf* source, TransferLeaf* spare, int64 depth) {
+    return transfer_relay(spare, source, depth)
+}
+
+int32 main() {
+    TransferLeaf* spare = new TransferLeaf()
+    TransferLeaf* old = new TransferLeaf()
+    TransferLeaf* replacement = new TransferLeaf()
+    old.value = 17
+    replacement.value = 29
+    TransferLeaf* slot = old
+    TransferResult* first = transfer_relay(spare, slot, 2)
+    slot = replacement
+    TransferResult* second = transfer_relay(spare, slot, 1)
+    if first == null || second == null { return 1 }
+    if first.view != old || second.view != replacement { return 2 }
+    if first.view.value != 17 || second.view.value != 29 { return 3 }
+    return 0
+}

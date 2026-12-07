@@ -1,0 +1,38 @@
+int64 destroyed=0
+struct Entry {int64 id;on_free(){destroyed+=1}}
+struct Link {Entry* item}
+struct Node {Link* link}
+
+void relocate(Node* to, Link* from){
+ to.link.item=from.item
+ from.item=null
+}
+
+Link* detach_and_get(Link* from,Link* to){
+ from.item=null
+ return to
+}
+
+void evaluated_address(Link* to,Link* from){
+ detach_and_get(from,to).item=from.item
+}
+
+int32 main(){
+ {
+  Link from;Link to;Node anchor;anchor.link=&to
+  {
+   Entry* backing=new Entry();backing.id=17;from.item=backing
+  }
+  relocate(&anchor,&from)
+  if from.item!=null||to.item.id!=17||destroyed!=0{return 1}
+ }
+ if destroyed!=1{return 2}
+ {
+  Link from;Link to;Entry* backing=new Entry();backing.id=29
+  from.item=backing
+  evaluated_address(&to,&from)
+  if from.item!=null||to.item!=backing||to.item.id!=29{return 3}
+ }
+ if destroyed!=2{return 4}
+ return 0
+}

@@ -1,0 +1,27 @@
+// Derived from Convenient Containers (CC), Jackson L. Allan, MIT.
+// Contiguous vector operations and Clyth value semantics. See ExternalLicenses.json and THIRD_PARTY_PROVENANCE.md.
+// CC vector operations over the compiler's contiguous dense storage. The
+// self-hosted compiler specializes these methods for the concrete item type.
+bool core_vector_empty<T>(view<Vector<T>> v) { return v.size()==0; }
+bool core_vector_contains<T>(view<Vector<T>> v,T needle) {
+    int32 i=0; while (i<v.size()) { if (v[i]==needle) { return true; } i=i+1; } return false;
+}
+T core_vector_get<T>(view<Vector<T>> v,int32 index) {
+    if (index<0 || index>=v.size()) { return v.defaultElement(); }
+    return v[index];
+}
+void core_vector_set<T>(view<Vector<T>> v,int32 index,T item) {
+    if (index>=0 && index<v.size()) { v[index]=item; }
+}
+T core_vector_first<T>(view<Vector<T>> v) { return core_vector_get<T>(v,0); }
+T core_vector_last<T>(view<Vector<T>> v) { return core_vector_get<T>(v,v.size()-1); }
+T core_vector_pop<T>(view<Vector<T>> v) { if (v.size()==0) { return v.defaultElement(); } return v.transfer(v.size()-1); }
+T core_vector_pop_front<T>(view<Vector<T>> v) { if (v.size()==0) { return v.defaultElement(); } return v.transfer(0); }
+void core_vector_push_front<T>(view<Vector<T>> v,T item) { v.insert(0,item); }
+void core_vector_append<T>(view<Vector<T>> v,T item) { v.push(item); }
+void core_vector_clear<T>(view<Vector<T>> v) { v.resize(0); }
+bool core_vector_remove_value<T>(view<Vector<T>> v,T needle) {
+    int32 i=0;
+    while (i<v.size()) { if (v[i]==needle) { return v.remove_index(i); } i=i+1; }
+    return false;
+}

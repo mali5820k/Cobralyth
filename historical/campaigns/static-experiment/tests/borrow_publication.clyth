@@ -1,0 +1,4 @@
+struct Item {int64 id}
+Item* published
+void publish(Item* item){published=item}
+int32 main(){Item* item=new Item();item.id=4;publish(item);return 0}

@@ -1,0 +1,5 @@
+int32 shared=0;
+struct Field { constructor() { shared=7; } }
+struct Resource { Field item; }
+int32 worker(int32 arg) { Resource r=new Resource(); return arg; }
+int32 main() { PosixThread t=new PosixThread(worker,0); return t.join(); }

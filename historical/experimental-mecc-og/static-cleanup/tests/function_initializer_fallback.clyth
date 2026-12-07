@@ -1,0 +1,5 @@
+struct Leaf {string text;int64 value}
+int64 fabricated
+Leaf fabricate(){fabricated+=1;Leaf result;result.value=41;result.text="value";return result}
+int64 work(){Leaf* leaf=new fabricate();if leaf.text!="value"{return -1};return leaf.value}
+int32 main(){if work()!=41||fabricated!=1{return 1};return 0}

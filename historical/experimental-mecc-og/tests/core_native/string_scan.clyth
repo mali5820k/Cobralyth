@@ -1,0 +1,2 @@
+int64 work(string text){int64 sum=0;int64 i=0;while i<text.length{sum+=cast<int64>(text[i]);i+=1};return sum}
+int32 main(){if work("abc")!=294{return 1};return 0}

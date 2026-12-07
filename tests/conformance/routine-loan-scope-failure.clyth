@@ -1,0 +1,8 @@
+clythroutine missing(view<Vector<int32>> values) -> int32 { return values[1]; }
+int32 main() {
+    Vector<int32> values=[0];
+    if (values.size()==1) {
+        Routine<int32> task=run missing(values);
+    }
+    return 0;
+}

@@ -1,0 +1,6 @@
+clythroutine id(int32 x) -> int32 { return x; }
+int32 main() {
+    Routine<int32> task=run id(9);
+    int32 first=task.join();
+    return task.join();
+}

@@ -1,0 +1,5 @@
+int32 shared=0;
+struct Resource { void on_free() { shared=1; } }
+struct Owner { Resource field; }
+int32 worker(int32 arg) { Owner o=new Owner(); return arg; }
+int32 main() { PosixThread t=new PosixThread(worker,0); return t.join(); }

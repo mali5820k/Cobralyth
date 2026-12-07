@@ -1,0 +1,6 @@
+int64 released=0
+struct Leaf {on_free(){released+=1}}
+struct Parent {Leaf* leaf constructor(){this.leaf=new Leaf();raise IOException("nested initialization")}}
+struct Inner : Parents(Parent) {}
+struct Outer {Inner inner constructor(){}}
+int32 main(){try{Outer object;return 1}catch(IOException e){if released!=1{return 2};return 0};return 3}

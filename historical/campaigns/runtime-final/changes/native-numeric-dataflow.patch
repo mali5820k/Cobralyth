@@ -1,0 +1,171 @@
+--- before/numbers.clyth
++++ after/numbers.clyth
+@@ -30,33 +30,39 @@
+  if s>=10{uint64 sp=s/10;bool u0=lower<=40*sp;bool w0=upper>=40*sp+40;if u0!=w0{*decimal=sp*10;if w0{*decimal+=10};*dec_exp=k;return}}
+  bool u1=lower<=4*s;bool w1=upper>=4*s+4;uint64 mid=4*s+2;bool up=vb>mid||(vb==mid&&s%2!=0);if u1!=w1{up=w1};*decimal=s;if up{*decimal+=1};*dec_exp=k
+ }
+-string yy_format_decimal(uint64 decimal,int64 de,bool sign,bool fixed){
+- if decimal==0{if sign{return "-0.0"};return "0.0"};while decimal%10==0{decimal/=10;de+=1};string digits=json_unsigned_text(decimal);int64 dot=digits.length+de;bool normal=fixed||(dot> -6&&dot<=21);int64 prefix=0;if sign{prefix=1};int64 size=prefix;int64 exponent=dot-1;string e=""
+- if normal{if dot<=0{size+=2-dot+digits.length}else if dot>=digits.length{size+=dot+2}else{size+=digits.length+1}}
+- else{int64 absolute=exponent;if absolute<0{absolute=-absolute};e=json_unsigned_text(cast<uint64>(absolute));size+=digits.length+1+e.length;if digits.length>1{size+=1};if exponent<0{size+=1}}
+- string out=string_storage(size);char* dst=cast<char*>(&out[0]);int64 at=0;if sign{dst[at]='-';at+=1}
++// Upstream writes digits directly into its reserved output. These helpers
++// expose the same destination contract; 64 initialized writable bytes suffice
++// for every supported binary64/32/fixed mode (maximum emitted length < 64).
++int64 yy_uint_into(char* dst,uint64 value){int64 count=1;uint64 n=value;while n>=10{n/=10;count+=1};for int64 i=count;i>0;i-=1{dst[i-1]=cast<char>('0'+value%10);value/=10};return count}
++int64 yy_format_decimal_into(char* dst,uint64 decimal,int64 de,bool sign,bool fixed){
++ int64 at=0;if sign{dst[at]='-';at+=1};if decimal==0{dst[at]='0';dst[at+1]='.';dst[at+2]='0';return at+3}
++ while decimal%10==0{decimal/=10;de+=1};int64 digits=1;uint64 remaining=decimal;while remaining>=10{remaining/=10;digits+=1};int64 dot=digits+de;bool normal=fixed||(dot> -6&&dot<=21)
+  if normal{
+-  if dot<=0{dst[at]='0';dst[at+1]='.';at+=2;for int64 i=0;i< -dot;i+=1{dst[at]='0';at+=1};for int64 i=0;i<digits.length;i+=1{dst[at]=digits[i];at+=1}}
+-  else{for int64 i=0;i<dot;i+=1{dst[at]='0';if i<digits.length{dst[at]=digits[i]};at+=1};dst[at]='.';at+=1;if dot>=digits.length{dst[at]='0';at+=1}else{for int64 i=dot;i<digits.length;i+=1{dst[at]=digits[i];at+=1}}}
+- }else{dst[at]=digits[0];at+=1;if digits.length>1{dst[at]='.';at+=1;for int64 i=1;i<digits.length;i+=1{dst[at]=digits[i];at+=1}};dst[at]='e';at+=1;if exponent<0{dst[at]='-';at+=1};for int64 i=0;i<e.length;i+=1{dst[at]=e[i];at+=1}}
+- return out
++  if dot<=0{dst[at]='0';dst[at+1]='.';at+=2;for int64 i=0;i< -dot;i+=1{dst[at]='0';at+=1};at+=yy_uint_into(&dst[at],decimal)}
++  else if dot>=digits{at+=yy_uint_into(&dst[at],decimal);for int64 i=digits;i<dot;i+=1{dst[at]='0';at+=1};dst[at]='.';dst[at+1]='0';at+=2}
++  else{int64 start=at;yy_uint_into(&dst[start],decimal);for int64 i=digits;i>dot;i-=1{dst[start+i]=dst[start+i-1]};dst[start+dot]='.';at+=digits+1}
++ }else{int64 start=at;yy_uint_into(&dst[start],decimal);at+=digits;if digits>1{for int64 i=digits;i>1;i-=1{dst[start+i]=dst[start+i-1]};dst[start+1]='.';at+=1};dst[at]='e';at+=1;int64 exponent=dot-1;if exponent<0{dst[at]='-';at+=1;exponent=-exponent};at+=yy_uint_into(&dst[at],cast<uint64>(exponent))}
++ return at
+ }
+-string yy_float_text(float64 value,int64 flags){
++
++int64 yy_float_into(char* dst,float64 value,int64 flags){
+  uint64 raw=*cast<uint64*>(&value);bool sign=raw>=9223372036854775808;uint64 sig=raw%4503599627370496;int64 exponent=cast<int64>(raw/4503599627370496%2048);int64 precision=flags/268435456%16;bool narrow=precision==0&&yy_flag(flags,134217728);int64 mantissa_bits=52;int64 bias=1023
+  if narrow{float32 f=cast<float32>(value);uint32 bits=*cast<uint32*>(&f);sign=bits>=2147483648;sig=cast<uint64>(bits%8388608);exponent=cast<int64>(bits/8388608%256);mantissa_bits=23;bias=127}
+  int64 maxexp=2047;if narrow{maxexp=255}
+- if exponent==maxexp{if yy_flag(flags,16){return "null"};if yy_flag(flags,8){if sig!=0{return "NaN"};if sign{return "-Infinity"};return "Infinity"};raise(arithmetic_error,"JSON numbers must be finite");return ""}
+- if exponent==0&&sig==0{return yy_format_decimal(0,0,sign,false)}
++ if exponent==maxexp{if yy_flag(flags,16){dst[0]='n';dst[1]='u';dst[2]='l';dst[3]='l';return 4};if yy_flag(flags,8){if sig!=0{dst[0]='N';dst[1]='a';dst[2]='N';return 3};int64 offset=0;if sign{dst[0]='-';offset=1};dst[offset]='I';dst[offset+1]='n';dst[offset+2]='f';dst[offset+3]='i';dst[offset+4]='n';dst[offset+5]='i';dst[offset+6]='t';dst[offset+7]='y';return offset+8};raise(arithmetic_error,"JSON numbers must be finite");return 0}
++ if exponent==0&&sig==0{return yy_format_decimal_into(dst,0,0,sign,false)}
+  uint64 significand=sig;int64 power=1-bias-mantissa_bits;if exponent!=0{significand+=yy_num_pow2[mantissa_bits];power=exponent-bias-mantissa_bits}
+- if exponent!=0&&power>= -mantissa_bits&&power<=0&&significand%yy_num_pow2[-power]==0{return yy_format_decimal(significand/yy_num_pow2[-power],0,sign,true)}
++ if exponent!=0&&power>= -mantissa_bits&&power<=0&&significand%yy_num_pow2[-power]==0{return yy_format_decimal_into(dst,significand/yy_num_pow2[-power],0,sign,true)}
+  uint64 decimal=0;int64 de=0;bool fixed=false
+  if precision>0&&raw%9223372036854775808<4921056587992461136{
+-  if exponent==0{return yy_format_decimal(0,0,sign,true)};fixed=true;int64 adjust=0;if sig==0&&exponent>1{adjust=131237};int64 k=yy_floor_div(power*315653-adjust,1048576);int64 h=power+yy_floor_div(-k*217707,65536)
++  if exponent==0{return yy_format_decimal_into(dst,0,0,sign,true)};fixed=true;int64 adjust=0;if sig==0&&exponent>1{adjust=131237};int64 k=yy_floor_div(power*315653-adjust,1048576);int64 h=power+yy_floor_div(-k*217707,65536)
+   uint64 ph=yy_num_pow10[(-k+343)*2];uint64 pl=yy_num_pow10[(-k+343)*2+1];uint64 cb=yy_shl(significand,h+1);uint64 sh=0;uint64 sl=0;yy_mul128(cb,pl,&sh,&sl);yy_mul128_add(cb,ph,sh,&sh,&sl);uint64 threshold=cast<uint64>(9223372036854775808);if adjust!=0{threshold=6148914691236517205};bool up=sl>=threshold;decimal=sh;if up{decimal+=1};de=k
+-  int64 cut= -de-precision;if de< -1&&cut>0{int64 len=16;if decimal>=10000000000000000{len=17};if cut>len{return yy_format_decimal(0,0,sign,true)};if up{decimal-=1};uint64 div=yy_num_uint10[cut];uint64 remainder=decimal%div;decimal/=div;if remainder>=div/2{decimal+=1};de+=cut}
++  int64 cut= -de-precision;if de< -1&&cut>0{int64 len=16;if decimal>=10000000000000000{len=17};if cut>len{return yy_format_decimal_into(dst,0,0,sign,true)};if up{decimal-=1};uint64 div=yy_num_uint10[cut];uint64 remainder=decimal%div;decimal/=div;if remainder>=div/2{decimal+=1};de+=cut}
+  }else{yy_bin_to_dec(sig,exponent,significand,power,&decimal,&de)}
+- return yy_format_decimal(decimal,de,sign,fixed)
++ return yy_format_decimal_into(dst,decimal,de,sign,fixed)
+ }
++
++string yy_float_text(float64 value,int64 flags){string output=string_storage(64);int64 length=yy_float_into(cast<char*>(&output[0]),value,flags);return string_slice(output,0,length)}
+ 
+ // Upstream bigint/diy_fp slow path. A maximum of 769 decimal digits plus
+ // sticky information suffices to resolve every binary64 rounding boundary.
+@@ -101,18 +107,22 @@
+  int64 cmp=yy_big_cmp(&full,&comp);if cmp>0{raw+=1}else if cmp==0{raw+=raw%2};return raw
+ }
+ struct YYNumber {int64 tag;uint64 bits;bool valid}
+-YYNumber yy_convert_number(char* bytes,int64 length,int64 flags){
+- YYNumber result;result.valid=true;result.tag=4;bool negative=bytes[0]=='-';int64 begin=0;if negative||bytes[0]=='+'{begin=1}
++bool yy_convert_number_into(char* bytes,int64 length,int64 flags,int64* tag,uint64* bits){
++ *tag=4;*bits=0;bool negative=bytes[0]=='-';int64 begin=0;if negative||bytes[0]=='+'{begin=1}
+  uint64 integer=0;bool overflow=false;bool real=false;int64 frac=0;int64 literal_exp=0;bool after_dot=false;bool nonzero=false;int64 ndigits=0;uint64 sig=0;bool cut=false;int64 first_cut=0;int64 i=begin
+  while i<length{char c=bytes[i];if c=='e'||c=='E'{real=true;break};if c=='.'{real=true;after_dot=true;i+=1;continue};uint64 digit=cast<uint64>(c-'0');if after_dot{frac+=1};if integer>1844674407370955161||(integer==1844674407370955161&&digit>5){overflow=true}else{integer=integer*10+digit};if digit!=0{nonzero=true};if nonzero{if ndigits<19{sig=sig*10+digit}else{if ndigits==19{first_cut=cast<int64>(digit)};if digit!=0{cut=true}};ndigits+=1};i+=1}
+- if !real&&!overflow&&(!negative||integer<=9223372036854775808){result.bits=integer;if negative{result.tag=12;result.bits=cast<uint64>(0)-integer};return result}
+- if !real&&bit_and(flags,cast<int64>(128))!=0{result.tag=1;return result}
++ if !real&&!overflow&&(!negative||integer<=9223372036854775808){*bits=integer;if negative{*tag=12;*bits=cast<uint64>(0)-integer};return true}
++ if !real&&bit_and(flags,cast<int64>(128))!=0{*tag=1;return true}
+  if i<length{i+=1;bool minus=false;if i<length&&(bytes[i]=='+'||bytes[i]=='-'){minus=bytes[i]=='-';i+=1};while i<length{if literal_exp<1000000000{literal_exp=literal_exp*10+bytes[i]-'0'};i+=1};if minus{literal_exp=-literal_exp}}
+- result.tag=20;uint64 raw=0
++ *tag=20;uint64 raw=0
+  if sig!=0{int64 full_exp=literal_exp-frac;int64 exp=full_exp;if ndigits>19{exp+=ndigits-19};if cut&&first_cut>=5{sig+=1}
+   if exp>308{raw=cast<uint64>(9218868437227405312)}else if exp>=-343{raw=yy_decimal_bits(sig,exp,cut,bytes,length,full_exp)}
+  }
+- if raw==9218868437227405312{if bit_and(flags,cast<int64>(128))!=0{result.tag=1;return result};if bit_and(flags,cast<int64>(16))==0{result.valid=false;return result}}
+- if negative{raw+=cast<uint64>(9223372036854775808)};result.bits=raw;return result
++ if raw==9218868437227405312{if bit_and(flags,cast<int64>(128))!=0{*tag=1;return true};if bit_and(flags,cast<int64>(16))==0{return false}}
++ if negative{raw+=cast<uint64>(9223372036854775808)};*bits=raw;return true
+ }
++YYNumber yy_convert_number(char* bytes,int64 length,int64 flags){YYNumber result;result.valid=yy_convert_number_into(bytes,length,flags,&result.tag,&result.bits);return result}
++
+ string yy_number_text(int64 tag,int64 data,int64 flags){uint64 t=cast<uint64>(tag);int64 subtype=cast<int64>(t%256);uint64 bits=cast<uint64>(data);if subtype==20{int64 own=cast<int64>(t/4294967296);int64 precision=own/268435456%16;if precision!=0{flags=flags%268435456+precision*268435456};flags=bit_or(flags,bit_and(own,cast<int64>(134217728)));float64 value=*cast<float64*>(&bits);return yy_float_text(value,flags)};if subtype==12&&data<0{return "-"+json_unsigned_text(cast<uint64>(0)-bits)};return json_unsigned_text(bits)}
++
++int64 yy_number_into(char* dst,int64 tag,int64 data,int64 flags){uint64 t=cast<uint64>(tag);int64 subtype=cast<int64>(t%256);uint64 bits=cast<uint64>(data);if subtype==20{int64 own=cast<int64>(t/4294967296);int64 precision=own/268435456%16;if precision!=0{flags=flags%268435456+precision*268435456};flags=bit_or(flags,bit_and(own,cast<int64>(134217728)));float64 value=*cast<float64*>(&bits);return yy_float_into(dst,value,flags)};if subtype==12&&data<0{dst[0]='-';return 1+yy_uint_into(&dst[1],cast<uint64>(0)-bits)};return yy_uint_into(dst,bits)}
+--- before/mutable.clyth
++++ after/mutable.clyth
+@@ -106,14 +106,14 @@
+   if !pending{
+    int64 frame=depth-1;if remaining[frame]==0{if spaces>0&&counts[frame]>0{out.indent(depth-1,spaces)};if kinds[frame]==6{out.byte(']')}else{out.byte('}')};depth-=1;continue}
+    if counts[frame]>0{out.byte(',')};if spaces>0{out.indent(depth,spaces)};current=cursors[frame]
+-   if kinds[frame]==7{string key=yym_text(d,current);yy_write_string(out,d,current,flags);out.byte(':');if spaces>0{out.byte(' ')};current=yym_key_value(d,current)}
++   if kinds[frame]==7{yy_write_string(out,d,current,flags);out.byte(':');if spaces>0{out.byte(' ')};current=yym_key_value(d,current)}
+    cursors[frame]=yym_next(d,current);remaining[frame]-=1;counts[frame]+=1
+   };pending=false;int64 kind=yym_type(d,current)
+   if kind==6||kind==7{
+    if depth==cursors.length{int64 n=depth*2;cursors=array<int64>(cursors,n);remaining=array<int64>(remaining,n);kinds=array<int64>(kinds,n);counts=array<int64>(counts,n)}
+    cursors[depth]=yym_first(d,current);remaining[depth]=yym_length(d,current);kinds[depth]=kind;counts[depth]=0;depth+=1;if kind==6{out.byte('[')}else{out.byte('{')}
+   }else if kind==5{yy_write_string(out,d,current,flags)}
+-  else if kind==1{out.text(yym_text(d,current))}else if kind==4{int64 tag=0;int64 data=0;if d.mutated{tag=d.mutable_tape[current*3];data=d.mutable_tape[current*3+1]}else{tag=d.tape[current*2];data=d.tape[current*2+1]};out.text(yy_number_text(tag,data,flags))}else if kind==2{out.text("null")}
++  else if kind==1{out.text(yym_text(d,current))}else if kind==4{int64 tag=0;int64 data=0;if d.mutated{tag=d.mutable_tape[current*3];data=d.mutable_tape[current*3+1]}else{tag=d.tape[current*2];data=d.tape[current*2+1]};out.reserve(64);out.used+=yy_number_into(&out.buffer[out.used],tag,data,flags)}else if kind==2{out.text("null")}
+   else{int64 tag=0;if d.mutated{tag=d.mutable_tape[(current)*3+0]}else{tag=d.tape[(current)*2+0]};if tag==11{out.text("true")}else{out.text("false")}}
+  };if yy_flag(flags,128){out.byte('\n')}
+ }
+--- before/yyjson.clyth
++++ after/yyjson.clyth
+@@ -202,12 +202,13 @@
+   };pos=cursor;this.fail("unclosed string")
+  }
+  void read_number_raw(int64 index){
+-  int64 begin=pos;if doc.bytes[pos]=='-'{pos+=1}
++  int64 begin=pos;bool negative=doc.bytes[pos]=='-';if negative{pos+=1};uint64 integer=0;bool overflow=false;bool real=false
+   if pos>=size||!yy_digit(doc.bytes[pos]){this.fail("no digit after sign");return}
+   if doc.bytes[pos]=='0'{pos+=1;if pos<size&&yy_digit(doc.bytes[pos]){this.fail("number with leading zero");return}}
+-  else{while pos<size&&yy_digit(doc.bytes[pos]){pos+=1}}
+-  if pos<size&&doc.bytes[pos]=='.'{pos+=1;if pos>=size||!yy_digit(doc.bytes[pos]){this.fail("no digit after decimal point");return};while pos<size&&yy_digit(doc.bytes[pos]){pos+=1}}
+-  if pos<size&&(doc.bytes[pos]=='e'||doc.bytes[pos]=='E'){pos+=1;if pos<size&&(doc.bytes[pos]=='+'||doc.bytes[pos]=='-'){pos+=1};if pos>=size||!yy_digit(doc.bytes[pos]){this.fail("no digit after exponent sign");return};while pos<size&&yy_digit(doc.bytes[pos]){pos+=1}}
++  else{if flags==0{while pos<size&&yy_digit(doc.bytes[pos]){uint64 digit=cast<uint64>(doc.bytes[pos]-'0');if integer>1844674407370955161||(integer==1844674407370955161&&digit>5){overflow=true}else{integer=integer*10+digit};pos+=1}}else{while pos<size&&yy_digit(doc.bytes[pos]){pos+=1}}}
++  if pos<size&&doc.bytes[pos]=='.'{real=true;pos+=1;if pos>=size||!yy_digit(doc.bytes[pos]){this.fail("no digit after decimal point");return};while pos<size&&yy_digit(doc.bytes[pos]){pos+=1}}
++  if pos<size&&(doc.bytes[pos]=='e'||doc.bytes[pos]=='E'){real=true;pos+=1;if pos<size&&(doc.bytes[pos]=='+'||doc.bytes[pos]=='-'){pos+=1};if pos>=size||!yy_digit(doc.bytes[pos]){this.fail("no digit after exponent sign");return};while pos<size&&yy_digit(doc.bytes[pos]){pos+=1}}
++  if flags==0{int64 tag=4;uint64 bits=integer;if !real&&!overflow&&(!negative||integer<=9223372036854775808){if negative{tag=12;bits=cast<uint64>(0)-integer}}else{if !yy_convert_number_into(&doc.bytes[begin],pos-begin,0,&tag,&bits){this.fail("number is infinity when parsed as double");return}};doc.tape[index*2]=tag;doc.tape[index*2+1]=cast<int64>(bits);doc.numeric=true;return}
+   doc.tape[(index)*2+0]=cast<int64>(pos-begin)*256+1;doc.tape[(index)*2+1]=begin
+  }
+  void white_strict(){while pos<size&&yy_space(doc.bytes[pos]){pos+=1}}
+@@ -228,7 +229,7 @@
+   if pos<size&&doc.bytes[pos]=='.'{pos+=1;if pos>=size||!yy_digit(doc.bytes[pos]){if !ext||dot{this.fail("no digit after decimal point");return}};while pos<size&&yy_digit(doc.bytes[pos]){pos+=1}}
+   if pos<size&&(doc.bytes[pos]=='e'||doc.bytes[pos]=='E'){pos+=1;if pos<size&&(doc.bytes[pos]=='+'||doc.bytes[pos]=='-'){pos+=1};if pos>=size||!yy_digit(doc.bytes[pos]){this.fail("no digit after exponent sign");return};while pos<size&&yy_digit(doc.bytes[pos]){pos+=1}}
+   doc.tape[index*2]=(pos-begin)*256+1;doc.tape[index*2+1]=begin
+-  if !raw{YYNumber n=yy_convert_number(cast<char*>(&doc.bytes[begin]),pos-begin,flags);if !n.valid{this.fail("number is infinity when parsed as double");return};if n.tag!=1{doc.tape[index*2]=n.tag;doc.tape[index*2+1]=cast<int64>(n.bits);doc.numeric=true}}
++  if !raw{int64 tag=0;uint64 bits=0;if !yy_convert_number_into(cast<char*>(&doc.bytes[begin]),pos-begin,flags,&tag,&bits){this.fail("number is infinity when parsed as double");return};if tag!=1{doc.tape[index*2]=tag;doc.tape[index*2+1]=cast<int64>(bits);doc.numeric=true}}
+  }
+  void read_key(int64 index){
+   char c=doc.bytes[pos];if c=='"'||c=='\''&&yy_flag(flags,4096){this.read_string(index);return}
+@@ -266,7 +267,7 @@
+  void run_raw_strict(){
+   this.white_strict();if pos==size{this.fail("empty content");return}
+   int64 root=this.push();char first=doc.bytes[pos]
+-  if first!='['&&first!='{'{this.scalar_raw(root);if failed{return};this.white_strict();if pos!=size{this.fail("unexpected content after document")};doc.valid=!failed;return}
++  if first!='['&&first!='{'{this.scalar_raw(root);if failed{return};doc.read_size=pos;this.white_strict();if pos!=size{this.fail("unexpected content after document")};doc.valid=!failed;return}
+   int64 container=0;int64 count=0;int64 state=0
+   if first=='['{doc.tape[(0)*2+0]=6}else{doc.tape[(0)*2+0]=7;state=2};doc.tape[(0)*2+1]=0;pos+=1
+   // States correspond to upstream arr_val_begin/end, obj_key_begin/end,
+@@ -296,7 +297,7 @@
+    }
+    int64 value=this.push();this.scalar_raw(value);if failed{break};count+=1;if state==4{state=5}else{state=1}
+   }
+-  if failed{return};this.white_strict();if pos!=size{this.fail("unexpected content after document")};doc.valid=!failed
++  if failed{return};doc.read_size=pos;this.white_strict();if pos!=size{this.fail("unexpected content after document")};doc.valid=!failed
+  }
+  void run(){
+   if size>=3&&yy_flag(flags,256)&&cast<uint8>(doc.bytes[0])==239&&cast<uint8>(doc.bytes[1])==187&&cast<uint8>(doc.bytes[2])==191{pos=3}
+@@ -344,14 +345,14 @@
+  doc.buffer=string_storage(length);doc.buffer_size=length;if length>0{doc.bytes=cast<char*>(&doc.buffer[0])}
+  if length>0{char* dst=cast<char*>(&doc.bytes[0]);yy_copy_bytes(dst,input,length)}
+  int64 capacity=length/6+8;if capacity>32768{capacity=32768}
+- yy_tape_reserve(doc,capacity);YYReader reader;reader.doc=doc;reader.flags=flags;reader.size=length;if flags==32{reader.run_raw_strict()}else{reader.run()};return doc
++ yy_tape_reserve(doc,capacity);YYReader reader;reader.doc=doc;reader.flags=flags;reader.size=length;if flags==0||flags==32{reader.run_raw_strict()}else{reader.run()};return doc
+ }
+ // Borrow the source slot only for this call. Assignment creates the document's
+ // independent native string value before any in-place decoding occurs.
+ YYDocument* yy_read_ref_opts(string* input,int64 flags){
+  YYDocument* doc=new YYDocument();doc.read_flags=flags;if input==null{doc.error="null input";return doc};int64 length=(*input).length;doc.buffer=*input;doc.buffer_size=length;if length>0{doc.bytes=cast<char*>(&doc.buffer[0])}
+  int64 capacity=length/6+8;if capacity>32768{capacity=32768}
+- yy_tape_reserve(doc,capacity);YYReader reader;reader.doc=doc;reader.flags=flags;reader.size=length;if flags==32{reader.run_raw_strict()}else{reader.run()};return doc
++ yy_tape_reserve(doc,capacity);YYReader reader;reader.doc=doc;reader.flags=flags;reader.size=length;if flags==0||flags==32{reader.run_raw_strict()}else{reader.run()};return doc
+ }
+ YYDocument* yy_read_bytes(char* input,int64 length){return yy_read_bytes_opts(input,length,0)}
+ YYDocument* yy_read_ref(string* input){return yy_read_ref_opts(input,0)}

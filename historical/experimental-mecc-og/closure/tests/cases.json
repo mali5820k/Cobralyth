@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "name": "cross_call_cycle",
+      "features": [
+        "source-derived common owner region",
+        "cross-call borrow closure",
+        "exactly once cleanup"
+      ]
+    },
+    {
+      "name": "indexed_backedge",
+      "features": [
+        "source-derived common owner region",
+        "cross-call borrow closure",
+        "exactly once cleanup"
+      ]
+    },
+    {
+      "name": "transitive_backedge",
+      "features": [
+        "source-derived common owner region",
+        "cross-call borrow closure",
+        "exactly once cleanup"
+      ]
+    },
+    {
+      "name": "borrowed_projection",
+      "features": [
+        "pointer result borrow",
+        "nonretiring observer",
+        "unchanged result custody ABI"
+      ],
+      "requireNoParameterGuards": [
+        "project",
+        "choose"
+      ]
+    },
+    {
+      "name": "retiring_projection",
+      "features": [
+        "owned-edge replacement keeps entry guards",
+        "conservative fallback"
+      ],
+      "requireFunctionCalls": {
+        "replace": {
+          "og_bind_borrow": 3
+        }
+      }
+    },
+    {
+      "name": "returned_alias_publication",
+      "features": [
+        "duration is not no-escape",
+        "returned borrow publication keeps guarded allocation"
+      ],
+      "requireFunctionCalls": {
+        "publish": {
+          "clyth_estate_adopt": 1
+        }
+      }
+    },
+    {
+      "name": "projected_publication",
+      "features": [
+        "cross-call field projection",
+        "independent descendant publication",
+        "unrelated cleanup isolation"
+      ]
+    },
+    {
+      "name": "returned_field_cycle",
+      "features": [
+        "returned parent private child slot",
+        "borrowed owner lineage",
+        "cross-call cycle closure"
+      ]
+    },
+    {
+      "name": "nested_backing_cycle",
+      "features": [
+        "nearest retained backing owner",
+        "nested value container",
+        "cross-call child lineage"
+      ]
+    },
+    {
+      "name": "replaced_returned_field",
+      "features": [
+        "initial versus replacement slot generation",
+        "old borrowed generation",
+        "mutating helper invalidation"
+      ]
+    },
+    {
+      "name": "destructor_slot_mutation",
+      "features": [
+        "cleanup callback receiver exposure",
+        "old generation survives callback clear",
+        "exactly once destruction"
+      ]
+    },
+    {
+      "name": "intrinsic_string_slot_cycle",
+      "features": [
+        "intrinsic empty string construction",
+        "foreign byte view is not owner exposure",
+        "private retained slot closure"
+      ]
+    },
+    {
+      "name": "future_publication_epoch",
+      "features": [
+        "callee generation birth precedes caller publication",
+        "forward declaration ordering",
+        "returned child cycle"
+      ]
+    }
+  ]
+}

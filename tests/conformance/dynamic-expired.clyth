@@ -1,0 +1,11 @@
+view<NativeCell> relay(view<NativeCell> a) { return a; }
+int32 main() {
+    vector<NativeCell> group = new vector<NativeCell>();
+    view<NativeCell> first = group.push(new NativeCell());
+    group.push(new NativeCell());
+    int32 i = group.size() - 2;
+    NativeCell gone = group.transfer(i);
+    gone = null;
+    view<NativeCell> bad = relay(first);
+    return 0;
+}

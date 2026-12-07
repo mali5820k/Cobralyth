@@ -1,0 +1,5 @@
+struct Leaf {int64 value}
+struct View {Leaf* backing}
+struct Envelope {View inner}
+Leaf* make_leaf(int64 n){Envelope v;v.inner.backing=new Leaf();v.inner.backing.value=n;View copied=v.inner;Envelope outer;outer.inner=copied;Leaf* selected=outer.inner.backing;return selected}
+int32 main(){Leaf* p=make_leaf(37);if p.value!=37{return 1};return 0}

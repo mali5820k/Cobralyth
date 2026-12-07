@@ -1,0 +1,13 @@
+int32 main() {
+    vector<int32> original = new vector<int32>();
+    original.push(10);
+    vector<int32> copy = original;
+    copy[0] = 20;
+    view<vector<int32>> observed = original;
+    vector<int32> moved = original.transfer();
+    original = null;
+    observed[0] = 42;
+    if (moved[0] != 42) { return 1; }
+    if (copy[0] != 20) { return 2; }
+    return 0;
+}

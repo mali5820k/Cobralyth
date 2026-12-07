@@ -1,0 +1,38 @@
+%YAML 1.2
+---
+name: Clyth
+file_extensions: [clyth]
+scope: source.clyth
+contexts:
+  main:
+    - match: '//.*$'
+      scope: comment.line.double-slash.clyth
+    - match: '/\*'
+      push:
+        - meta_scope: comment.block.clyth
+        - match: '\*/'
+          pop: true
+    - match: '"'
+      push:
+        - meta_scope: string.quoted.double.clyth
+        - match: '\\.'
+          scope: constant.character.escape.clyth
+        - match: '"'
+          pop: true
+    - match: '`'
+      push:
+        - meta_scope: string.quoted.other.clyth
+        - match: '`'
+          pop: true
+    - match: '\b(if|else|for|in|while|switch|case|default|break|continue|return)\b'
+      scope: keyword.control.clyth
+    - match: '\b(run|clythroutine|view|import|module|struct|intrinsic_struct|protocol|enum|extern|private|public|const|auto|new|cast|this)\b'
+      scope: keyword.declaration.clyth
+    - match: '\b(bool|char|string|float32|float64|u?int(8|16|32|64)|uintptr|void)\b'
+      scope: storage.type.clyth
+    - match: '\b(true|false|null)\b'
+      scope: constant.language.clyth
+    - match: '\b[0-9][0-9A-Za-z_.]*\b'
+      scope: constant.numeric.clyth
+    - match: '\.'
+      scope: punctuation.accessor.clyth

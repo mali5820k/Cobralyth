@@ -1,0 +1,7 @@
+struct Data {int64 value}
+struct View {Data* data}
+struct Root {View view}
+Root* saved
+Data* create(){Data* result=new Data();result.value=51;return result}
+void setup(){saved=new Root();saved.view.data=create()}
+int32 main(){setup();if saved.view.data.value!=51{return 1};saved=null;return 0}

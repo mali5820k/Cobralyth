@@ -1,0 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import web
+
+int32 main() {
+    HttpRouter router = new HttpRouter();
+    router.add("GET", "/item/:id", 7);
+    HttpRequest request = new HttpRequest();
+    request.method = "GET";
+    request.setTarget("/item/42");
+    if (router.resolve(request) != 7 || request.parameter("id") != "42") {
+        return 1;
+    }
+    return 0;
+}

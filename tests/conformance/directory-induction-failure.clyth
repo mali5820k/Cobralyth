@@ -1,0 +1,12 @@
+struct Subject { string word; }
+int32 total(view<Vector<Subject>> rows,int32 limit) {
+    int32 value=0; int32 i=0; while (i<limit) {
+        view<Subject> row=rows[i]; value=value+cast<int32>(row.word[0]); i=i+1;
+    }
+    return value;
+}
+int32 main() {
+    NativeCell check=new NativeCell();
+    Vector<Subject> rows=new Vector<Subject>(); Subject blank=new Subject(); rows.push(blank);
+    return total(rows,20);
+}

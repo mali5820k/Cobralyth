@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Joining must report the child's exact recoverable exception in the parent.
+exception WorkerError { Aborted }
+clythroutine worker() -> int32 { raise WorkerError.Aborted("child"); }
+int32 main() {
+    try { Routine<int32> task=run worker(); return task.join(); }
+    catch (WorkerError.Aborted error) { if (error.message=="child") { return 0; } }
+    return 1;
+}

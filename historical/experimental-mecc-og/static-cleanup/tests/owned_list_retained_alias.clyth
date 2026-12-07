@@ -1,0 +1,21 @@
+// An old queue alias is used after the loop would replace its owner. Native
+// retirement must be rejected; OG must sustain the old backing until this use.
+struct Queue {int64[] values}
+struct Link {Link* next;Queue* queue}
+struct Roots {Link* first;Link* destination}
+void gather(Link* destination,Link* source){
+ Link* cursor=source
+ while cursor!=null{destination.queue=cursor.queue;cursor.queue=null;cursor=cursor.next}
+}
+int64 work(){
+ Roots* roots=new Roots();Link* first=new Link();Link* second=new Link();Link* destination=new Link()
+ Queue* one=new Queue();Queue* two=new Queue()
+ roots.first=first;roots.destination=destination;first.next=second
+ first.queue=one;second.queue=two
+ one.values=array<int64>(1);one.values[0]=17;two.values=array<int64>(1);two.values[0]=29
+ Queue* retained=first.queue
+ gather(destination,first)
+ if retained!=one||destination.queue!=two{return -1}
+ return retained.values[0]+destination.queue.values[0]
+}
+int32 main(){if work()!=46{return 1};return 0}

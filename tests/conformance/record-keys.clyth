@@ -1,0 +1,29 @@
+struct Key : Protocols(Hashable,Equalable,Copyable<Key>) {
+    int32 code; string spelling;
+    // Different keys deliberately have identical full RapidHash results.
+    uintptr hash() { return hash_value(this.code%4); }
+    bool equals(auto other) { return this.code==other.code && this.spelling==other.spelling; }
+    Key deepCopy() { Key out=new Key(); out.code=this.code; out.spelling=this.spelling; return out; }
+}
+struct Payload : Protocols(Copyable<Payload>) {
+    NativeCell cell; int32 code;
+    Payload deepCopy() { Payload item=new Payload(); item.code=this.code; return item; }
+}
+int32 main() {
+    Set<Key> a=new Set<Key>(); Map<Key,string> values=new Map<Key,string>();
+    Key key=new Key(); key.spelling="a"+"b"; int32 i=0;
+    while (i<48) {
+        key.code=i; if (!a.add(key) || a.add(key)) { return 1; } values.put(key,key.spelling); i=i+1;
+    }
+    Set<Key> copied=a; Vector<Key> items=copied.values(); int32 sum=0; i=0;
+    while (i<48) { view<Key> item=items[i]; sum=sum+item.code; i=i+1; }
+    if (sum!=1128) { return 2; }
+    key.code=17; if (!a.remove(key) || a.contains(key) || !copied.contains(key) || a.size()!=47) { return 3; }
+    Map<Key,string> second=values; key.spelling="x"; if (values.contains_key(key)) { return 4; }
+    key.spelling="ab"; values.put(key,"zz"); if (values.get(key)!="zz" || second.get(key)!="ab") { return 5; }
+    Map<Key,Payload> objects=new Map<Key,Payload>(); Payload object=new Payload(); object.code=7; objects.putCopy(key,object);
+    Map<Key,Payload> independent=objects; object.code=42; objects.putCopy(key,object);
+    Payload moved=objects.transfer(key); Payload clone=independent.get(key);
+    if (objects.size()!=0 || moved.code!=42 || clone.code!=7 || !independent.remove(key)) { return 6; }
+    a.clear(); values.clear(); copied.clear(); return 0;
+}

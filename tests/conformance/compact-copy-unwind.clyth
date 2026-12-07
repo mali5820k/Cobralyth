@@ -1,0 +1,11 @@
+struct TextPair : Protocols(Copyable<TextPair>) {
+    string a; string b;
+    TextPair deepCopy() { TextPair p=new TextPair(); p.a=this.a; p.b=this.b; return p; }
+}
+TextPair fetch(view<Map<int32,TextPair>> map) { return map.get(1); }
+int32 main() {
+    Map<int32,TextPair> map=new Map<int32,TextPair>(); TextPair p=new TextPair();
+    p.a="m".repeat(32); p.b="n".repeat(60); map.putCopy(1,p);
+    TextPair v=fetch(map); map.clear(); v.a[4]='x';
+    if (p.a[4]!='m' || v.b!=p.b) { return 2; } return 0;
+}

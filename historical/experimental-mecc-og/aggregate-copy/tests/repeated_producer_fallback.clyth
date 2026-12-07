@@ -1,0 +1,4 @@
+struct Data {int64 value}
+struct View {Data* data}
+View produce(){View value;value.data=new Data();return value}
+int32 main(){View a=produce();View b=produce();a.data.value=17;b.data.value=29;if a.data==b.data||a.data.value!=17||b.data.value!=29{return 1};return 0}

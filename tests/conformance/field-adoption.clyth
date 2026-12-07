@@ -1,0 +1,15 @@
+struct Holder { vector<int32> data; }
+view<vector<int32>> get(view<Holder> holder) { return holder.data; }
+int32 main() {
+    vector<int32> data = new vector<int32>(); data.push(11);
+    view<vector<int32>> before = data;
+    Holder holder = new Holder();
+    view<Holder> parentView = holder;
+    holder.data = data.transfer();
+    before[0] = 13;
+    view<vector<int32>> after = get(parentView);
+    if (after[0] != 13) { return 1; }
+    after[0] = 17;
+    if (before[0] != 17) { return 2; }
+    return 0;
+}

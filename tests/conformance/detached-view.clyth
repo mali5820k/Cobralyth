@@ -1,0 +1,15 @@
+view<vector<int32>> relay(view<vector<int32>> x) { return x; }
+int32 main() {
+    vector<vector<int32>> items = new vector<vector<int32>>();
+    int32 i = 0;
+    while (i < 4) {
+        vector<int32> v = new vector<int32>(); v.push(i);
+        items.push(v); i = i + 1;
+    }
+    vector<int32> picked = items.transfer(i / 2);
+    view<vector<int32>> selected = relay(picked);
+    vector<int32> other = items.transfer(items.size() - 1);
+    other = null;
+    items.clear();
+    return selected[0] - 2;
+}

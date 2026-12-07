@@ -1,0 +1,30 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A trusted type can offer an equivalent copy optimized for a restricted use set.
+// Reject unknown uses, aliases, whole-owner transfers and callbacks. Every method
+// still has a correct general implementation if an optimization is omitted.
+vector<int32> localLayoutCopy=new vector<int32>();
+int32 copyBinding= -1;
+int32 copyExpression= -1;
+int32 selectLocalLayout(int32 standard,int32 kind,int32 site) {
+    if (site!=copyExpression || copyBinding<0 || standard<0) { return standard; }
+    if (site+1>=bodyEnd[activeFunction]) { return standard; }
+    if (kinds[site]!=1 || kinds[site+1]!=59) { return standard; }
+    int32 index=(kind-100)/4;
+    if (index>=localLayoutCopy.size()) { return standard; }
+    int32 alternative=localLayoutCopy[index]; if (alternative<0) { return standard; }
+    int32 token=site+2; bool used=false;
+    while (token<bodyEnd[activeFunction]) {
+        if (kinds[token]==1 && sameName(token,copyBinding)) {
+            if (token+3>=bodyEnd[activeFunction]) { return standard; }
+            if (kinds[token+1]!=46 || kinds[token+3]!=40) { return standard; }
+            int32 target=methodLookup(kind,token+2); if (target<0) { return standard; }
+            if (starts[declName[target]]>=trustedLength() || modulePrototype(target)) { return standard; }
+            if (paramCount[target]>1 && kinds[token+4]==41) { return standard; }
+            if (!named(bodyBegin[target]+1,"intrinsic_AcceptsLocalLayout")) { return standard; }
+            used=true;
+        }
+        token=token+1;
+    }
+    if (used) { return alternative; } return standard;
+}

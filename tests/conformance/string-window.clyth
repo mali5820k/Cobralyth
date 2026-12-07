@@ -1,0 +1,52 @@
+int64 reference(string value,string query,int64 start) {
+    if (start<0 || start>value.length) { return -1; }
+    int64 i=start;
+    while (i<=value.length-query.length) {
+        int64 j=0;
+        while (j<query.length && value[i+j]==query[j]) { j=j+1; }
+        if (j==query.length) { return i; }
+        i=i+1;
+    }
+    return -1;
+}
+int32 main() {
+    string bytes="\0\xffababa".repeat(10); int32 n=0;
+    while (n<=66) {
+        string sample=bytes.slice(0,cast<int64>(n));
+        int32 width=0;
+        while (width<=7) {
+            int32 origin=0;
+            while (origin<7) {
+                string q=bytes.slice(cast<int64>(origin),cast<int64>(width)); int32 i= -1;
+                while (i<=n+1) {
+                    if (sample.find_from(q,cast<int64>(i))!=reference(sample,q,cast<int64>(i))) { return 1; }
+                    i=i+1;
+                }
+                origin=origin+1;
+            }
+            width=width+1;
+        }
+        if (sample.find_from("bbc",0)!= -1) { return 2; } n=n+1;
+    }
+    string boundary="A".repeat(131);
+    int32 w=1;
+    while (w<=65) {
+        string q="A".repeat(w);
+        int32 i=0;
+        while (i<=132) {
+            if (boundary.find_from(q,cast<int64>(i))!=reference(boundary,q,cast<int64>(i))) { return 3; }
+            i=i+1;
+        }
+        if (w>2) {
+            q[1]='B';
+            // Equal endpoints and mismatching interiors occupy every SIMD lane.
+            if (boundary.find_from(q,0)!= -1) { return 4; }
+        }
+        w=w+1;
+    }
+    string edge="a".repeat(63)+"X"+"a".repeat(31)+"Y";
+    if (edge.find_from("X"+"a".repeat(31)+"Y",0)!=63) { return 5; }
+    if (edge.find_from("",4294967296)!= -1) { return 6; }
+    if (edge.find_from("a", -9223372036854775807)!= -1) { return 7; }
+    return 0;
+}

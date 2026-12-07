@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Work an invoice in cents on a native Clythroutine and inspect the calculation.
+int32 lineTotal(int32 units, int32 unitPrice) {
+    int32 subtotal = units * unitPrice;
+    return subtotal;
+}
+
+clythroutine quote(int32 units, int32 unitPrice) -> int32 {
+    int32 shipping = 125;
+    int32 subtotal = lineTotal(units, unitPrice);
+    int32 due = subtotal + shipping;
+    return due;
+}
+
+int32 main() {
+    int32 units = 3;
+    int32 unitPrice = 275;
+    Routine<int32> pending = run quote(units, unitPrice);
+    int32 due = pending.join();
+    if (due != 950) { return 1; }
+    return 0;
+}

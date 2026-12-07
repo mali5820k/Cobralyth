@@ -1,0 +1,68 @@
+{
+  "scope": "Original required reproducer in ordinary OG mode; opt-in activation explicitly disabled",
+  "status": "FAIL",
+  "rows": [
+    {
+      "lane": "baseline",
+      "buildCode": 0,
+      "sourceSha256": "bac5983ebca5944b94acb5fecf6aa7a3c1927a64c3a662bc35cec70a0c16bac3",
+      "runCode": 0,
+      "audit": {
+        "liveEntities": 2,
+        "liveRegions": 2,
+        "dynamicGuards": 2,
+        "regionsCreated": 3,
+        "entitiesCreated": 3,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 17,
+        "guardsEnded": 15,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 89,
+        "metadataMutations": 77,
+        "metadataOperations": 166,
+        "cleanupDrains": 17,
+        "cleanupRegionsVisited": 51,
+        "openRegions": 0,
+        "closingRegions": 2,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 2,
+        "closingCrossRegionGuards": 2
+      }
+    },
+    {
+      "lane": "candidate",
+      "buildCode": 0,
+      "sourceSha256": "bac5983ebca5944b94acb5fecf6aa7a3c1927a64c3a662bc35cec70a0c16bac3",
+      "runCode": 0,
+      "audit": {
+        "liveEntities": 2,
+        "liveRegions": 2,
+        "dynamicGuards": 2,
+        "regionsCreated": 3,
+        "entitiesCreated": 3,
+        "entitiesDestroyed": 1,
+        "guardsCreated": 17,
+        "guardsEnded": 15,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 89,
+        "metadataMutations": 77,
+        "metadataOperations": 166,
+        "cleanupDrains": 17,
+        "cleanupRegionsVisited": 51,
+        "openRegions": 0,
+        "closingRegions": 2,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 2,
+        "closingCrossRegionGuards": 2
+      }
+    }
+  ]
+}

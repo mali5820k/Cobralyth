@@ -1,0 +1,21 @@
+exception CompareError { Stop }
+struct Reject {
+    int32 calls;
+    bool less(string a,string b) {
+        this.calls=this.calls+1;
+        if (this.calls==2) { raise CompareError.Stop("comparison interrupted"); }
+        return a.length<b.length;
+    }
+}
+int32 main() {
+    Vector<string> words=["aaa","b","cc"];
+    Reject policy=new Reject(); bool caught=false;
+    try { stableSort<Vector<string>,Reject>(words,policy); }
+    catch (CompareError.Stop error) { caught=error.message=="comparison interrupted"; }
+    if (!caught || words[0]!="aaa" || words[1]!="b" || words[2]!="cc") { return 1; }
+    array<int32> invalid=[1,1,0]; caught=false;
+    try { words.applyOrder(invalid); }
+    catch (Exception.RuntimeException error) { caught=true; }
+    if (!caught || words[0]!="aaa" || words[1]!="b" || words[2]!="cc") { return 2; }
+    return 0;
+}

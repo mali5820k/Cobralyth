@@ -1,0 +1,3 @@
+struct Leaf {int64 value}
+Leaf* make_leaf(int64 value){Leaf* leaf=new Leaf();leaf.value=value;return leaf}
+int32 main(){Leaf* a=make_leaf(11);Leaf* b=make_leaf(29);if a.value!=11{return 1};if b.value!=29{return 2};return 0}

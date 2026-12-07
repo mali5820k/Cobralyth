@@ -1,0 +1,68 @@
+{
+  "compilerQualification": "v1-array-types.json",
+  "desktop": {
+    "archive": "clyth-sdk-desktop-1.0.0-4-x86_64-linux-musl.tar.gz",
+    "archiveSha256": "484309ef380b4b4a2ec160d68769b24f3b9f0b6ab2b40317ea45dbf54d0aff1f",
+    "backend": "SDL2/X11, Mesa softpipe, musl",
+    "launcherSha256": "f1f0a28f3f7c33a3ed1f871c59c5f72c5913630369f75a464e0fa5a7dcfefd46",
+    "treeSha256": "b71d9311c8bf116cd4096584ed2f243478cb63fdf8296cd769abc7669850f9b7"
+  },
+  "ecosystem": {
+    "cdb": {
+      "cdb": "5fc5e7680a4630477e9ad4867619aa1838824f01477f5d1fb7ca82549d0daed7",
+      "cdb-gui": "a0958c9911006317a4a7d1bb6f01a1237e06218ea8303a51c4a14ac2888b8e0f",
+      "cdb-gui.licenses.json": "5d9ad237f0f1d7af298eec53aeffc1044a5ca8339c60ee40f1db79bb4be488be",
+      "cdb-session-host": "e91392208f0c189b6af5c544deae736430b945b7ad19bf9e055cf8f48456f8d5",
+      "cdb-session-host.licenses.json": "fa8e3df50ae9b3cd9dcf702f0e937011ce5982c48a7a637dc2a894cd9fda5dbf",
+      "cdb.cmod": "6020804fa92c4f61968965befaf5527d42b885616df85527eebf731ea348392d",
+      "cdb.cmod.licenses.json": "f0934424ec53e8a3437f0cb628fd847ff65bd2bbb826386f683d6ff048d1199a",
+      "cdb.licenses.json": "0398d0c9a1ff67ca3340bf8b43efb606669280d0cd23474c98fee9817a272c88"
+    },
+    "clythp": {
+      "LICENSE": "5a70de71ec2ec82a2a16789b5814fe8d35897d2129a5ad659bf3c2c0d6b525bf",
+      "bin/clythp": "fa99267878dec8eafdd8499024a18543ca192a3b9fcfce7eb7fc9b7564b20a31",
+      "bin/clythp.licenses.json": "5185ad050ca278efa7917bee8dd9d4ef7077f897119ad18fff1c9103585b6a0b",
+      "libexec/clythp-core": "f2752b1e879819cabea4623d48cd532af8308a65c626d39849de658bbb2c680e",
+      "libexec/clythp-core.licenses.json": "5120a5ee82cba093de03fcf2c6c0b318a05fb7b960ccdc16fc7f5d1d2e262c50",
+      "share/licenses/clythp/SHA256SUMS": "b1ba908c49b219e86903eb0cec5522b08d23de88082581abb452a3925b8df8a8",
+      "share/licenses/clythp/openssl-original-notices.tar.gz": "870d88f5af404d79106efd070b5f931684a5f7e8ac7b7e516d371a0e903da8f8",
+      "share/licenses/clythp/openssl.json": "fd8994cf106733a02b5be78c094d9003ff235b5da968672eda39aff21e46075c"
+    },
+    "release": "clyth-v1.0.0-1e4c0e3230a04321484eb9f8630e95539787b613ddd8c4b6094df5a9777d67f0"
+  },
+  "officialPackages": "https://raw.githubusercontent.com/mali5820k/clythp-public-registry/main/qualified-packages.json",
+  "packageDriver": {
+    "locked-build.py": {
+      "path": "lib/clyth/locked-build.py",
+      "sha256": "79df85931fd7307bbf601f566009be127618c6609862e5f3b58a5616d86c150a"
+    },
+    "package-driver.sh": {
+      "path": "lib/clyth/driver/clyth-v1.0.0-1e4c0e3230a04321484eb9f8630e95539787b613ddd8c4b6094df5a9777d67f0/bin/clythc",
+      "sha256": "62c0ffda0a3b4c01e6302b0eaeabea08839fc266ac359a0af155bb82eaaf3983"
+    }
+  },
+  "tools": {
+    "cdb-branch": {
+      "qualifiedFile": "ecosystem/cdb/branch.sh",
+      "sha256": "3d8832f6065444efa8f9e11f25266b974413939d29fd2ef75e82f3781e593587"
+    },
+    "cdb-build-debug": {
+      "qualifiedFile": "ecosystem/cdb/dwarf/build.py",
+      "sha256": "91146d7a1e01036603847dfdfbb7927919ff1884d52f8ee94f3bc7a496958548"
+    },
+    "cdb-debug": {
+      "qualifiedFile": "ecosystem/cdb/native-debug.sh",
+      "sha256": "da7f211f288b2eafa8184e556aed8940e09724e9dadad53d931d8730b7e7c144"
+    },
+    "cdb-record": {
+      "qualifiedFile": "ecosystem/cdb/dwarf/record.py",
+      "sha256": "c8dbce648ef0499b9e004de13f6a91e1d6e8bd30091c6316369970c40a26fb07"
+    },
+    "clyth-lsp": {
+      "editorBundle": "nvim-clyth-lsp.tar.gz",
+      "member": "nvim-clyth-lsp/bin/linux-x64/clyth-lsp",
+      "sha256": "ea190c6af0b88c369193c72ba07a752408af27b59916bb0c88e2f8dd6679d508"
+    }
+  },
+  "editorChecksums": "v1-array-types-editors.sha256"
+}

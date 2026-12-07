@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Byte 0 selects append, prepend, traversal, independent clone lifecycle, or destruction.
+// Byte 1 selects 1,024 or 65,536 elements. Input handling is outside the timer.
+int32 key(int32 i) { return bit_and(i*40503,65535); }
+int32 add(int32 a,int32 x) { return a+x; }
+int32 check(int32 i,int32 x) { if (i<0 || x!=key(i)) { return -1; } return i+1; }
+int32 main() {
+    Vector<int32> input=new Vector<int32>(); if (readFile("list.bin",input)!=2) { return 1; }
+    int32 op=input[0]; int32 n=1024; if(input[1]!=0){n=65536;}
+    List<int32> nodes=new List<int32>(); int32 i=0;
+    if(op>=3){while(i<n){nodes.append(key(i));i=i+1;}}
+    i=0;int32 sum=0;
+    uint64 begin=monotonicNanos();
+    if(op==1){while(i<n){nodes.append(key(i));i=i+1;}}
+    if(op==2){while(i<n){nodes.prepend(key(i));i=i+1;}}
+    if(op==3){sum=nodes.reduce(0,add);}
+    if(op==4){List<int32> copy=nodes.deepCopy();if(copy.reduce(0,check)!=n){return 2;}}
+    if(op==5){nodes.clear();}
+    uint64 elapsed=monotonicNanos()-begin;
+    if(op!=5){
+        Vector<int32> contents=nodes.values();if(contents.size()!=n){return 3;}
+        i=0;int32 expected=0;
+        while(i<n){int32 at=i;if(op==2){at=n-1-i;}
+            if(contents[i]!=key(at)){return 4;} expected=expected+contents[i];i=i+1;}
+        if(op==3 && expected!=sum){return 5;}
+    }
+    emitUnsigned(elapsed);emitByte(32);emitNumber(n);emitByte(10);return 0;
+}

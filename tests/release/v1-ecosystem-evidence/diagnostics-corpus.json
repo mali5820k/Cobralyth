@@ -1,0 +1,306 @@
+{
+  "lexical-slice": [],
+  "custom-copy": [],
+  "declared-copy": [],
+  "generic-copy": [],
+  "escaping-view": [],
+  "global-view": [],
+  "dynamic-order": [],
+  "view-container": [],
+  "dynamic-native": [],
+  "copy-resource": [],
+  "copy-unwind": [
+    "CLY3102"
+  ],
+  "index-unwind": [],
+  "grown-directory": [],
+  "directory-copy": [],
+  "captured-copy": [],
+  "copy-hook": [],
+  "loop-transfers": [],
+  "short-circuit-cleanup": [],
+  "dynamic-reinsert": [],
+  "field-adoption": [],
+  "integer-values": [],
+  "native-division": [],
+  "native-division-overflow": [],
+  "field-constructor-failure": [],
+  "empty-owner-extraction": [],
+  "detached-view": [],
+  "construct-placement": [],
+  "construct-failure": [],
+  "construct-argument-failure": [],
+  "literal-failure": [],
+  "array-global": [],
+  "array-wide-index": [],
+  "fixed-array": [],
+  "dense-append-growth": [],
+  "counted-growth-prefix": [],
+  "local-array-placement": [],
+  "frame-children": [],
+  "record-extent": [],
+  "record-extent-backedge-failure": [],
+  "record-extent-escaped-failure": [],
+  "record-extent-copy-failure": [],
+  "record-extent-projection-failure": [],
+  "directory-induction": [],
+  "directory-induction-failure": [],
+  "fixed-array-invalid-size": [],
+  "linked-list": [],
+  "vector-splice": [],
+  "vector-methods": [],
+  "table-relocation": [],
+  "statement-text": [],
+  "statement-text-failure": [],
+  "argument-text": [],
+  "argument-text-failure": [],
+  "bucket-copy-unwind": [],
+  "bucket-group-copy": [],
+  "projected-delegate": [],
+  "projected-delegate-failure": [],
+  "projected-hash": [],
+  "loop-global-extent": [],
+  "loop-global-invalidated": [],
+  "recursive-outcome": [],
+  "recursive-outcome-failure": [],
+  "loop-extent": [],
+  "loop-extent-failure": [],
+  "loop-changing-backing": [],
+  "place-access": [],
+  "access-effects": [],
+  "access-after-replacement": [
+    "CLY3102"
+  ],
+  "query-window-failure": [],
+  "scalar-effect-failure": [
+    "CLY3102"
+  ],
+  "append-independence": [],
+  "observed-string": [],
+  "text-compare-order": [],
+  "record-protocols": [],
+  "record-keys": [],
+  "record-list": [],
+  "record-map": [],
+  "record-map-resource": [],
+  "managed-array": [],
+  "record-array-field": [],
+  "string-window": [],
+  "repeated-append": [],
+  "counted-append": [],
+  "append-window": [],
+  "append-window-failure": [],
+  "managed-array-return": [],
+  "metadata-scan": [],
+  "hash-counted": [],
+  "collection-reduce": [],
+  "reduce-failure": [],
+  "thread-owner": [],
+  "thread-worker-error": [],
+  "worker-private-storage": [],
+  "private-string-input": [],
+  "string-methods": [],
+  "dynamic-string": [],
+  "associative": [],
+  "packed-bytes": [],
+  "byte-string": [],
+  "byte-string-bounds": [],
+  "construct-consume": [],
+  "construct-consume-failure": [],
+  "routine-loan-scope": [],
+  "routine-loan-scope-failure": [],
+  "routine-void": [],
+  "routine-arguments-view": [],
+  "json-stream": [],
+  "json-model": [],
+  "routine-arguments": [],
+  "routine-arguments-failure": [],
+  "routine-directory": [],
+  "routine-directory-repeat": [],
+  "routine-native": [],
+  "routine-worker-failure": [],
+  "routine-nested": [],
+  "routine-nested-failure": [],
+  "routine-replace": [],
+  "routine-replace-failure": [],
+  "routine-lexical": [],
+  "routine-owned": [],
+  "routine-text": [],
+  "routine-view": [],
+  "routine-scope-failure": [],
+  "routine-owned-replace": [],
+  "routine-owned-discard": [],
+  "indexable-protocol": [],
+  "native-sort": [],
+  "native-sort-invalid": [],
+  "native-sort-fallible": [],
+  "native-sort-exception": [],
+  "literal-text-rows": [],
+  "literal-text-rows-bounds": [],
+  "exception-scope": [],
+  "exception-worker": [],
+  "json-iteration": [],
+  "exception-unwind": [],
+  "exception-alloc": [
+    "CLY3102"
+  ],
+  "exception-join-return": [],
+  "routine-loan-independent": [],
+  "routine-loan-record": [],
+  "iteration-protocol": [],
+  "membership-temporary": [],
+  "private-buckets": [
+    "CLY2502"
+  ],
+  "private-span": [
+    "CLY2502"
+  ],
+  "reserved-text-range": [
+    "CLY2502"
+  ],
+  "place-consume-view": [
+    "CLY2102"
+  ],
+  "socket-descriptor-access": [
+    "CLY1103"
+  ],
+  "worker-destructor-global": [
+    "CLY2202"
+  ],
+  "worker-field-constructor-global": [
+    "CLY2202"
+  ],
+  "missing-hash": [
+    "CLY1402"
+  ],
+  "missing-equality": [
+    "CLY1402"
+  ],
+  "returned-member-expired": [
+    "CLY2101"
+  ],
+  "returned-borrow-directory": [
+    "CLY2103"
+  ],
+  "thread-invalid-worker": [
+    "CLY2202"
+  ],
+  "thread-owner-copy": [
+    "CLY1401"
+  ],
+  "intrinsic-node-forgery": [
+    "CLY2502"
+  ],
+  "fixed-member-remove": [
+    "CLY2403"
+  ],
+  "replaced-array-field-view": [
+    "CLY2101"
+  ],
+  "fixed-member-expired": [
+    "CLY2101"
+  ],
+  "shadow-collection": [
+    "CLY2502"
+  ],
+  "fixed-array-growth": [
+    "CLY2403"
+  ],
+  "construct-consume-stale": [
+    "CLY2101"
+  ],
+  "construct-consume-duplicate": [
+    "CLY2102"
+  ],
+  "implicit-construction": [
+    "CLY2104"
+  ],
+  "unconstructed-read": [
+    "CLY2103"
+  ],
+  "primitive-construction": [
+    "CLY2104"
+  ],
+  "mixed-detached": [
+    "CLY2101"
+  ],
+  "detached-expired": [
+    "CLY2101"
+  ],
+  "invalid-narrow-value": [
+    "CLY1104"
+  ],
+  "escaped-local": [
+    "CLY2103"
+  ],
+  "dynamic-expired": [
+    "CLY2101"
+  ],
+  "expired-container": [
+    "CLY2103"
+  ],
+  "aliased-directory": [
+    "CLY2101"
+  ],
+  "invalid-copy-field": [
+    "CLY1401"
+  ],
+  "captured-dangling": [
+    "CLY2101"
+  ],
+  "captured-local-result": [
+    "CLY2103"
+  ],
+  "uninitialized-view-field": [
+    "CLY2103"
+  ],
+  "uninitialized-record-view": [
+    "CLY2103"
+  ],
+  "unknown-specialization": [
+    "CLY1002"
+  ],
+  "expired-adopted-field": [
+    "CLY2101"
+  ],
+  "routine-loan-call": [
+    "CLY2201"
+  ],
+  "exception-nonleaf": [
+    "CLY2301"
+  ],
+  "routine-arguments-expired": [
+    "CLY2204"
+  ],
+  "routine-directory-borrow": [
+    "CLY2203"
+  ],
+  "indexable-invalid": [
+    "CLY1101"
+  ],
+  "routine-unsafe-view": [
+    "CLY2201"
+  ],
+  "routine-outside-block": [
+    "CLY2205"
+  ],
+  "routine-replace-outside": [
+    "CLY2205"
+  ],
+  "routine-nested-shared": [
+    "CLY2202"
+  ],
+  "routine-rejoin": [
+    "CLY2203",
+    "CLY3102"
+  ],
+  "routine-borrow-join": [
+    "CLY2203"
+  ],
+  "routine-worker-effects": [
+    "CLY2202"
+  ],
+  "native-sort-expired": [
+    "CLY2101"
+  ]
+}

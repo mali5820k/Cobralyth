@@ -1,0 +1,6 @@
+import yyjson_clyth
+import concurrency
+import string
+JSONModel jsonPoolProduce(){string prefix="pool-";string text=prefix+"owned 😀";JSONValue root=JSON.object_value();root["message"]=text;root["numbers"]=JSON.parse("[0.1,-0.0,18446744073709551615]").root();return JSONModel(root.document)}
+int32 jsonPoolRound(){ThreadPool<JSONModel>* pool=new ThreadPool<JSONModel>(4,0);Promise<JSONModel>*[] results=array<Promise<JSONModel>*>(64);for int64 i=0;i<64;i+=1{results[i]=pool.submit(jsonPoolProduce);if results[i]==null{return 1}};pool.shutdown();pool.join();for int64 i=0;i<64;i+=1{JSONModel model=results[i].get();if !model.valid||model["message"].as_string()!="pool-owned 😀"||model["numbers"].at(2).as_uint64()!=18446744073709551615{return 2}};return 0}
+int32 main(){for int64 i=0;i<4;i+=1{int32 result=jsonPoolRound();if result!=0{return result}};return 0}

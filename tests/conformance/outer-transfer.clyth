@@ -1,0 +1,7 @@
+int32 main() {
+    NativeCell value = new NativeCell();
+    if (true) {
+        NativeCell next = value.transfer();
+    }
+    return 0;
+}

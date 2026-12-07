@@ -1,0 +1,12 @@
+struct Packet { Vector<int32> bytes; }
+clythroutine doubleIt(int32 x) -> int32 { return x*2; }
+clythroutine make(int32 x) -> Packet { Packet p=new Packet(); p.bytes.push(x); return p; }
+int32 main() {
+    Vector<Routine<int32>> tasks=new Vector<Routine<int32>>();
+    tasks.push(run doubleIt(6)); tasks.push(run doubleIt(15));
+    int32 sum=0; int32 i=0;
+    while (i<tasks.size()) { sum=sum+tasks[i].join(); i=i+1; }
+    Vector<Routine<Packet>> packets=new Vector<Routine<Packet>>();
+    packets.push(run make(sum)); Packet out=packets[0].join();
+    packets.clear(); return out.bytes[0]-42;
+}

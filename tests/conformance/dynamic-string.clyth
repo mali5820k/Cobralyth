@@ -1,0 +1,23 @@
+struct TextRecord { string text; }
+string echo(string value) { return value; }
+string poke(string value) { value[0]='x'; return value; }
+int32 main() {
+    string a="hi\0"+"x\xff"; string b=echo(a); a="new";
+    if (b!="hi\0x\xff" || b.length!=5 || b[4]!='\xff') { return 1; }
+    string repeated=b.repeat(3);
+    if (repeated.length!=15 || string_slice(repeated,4,3)!="\xffhi" || string_slice(b,-1,999)!="") { return 2; }
+    TextRecord r=new TextRecord(); r.text=string_concat3(a,b,"!");
+    Vector<string> v=[a,r.text,b]; Vector<string> copy=v;
+    v[0]=b; v.copyRange(1,v,0,2); v.resize(2); string moved=v.transfer(1);
+    if (copy[0]!="new" || moved!=b || copy[1]!=r.text) { return 3; }
+    Map<string,string> m=new Map<string,string>(); m.put(a+b,r.text);
+    if (m.get("newhi\0x\xff")!=r.text) { return 4; }
+    List<string> l=new List<string>(); l.append(r.text); r.text="";
+    if (l.get(0)!=copy[1] || !l.set(0,moved) || l.get(0)!=b) { return 5; }
+    string src="a"+"b"; string altered=poke(src); src[1]='c';
+    if (altered!="xb" || src!="ac" || poke("ab")!="xb") { return 6; }
+    r.text="ab"; r.text[1]='0'; v[0]="cd"; v[0][1]='1';
+    if (r.text!="a0" || v[0]!="c1" || src.repeat(2).slice(1,2).length!=2) { return 7; }
+    Vector<uint8> packed=string_to_bytes(b); if (string_from_bytes(packed)!=b) { return 8; }
+    return 0;
+}

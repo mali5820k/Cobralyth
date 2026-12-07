@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Row : Protocols(Copyable<Row>) {
+    int64 id; string bytes;
+    Row deepCopy() { Row result=new Row(); result.id=this.id; result.bytes=this.bytes; return result; }
+}
+int32 main() {
+    int32 n=4096; Map<int64,Row> source=new Map<int64,Row>(); source.reserve(n);
+    Row r=new Row(); r.bytes="a\0".repeat(16);
+    int32 i=0; while(i<n) { r.id=cast<int64>(i); source.putCopy(cast<int64>(i),r); i=i+1; }
+    Map<int64,Row> clone=source;
+    Vector<int64> first=source.snapshotKeys(); Vector<int64> second=clone.snapshotKeys();
+    if(first.size()!=n || second.size()!=n) { return 1; }
+    int32 diff=0; i=0; while(i<n) { if(first[i]!=second[i]) { diff=diff+1; } i=i+1; }
+    emitNumber(diff); emitByte(10); return 0;
+}

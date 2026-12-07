@@ -1,0 +1,15 @@
+{
+  "name": "cdb_gui",
+  "version": "0.2.0",
+  "license": "MIT",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [
+    "cdb@0.1.0",
+    "gui@0.2.0"
+  ],
+  "resources": [
+    "README.md"
+  ]
+}

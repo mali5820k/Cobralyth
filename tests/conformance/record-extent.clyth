@@ -1,0 +1,16 @@
+struct Page : Protocols(Copyable<Page>) {
+    string payload; int32 order;
+    Page deepCopy() { Page out=new Page(); out.payload=this.payload; out.order=this.order; return out; }
+}
+int32 laneIndex(int32 i) { return bit_and(i,3); }
+int32 total() {
+    Page exemplar=new Page(); exemplar.payload="q\x00".repeat(2);
+    Vector<Page> pages=new Vector<Page>(); int32 i=0;
+    while (i<9) { Page item=exemplar; pages.push(item); i=i+1; }
+    Vector<Page> snapshot=pages; Vector<Page> final=snapshot;
+    int32 sum=0; i=0; while (i<9) {
+        view<Page> row=final[i]; sum=sum+cast<int32>(row.payload[laneIndex(i)]); i=i+1;
+    }
+    return sum;
+}
+int32 main() { if (total()!=565) { return 1; } return 0; }

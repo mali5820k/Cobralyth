@@ -1,0 +1,332 @@
+// Clyth V1 counted JSON reader and writer. The public read profile retains
+// exact numeric lexemes, including negative zero and arbitrarily large integers.
+// Owned vectors hold logical tokens and decoded bytes; input addresses never escape.
+int32 jsonHex(int32 c) {
+    if (c>=48 && c<=57) { return c-48; }
+    if (c>=65 && c<=70) { return c-55; }
+    if (c>=97 && c<=102) { return c-87; }
+    return -1;
+}
+bool jsonDigit(int32 c) { return c>=48 && c<=57; }
+struct JsonDocument {
+    private Vector<int32> kinds;
+    private Vector<int32> offsets;
+    private Vector<uint8> bytes;
+    private Vector<int32> frames;
+    private int32 mode;
+    private int32 numberState;
+    private int32 childPosition;
+    private int32 remaining;
+    private int32 code;
+    private int32 high;
+    private int32 firstLow;
+    private int32 firstHigh;
+    private string literal;
+    private int32 literalAt;
+    private bool reading;
+    private bool valid;
+    private void token(int32 kind) { this.kinds.push(kind); this.offsets.push(this.bytes.size()); }
+    private void put(int32 value) { this.bytes.push(cast<uint8>(value)); }
+    private void scalarBytes(int32 x) {
+        if (x<128) { this.put(x); return; }
+        if (x>=65536) { this.put(240+x/262144); this.put(128+x/4096%64); }
+        else { if (x>=2048) { this.put(224+x/4096); } else { this.put(192+x/64); } }
+        if (x>=2048) { this.put(128+x/64%64); } this.put(128+x%64);
+    }
+    // A frame records the next grammatical position. Lexer fields retain at
+    // most one partial scalar across feeds. Bytes already consumed belong to
+    // the document, so the caller can release each input chunk immediately.
+    void begin() {
+        this.valid=false; this.reading=true; this.mode=0; this.high=0; this.remaining=0;
+        this.childPosition=0; this.kinds.clear(); this.offsets.clear(); this.bytes.clear();
+        this.frames.clear(); this.frames.push(0);
+    }
+    private bool startUtf8(int32 c) {
+        if (c<194 || c>244) { return false; }
+        this.remaining=1; if (c>=224) { this.remaining=2; } if (c>=240) { this.remaining=3; }
+        this.firstLow=128; this.firstHigh=191;
+        if (c==224) { this.firstLow=160; } if (c==237) { this.firstHigh=159; }
+        if (c==240) { this.firstLow=144; } if (c==244) { this.firstHigh=143; }
+        this.put(c); return true;
+    }
+    private bool continueUtf8(int32 c) {
+        if (c<this.firstLow || c>this.firstHigh) { return false; }
+        this.put(c); this.remaining=this.remaining-1; this.firstLow=128; this.firstHigh=191; return true;
+    }
+    // String modes are quoted text, escape, four hex digits, surrogate
+    // backslash and surrogate 'u'. UTF-8 continuations use remaining.
+    private bool stringByte(int32 c) {
+        if (this.mode==1) {
+            if (this.remaining>0) { return this.continueUtf8(c); }
+            if (c==34) { this.mode=0; return true; }
+            if (c==92) { this.mode=2; return true; }
+            if (c<32) { return false; }
+            if (c>=128) { return this.startUtf8(c); }
+            this.put(c); return true;
+        }
+        if (this.mode==4) { if (c!=92) { return false; } this.mode=5; return true; }
+        if (this.mode==2 || this.mode==5) {
+            if (c==117) { this.mode=3; this.remaining=4; this.code=0; return true; }
+            if (this.mode==5) { return false; }
+            if (c==98) { c=8; } else { if (c==102) { c=12; } else {
+            if (c==110) { c=10; } else { if (c==114) { c=13; } else {
+            if (c==116) { c=9; } else { if (c!=34 && c!=92 && c!=47) { return false; } } } } } }
+            this.put(c); this.mode=1; return true;
+        }
+        int32 nibble=jsonHex(c); if (nibble<0) { return false; }
+        this.code=this.code*16+nibble; this.remaining=this.remaining-1;
+        if (this.remaining>0) { return true; }
+        int32 x=this.code;
+        if (this.high!=0) {
+            if (x<56320 || x>57343) { return false; }
+            x=65536+(this.high-55296)*1024+x-56320; this.high=0;
+        } else {
+            if (x>=55296 && x<=56319) { this.high=x; this.mode=4; return true; }
+            if (x>=56320 && x<=57343) { return false; }
+        }
+        this.scalarBytes(x); this.mode=1; return true;
+    }
+    private bool completeNumber() {
+        return this.numberState==2 || this.numberState==3 || this.numberState==5 || this.numberState==8;
+    }
+    // Return 0 for malformed input, 1 for a consumed byte and 2 when the
+    // delimiter belongs to the enclosing grammar and must be processed again.
+    private int32 numberByte(int32 c) {
+        int32 state=this.numberState; int32 next=0;
+        if (jsonDigit(c)) {
+            if (state==1) { next=3; if (c==48) { next=2; } }
+            if (state==3) { next=3; } if (state==4 || state==5) { next=5; }
+            if (state>=6) { next=8; }
+        } else {
+            if (c==46 && (state==2 || state==3)) { next=4; }
+            if ((c==101 || c==69) && (state==2 || state==3 || state==5)) { next=6; }
+            if ((c==43 || c==45) && state==6) { next=7; }
+        }
+        if (next>0) { this.numberState=next; this.put(c); return 1; }
+        if (this.completeNumber()) { this.mode=0; return 2; }
+        return 0;
+    }
+    private bool grammarByte(int32 c) {
+        if (c==32 || c==9 || c==10 || c==13) { return true; }
+        int32 i=this.frames.size()-1; int32 state=this.frames[i];
+        if (state==1) { return false; }
+        if (state==2 || state==3) {
+            if ((c==93 && state==2) || (c==125 && state==3)) {
+                this.token(c); this.frames.resize(i); return true;
+            }
+            if (c!=44) { return false; } this.token(c);
+            if (state==2) { this.frames[i]=5; } else { this.frames[i]=7; } return true;
+        }
+        if (state==6 || state==7) {
+            if (state==6 && c==125) { this.token(c); this.frames.resize(i); return true; }
+            if (c!=34) { return false; }
+            this.token(34); this.frames[i]=8; this.mode=1; return true;
+        }
+        if (state==8) {
+            if (c!=58) { return false; } this.token(c); this.frames[i]=9; return true;
+        }
+        if (state==4 && c==93) { this.token(c); this.frames.resize(i); return true; }
+        if (state==0) { this.frames[i]=1; } else { if (state==9) { this.frames[i]=3; } else { this.frames[i]=2; } }
+        if (c==123 || c==91) {
+            this.token(c); if (c==91) { this.frames.push(4); } else { this.frames.push(6); } return true;
+        }
+        if (c==34) { this.token(34); this.mode=1; return true; }
+        if (c==45 || jsonDigit(c)) {
+            this.token(48); this.put(c); this.mode=6; this.numberState=3;
+            if (c==45) { this.numberState=1; } if (c==48) { this.numberState=2; } return true;
+        }
+        if (c==110) { this.literal="null"; } else { if (c==116) { this.literal="true"; }
+        else { if (c!=102) { return false; } this.literal="false"; } }
+        this.token(c); this.put(c); this.mode=7; this.literalAt=1; return true;
+    }
+    bool feed(string chunk) {
+        if (!this.reading) { return false; }
+        int32 i=0; while (cast<int64>(i)<chunk.length) {
+            int32 c=textByte(chunk,i); bool ok=true;
+            if (this.mode==6) {
+                int32 step=this.numberByte(c); if (step==0) { ok=false; } if (step==2) { ok=this.grammarByte(c); }
+            } else { if (this.mode==7) {
+                if (c!=textByte(this.literal,this.literalAt)) { ok=false; } else {
+                    this.put(c); this.literalAt=this.literalAt+1;
+                    if (cast<int64>(this.literalAt)==this.literal.length) { this.mode=0; }
+                }
+            } else { if (this.mode==0) { ok=this.grammarByte(c); } else { ok=this.stringByte(c); } } }
+            if (!ok) { this.reading=false; return false; } i=i+1;
+        }
+        return true;
+    }
+    bool finish() {
+        if (!this.reading) { return this.valid; } this.reading=false;
+        if (this.mode==6 && this.completeNumber()) { this.mode=0; }
+        if (this.mode!=0 || this.frames.size()!=1 || this.frames[0]!=1) { return false; }
+        this.offsets.push(this.bytes.size()); this.valid=true; return true;
+    }
+    bool parse(string s) { this.begin(); if (!this.feed(s)) { return false; } return this.finish(); }
+    int32 rootKind() {
+        if (!this.valid) { return 0; } int32 k=this.kinds[0];
+        if (k==123) { return 7; } if (k==91) { return 6; } if (k==34) { return 5; }
+        if (k==48) { return 1; } if (k==110) { return 2; } return 3;
+    }
+    bool isValid() { return this.valid; }
+    // Punctuation is on the tape. Skip a complete value, including arrays
+    // and objects, without recursion or borrowing a relocatable byte slot.
+    private int32 after(int32 first) {
+        int32 k=this.kinds[first];
+        if (k!=91 && k!=123) { return first+1; }
+        int32 depth=1; int32 i=first+1;
+        while (depth>0) {
+            k=this.kinds[i]; i=i+1;
+            if (k==91 || k==123) { depth=depth+1; }
+            if (k==93 || k==125) { depth=depth-1; }
+        }
+        return i;
+    }
+    private bool keyEquals(int32 i,string key) {
+        int32 j=this.offsets[i]; int32 end=this.offsets[i+1]; int32 n=0;
+        if (cast<int64>(end-j)!=key.length) { return false; }
+        while (j<end) { if (cast<int32>(this.bytes[j])!=textByte(key,n)) { return false; } j=j+1; n=n+1; }
+        return true;
+    }
+    private int32 fieldAt(string name) {
+        if (this.rootKind()!=7) { return -1; }
+        int32 i=1; while (this.kinds[i]!=125) {
+            if (this.keyEquals(i,name)) { return i+2; }
+            i=this.after(i+2); if (this.kinds[i]==44) { i=i+1; }
+        }
+        return -1;
+    }
+    private int32 elementAt(int32 index) {
+        if (this.rootKind()!=6 || index<0) { return -1; }
+        int32 i=1; int32 n=0;
+        while (this.kinds[i]!=93) {
+            if (n==index) { return i; } n=n+1; i=this.after(i);
+            if (this.kinds[i]==44) { i=i+1; }
+        }
+        return -1;
+    }
+    private void appendTokens(view<JsonDocument> source,int32 first,int32 end) {
+        int32 i=first;
+        while (i<end) {
+            this.token(source.kinds[i]);
+            int32 j=source.offsets[i]; int32 last=source.offsets[i+1];
+            while (j<last) { this.put(cast<int32>(source.bytes[j])); j=j+1; }
+            i=i+1;
+        }
+    }
+    private JsonDocument subdocument(int32 i) {
+        JsonDocument out=new JsonDocument();
+        if (i>=0 && this.valid) {
+            out.appendTokens(this,i,this.after(i)); out.offsets.push(out.bytes.size()); out.valid=true;
+        }
+        return out;
+    }
+    JsonDocument snapshot() { return this.subdocument(0); }
+    bool assign(view<JsonDocument> source) {
+        if (!source.isValid()) { return false; }
+        // A snapshot also handles self-assignment. Reserve every buffer before
+        // changing the old logical value, so allocation failure preserves it.
+        JsonDocument data=source.snapshot();
+        this.kinds.reserve(data.kinds.size()); this.offsets.reserve(data.offsets.size());
+        this.bytes.reserve(data.bytes.size());
+        this.childPosition=0; this.kinds.clear(); this.offsets.clear(); this.bytes.clear();
+        this.appendTokens(data,0,data.kinds.size()); this.offsets.push(this.bytes.size());
+        this.reading=false; this.valid=true; return true;
+    }
+    bool contains(string key) { return this.fieldAt(key)>=0; }
+    JsonDocument field(string key) { return this.subdocument(this.fieldAt(key)); }
+    JsonDocument item(int32 index) { return this.subdocument(this.elementAt(index)); }
+    int32 count() {
+        int32 kind=this.rootKind(); if (kind!=6 && kind!=7) { return 0; }
+        int32 i=1; int32 n=0; while (i<this.kinds.size()-1) {
+            if (kind==7) { i=i+2; } i=this.after(i); n=n+1;
+            if (this.kinds[i]==44) { i=i+1; }
+        }
+        return n;
+    }
+    private string keyString(int32 i) {
+        Vector<uint8> text=new Vector<uint8>(); int32 j=this.offsets[i];
+        int32 end=this.offsets[i+1]; text.reserve(end-j);
+        while (j<end) { text.push(this.bytes[j]); j=j+1; } return string_from_bytes(text);
+    }
+    Vector<string> keys() {
+        Vector<string> names=new Vector<string>(); if (this.rootKind()!=7) { return names; }
+        int32 i=1; while (this.kinds[i]!=125) {
+            names.push(this.keyString(i)); i=this.after(i+2);
+            if (this.kinds[i]==44) { i=i+1; }
+        }
+        return names;
+    }
+    // A snapshot has its own cursor and immutable input throughout traversal.
+    // Token positions are private. Replacing the document resets the cursor.
+    bool hasChild() {
+        int32 kind=this.rootKind(); if (kind!=6 && kind!=7) { return false; }
+        if (this.childPosition==0) { this.childPosition=1; }
+        return this.childPosition<this.kinds.size()-1;
+    }
+    string childKey() {
+        if (this.rootKind()!=7 || !this.hasChild()) { return ""; }
+        return this.keyString(this.childPosition);
+    }
+    JsonDocument nextChild() {
+        if (!this.hasChild()) { JsonDocument missing=new JsonDocument(); return missing; }
+        int32 start=this.childPosition;
+        if (this.rootKind()==7) { start=start+2; }
+        JsonDocument child=this.subdocument(start);
+        int32 end=this.after(start); if (this.kinds[end]==44) { end=end+1; }
+        this.childPosition=end; return child;
+    }
+    JsonDocument insertingField(string key,view<JsonDocument> value) {
+        int32 first=this.fieldAt(key); if (first>=0) { return this.spliceValue(first,value); }
+        JsonDocument out=new JsonDocument();
+        if (this.rootKind()!=7 || !value.valid) { return out; }
+        // Key bytes use the same UTF-8 and escape validator as parsed input.
+        // A Clyth string can contain arbitrary bytes, so validate its encoding.
+        int32 end=this.kinds.size()-1; out.appendTokens(this,0,end);
+        if (end>1) { out.token(44); } out.token(34);
+        int32 i=0; while (cast<int64>(i)<key.length) {
+            int32 c=textByte(key,i);
+            if (c<128) { out.put(c); i=i+1; } else {
+                if (!out.startUtf8(c)) { return out; } i=i+1;
+                while (out.remaining>0) {
+                    if (!out.continueUtf8(textByte(key,i))) { return out; } i=i+1;
+                }
+            }
+        }
+        out.token(58); out.appendTokens(value,0,value.kinds.size()); out.token(125);
+        out.offsets.push(out.bytes.size()); out.valid=true; return out;
+    }
+    private JsonDocument spliceValue(int32 first,view<JsonDocument> value) {
+        JsonDocument out=new JsonDocument();
+        if (first>=0 && value.valid) {
+            out.appendTokens(this,0,first); out.appendTokens(value,0,value.kinds.size());
+            out.appendTokens(this,this.after(first),this.kinds.size());
+            out.offsets.push(out.bytes.size()); out.valid=true;
+        }
+        return out;
+    }
+    JsonDocument replacingField(string key,view<JsonDocument> value) { return this.spliceValue(this.fieldAt(key),value); }
+    JsonDocument replacingElement(int32 index,view<JsonDocument> value) { return this.spliceValue(this.elementAt(index),value); }
+    string write() {
+        if (!this.valid) { return ""; } Vector<uint8> out=new Vector<uint8>();
+        int32 i=0;
+        while (i<this.kinds.size()) {
+            int32 k=this.kinds[i]; int32 j=this.offsets[i]; int32 end=this.offsets[i+1];
+            if (k==34) { out.push(34); }
+            if (k==34 || k==48 || k==110 || k==116 || k==102) {
+                while (j<end) {
+                    uint8 b=this.bytes[j]; j=j+1;
+                    if (k==34 && b<32) {
+                        string hex="0123456789ABCDEF";
+                        if (b==8 || b==9 || b==10 || b==12 || b==13) {
+                            out.push(92); if (b==8) { out.push(98); } if (b==9) { out.push(116); }
+                            if (b==10) { out.push(110); } if (b==12) { out.push(102); } if (b==13) { out.push(114); }
+                        } else { out.push(92); out.push(117); out.push(48); out.push(48);
+                            out.push(cast<uint8>(hex[cast<int32>(b)/16])); out.push(cast<uint8>(hex[cast<int32>(b)%16])); }
+                    } else { if (k==34 && (b==34 || b==92)) { out.push(92); } out.push(b); }
+                }
+            } else { out.push(cast<uint8>(k)); }
+            if (k==34) { out.push(34); } i=i+1;
+        }
+        return string_from_bytes(out);
+    }
+}

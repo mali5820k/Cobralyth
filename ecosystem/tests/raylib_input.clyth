@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import raylib_clyth
+import raylib_reference
+int32 main(){
+ RayInputState input=RayInputState()
+ for int32 key=0;key<512;key+=1{for int32 bits=0;bits<8;bits+=1{
+  int32 current=bits%2;int32 previous=bits/2%2;int32 repeat=bits/4
+  input.keys[key]=cast<uint8>(current);input.previous_keys[key]=cast<uint8>(previous);input.repeat_keys[key]=cast<uint8>(repeat);rlc_input_set(0,key,current,previous,repeat)
+  if input.IsKeyPressed(key)!=(rlc_input_query(0,key)!=0)||input.IsKeyPressedRepeat(key)!=(rlc_input_query(1,key)!=0)||input.IsKeyDown(key)!=(rlc_input_query(2,key)!=0)||input.IsKeyReleased(key)!=(rlc_input_query(3,key)!=0)||input.IsKeyUp(key)!=(rlc_input_query(4,key)!=0){return 1}
+ }}
+ for int32 button=0;button<8;button+=1{for int32 bits=0;bits<16;bits+=1{
+  int32 mc=bits%2;int32 mp=bits/2%2;int32 tc=bits/4%2;int32 tp=bits/8
+  input.mouse[button]=cast<uint8>(mc);input.previous_mouse[button]=cast<uint8>(mp);input.touch[button]=cast<uint8>(tc);input.previous_touch[button]=cast<uint8>(tp);rlc_input_set(1,button,mc,mp,0);rlc_input_set(2,button,tc,tp,0)
+  if input.IsMouseButtonPressed(button)!=(rlc_input_query(5,button)!=0)||input.IsMouseButtonDown(button)!=(rlc_input_query(6,button)!=0)||input.IsMouseButtonReleased(button)!=(rlc_input_query(7,button)!=0)||input.IsMouseButtonUp(button)!=(rlc_input_query(8,button)!=0){return 2}
+ }}
+ for int32 gamepad=0;gamepad<4;gamepad+=1{for int32 ready=0;ready<2;ready+=1{
+  input.gamepad_ready[gamepad]=ready!=0;rlc_input_set(4,gamepad,ready,0,0)
+  if input.IsGamepadAvailable(gamepad)!=(rlc_gamepad_query(0,gamepad,0)!=0){return 3}
+  for int32 button=0;button<32;button+=1{for int32 bits=0;bits<4;bits+=1{
+   int32 current=bits%2;int32 previous=bits/2;input.gamepad_buttons[gamepad*32+button]=cast<uint8>(current);input.previous_gamepad_buttons[gamepad*32+button]=cast<uint8>(previous);rlc_input_set(3,gamepad*32+button,current,previous,0)
+   if input.IsGamepadButtonPressed(gamepad,button)!=(rlc_gamepad_query(1,gamepad,button)!=0)||input.IsGamepadButtonDown(gamepad,button)!=(rlc_gamepad_query(2,gamepad,button)!=0)||input.IsGamepadButtonReleased(gamepad,button)!=(rlc_gamepad_query(3,gamepad,button)!=0)||input.IsGamepadButtonUp(gamepad,button)!=(rlc_gamepad_query(4,gamepad,button)!=0){return 4}
+  }}
+  for int32 axis=0;axis<8;axis+=1{for int32 v=-3;v<=3;v+=1{float32 value=cast<float32>(v)/cast<float32>(2.0);input.gamepad_axes[gamepad*8+axis]=value;rlc_axis_set(gamepad,axis,value);if input.GetGamepadAxisMovement(gamepad,axis)!=rlc_axis(gamepad,axis){return 5}}}
+ }}
+ input.mouse_position=Vector2(cast<float32>(10.0),cast<float32>(20.0));input.mouse_offset=Vector2(cast<float32>(3.0),cast<float32>(-5.0));input.mouse_scale=Vector2(cast<float32>(2.0),cast<float32>(0.5));Vector2 position=input.GetMousePosition();if position.x!=cast<float32>(26.0)||position.y!=cast<float32>(7.5){return 6}
+ input.wheel=Vector2(cast<float32>(-4.0),cast<float32>(2.0));if input.GetMouseWheelMove()!=cast<float32>(-4.0){return 7}
+ input.keys[42]=1;input.repeat_keys[42]=1;input.advance_frame();if !input.IsKeyDown(42)||input.IsKeyPressed(42)||input.IsKeyPressedRepeat(42)||input.GetMouseDelta().x!=cast<float32>(0.0){return 8}
+ input.touch_xy[0]=cast<float32>(3.0);input.touch_xy[1]=cast<float32>(7.0);input.touch_ids[0]=19;input.touch_count=1;if input.GetTouchPointCount()!=1||input.GetTouchPointId(0)!=19||input.GetTouchPosition(0).y!=cast<float32>(7.0){return 9}
+ return 0
+}

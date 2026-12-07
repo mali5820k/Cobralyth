@@ -1,0 +1,7 @@
+import yyjson_clyth
+import file-io
+import string
+int64 streamNumber(string s){int64 n=0;for int64 i=0;i<s.length;i+=1{n=n*10+s[i]-'0'};return n}
+int32 main(string[] args){if args.length<4{return 2};string input=read_text(args[1]);int64 chunk=streamNumber(args[2]);if chunk<=0{return 2};int64 flags=streamNumber(args[3]);JSONParser parser;parser.flags=flags;parser.maxBytes=input.length
+ for int64 start=0;start<input.length;start+=chunk{int64 length=chunk;if length>input.length-start{length=input.length-start};if !parser.feed(string_slice(input,start,length)){break}}
+ JSONModel result=parser.finish();if !result.valid{return 1};println(JSON.stringify(result,8));return 0}

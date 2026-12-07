@@ -1,0 +1,16 @@
+struct Payload { Vector<int32> data; }
+clythroutine empty() -> uint8 { return cast<uint8>(2); }
+clythroutine combine(Payload a,string s,int32 n,Payload b) -> int32 {
+    return a.data[0]+b.data[0]+cast<int32>(s.length)+n;
+}
+clythroutine forward(Payload a,Payload b) -> int32 {
+    Routine<uint8> task=run empty();
+    int32 n=cast<int32>(task.join());
+    run as combine(a.transfer(),"a\0"+"b",n,b.transfer());
+}
+int32 main() {
+    Payload a=new Payload(); a.data.push(30);
+    Payload b=new Payload(); b.data.push(7);
+    Routine<int32> handle=run forward(a.transfer(),b.transfer());
+    return handle.join()-42;
+}

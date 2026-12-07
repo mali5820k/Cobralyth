@@ -1,0 +1,7 @@
+int32 main() {
+    vector<vector<int32>> first = new vector<vector<int32>>();
+    vector<vector<int32>> second = new vector<vector<int32>>();
+    view<vector<int32>> seen = first.push(new vector<int32>());
+    second.push(seen);
+    return 0;
+}

@@ -1,0 +1,13 @@
+struct Row : Protocols(Copyable<Row>) {
+    int32 number; string text;
+    Row deepCopy() { Row dup=new Row(); dup.number=this.number; dup.text=this.text; return dup; }
+}
+int32 main() {
+    Map<int32,Row> map=new Map<int32,Row>(); Row row=new Row();
+    int32 i=0; while (i<128) { row.number=i; row.text="x"+"y"; map.putCopy(i,row); i=i+1; }
+    Map<int32,Row> copy=map; row.number=42; map.putCopy(3,row); Row a=map.get(3); Row b=copy.transfer(3);
+    if (a.number!=42 || b.number!=3 || copy.contains_key(3) || !map.remove(3)) { return 1; }
+    Vector<Row> snap=copy.snapshotValues(); map.clear(); copy.clear(); int32 sum=0; i=0;
+    while (i<snap.size()) { view<Row> item=snap[i]; sum=sum+item.number; i=i+1; }
+    if (sum!=8125 || a.text!="xy" || b.text!="xy") { return 2; } return 0;
+}

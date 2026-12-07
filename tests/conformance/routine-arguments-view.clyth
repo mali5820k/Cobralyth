@@ -1,0 +1,8 @@
+clythroutine total(view<Vector<int32>> left,int32 scale,view<Vector<int32>> right) -> int32 {
+    return left[0]*scale+right[0];
+}
+int32 main() {
+    Vector<int32> left=[20]; Vector<int32> right=[2];
+    Routine<int32> pending=run total(left,2,right);
+    int32 observed=pending.join(); return observed-42;
+}

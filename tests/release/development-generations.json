@@ -1,0 +1,70 @@
+{
+  "stage1": {
+    "stage": "stage1",
+    "launcher": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/go-work/clyth-seed",
+    "frontend": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/go-work/clyth-seed",
+    "frontend_sha256": "d8847d86cc75e9e1ea75c6af63fce55a38f87fc7390d15c5590b2de7df40ced7",
+    "link_inputs": [
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/stage1.ll",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/platform.o"
+    ],
+    "native_target": "x86_64-linux-musl",
+    "flags": [
+      "-O2",
+      "-g0",
+      "-static",
+      "-s",
+      "-Wl,--gc-sections"
+    ],
+    "source_sha256": "c384d9cf072fd6c891ff0cfaa9367d8539b2150acf32536dccf249946fca8074",
+    "library_sha256": "a216d8add039dbf7d92e38c8c5d2ec9ea15db57214b319090a4e371b6dc61d85",
+    "ir": "8430c5cee8cc4d7750560f89504efe56b0734ee2ecb8df1118490faac0d48663",
+    "binary": "6ffa62a9cdad3dfe0d2e5c8587b74380fb21c4e10c970cf5b9277dcfcf0914e8"
+  },
+  "stage2": {
+    "stage": "stage2",
+    "launcher": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/stage2-launcher/bin/clythc",
+    "frontend": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/stage1",
+    "frontend_sha256": "6ffa62a9cdad3dfe0d2e5c8587b74380fb21c4e10c970cf5b9277dcfcf0914e8",
+    "link_inputs": [
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/stage2.ll",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/platform.o",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/standard.o"
+    ],
+    "native_target": "x86_64-linux-musl",
+    "flags": [
+      "-O2",
+      "-g0",
+      "-static",
+      "-s",
+      "-Wl,--gc-sections"
+    ],
+    "source_sha256": "c384d9cf072fd6c891ff0cfaa9367d8539b2150acf32536dccf249946fca8074",
+    "library_sha256": "2a74674a6225af41ed381930567e030c873f24cd4ed55060c25d151d4e84aeba",
+    "ir": "1184733673a1181df2d51b66cde3616c8222b519552ca02eb813f4056810882b",
+    "binary": "944c6b5b8bdeb78c8807d6d18f09f3024ca384fb00855960bd439f51e5815e9b"
+  },
+  "stage3": {
+    "stage": "stage3",
+    "launcher": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/stage3-launcher/bin/clythc",
+    "frontend": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/stage2",
+    "frontend_sha256": "944c6b5b8bdeb78c8807d6d18f09f3024ca384fb00855960bd439f51e5815e9b",
+    "link_inputs": [
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/stage3.ll",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/platform.o",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-bfbin30z/standard.o"
+    ],
+    "native_target": "x86_64-linux-musl",
+    "flags": [
+      "-O2",
+      "-g0",
+      "-static",
+      "-s",
+      "-Wl,--gc-sections"
+    ],
+    "source_sha256": "c384d9cf072fd6c891ff0cfaa9367d8539b2150acf32536dccf249946fca8074",
+    "library_sha256": "2a74674a6225af41ed381930567e030c873f24cd4ed55060c25d151d4e84aeba",
+    "ir": "1184733673a1181df2d51b66cde3616c8222b519552ca02eb813f4056810882b",
+    "binary": "944c6b5b8bdeb78c8807d6d18f09f3024ca384fb00855960bd439f51e5815e9b"
+  }
+}
