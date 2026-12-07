@@ -1,0 +1,10 @@
+// Nested fields use the existing zero-initialization path here. This test
+// preserves that behavior and checks the conservative construction gate.
+int64 constructed=0
+struct Nested {int64 value;constructor(){constructed+=1;value=59}}
+struct Child {Nested nested;string name}
+struct Parent {Child* child;string name}
+Child* create(){Child* child=new Child();return child}
+int64 work(){Parent* parent=new Parent();parent.child=create();return parent.child.nested.value}
+int64 direct(){Parent* parent=new Parent();parent.child=new Child();return parent.child.nested.value}
+int32 main(){if work()!=0||direct()!=0||constructed!=0{return 1};return 0}

@@ -1,0 +1,10 @@
+import yyjson_clyth
+import file-io
+int32 main(string[] args){if args.length<2{return 2};JSONModel commands=JSON.parse(read_text(args[1]));if !commands.valid{return 2};JSONValue arr=JSON.array_value();JSONValue obj=JSON.object_value()
+ JSONValue root=commands.root();JSONValue[] sequence=root.values();for int64 step=0;step<sequence.length;step+=1{JSONValue cmd=sequence[step];string op=cmd["op"].as_string();int64 at=cmd["at"].as_int64();int64 count=cmd["count"].as_int64();string key=cmd["key"].as_string();JSONValue v=cmd["value"];bool ok=false
+  if op=="insert"{ok=arr.insertAt(at,v)}else if op=="prepend"{ok=arr.prepend(v)}else if op=="remove"{ok=arr.removeAt(at).document!=null}else if op=="range"{ok=arr.removeRange(at,count)}else if op=="rotate"{ok=arr.rotate(at)}else if op=="clear"{ok=arr.clear()}else if op=="replace"{ok=at>=0&&at<arr.size();arr.set_at(at,v)}
+  else if op=="add"{ok=obj.add(key,v)}else if op=="put"{ok=obj.put(key,v)}else if op=="erase"{ok=obj.remove(key).document!=null}else if op=="objInsert"{ok=obj.insertMember(at,key,v)}else if op=="objRotate"{ok=obj.rotate(at)}else if op=="objClear"{ok=obj.clear()}else if op=="clone"{JSONValue copy=arr.clone();obj.set(key,copy);ok=true}
+  else if op=="iterArray"{JSONMutableIterator it=arr.mutableIterator();int64 i=0;while it.hasNext(){it.next();if i%2==0{it.remove()};i+=1};ok=true}
+  else if op=="iterObject"{JSONMutableIterator it=obj.mutableIterator();int64 i=0;while it.hasNext(){it.next();if i%2==0{it.remove()};i+=1};ok=true}
+  int64 result=0;if ok{result=1};println(`${result}:${arr.to_string()}:${obj.to_string()}`)
+ };return 0}

@@ -1,0 +1,23 @@
+import h2o_clyth
+
+int32 main(){
+ H2ScheduleNode root;H2ScheduleNode recent;H2ScheduleNode child
+ {
+  H2ScheduleNode* source=new H2ScheduleNode()
+  h2ScheduleOpen(source,&root,16,false)
+  h2ScheduleOpen(&child,source,23,false)
+  h2ScheduleActivate(&child)
+  H2ScheduleQueue* queue=source.queue
+  if queue==null||child.queueList==null||source.activeCount!=1{return 1}
+  h2ScheduleRelocate(&recent,source)
+  if !recent.opened||!recent.relocated||source.opened||source.queue!=null{return 2}
+  if root.firstChild!=&recent||root.lastChild!=&recent||recent.firstChild!=&child||recent.lastChild!=&child{return 3}
+  if child.parent!=&recent||recent.queue!=queue||child.queueList==null{return 4}
+ }
+ if child.parent!=&recent||recent.queue==null||recent.activeCount!=1{return 5}
+ h2ScheduleDeactivate(&child)
+ h2ScheduleClose(&child)
+ h2ScheduleClose(&recent)
+ if root.firstChild!=null||root.lastChild!=null||root.activeCount!=0{return 6}
+ return 0
+}

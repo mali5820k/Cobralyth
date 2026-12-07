@@ -1,0 +1,6 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+struct Owner {Item* child}
+Item* install(Owner* owner){Item* p=new Item();p.id=31;owner.child=p;return p}
+int32 use(Owner* owner){Item* p=install(owner);if p.id!=31{return 1};return 0}
+int32 main(){Owner owner;if use(&owner)!=0||drops!=0{return 1};owner.child=null;if drops!=1{return 2};return 0}

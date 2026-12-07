@@ -1,0 +1,11 @@
+import yyjson
+import file-io
+extern C int32 clock_gettime(int32 clock,int64* value)
+int64 stamp(){int64[] t=array<int64>(2);clock_gettime(1,&t[0]);return t[0]*1000000000+t[1]}
+int64 decimal(string text){int64 n=0;for int64 i=0;i<text.length;i+=1{n=n*10+cast<int64>(text[i]-'0')};return n}
+int32 main(string[] args){if args.length<4{return 2};string mode=args[1];int64 count=decimal(args[2]);string text=read_text(args[3]);if count<1{return 2};int64 sum=0;int64 document=0
+ if mode=="check"{document=clyth_yyjson_parse(text,text.length);if document==0||clyth_yyjson_write(document)<0{return 4};println(clyth_yyjson_text(document));clyth_yyjson_free(document);return 0}
+ if mode!="parse"{document=clyth_yyjson_parse(text,text.length);if document==0{return 4}}
+ int64 start=stamp();for int64 i=0;i<count;i+=1{if mode=="parse"{document=clyth_yyjson_parse(text,text.length);if document==0{return 4};sum+=clyth_yyjson_kind(document);clyth_yyjson_free(document)}else if mode=="traverse"{sum+=clyth_yyjson_traverse(document)}else{int64 size=clyth_yyjson_write(document);if size<0{return 5};sum+=size}}
+ int64 elapsed=stamp()-start;if mode!="parse"{clyth_yyjson_free(document)};int64 bytes=text.length*count;println(`{"elapsed_ns":${elapsed},"operations":${count},"bytes":${bytes},"checksum":${sum}}`);return 0
+}

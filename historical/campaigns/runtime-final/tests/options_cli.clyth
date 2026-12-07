@@ -1,0 +1,5 @@
+import yyjson_clyth
+import file-io
+import string
+int64 option_number(string s){int64 n=0;for int64 i=0;i<s.length;i+=1{n=n*10+s[i]-'0'};return n}
+int32 main(string[] args){if args.length<4{return 2};string input=read_text(args[1]);YYDocument* d=yy_read_opts(input,option_number(args[2]));if !d.valid{return 1};string output="";try{output=yy_write_opts(d,option_number(args[3]))}catch(Exception e){return 2};println(output);return 0}

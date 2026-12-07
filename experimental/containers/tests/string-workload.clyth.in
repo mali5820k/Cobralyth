@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Identical inputs and result observability in all three string builds.
+uint64 elapsed=0; uint64 sum=0; int32 ops=0;
+void sample(string input,int32 op) {
+    SETUP
+    int32 n=cast<int32>(input.length); int32 i=0;
+    uint64 start=monotonicNanos();
+    while (i<2048) {
+        if (op==1) { COPY } else { if (op==2) { APPEND } else {
+            if (op==3) { SEARCH } else { SLICE }
+        } }
+        i=i+1;
+    }
+    elapsed=elapsed+monotonicNanos()-start; ops=ops+2048;
+}
+int32 main() {
+    Vector<int32> data=new Vector<int32>(); int32 length=readFile("corpus.bin",data);
+    if (length<2) { return 1; }
+    int32 op=data[0]; int32 at=1;
+    while (at<length) {
+        int32 n=data[at]; at=at+1; if (n>length-at) { return 2; }
+        string s=" ".repeat(n); int32 j=0;
+        while (j<n) { s[j]=cast<char>(data[at+j]); j=j+1; }
+        sample(s,op); at=at+n;
+    }
+    emitUnsigned(elapsed); emitByte(32); emitNumber(ops); emitByte(32); emitUnsigned(sum); emitByte(10); return 0;
+}

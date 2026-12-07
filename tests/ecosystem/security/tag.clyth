@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import tlsrecords
+
+int32 main() {
+    SecretBytes key=new SecretBytes(32);
+    SecretBytes iv=new SecretBytes(12);
+    int32 i=0;
+    while (i<32) { key.set(i,cast<uint8>(1+i)); i=i+1; }
+    i=0; while (i<12) { iv.set(i,cast<uint8>(65+i)); i=i+1; }
+    view<SecretBytes> keyWitness=key; view<SecretBytes> ivWitness=iv;
+    Tls13Records reader=new Tls13Records(key.transfer(),iv.transfer());
+    Vector<uint8> wire=new Vector<uint8>(); readBytes("record",wire);
+    try {
+        SecretBytes data=reader.open(wire);
+        if (data.size()!=3 || data.get(0)!=65 || data.get(1)!=0 || data.get(2)!=23) { return 2; }
+        return 0;
+    } catch (RecordError.Authentication fault) {
+        if (reader.rejectedAlert()!=20) { return 3; }
+    }
+    i=0; while (i<32) { if (keyWitness.get(i)!=0) { return 4; } i=i+1; }
+    i=0; while (i<12) { if (ivWitness.get(i)!=0) { return 5; } i=i+1; }
+    try { SecretBytes invalid=reader.open(wire); return 6; }
+    catch (RecordError.Exhausted expected) { return 20; }
+}

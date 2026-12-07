@@ -1,0 +1,15 @@
+{
+  "release": "clyth-v1.0.0-279e0fc7fe94264be4dab25f141e9f27df39dac1fbd3ed9211a53453c7b4675b",
+  "output_sha256": "775fa67369f051d634528400eb5ccb65e1e5e126a194c7d345a4be5367999942",
+  "components": [
+    "cc",
+    "mimalloc",
+    "rapidhash",
+    "stc",
+    "musl",
+    "test-only-module",
+    "zig"
+  ],
+  "repeated_bytes_identical": true,
+  "collision_exit": 2
+}

@@ -1,0 +1,23 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/buffer.clyth"
+
+struct Inline { int64 value }
+struct Backing { Inline data }
+struct Payload { Inline* view }
+struct Entry { Payload* payload }
+struct Table { ValueBuffer<Entry*> entries }
+Entry* append_entry(Table* table) { Entry* entry=new Entry();table.entries.append(entry);return entry }
+Inline* project(Backing* backing) { return &backing.data }
+Table* install(Backing* backing) {
+    Table* table=new Table()
+    Entry* entry=append_entry(table)
+    Payload* payload=new Payload()
+    payload.view=project(backing)
+    entry.payload=payload
+    return table
+}
+int32 main() {
+    Backing* backing=new Backing();backing.data.value=42
+    Table* table=install(backing)
+    if table.entries.storage[0].payload.view!=&backing.data {return 1}
+    return 0
+}

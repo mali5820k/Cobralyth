@@ -1,0 +1,15 @@
+// A bound established on entry cannot authorize use of the replaced backing.
+string changedBacking() {
+    string text="a"+"bc"; int64 i=0; int32 sum=0;
+    while (i<text.length) {
+        if (i==1) { text=""; }
+        sum=sum+cast<int32>(text[i]); i=i+1;
+    }
+    return text;
+}
+int32 main() {
+    NativeCell owner=new NativeCell();
+    string value=changedBacking();
+    emitText("unexpected successful return");
+    return 0;
+}

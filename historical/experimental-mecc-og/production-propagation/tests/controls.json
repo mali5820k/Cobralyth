@@ -1,0 +1,127 @@
+{
+  "cases": [
+    {
+      "name": "projected_return",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_return_repeated",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_replacement_fallback",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_publication_fallback",
+      "features": [
+        "ordinary projected-return backing identity, opt-in disabled"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_nested_copy",
+      "features": [
+        "ordinary nested value snapshots and lexical iteration cleanup"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "projected_loop_cleanup",
+      "features": [
+        "ordinary nested value snapshots and lexical iteration cleanup"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_result",
+      "features": [
+        "ordinary aggregate result carries one native backing owner; value copies borrow"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_result_copies",
+      "features": [
+        "ordinary aggregate result carries one native backing owner; value copies borrow"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_result_escape_fallback",
+      "features": [
+        "public compatibility entry preserves escaped aggregate backing custody"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_factory_values",
+      "features": [
+        "source-derived tagged carrier; native strings; scalar record cleanup independent of non-default constructors; exact payload cast"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_factory_replacement_fallback",
+      "features": [
+        "independently retained old carrier generation remains on original transport"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_factory_default_publication_fallback",
+      "features": [
+        "defaultable nested constructor remains conservatively effectful"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_forwarded_result",
+      "features": [
+        "exact generation and cleanup obligation across aggregate forwarding and copied local views"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "pointer_forwarded_result",
+      "features": [
+        "exact unique pointer forwarding; borrowed local alias cannot duplicate ownership"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_forwarded_escape_fallback",
+      "features": [
+        "uncertified caller uses original guarded forwarding entry"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_forwarded_uncaught_cleanup",
+      "features": [
+        "uncaught null exception drains native forwarded owner and copied views exactly once"
+      ],
+      "expectedRunCode": 70,
+      "requireRunPatterns": [
+        "NullPointerException"
+      ],
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "aggregate_multiple_aliases_fallback",
+      "features": [
+        "unrepresented multiple carrier aliases preserve original field custody and retirement"
+      ],
+      "requireNativeAllocationBalance": true
+    }
+  ]
+}

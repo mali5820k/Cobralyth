@@ -1,0 +1,19 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    H2Buffer rx=new H2Buffer(); rx.reserve(4096);
+    view<Vector<uint8>> raw=rx.data(); int32 at=11;
+    if (!h2EncodeFrameHeader(raw,at,8,6,0,0)) { return 1; }
+    H2Frame frame=new H2Frame(raw); int32 n=0;
+    while (n<17) {
+        if (frame.decodeAvailable(at,n,16384)!=-255) { return 2; } n=n+1;
+    }
+    if (frame.decodeAvailable(at,17,16384)!=17 || frame.type!=6 || frame.length!=8) { return 3; }
+    if (frame.decodeAvailable(at,4096,16384)!=-255 || frame.decodeAvailable(-1,17,16384)!=-255) { return 4; }
+    if (frame.decodeAvailable(at,9,7)!=-6) { return 5; }
+    Vector<Vector<uint8>> parts=new Vector<Vector<uint8>>(); Vector<uint8> empty=new Vector<uint8>(); parts.push(empty);
+    Vector<int32> starts=[0]; Vector<int32> sizes=[0]; H2WriteBatch batch=new H2WriteBatch(parts,starts,sizes);
+    TcpSocket unopened=new TcpSocket();
+    if (batch.flush(unopened)!=1 || !batch.done() || batch.bytesSent()!=0) { return 6; } return 0;
+}

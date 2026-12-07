@@ -1,0 +1,562 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Dense arrays and vectors use the same native descriptor. Only vectors
+// expose mutating length operations. Primitive/counted-string elements do
+// not own descriptors; managed elements use the stable-object directory.
+int32 byteVector = 18;
+vector<int32> denseTypes = new vector<int32>();
+bool fixedArray(int32 kind) {
+    if (kind < 20) { return false; }
+    if (kind >= 100) { return false; }
+    return kind % 4 == 2;
+}
+bool denseVector(int32 kind) {
+    if (kind == vectorType) { return true; }
+    if (kind == byteVector) { return true; }
+    if (kind >= 20) { if (kind < 100) { return kind % 2 == 0; } }
+    return false;
+}
+int32 denseItem(int32 kind) {
+    if (kind == vectorType) { return scalar; }
+    if (kind == byteVector) { return u8Type; }
+    return (kind-20)/4;
+}
+int32 denseKind(int32 item,bool fixed) {
+    if (!fixed) { if (item == scalar) { return vectorType; } }
+    int32 i = 0;
+    while (i < denseTypes.size()) {
+        if (denseTypes[i] == item) { return denseCode(item,fixed); }
+        i=i+1;
+    }
+    denseTypes.push(item);
+    return denseCode(item,fixed);
+}
+int32 denseCode(int32 item,bool fixed) {
+    if (fixed) { return 22+4*item; }
+    if (item == u8Type) { return byteVector; }
+    return 20+4*item;
+}
+int32 denseWidth(int32 item) {
+    if (item == textType) { return 8; }
+    if (item == truth) { return 1; }
+    return integerBits(item)/8;
+}
+int32 denseSymbol(int32 kind,string word,string operation) {
+    if (denseItem(kind) == scalar) { return emitText(word); }
+    emitText("dense."); emitNumber(denseItem(kind)); emitText(".");
+    return emitText(operation);
+}
+int32 denseDefault(int32 item) {
+    if (item == textType) { return emitText("@empty.text"); }
+    return emitText("0");
+}
+int32 packedOperations() {
+    emitText("declare ptr @realloc(ptr,i64)\ndeclare ptr @calloc(i64,i64)\n");
+    emitText("declare void @llvm.memcpy.p0.p0.i64(ptr,ptr,i64,i1 immarg)\n");
+    emitText("@vector.bounds = private constant [19 x i8] c\"index out of range\\00\"\n");
+    emitText("@dense.bounds = private constant [25 x i8] c\"dense index out of range\\00\"\n");
+    emitText("@dense.capacity.error = private constant [19 x i8] c\"capacity exhausted\\00\"\n");
+    emitText("@dense.append.error = private constant [25 x i8] c\"vector allocation failed\\00\"\n");
+    denseGrowthDefinition(); emitDensePush(scalar);
+    denseScanDefinition(); emitApplyOrder();
+    denseStorageOperations();
+    appendWindowDefinition(); denseRangeOperations(); denseSpliceDefinition(); singleInsertDefinition(scalar);
+    int32 i=0;
+    while (i<denseTypes.size()) {
+        int32 item=denseTypes[i];
+        emitArrayInitialization(item); if (item!=scalar) { singleInsertDefinition(item); }
+        if (item!=scalar) { emitDenseOperations(item); }
+        i=i+1;
+    }
+    return 0;
+}
+int32 emitArrayInitialization(int32 item) {
+    emitText("define internal i1 @array.init.");
+    emitNumber(item);
+    emitText("(ptr %vec, i64 %size) {\n");
+    emitText("  %valid = icmp ule i64 %size, 2147483647\n");
+    emitText("  br i1 %valid, label %test, label %invalid\n");
+    emitText("invalid:\n");
+    emitText("  call i32 @clyth_io_failed(ptr @dense.bounds)\n");
+    emitText("  ret i1 false\n");
+    emitText("test:\n");
+    emitText("  %empty = icmp eq i64 %size, 0\n");
+    emitText("  br i1 %empty, label %exit, label %allocate\n");
+    emitText("allocate:\n");
+    emitText("  %data = call ptr @calloc(i64 %size, i64 ");
+    emitNumber(denseWidth(item));
+    emitText(")\n");
+    emitText("  %ok = icmp ne ptr %data, null\n");
+    emitText("  br i1 %ok, label %fill, label %fail\n");
+    emitText("fail:\n");
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitText("  ret i1 false\n");
+    emitText("fill:\n");
+    if (item==textType) {
+    emitText("  br label %loop\n");
+    emitText("loop:\n");
+    emitText("  %i = phi i64 [0,%fill], [%j,%loop]\n");
+    emitText("  %slot = getelementptr ptr, ptr %data, i64 %i\n");
+    emitText("  store ptr @empty.text, ptr %slot\n");
+    emitText("  %j = add i64 %i, 1\n");
+    emitText("  %done = icmp eq i64 %j, %size\n");
+    emitText("  br i1 %done, label %commit, label %loop\n");
+    } else { emitText("  br label %commit\n"); }
+    emitText("commit:\n");
+    emitText("  %n = trunc i64 %size to i32\n");
+    emitText("  store ptr %data, ptr %vec\n");
+    emitText("  %len = getelementptr {ptr,i32,i32}, ptr %vec, i32 0, i32 1\n");
+    emitText("  %cap = getelementptr {ptr,i32,i32}, ptr %vec, i32 0, i32 2\n");
+    emitText("  store i32 %n, ptr %len\n");
+    emitText("  store i32 %n, ptr %cap\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret i1 true\n");
+    emitText("}\n");
+    return 0;
+}
+// Only the allocation crosses the cold call boundary. The caller can keep
+// its descriptor in SSA until growth succeeds and the new storage is committed.
+int32 denseGrowthDefinition() {
+    emitText("define internal {ptr,i32} @dense.grow(ptr %old,i32 %cap,i64 %width,i1 %word) noinline cold {\n");
+    emitText("  %next = call i32 @f.coreCapacity(i32 %cap)\n  %more = icmp sgt i32 %next,%cap\n");
+    emitText("  br i1 %more,label %allocate,label %exhausted\nallocate:\n");
+    emitText("  %wide = zext i32 %next to i64\n  %bytes = mul i64 %wide,%width\n");
+    emitText("  %data = call ptr @realloc(ptr %old,i64 %bytes)\n  %ok = icmp ne ptr %data,null\n");
+    emitText("  br i1 %ok,label %success,label %oom\nsuccess:\n");
+    emitText("  %storage = insertvalue {ptr,i32} poison,ptr %data,0\n  %result = insertvalue {ptr,i32} %storage,i32 %next,1\n  ret {ptr,i32} %result\n");
+    emitText("exhausted:\n  br i1 %word,label %limit,label %generic\noom:\n  br i1 %word,label %allocfail,label %generic\n");
+    emitText("limit:\n  call i32 @clyth_io_failed(ptr @dense.capacity.error)\n  ret {ptr,i32} zeroinitializer\n");
+    emitText("allocfail:\n  call i32 @clyth_io_failed(ptr @dense.append.error)\n  ret {ptr,i32} zeroinitializer\n");
+    emitText("generic:\n  call void @clyth_acquire_failed()\n  ret {ptr,i32} zeroinitializer\n}\n");
+    return 0;
+}
+// Return the actual outcome at the allocation site. Only realloc receives the backing pointer.
+int32 emitDensePush(int32 item) {
+    emitText("define internal i1 @dense.");
+    emitNumber(item);
+    emitText(".push(ptr %v, ");
+    llvmType(item);
+    emitText(" %value) alwaysinline {\n");
+    emitText("  %len = getelementptr {ptr,i32,i32}, ptr %v, i32 0, i32 1\n");
+    emitText("  %cap = getelementptr {ptr,i32,i32}, ptr %v, i32 0, i32 2\n");
+    emitText("  %size = load i32, ptr %len\n");
+    emitText("  %capacity = load i32, ptr %cap\n");
+    emitText("  %full = icmp eq i32 %size, %capacity\n");
+    emitText("  br i1 %full, label %grow, label %append\n");
+    emitText("grow:\n");
+    emitText("  %old = load ptr, ptr %v\n  %growth = call {ptr,i32} @dense.grow(ptr %old,i32 %capacity,i64 ");
+    emitNumber(denseWidth(item)); emitText(",i1 "); if (item==scalar) { emitText("true"); } else { emitText("false"); } emitText(")\n");
+    emitText("  %grown = extractvalue {ptr,i32} %growth,0\n  %ok = icmp ne ptr %grown,null\n");
+    emitText("  br i1 %ok,label %commit,label %fail\nfail:\n  ret i1 false\ncommit:\n");
+    emitText("  %next = extractvalue {ptr,i32} %growth,1\n");
+    emitText("  store ptr %grown, ptr %v\n");
+    emitText("  store i32 %next, ptr %cap\n");
+    emitText("  br label %append\n");
+    emitText("append:\n");
+    emitText("  %data = load ptr, ptr %v\n");
+    emitText("  %slot = getelementptr ");
+    llvmType(item);
+    emitText(", ptr %data, i32 %size\n");
+    emitText("  store ");
+    llvmType(item);
+    emitText(" %value, ptr %slot\n");
+    emitText("  %new = add i32 %size, 1\n");
+    emitText("  store i32 %new, ptr %len\n");
+    emitText("  ret i1 true\n");
+    emitText("}\n");
+    return 0;
+}
+int32 emitDenseOperations(int32 item) {
+    emitText("define internal ptr @dense.");
+    emitNumber(item);
+    emitText(".slot(ptr %v, i32 %ix) {\n");
+    emitText("  %size = call i32 @dir.size(ptr %v)\n");
+    emitText("  %ok = icmp ult i32 %ix, %size\n");
+    emitText("  br i1 %ok, label %inside, label %outside\n");
+    emitText("outside:\n");
+    emitText("  call i32 @clyth_io_failed(ptr @dense.bounds)\n");
+    emitText("  ret ptr null\n");
+    emitText("inside:\n");
+    emitText("  %data = load ptr, ptr %v\n");
+    emitText("  %slot = getelementptr ");
+    llvmType(item);
+    emitText(", ptr %data, i32 %ix\n");
+    emitText("  ret ptr %slot\n");
+    emitText("}\n");
+    emitText("define internal ");
+    llvmType(item);
+    emitText(" @dense.");
+    emitNumber(item);
+    emitText(".get(ptr %v, i32 %ix) {\n");
+    emitText("  %slot = call ptr @dense.");
+    emitNumber(item);
+    emitText(".slot(ptr %v, i32 %ix)\n");
+    emitText("  %ok = icmp ne ptr %slot, null\n");
+    emitText("  br i1 %ok, label %read, label %fail\n");
+    emitText("read:\n");
+    emitText("  %value = load ");
+    llvmType(item);
+    emitText(", ptr %slot\n");
+    emitText("  ret ");
+    llvmType(item);
+    emitText(" %value\n");
+    emitText("fail:\n");
+    emitText("  ret ");
+    llvmType(item);
+    emitText(" ");
+    denseDefault(item);
+    emitText("\n");
+    emitText("}\n");
+    emitText("define internal void @dense.");
+    emitNumber(item);
+    emitText(".set(ptr %v, i32 %ix, ");
+    llvmType(item);
+    emitText(" %value) {\n");
+    emitText("  %slot = call ptr @dense.");
+    emitNumber(item);
+    emitText(".slot(ptr %v, i32 %ix)\n");
+    emitText("  %ok = icmp ne ptr %slot, null\n");
+    emitText("  br i1 %ok, label %write, label %exit\n");
+    emitText("write:\n");
+    emitText("  store ");
+    llvmType(item);
+    emitText(" %value, ptr %slot\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret void\n");
+    emitText("}\n");
+    emitDensePush(item);
+    emitText("define internal ");
+    llvmType(item);
+    emitText(" @dense.");
+    emitNumber(item);
+    emitText(".take(ptr %v, i32 %ix) {\n");
+    emitText("  %slot = call ptr @dense.");
+    emitNumber(item);
+    emitText(".slot(ptr %v, i32 %ix)\n");
+    emitText("  %ok = icmp ne ptr %slot, null\n");
+    emitText("  br i1 %ok, label %remove, label %fail\n");
+    emitText("fail:\n");
+    emitText("  ret ");
+    llvmType(item);
+    emitText(" ");
+    denseDefault(item);
+    emitText("\n");
+    emitText("remove:\n");
+    emitText("  %value = load ");
+    llvmType(item);
+    emitText(", ptr %slot\n");
+    emitText("  %len = getelementptr {ptr,i32,i32}, ptr %v, i32 0, i32 1\n");
+    emitText("  %n = load i32, ptr %len\n");
+    emitText("  %last = sub i32 %n, 1\n");
+    emitText("  %tail = sub i32 %last, %ix\n");
+    emitText("  %length = zext i32 %tail to i64\n");
+    emitText("  %bytes = mul i64 %length, ");
+    emitNumber(denseWidth(item));
+    emitText("\n");
+    emitText("  %next = getelementptr ");
+    llvmType(item);
+    emitText(", ptr %slot, i32 1\n");
+    emitText("  call void @llvm.memmove.p0.p0.i64(ptr %slot, ptr %next, i64 %bytes, i1 false)\n");
+    emitText("  store i32 %last, ptr %len\n");
+    emitText("  ret ");
+    llvmType(item);
+    emitText(" %value\n");
+    emitText("}\n");
+    emitText("define internal void @dense.");
+    emitNumber(item);
+    emitText(".copy(ptr %empty, ptr %src) {\n");
+    emitText("  %size = call i32 @dir.size(ptr %src)\n");
+    emitText("  %any = icmp ne i32 %size, 0\n");
+    emitText("  br i1 %any, label %allocate, label %exit\n");
+    emitText("allocate:\n");
+    emitText("  %from = load ptr, ptr %src\n");
+    if (item==textType) {
+        // Fresh storage can adopt the fully cloned column. Overlapping range
+        // assignment still stages its copy before destroying destination values.
+        emitText("  %new = call ptr @text.duplicate.items(ptr %from,i32 %size)\n  %ok = icmp ne ptr %new,null\n  br i1 %ok,label %publish,label %exit\npublish:\n");
+    } else {
+        emitText("  %length = zext i32 %size to i64\n  %wide = mul i64 %length, "); emitNumber(denseWidth(item));
+        emitText("\n  %new = call ptr @malloc(i64 %wide)\n  %ok = icmp ne ptr %new,null\n  br i1 %ok,label %publish,label %fail\nfail:\n");
+        emitText("  call void @clyth_acquire_failed()\n  ret void\npublish:\n  call void @llvm.memcpy.p0.p0.i64(ptr %new,ptr %from,i64 %wide,i1 false)\n");
+    }
+    emitText("  store ptr %new, ptr %empty\n");
+    emitText("  %len = getelementptr {ptr,i32,i32}, ptr %empty, i32 0, i32 1\n");
+    emitText("  %cap = getelementptr {ptr,i32,i32}, ptr %empty, i32 0, i32 2\n");
+    emitText("  store i32 %size, ptr %len\n");
+    emitText("  store i32 %size, ptr %cap\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret void\n");
+    emitText("}\n");
+    return 0;
+}
+
+int32 denseStorageOperations() {
+    emitText("define internal i1 @dense.reserve(ptr %v, i32 %minimum, i64 %width) {\n");
+    emitText("  %cap = getelementptr {ptr,i32,i32}, ptr %v, i32 0, i32 2\n");
+    emitText("  %old = load i32, ptr %cap\n");
+    emitText("  %grow = icmp sgt i32 %minimum, %old\n");
+    emitText("  br i1 %grow, label %allocate, label %exit\n");
+    emitText("allocate:\n");
+    emitText("  %n = zext i32 %minimum to i64\n");
+    emitText("  %bytes = mul i64 %n, %width\n");
+    emitText("  %data = load ptr, ptr %v\n");
+    emitText("  %replacement = call ptr @realloc(ptr %data, i64 %bytes)\n");
+    emitText("  %ok = icmp ne ptr %replacement, null\n");
+    emitText("  br i1 %ok, label %commit, label %fail\n");
+    emitText("fail:\n");
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitText("  ret i1 false\n");
+    emitText("commit:\n");
+    emitText("  store ptr %replacement, ptr %v\n");
+    emitText("  store i32 %minimum, ptr %cap\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret i1 true\n");
+    emitText("}\n");
+    emitText("define internal void @dense.swap(ptr %a, ptr %b) {\n");
+    emitText("  %left = load {ptr,i32,i32}, ptr %a\n");
+    emitText("  %right = load {ptr,i32,i32}, ptr %b\n");
+    emitText("  store {ptr,i32,i32} %right, ptr %a\n");
+    emitText("  store {ptr,i32,i32} %left, ptr %b\n");
+    emitText("  ret void\n");
+    emitText("}\n");
+    return 0;
+}
+
+int32 denseRangeOperations() {
+    emitText("declare i32 @getentropy(ptr,i64)\n");
+    emitText("declare void @llvm.memset.p0.i64(ptr,i8,i64,i1 immarg)\n");
+    emitText("define internal i1 @dense.resize(ptr %v, i32 %n, i64 %width, i1 %text) {\n");
+    emitText("  %valid = icmp sge i32 %n, 0\n");
+    emitText("  br i1 %valid, label %reserve, label %invalid\n");
+    emitText("invalid:\n");
+    emitText("  call i32 @clyth_io_failed(ptr @dense.bounds)\n");
+    emitText("  ret i1 false\n");
+    emitText("reserve:\n");
+    emitText("  %ok = call i1 @dense.reserve(ptr %v, i32 %n, i64 %width)\n");
+    emitText("  br i1 %ok, label %initialize, label %failed\nfailed:\n  ret i1 false\n");
+    emitText("initialize:\n");
+    emitText("  %size = getelementptr {ptr,i32,i32}, ptr %v, i32 0, i32 1\n");
+    emitText("  %old = load i32, ptr %size\n");
+    emitText("  %more = icmp ugt i32 %n, %old\n");
+    emitText("  br i1 %more, label %fill, label %shrink\nshrink:\n  br i1 %text,label %release,label %commit\nrelease:\n  %base = load ptr,ptr %v\n  call void @text.drop.items(ptr %base,i32 %n,i32 %old)\n  br label %commit\n");
+    emitText("fill:\n");
+    emitText("  %data = load ptr, ptr %v\n");
+    emitText("  br i1 %text, label %strings, label %numeric\n");
+    emitText("strings:\n");
+    emitText("  %i = phi i32 [%old,%fill], [%next,%strings]\n");
+    emitText("  %slot = getelementptr ptr, ptr %data, i32 %i\n");
+    emitText("  store ptr @empty.text, ptr %slot\n");
+    emitText("  %next = add i32 %i, 1\n");
+    emitText("  %done = icmp eq i32 %next, %n\n");
+    emitText("  br i1 %done, label %commit, label %strings\n");
+    emitText("numeric:\n");
+    emitText("  %oldwide = zext i32 %old to i64\n");
+    emitText("  %offset = mul i64 %oldwide, %width\n");
+    emitText("  %start = getelementptr i8, ptr %data, i64 %offset\n");
+    emitText("  %extra = sub i32 %n, %old\n");
+    emitText("  %wide = zext i32 %extra to i64\n");
+    emitText("  %count = mul i64 %wide, %width\n");
+    emitText("  call void @bytes.fill(ptr %start,i8 0,i64 %count)\n");
+    emitText("  br label %commit\n");
+    emitText("commit:\n");
+    emitText("  store i32 %n, ptr %size\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret i1 true\n");
+    emitText("}\n");
+    emitText("define internal i1 @dense.copyrange(ptr %dest, i32 %at, ptr %source, i32 %from, i32 %n, i64 %width,i1 %text) {\n");
+    emitText("  %dSize = call i32 @dir.size(ptr %dest)\n");
+    emitText("  %sSize = call i32 @dir.size(ptr %source)\n");
+    emitText("  %dStart = icmp ule i32 %at, %dSize\n");
+    emitText("  %sStart = icmp ule i32 %from, %sSize\n");
+    emitText("  %dRemaining = sub i32 %dSize, %at\n");
+    emitText("  %sRemaining = sub i32 %sSize, %from\n");
+    emitText("  %dEnd = icmp ule i32 %n, %dRemaining\n");
+    emitText("  %sEnd = icmp ule i32 %n, %sRemaining\n");
+    emitText("  %starts = and i1 %dStart, %sStart\n");
+    emitText("  %ends = and i1 %dEnd, %sEnd\n");
+    emitText("  %ok = and i1 %starts, %ends\n");
+    emitText("  br i1 %ok, label %test, label %invalid\n");
+    emitText("invalid:\n");
+    emitText("  call i32 @clyth_io_failed(ptr @dense.bounds)\n");
+    emitText("  ret i1 false\n");
+    emitText("test:\n");
+    emitText("  %any = icmp ne i32 %n, 0\n");
+    emitText("  br i1 %any, label %copy, label %exit\n");
+    emitText("copy:\n");
+    emitText("  %d = load ptr, ptr %dest\n");
+    emitText("  %s = load ptr, ptr %source\n");
+    emitText("  %di = zext i32 %at to i64\n");
+    emitText("  %si = zext i32 %from to i64\n");
+    emitText("  %length = zext i32 %n to i64\n");
+    emitText("  %dOffset = mul i64 %di, %width\n");
+    emitText("  %sOffset = mul i64 %si, %width\n");
+    emitText("  %bytes = mul i64 %length, %width\n");
+    emitText("  %out = getelementptr i8, ptr %d, i64 %dOffset\n");
+    emitText("  %in = getelementptr i8, ptr %s, i64 %sOffset\n");
+    emitText("  br i1 %text,label %values,label %bits\nvalues:\n  %copied = call i1 @text.copy.items(ptr %out,ptr %in,i32 %n)\n  ret i1 %copied\nbits:\n");
+    emitText("  call void @llvm.memmove.p0.p0.i64(ptr %out, ptr %in, i64 %bytes, i1 false)\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret i1 true\n");
+    emitText("}\n");
+    return 0;
+}
+
+// Bounds failure has a native exceptional edge. Success performs only the
+// extent check and load/store, with no query of process failure state.
+int32 checkedDenseSlot(int32 site,int32 kind,int32 ix) {
+    int32 item=denseItem(kind);
+    if (item==scalar) { return kiteDirectorySlot(site,ix,item,"@vector.bounds"); }
+    return kiteDirectorySlot(site,ix,item,"@dense.bounds");
+}
+
+int32 denseHeaderField(int32 site,int32 field) {
+    int32 slot=fresh(); result(slot); emitText("getelementptr {ptr,i32,i32}, ptr ");
+    managedAddress(site); emitText(", i32 0, i32 "); emitNumber(field); emitText("\n"); return slot;
+}
+int32 loadStorage(int32 kind,int32 ptr,int32 domain) {
+    int32 id=fresh(); result(id); emitText("load "); llvmType(kind); emitText(", ptr "); reg(ptr); storageAccess(domain); return id;
+}
+int32 nativeLoad(int32 kind,int32 ptr) { return loadStorage(kind,ptr,0); }
+int32 appendDense(int32 site,int32 kind,int32 value) {
+    if (batchVector!=0) { if (site+1==batchVector) { return emitBatchElement(denseItem(kind),value); } }
+    return checkedDensePush(site,kind,value);
+}
+int32 checkedDensePush(int32 site,int32 kind,int32 value) {
+    int32 item=denseItem(kind); int32 status=fresh(); result(status);
+    emitText("call i1 @dense."); emitNumber(item); emitText(".push(ptr "); managedAddress(site);
+    emitText(", "); llvmType(item); emitText(" "); reg(value); emitText(")\n");
+    return kiteRequire(status,"");
+}
+int32 takeDense(int32 site,int32 kind,int32 ix) {
+    int32 slot=checkedDenseSlot(site,kind,ix);
+    int32 value=nativeLoad(denseItem(kind),slot);
+    int32 len=denseHeaderField(site,1); int32 n=nativeLoad(scalar,len);
+    int32 last=fresh(); result(last); emitText("sub i32 "); reg(n); emitText(", 1\n");
+    int32 atEnd=fresh(); result(atEnd); emitText("icmp eq i32 "); reg(ix); emitText(", "); reg(last); emitText("\n");
+    int32 move=fresh(); int32 commit=fresh(); conditional(atEnd,commit,move); label(move);
+    int32 tail=fresh(); result(tail); emitText("sub i32 "); reg(last); emitText(", "); reg(ix); emitText("\n");
+    int32 w=fresh(); result(w); emitText("zext i32 "); reg(tail); emitText(" to i64\n");
+    int32 bytes=fresh(); result(bytes); emitText("mul i64 "); reg(w); emitText(", "); emitNumber(denseWidth(denseItem(kind))); emitText("\n");
+    int32 source=fresh(); result(source); emitText("getelementptr "); llvmType(denseItem(kind)); emitText(",ptr "); reg(slot); emitText(", i32 1\n");
+    emitText("  call void @llvm.memmove.p0.p0.i64(ptr "); reg(slot); emitText(",ptr "); reg(source); emitText(",i64 "); reg(bytes); emitText(",i1 false)\n");
+    branch(commit); label(commit); emitText("  store i32 "); reg(last); emitText(",ptr "); reg(len); emitText("\n"); return value;
+}
+
+int32 denseDropSymbol(int32 kind) {
+    if (denseItem(kind)==textType) { return emitText("text.vector.drop"); }
+    return emitText("storage.drop");
+}
+
+// Swap fully initialized values after both bounds checks. The string payload
+// and its destruction responsibility move together without cloning the bytes.
+int32 denseSwapElements(int32 a,int32 b,int32 kind) {
+    int32 v=fresh(); result(v); emitText("load "); llvmType(kind); emitText(",ptr "); reg(a); emitText("\n");
+    int32 w=fresh(); result(w); emitText("load "); llvmType(kind); emitText(",ptr "); reg(b); emitText("\n");
+    storeNodeValue(a,w,kind); storeNodeValue(b,v,kind); return v;
+}
+int32 exchangeLocal(int32 base,int32 kind) {
+    need(40); int32 index=storageIndexExpression(); need(44); int32 name=need(1); need(41);
+    int32 local=findLocal(name);
+    if (local<paramCount[activeFunction]) { return error("swapWith requires an independent local variable"); }
+    int32 variable=localName[local]; int32 t=denseItem(kind); require(localType[local],t);
+    int32 element=checkedDenseSlot(base,kind,index);
+    int32 var=fresh(); result(var); emitText("getelementptr i8,ptr "); address(variable); emitText(",i32 0\n");
+    int32 old=denseSwapElements(element,var,t);
+    if (t==textType) {
+        resetAppendCapacity(variable); int32 owner=textAddress(makeTextSlot(0-variable-1)); emitText("  store ptr "); reg(old); emitText(",ptr "); reg(owner); emitText("\n");
+    }
+    currentType=voidType; return 0;
+}
+
+// The pinned x86_64 and aarch64 targets both use little-endian 16-bit lanes.
+int32 denseScanDefinition() {
+    emitText("declare i64 @llvm.cttz.i64(i64,i1 immarg)\n");
+    // Only the embedded CC bucket allocator promises a terminal group.
+    // Ordinary vectors use the extent-checked operation below.
+    emitText("define internal i32 @span.terminated16(ptr %data,i32 %start) {\nentry:\n  br label %group\ngroup:\n");
+    emitText("  %at = phi i32 [%start,%entry],[%next,%skip]\n  %p = getelementptr i16,ptr %data,i32 %at\n");
+    emitText("  %bits = load i64,ptr %p,align 2\n  %empty = icmp eq i64 %bits,0\n");
+    emitText("  br i1 %empty,label %skip,label %found\nskip:\n  %next = add i32 %at,4\n  br label %group\nfound:\n");
+    emitText("  %bit = call i64 @llvm.cttz.i64(i64 %bits,i1 true)\n  %lane = lshr i64 %bit,4\n");
+    emitText("  %offset = trunc i64 %lane to i32\n  %index = add i32 %at,%offset\n  ret i32 %index\n}\n");
+    emitText("define internal i32 @dense.next16(ptr %vec,i32 %start) {\n");
+    emitText("  %n = call i32 @dir.size(ptr %vec)\n  %data = load ptr,ptr %vec\n");
+    emitText("  %at = call i32 @span.next16(ptr %data,i32 %n,i32 %start)\n  ret i32 %at\n}\n");
+    emitText("define internal i32 @span.next16(ptr %data,i32 %n,i32 %start) {\nentry:\n");
+    emitText("  %valid = icmp ult i32 %start,%n\n  br i1 %valid,label %load,label %end\nload:\n");
+    emitText("  br label %group\n");
+    emitText("group:\n");
+    emitText("  %at = phi i32 [%start,%load],[%next,%skip]\n");
+    emitText("  %left = sub i32 %n,%at\n");
+    emitText("  %full = icmp uge i32 %left,4\n");
+    emitText("  br i1 %full,label %word,label %tail\n");
+    emitText("word:\n");
+    emitText("  %p = getelementptr i16,ptr %data,i32 %at\n");
+    emitText("  %bits = load i64,ptr %p,align 2\n");
+    emitText("  %empty = icmp eq i64 %bits,0\n");
+    emitText("  br i1 %empty,label %skip,label %match\n");
+    emitText("skip:\n");
+    emitText("  %next = add i32 %at,4\n");
+    emitText("  br label %group\n");
+    emitText("match:\n");
+    emitText("  %bit = call i64 @llvm.cttz.i64(i64 %bits,i1 true)\n");
+    emitText("  %lane = lshr i64 %bit,4\n");
+    emitText("  %offset = trunc i64 %lane to i32\n");
+    emitText("  %index = add i32 %at,%offset\n");
+    emitText("  ret i32 %index\n");
+    emitText("tail:\n");
+    emitText("  %i = phi i32 [%at,%group],[%inc,%emptylane]\n");
+    emitText("  %done = icmp eq i32 %i,%n\n");
+    emitText("  br i1 %done,label %end,label %lanecheck\n");
+    emitText("lanecheck:\n");
+    emitText("  %q = getelementptr i16,ptr %data,i32 %i\n");
+    emitText("  %value = load i16,ptr %q\n");
+    emitText("  %occupied = icmp ne i16 %value,0\n");
+    emitText("  br i1 %occupied,label %found,label %emptylane\n");
+    emitText("emptylane:\n");
+    emitText("  %inc = add i32 %i,1\n");
+    emitText("  br label %tail\n");
+    emitText("found:\n");
+    emitText("  ret i32 %i\n");
+    emitText("end:\n");
+    emitText("  ret i32 %n\n");
+    emitText("}\n");
+    return 0;
+}
+
+// Stage the complete permutation before publishing. Even when order aliases
+// the destination, the original slots remain intact until validation succeeds.
+// Scratch bytes containing owned pointers never acquire destruction authority.
+int32 emitApplyOrder() {
+    emitText("define internal i1 @dense.apply.order(ptr %v,ptr %order,i64 %width) {\n");
+    emitText("entry:\n  %n = call i32 @dir.size(ptr %v)\n  %k = call i32 @dir.size(ptr %order)\n  %fits = icmp eq i32 %n,%k\n  br i1 %fits,label %size,label %invalid\n");
+    emitText("size:\n  %empty = icmp eq i32 %n,0\n  br i1 %empty,label %ok,label %prepare\n");
+    emitText("prepare:\n  %count = zext i32 %n to i64\n  %bytes = mul nuw i64 %count,%width\n  %total = add nuw i64 %bytes,%count\n  %tmp = call ptr @malloc(i64 %total)\n  %oom = icmp eq ptr %tmp,null\n  br i1 %oom,label %failure,label %init\n");
+    emitText("init:\n  %marks = getelementptr i8,ptr %tmp,i64 %bytes\n  call void @bytes.fill(ptr %marks,i8 0,i64 %count)\n  %base = load ptr,ptr %v\n  %indices = load ptr,ptr %order\n  br label %read\n");
+    emitText("read:\n  %i = phi i64 [0,%init],[%next,%stage]\n  %pos = getelementptr i32,ptr %indices,i64 %i\n  %src = load i32,ptr %pos\n  %inrange = icmp ult i32 %src,%n\n  br i1 %inrange,label %check,label %discard\n");
+    emitText("check:\n  %at = zext i32 %src to i64\n  %flag = getelementptr i8,ptr %marks,i64 %at\n  %used = load i8,ptr %flag\n  %new = icmp eq i8 %used,0\n  br i1 %new,label %stage,label %discard\n");
+    emitText("stage:\n  store i8 1,ptr %flag\n  %from = mul nuw i64 %at,%width\n  %to = mul nuw i64 %i,%width\n  %p = getelementptr i8,ptr %base,i64 %from\n  %q = getelementptr i8,ptr %tmp,i64 %to\n  call void @llvm.memcpy.p0.p0.i64(ptr %q,ptr %p,i64 %width,i1 false)\n  %next = add nuw i64 %i,1\n  %end = icmp eq i64 %next,%count\n  br i1 %end,label %commit,label %read\n");
+    emitText("commit:\n  call void @llvm.memcpy.p0.p0.i64(ptr %base,ptr %tmp,i64 %bytes,i1 false)\n  call void @free(ptr %tmp)\n  br label %ok\n");
+    emitText("ok:\n  ret i1 true\n");
+    emitText("discard:\n  call void @free(ptr %tmp)\n  br label %invalid\n");
+    emitText("invalid:\n  call i32 @clyth_io_failed(ptr @dense.bounds)\n  ret i1 false\n");
+    emitText("failure:\n  call void @clyth_acquire_failed()\n  ret i1 false\n");
+    emitText("}\n");
+    return 0;
+}
+
+int32 applySlotOrder(int32 site,int32 width) {
+    need(40); int32 name=need(1); need(41);
+    int32 local=findLocal(name); if (local<0) { return error("applyOrder requires a local index array"); }
+    require(backingType(localType[local]),denseCode(scalar,true));
+    int32 order=liveSite(local); int32 ok=fresh(); result(ok);
+    emitText("call i1 @dense.apply.order(ptr "); managedAddress(site); emitText(",ptr "); managedAddress(order);
+    emitText(",i64 "); emitNumber(width); emitText(")\n");
+    kiteRequire(ok,""); mayChangeBacking[activeFunction]=1; currentType=voidType; return 0;
+}

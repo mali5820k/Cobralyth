@@ -1,0 +1,7 @@
+int32 main() {
+    string value = "a\0b";
+    if (textByte(value, 1) != 0) { return 1; }
+    if (textByte(value, 2) != 98) { return 2; }
+    emitText(value);
+    return 0;
+}

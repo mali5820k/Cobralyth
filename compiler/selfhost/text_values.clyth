@@ -1,0 +1,708 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Expression results own constructed strings. Each live result and assigned
+// string local has one cleanup slot. Static literal payloads need no release.
+vector<int32> textSlotKey=new vector<int32>();
+int32 textSlots=0;
+// Every expression lease ends with its statement, including loop tests and
+// short-circuit expressions. Named bindings have their own lexical cleanup.
+int32 textStatementBegin=0;
+int32 findTextSlot(int32 key) {
+    int32 i=textSlots;
+    while (i>0) { i=i-1; if (textSlotKey[i]==key) { return i; } }
+    return -1;
+}
+int32 makeTextSlot(int32 key) {
+    int32 at=findTextSlot(key);
+    if (at<0) { at=textSlots; planPut(textSlotKey,at,key); textSlots=textSlots+1; }
+    return at;
+}
+int32 textAddress(int32 index) {
+    int32 p=fresh(); result(p); emitText("getelementptr ptr,ptr %text.frame,i32 "); emitNumber(index); emitText("\n"); return p;
+}
+int32 clearTextSlot(int32 i) {
+    int32 p=textAddress(i);
+    emitText("  call void @text.reset(ptr "); reg(p); return emitText(")\n");
+}
+int32 drainTextTemps(int32 begin) {
+    int32 i=textSlots;
+    while (i>begin) { i=i-1; if (textSlotKey[i]>0) { clearTextSlot(i); } }
+    return 0;
+}
+int32 takeText(int32 value) {
+    int32 at=findTextSlot(value);
+    if (at>=0) { int32 p=textAddress(at); emitText("  store ptr null,ptr "); reg(p); emitText("\n"); }
+    return value;
+}
+int32 ownText(int32 id) {
+    // This SSA producer acquires once per evaluation. All paths back to it
+    // have consumed the value or completed its expression cleanup.
+    if (findTextSlot(id)>=0) { return error("duplicate string expression owner"); }
+    int32 at=makeTextSlot(id); int32 p=textAddress(at);
+    emitText("  store ptr "); reg(id); emitText(",ptr "); reg(p); emitText("\n");
+    currentType=textType; return id;
+}
+int32 cloneText(int32 value) {
+    int32 id=fresh(); result(id); emitText("call ptr @text.clone(ptr "); reg(value); emitText(")\n");
+    kiteRequirePointer(id); return ownText(id);
+}
+// Capacity belongs to a lexical binding. A value exchanged into a field,
+// parameter, vector or another local keeps the original counted-string ABI.
+// Resetting this hint on replacement makes spare capacity unobservable.
+int32 resetAppendCapacity(int32 name) {
+    if (name<=bodyBegin[activeFunction]) { return 0; }
+    emitText("  store i64 0,ptr %text.cap."); emitNumber(name); return emitText("\n");
+}
+bool directAppend(int32 dest) {
+    if (dest<=bodyBegin[activeFunction]) { return false; }
+    if (kinds[cursor]!=1) { return false; }
+    if (!sameName(dest,cursor)) { return false; }
+    if (kinds[cursor+1]!=43) { return false; }
+    if (kinds[cursor+3]!=59) { return false; }
+    if (kinds[cursor+2]==3) { return true; }
+    if (kinds[cursor+2]!=1) { return false; }
+    int32 local=findLocal(cursor+2); if (local<0) { return false; }
+    return localType[local]==textType;
+}
+int32 appendTextLocal(int32 dest) {
+    cursor=cursor+2; int32 suffix=0;
+    if (kinds[cursor]==3) { suffix=primaryValue(); } else { suffix=loadTextArgument(); }
+    need(59); int32 owner=textAddress(makeTextSlot(0-dest-1));
+    int32 commit=fresh(); result(commit); emitText("call i1 @text.append(ptr "); address(dest); emitText(",ptr "); reg(owner);
+    emitText(",ptr %text.cap."); emitNumber(dest); emitText(",ptr "); reg(suffix); emitText(")\n");
+    return kiteRequire(commit,"");
+}
+int32 saveTextLocal(int32 name,int32 value) {
+    resetAppendCapacity(name); takeText(value); int32 p=textAddress(makeTextSlot(0-name-1));
+    emitText("  call void @text.reset(ptr "); reg(p); emitText(")\n  store ptr "); reg(value); emitText(",ptr "); reg(p);
+    emitText("\n"); return 0;
+}
+int32 emitTextUnwind() {
+    emitText("  call void @text.unwind."); emitNumber(activeFunction); return emitText("(ptr %text.frame)\n");
+}
+int32 emitTextFrame() {
+    argumentBufferFrame();
+    emitText("  %text.frame = alloca ptr,i32 "); emitNumber(textSlots); emitText("\n");
+    emitText("  call void @llvm.memset.p0.i64(ptr %text.frame,i8 0,i64 "); emitNumber(textSlots*8); return emitText(",i1 false)\n");
+}
+int32 textUnwindDefinition() {
+    emitText("define internal void @text.unwind."); emitNumber(activeFunction); emitText("(ptr %frame) {\n");
+    emitText("  call void @text.drop.items(ptr %frame,i32 0,i32 "); emitNumber(textSlots); return emitText(")\n  ret void\n}\n");
+}
+int32 textIndex64() {
+    int32 value=expression(1);
+    if (currentType==scalar) {
+        if (numberKnown(value)) { return numberValue(fresh(),numberToken[value],i64Type,numberNegative[value]!=0); }
+        int32 w=fresh(); result(w); emitText("sext i32 "); reg(value); emitText(" to i64\n"); copyMask(w,value); return setCeiling(w,unsignedCeiling(value)); }
+    if (currentType!=wide) { require(currentType,i64Type); } return value;
+}
+bool simpleComparisonOperand(int32 pos) {
+    int32 kind=kinds[pos]; if (kind!=1) { if (kind!=3) { return false; } }
+    int32 next=kinds[pos+1];
+    if (next==41) { return true; } if (next==59) { return true; } if (next==44) { return true; }
+    if (next==400) { return true; } if (next==401) { return true; }
+    return false;
+}
+bool textEquality(int32 op) {
+    if (op==361) { return true; } return op==333;
+}
+// A fresh local directory of string values has no externally writable alias
+// if every reference to its binding is either an element value or a native
+// operation that keeps the descriptor private. Classify all uses, including
+// uses after this call and on loop backedges. Ambiguous/shadowed uses can
+// only exclude an otherwise eligible local.
+vector<int32> privateTextOwners=new vector<int32>();
+bool privateTextDirectory(int32 name) {
+    while (privateTextOwners.size()<=name) { privateTextOwners.push(0); }
+    if (privateTextOwners[name]!=0) { return privateTextOwners[name]==1; }
+    privateTextOwners[name]=2;
+    if (name<=bodyBegin[activeFunction]) { return false; }
+    if (kinds[name+1]!=61) { return false; }
+    if (!named(name+2,"new")) { if (kinds[name+2]!=91) { return false; } }
+    int32 i=name+1;
+    while (i<bodyEnd[activeFunction]) {
+        if (kinds[i]==1) { if (sameName(i,name)) {
+            bool isolated=kinds[i+1]==91;
+            if (kinds[i+1]==46) { if (kinds[i+3]==40) {
+                if (named(i+2,"push")) { isolated=true; }
+                if (named(i+2,"size")) { isolated=true; }
+                if (named(i+2,"reserve")) { isolated=true; }
+                if (named(i+2,"resize")) { isolated=true; }
+            } }
+            if (!isolated) { return false; }
+        } }
+        i=i+1;
+    }
+    privateTextOwners[name]=1; return true;
+}
+// Nested argument expressions can call user code, but they cannot reach an
+// unexposed local unless they name it directly. Stop at this call's close.
+bool remainingArgsExclude(int32 at,int32 name) {
+    int32 depth=0;
+    while (kinds[at]!=0) {
+        if (kinds[at]==1) { if (sameName(at,name)) { return false; } }
+        if (kinds[at]==40) { depth=depth+1; }
+        if (kinds[at]==41) { if (depth==0) { return true; } depth=depth-1; }
+        at=at+1;
+    }
+    return false;
+}
+int32 guardedTextArgument(int32 value) {
+    return textSnapshotForCall(value,argumentPlaceCallee);
+}
+int32 textSnapshotForCall(int32 value,int32 fn) {
+    textArgumentUsed[fn]=1;
+    int32 test=fresh(); result(test); emitText("load i1,ptr @text.snapshot."); emitNumber(fn); emitText("\n");
+    int32 copy=fresh(); int32 borrow=fresh(); int32 end=fresh(); conditional(test,copy,borrow);
+    label(copy); int32 saved=cloneText(value); int32 copied=lastLabel; branch(end);
+    label(borrow); branch(end); label(end); int32 id=fresh(); result(id);
+    emitText("phi ptr ["); reg(value); emitText(",%b"); emitNumber(borrow); emitText("],["); reg(saved);
+    emitText(",%b"); emitNumber(copied); emitText("]\n"); currentType=textType; return id;
+}
+int32 loadTextArgument() {
+    diagnosticSpan(cursor,"copy-elided");
+    int32 b=binding(need(1)); int32 id=fresh(); result(id); emitText("load ptr,ptr "); address(b); emitText("\n");
+    currentType=textType; return id;
+}
+// Compiler-owned, total operations on counted bytes. No address escapes.
+int32 readTextInput() {
+    if (kiteBorrowBindingArgument()) { return loadTextArgument(); }
+    int32 value=expression(1); require(currentType,textType); return value;
+}
+// The public textByte operation returns -1 outside the range; unlike []
+// this operation has no exceptional successor.
+int32 textPeek() {
+    int32 text=readTextInput(); need(44); int32 index=expression(1); require(currentType,scalar); need(41);
+    int32 id=fresh(); result(id); emitText("call i32 @text.peek(ptr "); reg(text);
+    emitText(",i32 "); reg(index); emitText(")\n"); currentType=scalar; return id;
+}
+// Construct an independent string from two exact spans. The operands are
+// evaluated in source order before any result storage is allocated.
+int32 textJoinSlices(int32 name) {
+    if (starts[name]>=trustedLength()) { return error("compiler-reserved text range operation"); }
+    cursor=name+1; need(40); int32 first=readTextInput(); need(44);
+    int32 x=textIndex64(); need(44); int32 xn=textIndex64(); need(44);
+    int32 second=readTextInput(); need(44);
+    int32 y=textIndex64(); need(44); int32 yn=textIndex64(); need(41);
+    int32 id=fresh(); result(id); emitText("call ptr @text.join.slices(ptr "); reg(first);
+    emitText(",i64 "); reg(x); emitText(",i64 "); reg(xn); emitText(",ptr "); reg(second);
+    emitText(",i64 "); reg(y); emitText(",i64 "); reg(yn); emitText(")\n");
+    kiteRequirePointer(id); return ownText(id);
+}
+// Native strings and byte vectors expose counted spans. These trusted
+// conversions create independent backing and preserve embedded zeros.
+int32 textFromBytes(int32 name) {
+    if (starts[name]>=trustedLength()) { return error("compiler-reserved byte span operation"); }
+    cursor=name+1; need(40); int32 bytes=ownedInit(byteVector+1); need(41);
+    int32 value=fresh(); result(value); emitText("call ptr @text.from.bytes(ptr "); managedAddress(bytes); emitText(")\n");
+    kiteRequirePointer(value); return ownText(value);
+}
+int32 textWriteBytes(int32 name) {
+    if (starts[name]>=trustedLength()) { return error("compiler-reserved byte span operation"); }
+    cursor=name+1; need(40); int32 bytes=ownedInit(byteVector+1); need(44);
+    int32 value=readTextInput(); need(41);
+    int32 ok=fresh(); result(ok); emitText("call i1 @text.write.bytes(ptr "); managedAddress(bytes);
+    emitText(",ptr "); reg(value); emitText(")\n"); kiteRequire(ok,""); currentType=voidType; return ok;
+}
+// A complete native lane group is read only when it fits. No partial or
+// speculative load crosses either end of the allocated byte span.
+int32 lowerTextFindWindow(int32 name) {
+    if (starts[name]>=trustedLength()) { return error("compiler-reserved text range operation"); }
+    cursor=name+1; need(40); int32 value=readTextInput(); need(44);
+    int32 needle=readTextInput(); need(44); int32 start=textIndex64(); need(41);
+    readsCountedWindow[activeFunction]=1;
+    int32 id=fresh(); result(id); emitText("call i64 @text.find.window(ptr "); reg(value);
+    emitText(",ptr "); reg(needle); emitText(",i64 "); reg(start); emitText(")\n");
+    currentType=i64Type; return id;
+}
+
+int32 textRangeOperation(int32 name,bool findByte) {
+    if (starts[name]>=trustedLength()) { return error("compiler-reserved text range operation"); }
+    cursor=name+1; need(40);
+    int32 text=readTextInput(); need(44);
+    int32 start=textIndex64(); need(44);
+    int32 arg=0; int32 limit=0;
+    if (findByte) {
+        limit=textIndex64(); need(44); arg=expression(1); require(currentType,charType);
+    } else { arg=readTextInput(); }
+    need(41); int32 id=fresh(); result(id);
+    readsCountedWindow[activeFunction]=1;
+    if (findByte) { emitText("call i64 @text.find.byte(ptr "); }
+    else { emitText("call i1 @text.matches.at(ptr "); }
+    reg(text); emitText(",i64 "); reg(start);
+    if (findByte) { emitText(",i64 "); reg(limit); emitText(",i8 "); currentType=i64Type; }
+    else { emitText(",ptr "); currentType=truth; }
+    reg(arg); emitText(")\n"); return id;
+}
+
+bool provenTextRange(int32 extent,int32 offset,int32 width) {
+    if (extent<width) { return false; }
+    int32 maximum=unsignedCeiling(offset); if (maximum<0) { return false; }
+    return maximum<=extent-width;
+}
+int32 readTextWord(int32 text,bool wideWord,int32 extent) {
+    readsCountedWindow[activeFunction]=1;
+    need(40); int32 offset=textIndex64(); need(41);
+    if (inCleanupHook()) { return error("cleanup hook contains a potentially failing operation"); }
+    int32 width=4; if (wideWord) { width=8; }
+    if (!provenTextRange(extent,offset,width)) {
+        int32 n=fresh(); result(n); emitText("call i64 @text.length(ptr "); reg(text); emitText(")\n");
+        int32 inside=fresh(); result(inside); emitText("icmp ule i64 "); reg(offset); emitText(","); reg(n); emitText("\n");
+        int32 left=fresh(); result(left); emitText("sub i64 "); reg(n); emitText(","); reg(offset); emitText("\n");
+        int32 enough=fresh(); result(enough); emitText("icmp uge i64 "); reg(left);
+        if (wideWord) { emitText(",8\n"); } else { emitText(",4\n"); }
+        int32 valid=fresh(); result(valid); emitText("and i1 "); reg(inside); emitText(","); reg(enough); emitText("\n");
+        kiteRequire(valid,"@text.bounds");
+    }
+    int32 data=fresh(); result(data); emitText("call ptr @text.bytes(ptr "); reg(text); emitText(")\n");
+    int32 p=fresh(); result(p); emitText("getelementptr i8,ptr "); reg(data); emitText(",i64 "); reg(offset); emitText("\n");
+    int32 id=fresh(); result(id);
+    if (wideWord) { emitText("load i64,ptr "); currentType=wide; } else { emitText("load i32,ptr "); currentType=u32Type; }
+    reg(p); emitText(",align 1\n"); return id;
+}
+int32 textWriteOperand() {
+    need(93); need(61); int32 v=expression(1); return contextual(v,currentType,charType);
+}
+int32 emitTextWrite(int32 dest,int32 owner,int32 index,int32 value) {
+    int32 valid=fresh(); result(valid); emitText("call i1 @text.write(ptr "); reg(dest); emitText(",ptr "); reg(owner);
+    emitText(",i64 "); reg(index); emitText(",i8 "); reg(value); emitText(")\n"); return kiteRequire(valid,"");
+}
+int32 rawText(int32 value) {
+    int32 p=fresh(); result(p); emitText("call ptr @text.raw(ptr "); reg(value); emitText(")\n"); return p;
+}
+
+// Batch only copies inside already committed capacity. Crossing a growth
+// boundary always executes the scalar transaction and its failure edge.
+int32 emitRepeatedAppend() {
+    emitText("declare i64 @llvm.usub.sat.i64(i64,i64)\n");
+    emitText("define internal i32 @text.append.run(ptr %slot,ptr %owner,ptr %capacity,ptr %suffix,i32 %trips) {\n");
+    emitText("entry:\n");
+    emitText("  %step = call i64 @text.length(ptr %suffix)\n");
+    emitText("  %zero = icmp eq i64 %step,0\n");
+    emitText("  br i1 %zero,label %done,label %begin\n");
+    emitText("begin:\n");
+    emitText("  %src = call ptr @text.bytes(ptr %suffix)\n");
+    emitText("  %count = zext i32 %trips to i64\n");
+    emitText("  br label %chunk\n");
+    emitText("chunk:\n");
+    emitText("  %i = phi i64 [0,%begin],[%next,%advance]\n");
+    emitText("  %old = load ptr,ptr %slot\n");
+    emitText("  %length = call i64 @text.length(ptr %old)\n");
+    emitText("  %cap = load i64,ptr %capacity\n");
+    emitText("  %spare = call i64 @llvm.usub.sat.i64(i64 %cap,i64 %length)\n");
+    emitText("  %room = udiv i64 %spare,%step\n");
+    emitText("  %fits = icmp ne i64 %room,0\n");
+    emitText("  br i1 %fits,label %fill,label %grow\n");
+    emitText("grow:\n");
+    emitText("  %ok = call i1 @text.append(ptr %slot,ptr %owner,ptr %capacity,ptr %suffix)\n");
+    emitText("  br i1 %ok,label %advance,label %fail\n");
+    emitText("fill:\n");
+    emitText("  %left = sub i64 %count,%i\n");
+    emitText("  %take = call i64 @llvm.umin.i64(i64 %left,i64 %room)\n");
+    emitText("  %bytes = mul i64 %take,%step\n");
+    emitText("  %base = call ptr @text.bytes(ptr %old)\n");
+    emitText("  %tail = getelementptr i8,ptr %base,i64 %length\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %tail,ptr %src,i64 %step,i1 false)\n");
+    emitText("  br label %test\n");
+    emitText("test:\n");
+    emitText("  %written = phi i64 [%step,%fill],[%sum,%double]\n");
+    emitText("  %complete = icmp eq i64 %written,%bytes\n");
+    emitText("  br i1 %complete,label %commit,label %double\n");
+    emitText("double:\n");
+    emitText("  %missing = sub i64 %bytes,%written\n");
+    emitText("  %part = call i64 @llvm.umin.i64(i64 %written,i64 %missing)\n");
+    emitText("  %next.ptr = getelementptr i8,ptr %tail,i64 %written\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %next.ptr,ptr %tail,i64 %part,i1 false)\n");
+    emitText("  %sum = add i64 %written,%part\n");
+    emitText("  br label %test\n");
+    emitText("commit:\n");
+    emitText("  %new.length = add i64 %length,%bytes\n");
+    emitText("  %word = trunc i64 %new.length to i32\n");
+    emitText("  %raw = call ptr @text.raw(ptr %old)\n");
+    emitText("  store i32 %word,ptr %raw\n");
+    emitText("  br label %advance\n");
+    emitText("advance:\n");
+    emitText("  %added = phi i64 [1,%grow],[%take,%commit]\n");
+    emitText("  %next = add i64 %i,%added\n");
+    emitText("  %finished = icmp eq i64 %next,%count\n");
+    emitText("  br i1 %finished,label %done,label %chunk\n");
+    emitText("fail:\n");
+    emitText("  %completed = trunc i64 %i to i32\n");
+    emitText("  ret i32 %completed\n");
+    emitText("done:\n");
+    emitText("  ret i32 %trips\n");
+    emitText("}\n");
+    return 0;
+}
+int32 emitTextAppend() {
+    emitText("declare i64 @llvm.umax.i64(i64,i64)\n");
+    emitText("declare i64 @llvm.umin.i64(i64,i64)\n");
+    emitText("define internal i1 @text.append(ptr %slot,ptr %owner,ptr %capacity,ptr %suffix) {\n");
+    emitText("entry:\n");
+    emitText("  %old = load ptr,ptr %slot\n");
+    emitText("  %left = call i64 @text.length(ptr %old)\n");
+    emitText("  %right = call i64 @text.length(ptr %suffix)\n");
+    emitText("  %empty = icmp eq i64 %right,0\n");
+    emitText("  br i1 %empty,label %exit,label %check\n");
+    emitText("check:\n");
+    emitText("  %n = add i64 %left,%right\n");
+    // Every capacity was clamped to the maximum counted-string size.
+    // A write within that capacity cannot overflow or change ownership.
+    emitText("  %cap = load i64,ptr %capacity\n");
+    emitText("  %raw = call ptr @text.raw(ptr %old)\n");
+    emitText("  %full = icmp ugt i64 %n,%cap\n");
+    emitText("  br i1 %full,label %limit.check,label %write\n");
+    emitText("limit.check:\n  %ok = icmp ule i64 %n,2147483647\n");
+    emitText("  br i1 %ok,label %grow,label %fail\n");
+    emitText("grow:\n");
+    emitText("  %same = icmp eq ptr %suffix,%old\n");
+    emitText("  %double = shl i64 %cap,1\n");
+    emitText("  %minimum = call i64 @llvm.umax.i64(i64 %n,i64 16)\n");
+    emitText("  %wanted = call i64 @llvm.umax.i64(i64 %double,i64 %minimum)\n");
+    emitText("  %limit = call i64 @llvm.umin.i64(i64 %wanted,i64 2147483647)\n");
+    emitText("  %size = add i64 %limit,4\n");
+    emitText("  %bits = ptrtoint ptr %old to i64\n");
+    emitText("  %lowbit = and i64 %bits,1\n  %mutable = icmp ne i64 %lowbit,0\n  %owner.value = load ptr,ptr %owner\n  %held = icmp eq ptr %owner.value,%old\n  %heap = and i1 %mutable,%held\n");
+    emitText("  %previous = select i1 %heap,ptr %raw,ptr null\n");
+    emitText("  %fresh = call ptr @realloc(ptr %previous,i64 %size)\n");
+    emitText("  %bad = icmp eq ptr %fresh,null\n");
+    emitText("  br i1 %bad,label %fail,label %grown\n");
+    emitText("grown:\n");
+    emitText("  store i64 %limit,ptr %capacity\n");
+    emitText("  br i1 %heap,label %adopt,label %literal\n");
+    emitText("literal:\n");
+    emitText("  %dest = getelementptr i32,ptr %fresh,i32 1\n");
+    emitText("  %prefix = call ptr @text.bytes(ptr %old)\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %dest,ptr %prefix,i64 %left,i1 false)\n");
+    emitText("  br label %adopt\n");
+    emitText("adopt:\n  %tag = getelementptr inbounds i8,ptr %fresh,i64 1\n");
+    emitText("  %grown.input = select i1 %same,ptr %tag,ptr %suffix\n");
+    emitText("  store ptr %tag,ptr %slot\n  store ptr %tag,ptr %owner\n");
+    emitText("  br label %write\nwrite:\n");
+    emitText("  %block = phi ptr [%raw,%check],[%fresh,%adopt]\n");
+    emitText("  %input = phi ptr [%suffix,%check],[%grown.input,%adopt]\n");
+    emitText("  %src = call ptr @text.bytes(ptr %input)\n");
+    emitText("  %bytes = getelementptr i32,ptr %block,i32 1\n");
+    emitText("  %end = getelementptr i8,ptr %bytes,i64 %left\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %end,ptr %src,i64 %right,i1 false)\n");
+    emitText("  %len = trunc i64 %n to i32\n");
+    emitText("  store i32 %len,ptr %block\n");
+    emitText("  br label %exit\n");
+    emitText("fail:\n  call void @clyth_acquire_failed()\n  ret i1 false\n");
+    emitText("exit:\n  ret i1 true\n");
+    emitText("}\n");
+    return 0;
+}
+
+// When the requested width is constant the full-window copy can lower to
+// fixed native loads and stores. A clipped suffix still allocates only its
+// actual length. Both paths keep allocation failure and an independent result.
+int32 fixedSliceDefinition() {
+    emitText("define internal ptr @text.slice.fixed(ptr nonnull %s,i64 %at,i64 %width) alwaysinline {\n");
+    emitText("  %len = call i64 @text.length(ptr %s)\n  %valid = icmp ule i64 %at,%len\n");
+    emitText("  %left = sub i64 %len,%at\n  %fits = icmp ule i64 %width,%left\n");
+    emitText("  %whole = and i1 %valid,%fits\n  br i1 %whole,label %allocate,label %clip\n");
+    emitText("clip:\n  %tail = call ptr @text.slice(ptr %s,i64 %at,i64 %width)\n  ret ptr %tail\n");
+    emitText("allocate:\n  %text = call ptr @text.allocate(i64 %width)\n  %ok = icmp ne ptr %text,null\n");
+    emitText("  br i1 %ok,label %copy,label %exit\ncopy:\n  %base = call ptr @text.bytes(ptr %s)\n");
+    emitText("  %src = getelementptr i8,ptr %base,i64 %at\n  %dst = getelementptr inbounds i8,ptr %text,i64 3\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %dst,ptr %src,i64 %width,i1 false)\n  br label %exit\n");
+    return emitText("exit:\n  ret ptr %text\n}\n");
+}
+
+int32 textValueDefinitions() {
+    emitLexicalTextStorage();
+    emitTextAppend(); emitRepeatedAppend(); fixedSliceDefinition();
+    // An aligned literal is immortal. A nonliteral borrows its enclosing
+    // owner at argument boundaries and is copied when independently retained.
+    // Keep the tag test at pointer width so LLVM can use global alignment
+    // to remove release and copy paths for statically known literals.
+    emitText("declare ptr @llvm.ptrmask.p0.i64(ptr,i64)\n");
+    emitText("define internal ptr @text.raw(ptr %p) {\n");
+    emitText("  %raw = call ptr @llvm.ptrmask.p0.i64(ptr %p,i64 -2)\n");
+    emitText("  ret ptr %raw\n");
+    emitText("}\n");
+    emitText("define internal void @text.drop(ptr %p) {\n");
+    emitText("  %bits = ptrtoint ptr %p to i64\n  %lowbit = and i64 %bits,1\n  %owned = icmp ne i64 %lowbit,0\n");
+    emitText("  br i1 %owned,label %release,label %exit\n");
+    emitText("release:\n  %raw = getelementptr inbounds i8,ptr %p,i64 -1\n");
+    emitText("  call void @free(ptr %raw)\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret void\n");
+    emitText("}\n");
+    emitText("define internal void @text.reset(ptr %slot) {\n");
+    emitText("  %old = load ptr,ptr %slot\n");
+    emitText("  call void @text.drop(ptr %old)\n");
+    emitText("  store ptr null,ptr %slot\n");
+    emitText("  ret void\n");
+    emitText("}\n");
+    emitText("define internal ptr @text.allocate(i64 %n) {\n");
+    emitText("  %ok = icmp ule i64 %n,2147483647\n");
+    emitText("  br i1 %ok,label %allocate,label %fail\n");
+    emitText("allocate:\n");
+    emitText("  %size = add i64 %n,4\n");
+    emitText("  %raw = call ptr @malloc(i64 %size)\n");
+    emitText("  %null = icmp eq ptr %raw,null\n");
+    emitText("  br i1 %null,label %fail,label %init\n");
+    emitText("init:\n");
+    emitText("  %len = trunc i64 %n to i32\n");
+    emitText("  store i32 %len,ptr %raw\n");
+    emitText("  %tagged = getelementptr inbounds i8,ptr %raw,i64 1\n");
+    emitText("  ret ptr %tagged\n");
+    emitText("fail:\n");
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitText("  ret ptr null\n");
+    emitText("}\n");
+    emitText("define internal ptr @text.bytes(ptr %p) {\n");
+    emitText("  %raw = call ptr @text.raw(ptr %p)\n");
+    emitText("  %data = getelementptr i32,ptr %raw,i32 1\n");
+    emitText("  ret ptr %data\n");
+    emitText("}\n");
+    emitText("define internal ptr @text.slice(ptr %s,i64 %at,i64 %limit) {\n");
+    emitText("  %len = call i64 @text.length(ptr %s)\n");
+    emitText("  %in = icmp ult i64 %at,%len\n");
+    emitText("  %more = icmp sgt i64 %limit,0\n");
+    emitText("  %ok = and i1 %in,%more\n");
+    emitText("  br i1 %ok,label %copy,label %empty\n");
+    emitText("empty:\n");
+    emitText("  ret ptr @empty.text\n");
+    emitText("copy:\n");
+    emitText("  %rem = sub i64 %len,%at\n");
+    emitText("  %short = icmp ult i64 %limit,%rem\n");
+    emitText("  %n = select i1 %short,i64 %limit,i64 %rem\n");
+    emitText("  %result = call ptr @text.allocate(i64 %n)\n");
+    emitText("  %null = icmp eq ptr %result,null\n");
+    emitText("  br i1 %null,label %exit,label %fill\n");
+    emitText("fill:\n");
+    emitText("  %src = call ptr @text.bytes(ptr %s)\n");
+    emitText("  %start = getelementptr i8,ptr %src,i64 %at\n");
+    emitText("  %dst = call ptr @text.bytes(ptr %result)\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %dst,ptr %start,i64 %n,i1 false)\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret ptr %result\n");
+    emitText("}\n");
+    emitText("define internal i1 @text.write(ptr %dest,ptr %owner,i64 %i,i8 %byte) {\n");
+    emitText("entry:\n");
+    emitText("  %old = load ptr,ptr %dest\n");
+    emitText("  %n = call i64 @text.length(ptr %old)\n");
+    emitText("  %ok = icmp ult i64 %i,%n\n");
+    emitText("  br i1 %ok,label %check,label %bounds\n");
+    emitText("bounds:\n");
+    emitText("  call i32 @clyth_io_failed(ptr @text.bounds)\n");
+    emitText("  ret i1 false\n");
+    emitText("check:\n");
+    emitText("  %bits = ptrtoint ptr %old to i64\n");
+    emitText("  %lowbit = and i64 %bits,1\n  %heap = icmp ne i64 %lowbit,0\n");
+    emitText("  %owned = load ptr,ptr %owner\n");
+    emitText("  %same = icmp eq ptr %owned,%old\n");
+    emitText("  %private = and i1 %heap,%same\n");
+    emitText("  br i1 %private,label %write,label %duplicate\n");
+    emitText("duplicate:\n");
+    emitText("  %fresh = call ptr @text.slice(ptr %old,i64 0,i64 %n)\n");
+    emitText("  %failed = icmp eq ptr %fresh,null\n");
+    emitText("  br i1 %failed,label %failed.copy,label %commit\n");
+    emitText("commit:\n");
+    emitText("  call void @text.drop(ptr %owned)\n");
+    emitText("  store ptr %fresh,ptr %dest\n");
+    emitText("  store ptr %fresh,ptr %owner\n");
+    emitText("  br label %write\n");
+    emitText("write:\n");
+    emitText("  %s = phi ptr [%old,%check],[%fresh,%commit]\n");
+    emitText("  %data = call ptr @text.bytes(ptr %s)\n");
+    emitText("  %p = getelementptr i8,ptr %data,i64 %i\n");
+    emitText("  store i8 %byte,ptr %p\n");
+    emitText("  ret i1 true\n");
+    emitText("failed.copy:\n  ret i1 false\n");
+    emitText("}\n");
+    emitText("define internal ptr @text.from.bytes(ptr %v) {\n  %n = call i32 @dir.size(ptr %v)\n  %zero = icmp eq i32 %n,0\n  br i1 %zero,label %empty,label %alloc\nempty:\n  ret ptr @empty.text\nalloc:\n");
+    emitText("  %len = zext i32 %n to i64\n  %dst = call ptr @text.allocate(i64 %len)\n  %bad = icmp eq ptr %dst,null\n  br i1 %bad,label %done,label %copy\ncopy:\n");
+    emitText("  %from = load ptr,ptr %v\n  %to = call ptr @text.bytes(ptr %dst)\n  call void @llvm.memcpy.p0.p0.i64(ptr %to,ptr %from,i64 %len,i1 false)\n  br label %done\ndone:\n  ret ptr %dst\n}\n");
+    emitText("define internal i1 @text.write.bytes(ptr %v,ptr %text) {\n  %len = call i64 @text.length(ptr %text)\n  %n = trunc i64 %len to i32\n");
+    emitText("  %ok = call i1 @dense.reserve(ptr %v,i32 %n,i64 1)\n  br i1 %ok,label %commit,label %failed\nfailed:\n  ret i1 false\ncommit:\n");
+    emitText("  %size = getelementptr {ptr,i32,i32},ptr %v,i32 0,i32 1\n  store i32 %n,ptr %size\n  %zero = icmp eq i32 %n,0\n  br i1 %zero,label %done,label %copy\ncopy:\n");
+    emitText("  %to = load ptr,ptr %v\n  %from = call ptr @text.bytes(ptr %text)\n  call void @llvm.memcpy.p0.p0.i64(ptr %to,ptr %from,i64 %len,i1 false)\n  br label %done\ndone:\n  ret i1 true\n}\n");
+    emitText("define internal ptr @text.clone(ptr nonnull %s) {\n");
+    emitText("  %bits = ptrtoint ptr %s to i64\n");
+    emitText("  %lowbit = and i64 %bits,1\n  %heap = icmp ne i64 %lowbit,0\n");
+    emitText("  br i1 %heap,label %copy,label %shareliteral\n");
+    emitText("shareliteral:\n");
+    emitText("  ret ptr %s\n");
+    emitText("copy:\n");
+    emitText("  %src = getelementptr inbounds i8,ptr %s,i64 -1\n  %count = load i32,ptr %src,align 4\n  %n = zext i32 %count to i64\n");
+    // A managed text already has a validated length. Duplicate the entire
+    // counted representation, preserving embedded zeroes and the empty case.
+    emitText("  %zero = icmp eq i64 %n, 0\n  br i1 %zero,label %empty,label %allocate\n");
+    emitText("empty:\n  ret ptr @empty.text\nallocate:\n");
+    emitText("  %size = add nuw i64 %n,4\n  %dest = call ptr @malloc(i64 %size)\n");
+    emitText("  %bad = icmp eq ptr %dest,null\n  br i1 %bad,label %failure,label %fill\n");
+    emitText("failure:\n  call void @clyth_acquire_failed()\n  ret ptr null\nfill:\n");
+    // A fresh destination cannot alias its source. For a representation
+    // between one and two blocks, fixed-size head and tail transfers cover
+    // every byte, even when the two writes overlap. Neither reads padding.
+    emitText("  %tail = sub i64 %size,32\n  %bounded = icmp ule i64 %tail,32\n");
+    emitText("  br i1 %bounded,label %blocks,label %variable\nblocks:\n");
+    emitText("  %from = getelementptr inbounds i8,ptr %src,i64 %tail\n");
+    emitText("  %to = getelementptr inbounds i8,ptr %dest,i64 %tail\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %dest,ptr %src,i64 32,i1 false)\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %to,ptr %from,i64 32,i1 false)\n");
+    emitText("  br label %done\nvariable:\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr align 4 %dest,ptr align 4 %src,i64 %size,i1 false)\n");
+    emitText("  br label %done\ndone:\n");
+    emitText("  %tagged = getelementptr inbounds i8,ptr %dest,i64 1\n  ret ptr %tagged\n");
+    emitText("}\n");
+    emitText("define internal ptr @text.concat(ptr %a,ptr %b) {\n");
+    emitText("  %al = call i64 @text.length(ptr %a)\n");
+    emitText("  %bl = call i64 @text.length(ptr %b)\n");
+    emitText("  %r = call ptr @text.join.slices(ptr %a,i64 0,i64 %al,ptr %b,i64 0,i64 %bl)\n  ret ptr %r\n}\n");
+    emitText("define internal ptr @text.join.slices(ptr %a,i64 %ai,i64 %al,ptr %b,i64 %bi,i64 %bl) {\n");
+    emitText("  %an = call i64 @text.length(ptr %a)\n  %bn = call i64 @text.length(ptr %b)\n");
+    emitText("  %ar = sub i64 %an,%ai\n  %br = sub i64 %bn,%bi\n");
+    emitText("  %a0 = icmp ule i64 %ai,%an\n  %a1 = icmp ule i64 %al,%ar\n");
+    emitText("  %b0 = icmp ule i64 %bi,%bn\n  %b1 = icmp ule i64 %bl,%br\n");
+    emitText("  %av = and i1 %a0,%a1\n  %bv = and i1 %b0,%b1\n  %ok = and i1 %av,%bv\n");
+    emitText("  br i1 %ok,label %size,label %invalid\ninvalid:\n  call i32 @clyth_io_failed(ptr @text.bounds)\n  ret ptr null\nsize:\n");
+    emitText("  %n = add i64 %al,%bl\n");
+    emitText("  %zero = icmp eq i64 %n,0\n");
+    emitText("  br i1 %zero,label %empty,label %allocate\n");
+    emitText("empty:\n");
+    emitText("  ret ptr @empty.text\n");
+    emitText("allocate:\n");
+    emitText("  %r = call ptr @text.allocate(i64 %n)\n");
+    emitText("  %null = icmp eq ptr %r,null\n");
+    emitText("  br i1 %null,label %exit,label %copy\n");
+    emitText("copy:\n");
+    emitText("  %x0 = call ptr @text.bytes(ptr %a)\n  %x = getelementptr i8,ptr %x0,i64 %ai\n");
+    emitText("  %y0 = call ptr @text.bytes(ptr %b)\n  %y = getelementptr i8,ptr %y0,i64 %bi\n");
+    emitText("  %out = call ptr @text.bytes(ptr %r)\n");
+    emitText("  %tail = getelementptr i8,ptr %out,i64 %al\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %out,ptr %x,i64 %al,i1 false)\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %tail,ptr %y,i64 %bl,i1 false)\n");
+    emitText("  br label %exit\n");
+    emitText("exit:\n");
+    emitText("  ret ptr %r\n");
+    emitText("}\n");
+    emitText("define internal ptr @text.repeat(ptr %s,i64 %count) {\n");
+    emitText("  %len = call i64 @text.length(ptr %s)\n");
+    emitText("  %zero = icmp eq i64 %len,0\n");
+    emitText("  %none = icmp sle i64 %count,0\n");
+    emitText("  %skip = or i1 %zero,%none\n");
+    emitText("  br i1 %skip,label %empty,label %size\n");
+    emitText("empty:\n");
+    emitText("  ret ptr @empty.text\n");
+    emitText("size:\n");
+    emitText("  %max = udiv i64 2147483647,%len\n");
+    emitText("  %ok = icmp ule i64 %count,%max\n");
+    emitText("  br i1 %ok,label %allocate,label %fail\n");
+    emitText("fail:\n");
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitText("  ret ptr null\n");
+    emitText("allocate:\n");
+    emitText("  %n = mul i64 %count,%len\n");
+    emitText("  %r = call ptr @text.allocate(i64 %n)\n");
+    emitText("  %null = icmp eq ptr %r,null\n");
+    emitText("  br i1 %null,label %exit,label %start\n");
+    emitText("start:\n");
+    emitText("  %src = call ptr @text.bytes(ptr %s)\n");
+    emitText("  %dst = call ptr @text.bytes(ptr %r)\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %dst,ptr %src,i64 %len,i1 false)\n");
+    emitText("  br label %test\n");
+    emitText("test:\n");
+    emitText("  %filled = phi i64 [%len,%start],[%next,%copy]\n");
+    emitText("  %done = icmp eq i64 %filled,%n\n");
+    emitText("  br i1 %done,label %exit,label %copy\n");
+    emitText("copy:\n");
+    emitText("  %remain = sub i64 %n,%filled\n");
+    emitText("  %short = icmp ult i64 %remain,%filled\n");
+    emitText("  %amt = select i1 %short,i64 %remain,i64 %filled\n");
+    emitText("  %tail = getelementptr i8,ptr %dst,i64 %filled\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %tail,ptr %dst,i64 %amt,i1 false)\n");
+    emitText("  %next = add i64 %filled,%amt\n");
+    emitText("  br label %test\n");
+    emitText("exit:\n");
+    emitText("  ret ptr %r\n");
+    emitText("}\n");
+    emitText("define internal void @text.drop.items(ptr %base,i32 %first,i32 %limit) {\n");
+    emitText("  br label %test\n");
+    emitText("test:\n");
+    emitText("  %i = phi i32 [%limit,%0],[%j,%drop]\n");
+    emitText("  %more = icmp ugt i32 %i,%first\n");
+    emitText("  br i1 %more,label %drop,label %exit\n");
+    emitText("drop:\n");
+    emitText("  %j = sub i32 %i,1\n");
+    emitText("  %slot = getelementptr ptr,ptr %base,i32 %j\n");
+    emitText("  call void @text.reset(ptr %slot)\n");
+    emitText("  br label %test\n");
+    emitText("exit:\n");
+    emitText("  ret void\n");
+    emitText("}\n");
+    emitText("define internal void @text.vector.clear(ptr %v) {\n");
+    emitText("  %base = load ptr,ptr %v\n");
+    emitText("  %n = call i32 @dir.size(ptr %v)\n");
+    emitText("  call void @text.drop.items(ptr %base,i32 0,i32 %n)\n");
+    emitText("  ret void\n");
+    emitText("}\n");
+    emitText("define internal void @text.vector.drop(ptr %v) {\n");
+    emitText("  call void @text.vector.clear(ptr %v)\n");
+    emitText("  call void @storage.drop(ptr %v)\n");
+    emitText("  ret void\n");
+    emitText("}\n");
+    // Clone into fresh scratch before replacing any destination entry, including
+    // for overlapping ranges and allocation failures partway through the copy.
+    emitText("define internal ptr @text.duplicate.items(ptr %src,i32 %n) {\n");
+    emitText("entry:\n");
+    emitText("  %empty = icmp eq i32 %n,0\n");
+    emitText("  br i1 %empty,label %emptycopy,label %alloc\n");
+    emitText("emptycopy:\n  ret ptr null\nalloc:\n");
+    emitText("  %wide = zext i32 %n to i64\n");
+    emitText("  %bytes = mul i64 %wide,8\n");
+    emitText("  %scratch = call ptr @malloc(i64 %bytes)\n");
+    emitText("  %null = icmp eq ptr %scratch,null\n");
+    emitText("  br i1 %null,label %fail,label %copy\n");
+    emitText("fail:\n");
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitText("  ret ptr null\n");
+    emitText("copy:\n");
+    emitText("  %i = phi i32 [0,%alloc],[%next,%keep]\n");
+    emitText("  %from = getelementptr ptr,ptr %src,i32 %i\n");
+    emitText("  %value = load ptr,ptr %from\n");
+    emitText("  %fresh = call ptr @text.clone(ptr %value)\n");
+    emitText("  %bad = icmp eq ptr %fresh,null\n");
+    emitText("  br i1 %bad,label %rollback,label %keep\n");
+    emitText("keep:\n");
+    emitText("  %to = getelementptr ptr,ptr %scratch,i32 %i\n");
+    emitText("  store ptr %fresh,ptr %to\n");
+    emitText("  %next = add i32 %i,1\n");
+    emitText("  %done = icmp eq i32 %next,%n\n");
+    emitText("  br i1 %done,label %commit,label %copy\n");
+    emitText("rollback:\n");
+    emitText("  call void @text.drop.items(ptr %scratch,i32 0,i32 %i)\n");
+    emitText("  call void @free(ptr %scratch)\n  ret ptr null\ncommit:\n  ret ptr %scratch\n}\n");
+    emitText("define internal i1 @text.copy.items(ptr %dest,ptr %src,i32 %n) {\n");
+    emitText("  %scratch = call ptr @text.duplicate.items(ptr %src,i32 %n)\n");
+    emitText("  %ready = icmp ne ptr %scratch,null\n  br i1 %ready,label %commit,label %failed\nfailed:\n  ret i1 false\ncommit:\n");
+    emitText("  %wide = zext i32 %n to i64\n  %bytes = mul i64 %wide,8\n");
+    emitText("  call void @text.drop.items(ptr %dest,i32 0,i32 %n)\n");
+    emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %dest,ptr %scratch,i64 %bytes,i1 false)\n");
+    emitText("  call void @free(ptr %scratch)\n  ret i1 true\n}\n");
+    return 0;
+}
+
+int32 stringExtension(int32 member) {
+    int32 fn=0; while (fn<declName.size()) {
+        if (declKind[fn]==1) { if (methodOwner[fn]==0) {
+            if (extensionNamed(declName[fn],member,"core_string_")) { return fn; }
+        } } fn=fn+1;
+    }
+    return -1;
+}
+bool stringInitializer(int32 token) {
+    if (kinds[token+1]!=46) { return false; }
+    if (kinds[token]==3) { return true; }
+    if (kinds[token]!=1) { return false; }
+    int32 local=findLocal(token); if (local>=0) { return localType[local]==textType; }
+    int32 global=top(token); if (global<0) { return false; }
+    return declType[global]==textType;
+}
+

@@ -1,0 +1,4 @@
+struct Leaf {int64 value}
+struct View {Leaf* backing}
+Leaf* make_leaf(){View v;v.backing=new Leaf();v.backing.value=11;View copy=v;v.backing=new Leaf();v.backing.value=22;return copy.backing}
+int32 main(){Leaf* p=make_leaf();if p.value!=11{return 1};return 0}

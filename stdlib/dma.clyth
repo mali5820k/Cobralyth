@@ -1,0 +1,12 @@
+// An authorized platform adapter supplies this pair. NULL means no acquisition.
+// Release discharges the exclusive allocation, does not retain it and cannot throw.
+extern C int32* acquireDMARegion();
+extern C void releaseDMARegion(int32* address);
+
+intrinsic_struct DMABuffer {
+    int32* memory;
+    constructor() {
+        memory = acquireDMARegion();
+        intrinsic_OnFree(memory, releaseDMARegion);
+    }
+}

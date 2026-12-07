@@ -1,0 +1,65 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Checked host calls from compiler-owned intrinsic records. The scalar native
+// handle never appears in a public signature. Callbacks admit only verified
+// static functions and a scalar argument. File buffers never escape the call.
+int32 nativeAdapter(int32 name) {
+    if (named(name,"intrinsic_ThreadStart")) { return 1; }
+    if (named(name,"intrinsic_ThreadJoin")) { return 2; }
+    if (named(name,"intrinsic_ThreadDone")) { return 3; }
+    if (named(name,"intrinsic_ThreadRelease")) { return 4; }
+    if (named(name,"intrinsic_FileOpen")) { return 5; }
+    if (named(name,"intrinsic_FileRead")) { return 6; }
+    if (named(name,"intrinsic_FileWrite")) { return 7; }
+    if (named(name,"intrinsic_FileFlush")) { return 8; }
+    if (named(name,"intrinsic_FileClose")) { return 9; }
+    if (named(name,"intrinsic_FileDispose")) { return 10; }
+    return 0;
+}
+int32 emitNativeAdapter(int32 op) {
+    if (op==1) {
+        int32 callback=callbackReference(need(1),callbackType); need(44); int32 arg=expression(1); require(currentType,scalar); need(41);
+        int32 value=fresh(); result(value); emitText("call i64 @clyth_thread_start(ptr "); reg(callback);
+        emitText(",i32 "); reg(arg); emitText(")\n"); failureEdge(); currentType=wide; return value;
+    }
+    if (op==5) {
+        int32 path=expression(1); require(currentType,textType); need(44);
+        int32 mode=expression(1); require(currentType,textType); need(41);
+        path=rawText(path); mode=rawText(mode); int32 value=fresh(); result(value);
+        emitText("call i64 @clyth_file_open(ptr "); reg(path); emitText(",ptr "); reg(mode); emitText(")\n");
+        failureEdge(); currentType=wide; return value;
+    }
+    int32 handle=expression(1); require(currentType,wide);
+    if (op==6) { return fileBufferCall(handle,false); }
+    if (op==7) { return fileBufferCall(handle,true); }
+    need(41);
+    if (op==4) { emitText("  call void @clyth_thread_release(i64 "); }
+    else { if (op==10) { emitText("  call void @clyth_file_dispose(i64 "); }
+    else {
+        int32 value=fresh(); result(value);
+        if (op==2) { emitText("call i32 @clyth_thread_join(i64 "); }
+        if (op==3) { emitText("call i32 @clyth_thread_done(i64 "); }
+        if (op==8) { emitText("call i32 @clyth_file_flush(i64 "); }
+        if (op==9) { emitText("call i32 @clyth_file_close(i64 "); }
+        reg(handle); emitText(")\n"); if (op!=3) { failureEdge(); } currentType=scalar; return value;
+    } }
+    reg(handle); emitText(")\n"); currentType=voidType; return 0;
+}
+int32 fileBufferCall(int32 handle,bool write) {
+    need(44); int32 buf=ownedInit(byteVector+1); need(44);
+    int32 offset=expression(1); require(currentType,scalar); need(44);
+    int32 count=expression(1); require(currentType,scalar); need(41);
+    int32 value=fresh(); result(value);
+    if (write) { emitText("call i32 @clyth_file_write(i64 "); }
+    else { emitText("call i32 @clyth_file_read(i64 "); }
+    reg(handle); emitText(",ptr "); managedAddress(buf); emitText(",i32 "); reg(offset);
+    emitText(",i32 "); reg(count); emitText(")\n"); failureEdge(); currentType=scalar; return value;
+}
+int32 adapterDeclarations() {
+    netDeclarations();
+    emitText("declare i64 @clyth_thread_start(ptr,i32)\ndeclare i32 @clyth_thread_done(i64)\n");
+    emitText("declare i32 @clyth_thread_join(i64)\ndeclare void @clyth_thread_release(i64)\n");
+    emitText("declare i64 @clyth_file_open(ptr,ptr)\ndeclare i32 @clyth_file_close(i64)\ndeclare i32 @clyth_file_flush(i64)\n");
+    emitText("declare void @clyth_file_dispose(i64)\ndeclare i32 @clyth_file_write(i64,ptr,i32,i32)\n");
+    return emitText("declare i32 @clyth_file_read(i64,ptr,i32,i32)\n");
+}

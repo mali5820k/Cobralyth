@@ -1,0 +1,53 @@
+{
+  "status": "PARTIAL_PRIMARY_GATE_FAIL",
+  "compilerStrictZero": "FAIL",
+  "ordinaryRequiredReproducer": "FAIL: 2 Entities / 2 regions / 2 guards",
+  "newFunctionalCases": {
+    "status": "PASS",
+    "cases": 17
+  },
+  "existingFocusedCases": {
+    "status": "PASS",
+    "cases": 97
+  },
+  "solvedNativeCases": {
+    "status": "PASS",
+    "cases": 9
+  },
+  "allNativeAllocationProbes": {
+    "status": "FAIL",
+    "passed": 15,
+    "total": 17,
+    "baselineMatchedRetainedBytesPerAffectedCase": 8,
+    "affectedCases": [
+      "aggregate_result_escape_fallback",
+      "aggregate_forwarded_escape_fallback"
+    ]
+  },
+  "sanitizers": {
+    "status": "PASS",
+    "cases": 9,
+    "iterationsEach": 100,
+    "leakSanitizer": false
+  },
+  "productionFixtureLLVM": {
+    "status": "PASS",
+    "cases": 46
+  },
+  "productionGeneration": {
+    "status": "PASS",
+    "units": 97,
+    "strippedIdentical": true
+  },
+  "fixedGeneratorOGTargetsJ1J4": {
+    "status": "PASS",
+    "units": 97,
+    "strippedIdentical": true,
+    "notOgSelfHostConvergence": true
+  },
+  "restoredSourceRebuild": "PASS",
+  "restoredCore": "PASS",
+  "restoredFunctionalCases": 17,
+  "fullOgSelfHostConvergence": "NOT RUN: compiler strict-zero gate FAIL",
+  "H2": "NOT RUN: compiler strict-zero gate FAIL"
+}

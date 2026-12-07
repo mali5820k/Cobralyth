@@ -1,0 +1,6 @@
+struct Row { int32 key; }
+int32 main() {
+    Vector<Row> rows=new Vector<Row>(); view<Row> original=rows.push(new Row()); rows.push(new Row());
+    array<int32> reverse=[1,0]; rows.applyOrder(reverse); rows.clear();
+    return original.key;
+}

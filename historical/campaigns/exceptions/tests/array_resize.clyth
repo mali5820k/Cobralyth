@@ -1,0 +1,3 @@
+int64[] source(){return [1,2,3]}
+int64 failure(){raise IOException("resize length")}
+int32 main(){try{int64[] result=array<int64>(source(),failure());return 1}catch(IOException e){int64[] result=array<int64>(source(),5);if result.length!=5||result[0]!=1{return 2};return 0};return 3}

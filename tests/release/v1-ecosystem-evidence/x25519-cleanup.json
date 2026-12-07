@@ -1,0 +1,7 @@
+{
+  "successReleasedZeroedFieldBuffers": 20,
+  "lowOrderReleasedZeroedFieldBuffers": 20,
+  "independentlyFailedModuleAllocationOrdinals": 44,
+  "liveModuleAllocationsAtExit": 0,
+  "scope": "All module allocation entry points. Wipe checks cover ten-limb field buffers. Production executable has no observer."
+}

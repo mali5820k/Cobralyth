@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Parent identities stay private for an entire activation. A verified delegate
+// passes its child to the target after argument evaluation. It never hands out
+// the parent. The target may mutate/reallocate the child's own backing.
+vector<int32> frameProjectionProof=new vector<int32>();
+bool privateFrameParent(int32 site,int32 t) {
+    if (site<bodyBegin[activeFunction]+3 || site>=bodyEnd[activeFunction]) { return false; }
+    if (!named(site,"new") || kinds[site-1]!=61 || kinds[site-2]!=1) { return false; }
+    // No constructor may publish its receiver before the lexical use scan.
+    if (constructorOf(t)>=0) { return false; }
+    int32 p=site+1;
+    while (p<bodyEnd[activeFunction]) {
+        if (kinds[p]==1 && sameName(p,site-2)) {
+            if (kinds[p+1]!=46 || kinds[p+2]!=1 || kinds[p+3]!=40) { return false; }
+            int32 target=methodLookup(t,p+2);
+            if (target<0) { return false; } if (delegateTarget[target]<0) { return false; }
+        }
+        p=p+1;
+    }
+    return true;
+}
+int32 frameProjectionName(int32 site) {
+    emitText("@kite.frame."); emitNumber(activeFunction); emitText("."); return emitNumber(site);
+}
+int32 resolvedChild(int32 site,int32 t,int32 field,int32 loaded) {
+    if (frameMember[field]==0) { return loaded; }
+    int32 i=storageIndex(site); if (i<0) { return loaded; }
+    if (frameCandidate[i]==0 || storageTypes[i]!=t) { return loaded; }
+    if (frameProjectionProof[i]==0) {
+        frameProjectionProof[i]=1;
+        if (privateFrameParent(site,t)) { frameProjectionProof[i]=2; }
+    }
+    if (frameProjectionProof[i]!=2) { return loaded; }
+    int32 embedded=fresh(); result(embedded); emitText("load i1,ptr "); frameProjectionName(site); emitText("\n");
+    int32 address=fresh(); result(address); emitText("getelementptr %frame."); nativeName(t);
+    emitText(",ptr "); managedAddress(site); emitText(",i32 0,i32 "); emitNumber(frameMember[field]); emitText("\n");
+    int32 value=fresh(); result(value); emitText("select i1 "); reg(embedded); emitText(",ptr "); reg(address);
+    emitText(",ptr "); reg(loaded); emitText("\n"); return value;
+}
+int32 emitProjectionDecision(int32 i,int32 site,bool embedded) {
+    if (frameProjectionProof[i]!=2) { return 0; }
+    frameProjectionName(site); emitText(" = private constant i1 ");
+    if (embedded) { return emitText("true\n"); } return emitText("false\n");
+}

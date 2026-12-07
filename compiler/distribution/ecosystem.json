@@ -1,0 +1,37 @@
+{
+  "release": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "cdb": {
+    "cdb": "84131af3ae3ac957e2fb55431ad1b0290cd63b121ad52ab72fb65637d5c9ca03",
+    "cdb.licenses.json": "9734ef601072b84d6bee721c6d71b914026b14cdbdb6300823f1d4530626dcac",
+    "cdb.cmod": "39f1013069b9638f9e818cf68840be754ee00730ced4ac6c27e9dda24ac21db3",
+    "cdb.cmod.licenses.json": "9734ef601072b84d6bee721c6d71b914026b14cdbdb6300823f1d4530626dcac",
+    "cdb-gui": "2c9c0e9466b2a1c04afcfb4060572df2a3565765db08c6a5b616b69e4e6f81fc",
+    "cdb-gui.licenses.json": "9734ef601072b84d6bee721c6d71b914026b14cdbdb6300823f1d4530626dcac",
+    "gui.cmod": "6fc36640dbc31535d0bc7516afe24b017bd98b315bf42e565b4b4c94bb75fc88",
+    "gui.cmod.licenses.json": "9734ef601072b84d6bee721c6d71b914026b14cdbdb6300823f1d4530626dcac"
+  },
+  "clythp": {
+    "LICENSE": "5a70de71ec2ec82a2a16789b5814fe8d35897d2129a5ad659bf3c2c0d6b525bf",
+    "bin/clythp": "bb65fc2305ba7f0458cef8b28237d4215b262d299a1d224992c76bba2d19ff60",
+    "bin/clythp.licenses.json": "5185ad050ca278efa7917bee8dd9d4ef7077f897119ad18fff1c9103585b6a0b",
+    "libexec/clythp-core": "24253ebfc3a0392f11073fbcadc3a810f05a27c055887a9817be8508b15a802d",
+    "libexec/clythp-core.licenses.json": "5120a5ee82cba093de03fcf2c6c0b318a05fb7b960ccdc16fc7f5d1d2e262c50",
+    "share/licenses/clythp/SHA256SUMS": "b1ba908c49b219e86903eb0cec5522b08d23de88082581abb452a3925b8df8a8",
+    "share/licenses/clythp/openssl-original-notices.tar.gz": "870d88f5af404d79106efd070b5f931684a5f7e8ac7b7e516d371a0e903da8f8",
+    "share/licenses/clythp/openssl.json": "fd8994cf106733a02b5be78c094d9003ff235b5da968672eda39aff21e46075c"
+  },
+  "http": {
+    "h2wire.cmod": "fdaca9cbad08357de34b1d21c2a9d8bb6dc935150ad9bb8935c064c345ede4b8",
+    "h2wire.cmod.licenses.json": "74a1cb7b2da99d0d857e2960b65a5d596e1ca08c139c144c5046c420105f7655",
+    "web.cmod": "b5eaa07a9f3e7bcf3f025684544016e1e5b955fdd360bbffbd2848b0a3262ced",
+    "web.cmod.licenses.json": "74a1cb7b2da99d0d857e2960b65a5d596e1ca08c139c144c5046c420105f7655",
+    "http-workers": "b47778472fb04edf80c2586252e08ee9d27a1502897c985a7d87f3df85a30af9",
+    "http-workers.licenses.json": "9734ef601072b84d6bee721c6d71b914026b14cdbdb6300823f1d4530626dcac"
+  },
+  "serial": {
+    "serial.cmod": "3749ce9b1557b67231fccbf25b8f62f791178db459d52b6c9a446c91010e8f1f",
+    "serial.cmod.licenses.json": "78b662efd2769d43bdf53bbce9715095bd7db0786273c65714876d2ed5f306da",
+    "serial-session": "500b3ebcfbeee86d4791c01e9d63862853dbe4aa77f8c49c0911a5dc4d277ae2",
+    "serial-session.licenses.json": "78b662efd2769d43bdf53bbce9715095bd7db0786273c65714876d2ed5f306da"
+  }
+}

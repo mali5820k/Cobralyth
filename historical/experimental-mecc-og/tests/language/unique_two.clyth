@@ -1,0 +1,4 @@
+struct Item {int64 value}
+Item* make(int64 v){Item* item=new Item();item.value=v;return item}
+int64 work(){Item* left=make(7);Item* right=make(9);return left.value+right.value}
+int32 main(){if work()!=16{return 1};return 0}

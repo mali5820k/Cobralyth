@@ -1,0 +1,193 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSL-1.0
+// SPDX-FileCopyrightText: Jackson L. Allan, copyright (c) 2022–2025 (LICENSE); 2022–2024 (cc.h)
+// Provenance (cc): Uses the CC-derived key/value row and independent publication layout. Clone ordering, domain certification and construction are original Clyth work.
+// SPDX-FileCopyrightText: Copyright 2022-2025 Joaquin M Lopez Munoz.
+// SPDX-FileCopyrightText: Copyright 2023 Christian Mazakas.
+// SPDX-FileCopyrightText: Copyright 2024 Braden Ganetsky.
+// Provenance (tables-boost-unordered): Uses the Boost-derived group15 controls, slot layout, probing and erasure. The clone-local storage policy and address proofs are original Clyth work.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+    intrinsic_for_integer(K) { intrinsic_for_owned(V) {
+        // groupShift<0 encodes a compact clone. Its tags field holds the key base
+        // and its limit holds the physical extent. The original tags and limit
+        // are retained in the unused end of the payload allocation.
+        private uint64 footer() { return this.data+this.rowBytes(this.cap)-16; }
+        private uint64 ordinalRow(uint64 ordinal) { return intrinsic_SpanOffset(this.data,ordinal,this.width()); }
+        private uint64 directory() { return this.ordinalRow(cast<uint64>(this.limit)); }
+        private uint64 ordinalOf(Q key) {
+            return intrinsic_RotateRight64(cast<uint64>(key)-this.tags,cast<uint64>(-1-this.groupShift));
+        }
+        private K originalKey(uint64 ordinal) {
+            return cast<K>(this.tags+intrinsic_RotateRight64(ordinal,cast<uint64>(this.groupShift+1)));
+        }
+        private uint64 exactRow(Q key) {
+            uint64 ordinal=this.ordinalOf(key);
+            if (ordinal<cast<uint64>(this.limit)) {
+                uint64 row=this.ordinalRow(ordinal);
+                if (this.count==this.limit) { return row; }
+                if (intrinsic_SpanLoad(row+this.keyOffset(),int32)>0) { return row; }
+            } return 0;
+        }
+        private void eraseOrdinal(uint64 row) {
+            uint64 marker=row+this.keyOffset();
+            uint64 slot=cast<uint64>(intrinsic_SpanLoad(marker,int32)-1);
+            uint64 header=this.footer();
+            uint64 tags=intrinsic_SpanLoad(header,uint64);
+            uint8 fingerprint=intrinsic_SpanLoad(tags+slot,uint8);
+            uint64 control=tags+bit_or(slot,15);
+            if (bit_and(intrinsic_SpanLoad(control,uint8),this.overflowMask(cast<uint64>(fingerprint)))!=0) {
+                intrinsic_SpanWrite(header+8,int32,intrinsic_SpanLoad(header+8,int32)-1);
+            }
+            intrinsic_SpanWrite(tags+slot,uint8,cast<uint8>(0));
+            intrinsic_SpanWrite(marker,int32,cast<int32>(0)); this.count=this.count-1;
+        }
+        private void dropCompact() {
+            uint64 tags=intrinsic_SpanLoad(this.footer(),uint64);
+            int32 i=0; while (i<this.limit) {
+                uint64 row=this.ordinalRow(cast<uint64>(i));
+                // Negative destinations still borrow their source during a partial copy.
+                if (intrinsic_SpanLoad(row+this.keyOffset(),int32)>0) { intrinsic_ValueDrop(row,V); }
+                i=i+1;
+            }
+            this.freeLayout(this.data,tags); this.data=0; this.tags=intrinsic_ZeroSpan32();
+            this.count=0; this.cap=0; this.limit=0; this.groupShift=63;
+        }
+        private bool stageDenseCopy(view<intrinsic_Buckets<K,Q,V,S>> out) {
+            intrinsic_OutlineBody();
+            if (!intrinsic_HasCopyLocality(V) || this.keyWidth()<4 || bit_and(this.valueWidth(),7)!=0 || this.count<4096) { return false; }
+            int32 extent=1; while (extent<this.count) { extent=extent*2; }
+            uint64 required=cast<uint64>(extent)*this.width()+cast<uint64>(this.cap)*4+16;
+            if (required>this.rowBytes(this.cap)) { return false; }
+            uint64 pattern=0; uint64 variance=0; int32 sampled=0; int32 g=0;
+            while (g<this.cap/16 && sampled<32) {
+                uint32 mask=bit_and(bit_xor(intrinsic_MatchBytes16(this.tags+cast<uint64>(g)*16,cast<uint8>(0)),32767),32767);
+                while (mask!=0 && sampled<32) {
+                    int32 s=g*16+intrinsic_LowestLane(mask);
+                    uint64 key=cast<uint64>(intrinsic_SpanLoad(this.address(this.data,this.tags,s)+this.keyOffset(),K));
+                    if (sampled==0) { pattern=key; }
+                    variance=bit_or(variance,bit_xor(key,pattern)); sampled=sampled+1;
+                    mask=bit_and(mask,mask-1);
+                } g=g+1;
+            }
+            if (variance==0) { return false; }
+            int32 shift=0; uint64 bits=variance;
+            while (bit_and(bits,1)==0) { bits=intrinsic_ShiftRight64(bits,1); shift=shift+1; }
+            if (bits>=cast<uint64>(extent)) { return false; }
+            uint64 normalized=intrinsic_ShiftRight64(pattern,cast<uint64>(shift));
+            uint64 low=bit_and(normalized,cast<uint64>(extent-1));
+            uint64 base=pattern-intrinsic_RotateRight64(low,cast<uint64>(0-shift));
+            out.allocateBlocks(this.cap,false);
+            uint64 controls=out.tags; out.cap=this.cap; out.limit=extent;
+            uint64 header=out.footer();
+            intrinsic_SpanWrite(header,uint64,controls); intrinsic_SpanWrite(header+8,int32,this.limit);
+            intrinsic_SpanZero(out.data,cast<uint64>(extent)*this.width());
+            out.tags=base; out.groupShift= -1-shift;
+            uint64 directory=out.directory(); g=0;
+            while (g<this.cap/16) {
+                uint32 mask=bit_and(bit_xor(intrinsic_MatchBytes16(this.tags+cast<uint64>(g)*16,cast<uint8>(0)),32767),32767);
+                while (mask!=0) {
+                    int32 s=g*16+intrinsic_LowestLane(mask);
+                    uint64 src=this.address(this.data,this.tags,s);
+                    K key=intrinsic_SpanLoad(src+this.keyOffset(),K);
+                    uint64 ordinal=out.ordinalOf(key);
+                    if (ordinal>=cast<uint64>(extent)) { out.dropCompact(); return false; }
+                    uint64 row=out.ordinalRow(ordinal);
+                    intrinsic_SpanClone(row,src,this.valueWidth());
+                    intrinsic_SpanWrite(row+this.keyOffset(),int32,-1-s);
+                    intrinsic_SpanWrite(directory+cast<uint64>(s)*4,int32,cast<int32>(ordinal));
+                    mask=bit_and(mask,mask-1);
+                } g=g+1;
+            }
+            intrinsic_SpanClone(controls,this.tags,cast<uint64>(this.cap));
+            out.acquireDenseChildren(); out.count=this.count; return true;
+        }
+        private void acquireDenseChildren() {
+            int32 i=0; while (i<this.limit) {
+                uint64 row=this.ordinalRow(cast<uint64>(i));
+                int32 marker=intrinsic_SpanLoad(row+this.keyOffset(),int32);
+                if (marker<0) {
+                    V fresh=intrinsic_ValueCopy(row,V); intrinsic_ValuePlace(row,fresh);
+                    intrinsic_SpanWrite(row+this.keyOffset(),int32,0-marker);
+                } i=i+1;
+            }
+        }
+        private void copyCompact(view<intrinsic_Buckets<K,Q,V,S>> out) {
+            out.allocateBlocks(this.cap,false);
+            uint64 newTags=out.tags;
+            out.cap=this.cap; out.limit=this.limit; out.tags=this.tags; out.groupShift=this.groupShift;
+            uint64 oldHeader=this.footer(); uint64 newHeader=out.footer();
+            intrinsic_SpanWrite(newHeader,uint64,newTags);
+            intrinsic_SpanWrite(newHeader+8,int32,intrinsic_SpanLoad(oldHeader+8,int32));
+            intrinsic_SpanClone(newTags,intrinsic_SpanLoad(oldHeader,uint64),cast<uint64>(this.cap));
+            intrinsic_SpanClone(out.data,this.data,cast<uint64>(this.limit)*this.width()+cast<uint64>(this.cap)*4);
+            int32 i=0; while (i<this.limit) {
+                uint64 marker=out.ordinalRow(cast<uint64>(i))+this.keyOffset();
+                int32 v=intrinsic_SpanLoad(marker,int32); intrinsic_SpanWrite(marker,int32,0-v);
+                i=i+1;
+            }
+            out.acquireDenseChildren(); out.count=this.count;
+        }
+        // Before inserting a new key, restore the ordinary group layout without
+        // allocation, hashing user records, copying owners, or changing logical slots.
+        private void restoreRows() {
+            intrinsic_OutlineBody();
+            uint64 header=this.footer(); uint64 controls=intrinsic_SpanLoad(header,uint64);
+            int32 oldLimit=intrinsic_SpanLoad(header+8,int32);
+            int32 extent=this.limit;
+            int32 i=0; while (i<this.cap) {
+                if (this.live(controls,i)) { intrinsic_SpanWrite(controls+cast<uint64>(i),uint8,cast<uint8>(1)); }
+                i=i+1;
+            }
+            // Tag 1 is reserved. It identifies an occupied destination still
+            // waiting for its owner. Finalized destinations have a real fingerprint.
+            i=0; while (i<extent) {
+                uint64 home=this.ordinalRow(cast<uint64>(i));
+                int32 homeSlot=i+i/15;
+                if (intrinsic_SpanLoad(controls+cast<uint64>(homeSlot),uint8)<=1) {
+                    int32 sourceOrdinal=i;
+                    int32 marker=intrinsic_SpanLoad(home+this.keyOffset(),int32);
+                    while (marker>0) {
+                        int32 slot=marker-1; int32 destOrdinal=slot-slot/16;
+                        uint64 dest=this.ordinalRow(cast<uint64>(destOrdinal));
+                        K key=this.originalKey(cast<uint64>(sourceOrdinal));
+                        int32 next=0;
+                        if (destOrdinal!=i) {
+                            if (destOrdinal<extent) { next=intrinsic_SpanLoad(dest+this.keyOffset(),int32); }
+                            if (next>0) {
+                                uint64 b=0; while (b<this.valueWidth()) {
+                                    uint64 x=intrinsic_SpanLoad(home+b,uint64);
+                                    intrinsic_SpanWrite(home+b,uint64,intrinsic_SpanLoad(dest+b,uint64));
+                                    intrinsic_SpanWrite(dest+b,uint64,x); b=b+8;
+                                }
+                            } else { intrinsic_SpanClone(dest,home,this.valueWidth()); }
+                            intrinsic_SpanWrite(home+this.keyOffset(),int32,cast<int32>(0));
+                        }
+                        intrinsic_SpanWrite(dest+this.keyOffset(),K,key);
+                        intrinsic_SpanWrite(controls+cast<uint64>(slot),uint8,this.fingerprint(tableScalarMix(cast<uint64>(key))));
+                        marker=next; sourceOrdinal=destOrdinal;
+                    }
+                } i=i+1;
+            }
+            this.tags=controls; this.limit=oldLimit; this.cacheGroupPosition();
+        }
+        private Vector<K> orderedKeys() {
+            Vector<K> out=new Vector<K>(); out.reserve(this.count);
+            uint64 tags=intrinsic_SpanLoad(this.footer(),uint64); uint64 directory=this.directory();
+            int32 s=0; while(s<this.cap) {
+                if(this.live(tags,s)) {
+                    int32 i=intrinsic_SpanLoad(directory+cast<uint64>(s)*4,int32);
+                    out.push(this.originalKey(cast<uint64>(i)));
+                } s=s+1;
+            } return out;
+        }
+        private Vector<V> orderedValues() {
+            Vector<V> out=new Vector<V>();
+            uint64 tags=intrinsic_SpanLoad(this.footer(),uint64); uint64 directory=this.directory();
+            int32 s=0; while(s<this.cap) {
+                if(this.live(tags,s)) {
+                    int32 i=intrinsic_SpanLoad(directory+cast<uint64>(s)*4,int32);
+                    V v=intrinsic_ValueCopy(this.ordinalRow(cast<uint64>(i)),V); out.push(v);
+                } s=s+1;
+            } return out;
+        }
+    } }

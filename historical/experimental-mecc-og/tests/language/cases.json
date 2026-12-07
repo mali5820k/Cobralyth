@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 1,
+  "description": "Observable ownership contracts. All OG lanes must execute successfully; no compile-only acceptance.",
+  "cases": [
+    {
+      "name": "static_scalar",
+      "features": [
+        "solved local owner",
+        "native borrow",
+        "zero runtime ownership state"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "move_return",
+      "features": [
+        "unique result",
+        "container transfer",
+        "borrow",
+        "exactly once"
+      ]
+    },
+    {
+      "name": "explicit_value_copy",
+      "features": [
+        "independent value copy",
+        "array backing",
+        "managed string"
+      ]
+    },
+    {
+      "name": "nested_containers",
+      "features": [
+        "nested ownership",
+        "element borrow",
+        "destruction"
+      ]
+    },
+    {
+      "name": "replacement_growth",
+      "features": [
+        "replacement",
+        "growth",
+        "no duplicate ownership"
+      ]
+    },
+    {
+      "name": "promotion_split",
+      "features": [
+        "longer lifetime",
+        "minimal promotion",
+        "split isolation"
+      ],
+      "note": "The baseline currently meets this observable isolation check as well; OG must preserve it without RC."
+    },
+    {
+      "name": "loop_independent_regions",
+      "features": [
+        "independent caller regions",
+        "one-way retention from a while loop",
+        "lexical cleanup before the backing's last use"
+      ]
+    },
+    {
+      "name": "loop_required_promotion",
+      "features": [
+        "common region for a real borrow cycle inside a for loop",
+        "allocation identity preserved across caller and callee",
+        "independent cleanup for the unrelated caller region"
+      ]
+    },
+    {
+      "name": "returned_cycle_anchor",
+      "features": [
+        "fresh result returned and stored in its caller container",
+        "borrow cycle transported through a direct call",
+        "independent region cleanup and exactly-once destruction"
+      ]
+    },
+    {
+      "name": "returned_cycle_populated_argument",
+      "features": [
+        "direct pointer anchor with pre-existing retained field",
+        "fresh returned backing in its container's region",
+        "configuration survives connection cleanup"
+      ]
+    },
+    {
+      "name": "void_cycle_populated_argument",
+      "features": [
+        "direct region anchor forwarded to a void callee",
+        "socket and connection cycle stays separate from configuration",
+        "exactly-once destruction"
+      ]
+    },
+    {
+      "name": "nested_store_independent_regions",
+      "features": ["projected backing store", "independent caller cleanup"]
+    },
+    {
+      "name": "foreign_call_independent_regions",
+      "features": ["foreign call exposure", "required local promotion", "independent caller cleanup"]
+    },
+    {
+      "name": "rebound_parameter_cleanup",
+      "features": ["mutable borrowed parameter", "replacement backing cleanup", "caller backing preserved"]
+    },
+    {
+      "name": "borrow_cycle",
+      "features": [
+        "borrow cycle",
+        "acyclic ownership",
+        "region cleanup"
+      ]
+    },
+    {
+      "name": "secondary_index",
+      "features": [
+        "owning container",
+        "nonowning index"
+      ]
+    },
+    {
+      "name": "exception_cleanup",
+      "features": [
+        "typed exception",
+        "owned descendants",
+        "exactly once"
+      ]
+    },
+    {
+      "name": "reentrant_generations",
+      "features": [
+        "old generation borrow",
+        "new generation",
+        "callback",
+        "replacement"
+      ]
+    },
+    {
+      "name": "queue_roundtrip",
+      "features": [
+        "queue carrier",
+        "generation identity",
+        "callback"
+      ]
+    },
+    {
+      "name": "dynamic_alias_order",
+      "features": [
+        "statement-order independence",
+        "long-lived borrow",
+        "single owner"
+      ]
+    },
+    {
+      "name": "constructor_publication",
+      "features": [
+        "publication during construction",
+        "retained lifetime"
+      ]
+    },
+    {
+      "name": "thread_scalar",
+      "features": [
+        "thread",
+        "Promise",
+        "handoff"
+      ]
+    },
+    {
+      "name": "thread_string",
+      "features": [
+        "managed thread result",
+        "Promise",
+        "producer exit"
+      ]
+    },
+    {
+      "name": "thread_owned_result",
+      "features": [
+        "unique cross-thread result",
+        "managed fields",
+        "deterministic cleanup"
+      ]
+    },
+    {
+      "name": "runtime_strings",
+      "features": [
+        "runtime string",
+        "copy"
+      ]
+    },
+    {
+      "name": "return_destructor_publication",
+      "features": [
+        "unique result",
+        "destructor publication",
+        "receiver resurrection",
+        "exactly once destructor"
+      ]
+    },
+    {
+      "name": "static_indexed",
+      "features": [
+        "closed owning pointer array",
+        "replacement",
+        "native cleanup",
+        "zero runtime ownership state"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "interpolation_publication",
+      "features": [
+        "interpolation side effect",
+        "publication",
+        "conservative guarded transport"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "short_circuit_allocation",
+      "features": [
+        "conditional allocation",
+        "skipped native initialization",
+        "cleanup safety"
+      ]
+    },
+    {
+      "name": "static_short_circuit",
+      "features": [
+        "native conditional allocation",
+        "entry-null cleanup slot",
+        "short circuit",
+        "zero runtime ownership state"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "nested_alias_escape",
+      "features": [
+        "nested lexical scope",
+        "longer-lived alias",
+        "guarded fallback",
+        "no premature native cleanup"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "unique_direct",
+      "features": [
+        "unique return transport",
+        "direct"
+      ],
+      "requireStaticFunctions": [
+        "work",
+        "make.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "make.og.unique": 1,
+          "free": 1
+        }
+      }
+    },
+    {
+      "name": "unique_two",
+      "features": [
+        "unique return transport",
+        "two"
+      ],
+      "requireStaticFunctions": [
+        "work",
+        "make.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "make.og.unique": 2,
+          "free": 2
+        }
+      }
+    },
+    {
+      "name": "unique_discard",
+      "features": [
+        "unique return transport",
+        "discard"
+      ],
+      "requireStaticFunctions": [
+        "work",
+        "make.og.unique"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "make.og.unique": 1,
+          "free": 1
+        }
+      }
+    },
+    {
+      "name": "unique_twoarguments",
+      "features": [
+        "unique return transport",
+        "twoarguments"
+      ],
+      "requireStaticFunctions": [
+        "work",
+        "make.og.unique",
+        "sum"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "make.og.unique": 2,
+          "free": 2
+        }
+      }
+    },
+    {
+      "name": "unique_pending_exception",
+      "features": [
+        "unique return transport",
+        "pending exception"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "make.og.unique": 1,
+          "free": 1
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "unique_local_exception",
+      "features": [
+        "unique return transport",
+        "local exception"
+      ]
+    },
+    {
+      "name": "unique_indirect",
+      "features": [
+        "unique return transport",
+        "indirect"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ],
+      "requireFunctionCalls": {
+        "make": {
+          "make.og.unique": 1,
+          "clyth_estate_adopt": 1
+        }
+      }
+    },
+    {
+      "name": "unique_null",
+      "features": [
+        "unique return transport",
+        "null"
+      ],
+      "requireDynamicFunctions": [
+        "maybe"
+      ]
+    },
+    {
+      "name": "unique_publication",
+      "features": [
+        "unique return transport",
+        "publication"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "unique_destructor_guard",
+      "features": [
+        "unique return transport",
+        "destructor guard"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    },
+    {
+      "name": "unique_alias_return",
+      "features": [
+        "unique return transport",
+        "alias return"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ]
+    }
+  ]
+}

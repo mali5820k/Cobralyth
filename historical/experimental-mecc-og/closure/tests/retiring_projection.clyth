@@ -1,0 +1,5 @@
+int64 destroyed=0
+struct Node {int64 value;Node* child;on_free(){destroyed+=1}}
+Node* replace(Node* owner,Node* value){owner.child=value;return value}
+int32 work(){Node* a=new Node();Node* b=new Node();b.value=71;Node* value=replace(a,b);if value.value!=71{return 1};return 0}
+int32 main(){if work()!=0{return 1};if destroyed!=2{return 2};return 0}

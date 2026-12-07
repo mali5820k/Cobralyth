@@ -1,0 +1,5 @@
+int32 main() {
+    NativeCell c = new NativeCell();
+    int64 huge = 4294967296;
+    return cast<int32>("x"[huge]);
+}

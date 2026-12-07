@@ -1,0 +1,36 @@
+int32 destroyed=0;
+struct Marker {
+    int32 id;
+    void on_free() { destroyed=destroyed*10+this.id; }
+}
+struct Packet {
+    Vector<int32> numbers;
+    Marker stamp;
+}
+view<Vector<int32>> contents(view<Packet> p) { return p.numbers; }
+Packet transferResult(int32 n) {
+    Packet p=new Packet(); p.stamp.id=2; p.numbers.push(n); return p;
+}
+int32 localOnly(int32 n) {
+    Packet p=new Packet(); p.stamp.id=1;
+    view<Vector<int32>> live=contents(p); live.push(n); return p.numbers[0];
+}
+int32 replaced() {
+    Packet p=new Packet(); p.stamp.id=3;
+    Vector<int32> fresh=[19]; view<Vector<int32>> before=fresh;
+    p.numbers=fresh.transfer(); before[0]=31;
+    view<Vector<int32>> after=contents(p); return after[0];
+}
+int32 adopted() {
+    Packet p=new Packet(); p.stamp.id=4; p.numbers.push(29);
+    view<Vector<int32>> before=contents(p);
+    Vector<Packet> items=new Vector<Packet>(); items.push(p);
+    before[0]=37; view<Packet> kept=items[0]; return kept.numbers[0];
+}
+int32 main() {
+    if (localOnly(11)!=11 || destroyed!=1) { return 1; }
+    if (replaced()!=31 || destroyed!=13) { return 2; }
+    if (adopted()!=37 || destroyed!=134) { return 3; }
+    Packet p=transferResult(17); if (p.numbers[0]!=17 || destroyed!=134) { return 4; }
+    return 0;
+}

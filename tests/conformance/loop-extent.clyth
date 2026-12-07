@@ -1,0 +1,22 @@
+int32 lane(int32 i) { return bit_and(i,7); }
+int32 mixedLane(int32 i) { if (i<8) { return bit_and(i,3); } return bit_and(i,7); }
+int32 accumulate(view<Vector<string>> fields,int32 count) {
+    int32 i=0; int32 total=0;
+    while (i<count) { total=total+cast<int32>(fields[0][mixedLane(i)]); i=i+1; }
+    return total;
+}
+int32 sparse(view<Vector<int32>> items,int32 count) {
+    int32 sum=0; int32 i=0;
+    while (i<count) { sum=sum+items[lane(i)]; i=i+1; }
+    return sum;
+}
+int32 main() {
+    Vector<string> empty=new Vector<string>(); if (accumulate(empty,0)!=0) { return 2; }
+    Vector<string> fields=["abcdefgh"]; if (accumulate(fields,16)!=1592) { return 3; }
+    fields[0]="abcd"; if (accumulate(fields,8)!=788) { return 4; }
+    Vector<int32> ints=[0,1,2,3,4,5,6,7]; if (sparse(ints,16)!=56) { return 5; }
+    Vector<string> swapped=["abc","xy"]; swapped.swapElement(0,swapped,1);
+    swapped.swapElement(1,swapped,1); fields.swapElement(0,swapped,0);
+    if (swapped[0]!="abcd" || swapped[1]!="abc" || fields[0]!="xy") { return 6; }
+    return 0;
+}

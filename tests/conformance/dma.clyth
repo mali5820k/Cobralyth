@@ -1,0 +1,5 @@
+int32 main() {
+    DMABuffer incoming = new DMABuffer();
+    DMABuffer saved = incoming.transfer();
+    return 0;
+}

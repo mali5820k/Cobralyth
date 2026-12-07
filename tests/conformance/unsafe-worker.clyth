@@ -1,0 +1,8 @@
+int32 shared = 0;
+int32 mutate(int32 x) { shared = x; return x; }
+int32 callback(int32 x) { return mutate(x); }
+int32 main() {
+    vector<int32> items = new vector<int32>();
+    items.push(1);
+    return parallelMap(items, callback, 4);
+}

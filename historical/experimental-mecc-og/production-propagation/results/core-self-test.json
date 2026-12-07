@@ -1,0 +1,40 @@
+{
+  "status": "PASS",
+  "scope": "Core self-test, not an actual compiler compilation shutdown gate",
+  "rows": [
+    {
+      "compiler": "converged-generator",
+      "code": 0,
+      "audit": null
+    },
+    {
+      "compiler": "batch7-og-host",
+      "code": 0,
+      "audit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 373,
+        "entitiesCreated": 2841,
+        "entitiesDestroyed": 2841,
+        "guardsCreated": 65904,
+        "guardsEnded": 65904,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 352068,
+        "metadataMutations": 305293,
+        "metadataOperations": 657361,
+        "cleanupDrains": 62438,
+        "cleanupRegionsVisited": 3083821,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      }
+    }
+  ]
+}

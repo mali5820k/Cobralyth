@@ -1,0 +1,209 @@
+{
+  "note": "SOURCE ONLY; not compiled or executed. Call-occurrence and symbolic-shape admission use proof results; no call-frame feature switch. Use the self-hosted candidate, not the Go seed.",
+  "cases": [
+    {
+      "name": "owned_helper_occurrences",
+      "features": [
+        "distinct backing per helper occurrence",
+        "opposite null-test branch results",
+        "scalar state writes remain native"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "maximumFunctionCalls": {
+        "work": {
+          "take_if_children": 0
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "owned_helper_chain",
+      "features": [
+        "nested helper frames",
+        "same inner AST used by two transfers",
+        "retirement after owner transfer preserves queue identity"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "maximumFunctionCalls": {
+        "work": {
+          "forward": 0,
+          "relay": 0,
+          "take": 0
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "owned_transfer_interval",
+      "features": [
+        "unrelated clears between copy and source clear",
+        "exact generation and destination stability"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "maximumFunctionCalls": {
+        "work": {
+          "relocate": 0
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "owned_helper_unknown_effect",
+      "features": [
+        "callback replacement blocks native helper replay",
+        "old-generation borrowed backing survives replacement"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "relay": 1
+        }
+      }
+    },
+    {
+      "name": "owned_transfer_interference",
+      "features": [
+        "intervening destination overwrite invalidates copy-clear pairing",
+        "old generation survives through its retained alias"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "interfere": 1
+        }
+      }
+    },
+    {
+      "name": "owned_list_occurrences",
+      "features": [
+        "distinct condition/body facts per iteration",
+        "empty-list control",
+        "repeated call and backing identity"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "maximumFunctionCalls": {
+        "work": {
+          "stamp": 0
+        }
+      },
+      "requireNativeAllocationBalance": true,
+      "requireSymbolicLoops": {
+        "work": 3
+      }
+    },
+    {
+      "name": "owned_list_transfers",
+      "features": [
+        "same store AST transports distinct queue owners",
+        "replacement cleanup follows chronological owner state",
+        "source retirement after queue transfer"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "maximumFunctionCalls": {
+        "work": {
+          "gather": 0
+        }
+      },
+      "requireNativeAllocationBalance": true
+    },
+    {
+      "name": "owned_list_retained_alias",
+      "features": [
+        "last-use witness blocks native retirement",
+        "old generation remains valid after replacement"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "gather": 1
+        }
+      }
+    },
+    {
+      "name": "owned_list_unknown_write",
+      "features": [
+        "raw indirect write rejects topology certificate",
+        "unknown is not empty or unchanged"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "stamp": 1
+        }
+      }
+    },
+    {
+      "name": "owned_symbolic_reparent",
+      "features": [
+        "symbolic prefix/suffix traversal emits one loop per helper call",
+        "reparenting preserves unique owners and pointer identity",
+        "old topology incarnation invalidated before source parent retirement"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "maximumFunctionCalls": {
+        "work": {
+          "reparent": 0
+        }
+      },
+      "requireNativeAllocationBalance": true,
+      "requireSymbolicLoops": {
+        "work": 2
+      }
+    },
+    {
+      "name": "owned_symbolic_interference",
+      "features": [
+        "callback replacement invalidates successor preservation",
+        "separate backing remains valid after link removal"
+      ],
+      "requireDynamicFunctions": [
+        "work"
+      ],
+      "requireFunctionCalls": {
+        "work": {
+          "reparent": 1
+        }
+      }
+    },
+    {
+      "name": "owned_symbolic_ancestor",
+      "features": [
+        "ancestor traversal stops before null edge",
+        "empty root walk preserves its backing",
+        "one runtime loop per closed helper invocation"
+      ],
+      "requireStaticFunctions": [
+        "work"
+      ],
+      "maximumFunctionCalls": {
+        "work": {
+          "climb": 0
+        }
+      },
+      "requireNativeAllocationBalance": true,
+      "requireSymbolicLoops": {
+        "work": 2
+      }
+    }
+  ]
+}

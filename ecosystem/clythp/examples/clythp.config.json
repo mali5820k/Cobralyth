@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {"index": "https://raw.githubusercontent.com/mali5820k/clythp-public-registry/main/clyth-repo-store.json"},
+    {"index": "/absolute/path/to/your/private-local-catalog/clyth-repo-store.json"}
+  ]
+}

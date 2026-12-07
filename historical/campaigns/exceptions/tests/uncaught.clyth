@@ -1,0 +1,5 @@
+extern C int32 puts(string text)
+struct Resource {on_free(){puts("CLEANUP")}}
+void leaf(){Resource r;raise IOException("uncaught test")}
+void middle(){leaf()}
+int32 main(){middle();return 0}

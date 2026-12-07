@@ -1,0 +1,308 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Kite place operands. A local binding, an aggregate field and a checked
+// element slot are three address forms of the same typed storage operand.
+// The consumer determines whether a load observes storage or materializes an
+// independent value. Scalar loads cannot carry ownership.
+int32 placeBinding=1;
+int32 placeField=2;
+int32 placeElement=3;
+int32 argumentPlaceEnd=0;
+int32 comparisonPlaceEnd=0;
+int32 argumentPlaceCallee=0;
+bool privateArgumentPlace=false;
+
+// A local predicate is the complete effect contract for these operations.
+// The failing predecessor alone records the diagnostic and unwinds. An
+// empty diagnostic means the operation has already reported its failure.
+int32 kiteRequire(int32 valid,string diagnostic) {
+    if (inCleanupHook()) { return error("cleanup hook contains a potentially failing operation"); }
+    int32 pass=fresh(); int32 fail=fresh();
+    conditional(valid,pass,fail); label(fail);
+    if (textByte(diagnostic,0)>=0) {
+        emitText("  call i32 @clyth_io_failed(ptr "); emitText(diagnostic); emitText(")\n");
+    }
+    emitFailureExit( -1); return label(pass);
+}
+int32 kiteCheckIndex(int32 index,int32 length,int32 width,string diagnostic) {
+    if (rangeMode!=0) { if (guardCoversRead(index,width)) { diagnosticSpan(currentRead,"bounds-elided"); return 0; } }
+    int32 valid=fresh(); result(valid); emitText("icmp ult "); llvmType(width); emitText(" ");
+    reg(index); emitText(", "); reg(length); emitText("\n");
+    return kiteRequire(valid,diagnostic);
+}
+int32 kiteRequirePointer(int32 value) {
+    int32 valid=fresh(); result(valid); emitText("icmp ne ptr "); reg(value); emitText(", null\n");
+    return kiteRequire(valid,"");
+}
+int32 kiteDirectorySlot(int32 site,int32 ix,int32 item,string diagnostic) {
+    int32 size=fresh(); result(size); emitText("call i32 @dir.size(ptr "); managedAddress(site); emitText(")\n");
+    kiteCheckIndex(ix,size,scalar,diagnostic); return directorySlotAddress(site,ix,item);
+}
+int32 directorySlotAddress(int32 site,int32 ix,int32 item) {
+    int32 data=fresh(); result(data); emitText("load ptr, ptr "); managedAddress(site); emitText(", !tbaa !10\n");
+    int32 slot=fresh(); result(slot); emitText("getelementptr "); llvmType(item);
+    emitText(", ptr "); reg(data); emitText(", i32 "); reg(ix); emitText("\n"); return slot;
+}
+
+int32 kiteLoadPlace(int32 kind,int32 form,int32 slotId) {
+    int32 value=fresh(); result(value); emitText("load "); llvmType(kind); emitText(",ptr ");
+    if (form==placeBinding) { address(slotId); }
+    else { if (form==placeField) { managedAddress(slotId); } else { reg(slotId); } }
+    if (form==placeField) { storageAccess(1); } else { if (form==placeElement) { emitText(", !tbaa !11\n"); } else { emitText("\n"); } } currentType=kind;
+    if (kind==scalar) { if (form==placeBinding) { if (slotId<0) {
+        int32 root=0-slotId-1; if (!buildingModule) { if (!imported(root)) { rangeMask(value,root,0,true); } }
+    } } }
+    if (kind!=textType) { return value; }
+    if (cursor==comparisonPlaceEnd) { return value; }
+    if (kiteObservesPlace(form,slotId)) { return value; }
+    if (form!=placeBinding) { if (kinds[cursor]==46) { if (kinds[cursor+2]==40) {
+        int32 fn=stringExtension(cursor+1);
+        if (fn>=0) { if (kiteStableOperands(form,slotId,cursor+3,41)) {
+            return textSnapshotForCall(value,fn);
+        } }
+    } } }
+    if (argumentPlaceEnd==cursor) { if (privateArgumentPlace) { return value; } return guardedTextArgument(value); }
+    return cloneText(value);
+}
+
+// This is a closed effect summary of a typed body. Only integer inputs and
+// outputs can cross its boundary. External, indirect, recursive and forward
+// calls without a completed certificate stay conservative.
+vector<int32> scalarObservers=new vector<int32>();
+int32 finishPlaceEffects(int32 fn) {
+    if (integerBits(declType[fn])==0) { return 0; }
+    if (methodOwner[fn]!=0) { return 0; }
+    if (emittedFailure) { return 0; }
+    if (usedSites!=0) { return 0; }
+    int32 i=0;
+    while (i<paramCount[fn]) {
+        if (integerBits(paramType[paramBase[fn]+i])==0) { return 0; }
+        i=i+1;
+    }
+    if (!observerBody(fn)) { return 0; }
+    int32 edge=callHead[fn];
+    while (edge>=0) {
+        if (scalarObservers[callTarget[edge]]==0) { return 0; }
+        edge=callNext[edge];
+    }
+    scalarObservers[fn]=1; return 0;
+}
+bool observingCall(int32 token) {
+    if (findLocal(token)>=0) { return false; }
+    if (ioKind(token)!=0) { return false; }
+    int32 fn=top(token); if (fn<0) { return false; }
+    return scalarObservers[fn]!=0;
+}
+
+// Only argument evaluation needs this read-only guarantee. A potentially
+// failing load is still a failing operation for loop motion and speculation.
+bool observingOperandCall(int32 token) {
+    if (reserved(token)) { if (starts[token]<trustedLength()) { return observesSpan(spanOp(token)); } return false; }
+    if (findLocal(token)>=0) { return false; }
+    int32 io=ioKind(token); if (io>=16) { if (io<=18) { return true; } }
+    if (io==24) { return true; }
+    return observingCall(token);
+}
+
+// A scalar binding declared in this activation cannot be addressed by a
+// callee. A projected place can have other paths to its backing. Keep that
+// distinction through evaluation of every operand preceding the actual read.
+bool kiteStableOperands(int32 form,int32 root,int32 at,int32 stop) {
+    bool exclusive=form==placeBinding;
+    if (root<=bodyBegin[activeFunction]) { exclusive=false; }
+    int32 parens=0; int32 brackets=0; bool simple=true;
+    while (at<bodyEnd[activeFunction]) {
+        int32 k=kinds[at];
+        if (k==stop) { if (parens==0) { if (brackets==0) { if (exclusive) { return true; } return simple; } } }
+        if (k==1) {
+            if (exclusive) { if (sameName(at,root)) { exclusive=false; } }
+            // Calls must carry a verified effect summary.
+            if (kinds[at+1]==40) { if (!observingOperandCall(at)) { simple=false; } }
+        } else {
+            if (k==40) { parens=parens+1; }
+            else { if (k==41) { parens=parens-1; }
+            else { if (k==91) { brackets=brackets+1; }
+            else { if (k==93) { brackets=brackets-1; }
+            else {
+                bool safe=k==2;
+                if (k==3) { safe=true; } if (k==4) { safe=true; }
+                if (k==43) { safe=true; } if (k==45) { safe=true; }
+                if (k==42) { safe=true; } if (k==47) { safe=true; }
+                if (k==37) { safe=true; } if (k==44) { safe=true; }
+                // Reading a field or property is a storage operation. A method call
+                // needs its receiver-specific effects, even if a free function
+                // with the same spelling has been certified as an observer.
+                if (k==46) { if (kinds[at+2]!=40) { safe=true; } }
+                if (k==60) { safe=true; } if (k==62) { safe=true; }
+                if (!safe) { simple=false; }
+            } } } }
+        }
+        if (!simple) { if (!exclusive) { return false; } }
+        at=at+1;
+    } return false;
+}
+
+bool kiteObservesPlace(int32 form,int32 root) {
+    if (textEquality(kinds[cursor])) { return comparisonEnd(cursor+1,true)!=0; }
+    if (kinds[cursor]==91) { return kiteStableOperands(form,root,cursor+1,93); }
+    if (kinds[cursor]!=46) { return false; }
+    if (named(cursor+1,"length")) { return true; }
+    if (kinds[cursor+2]!=40) { return false; }
+    if (!kiteStableOperands(form,root,cursor+3,41)) { return false; }
+    // Native value operations do not reach out to replace their receiver.
+    if (named(cursor+1,"readLE32")) { return true; } if (named(cursor+1,"readLE64")) { return true; }
+    if (named(cursor+1,"slice")) { return true; } if (named(cursor+1,"repeat")) { return true; }
+    // An extension body can call arbitrary user code. Its caller's value
+    // must remain stable throughout the call, even after argument evaluation.
+    if (form!=placeBinding) { return false; } return root>bodyBegin[activeFunction];
+}
+
+// Lexical extent of a field/element place. Typing and evaluation stay in the
+// normal expression parser. To keep an earlier operand borrowed, each index
+// must itself be an observer. To borrow only the final load, indices may write.
+int32 projectionEnd(int32 start,bool requireStable) {
+    int32 at=start+1;
+    bool more=true;
+    while (more) {
+        if (kinds[at]==46) {
+            if (kinds[at+1]!=1) { return 0; }
+            if (kinds[at+2]==40) { return 0; }
+            at=at+2;
+        } else { if (kinds[at]==91) {
+            at=at+1;
+            if (requireStable) { if (!kiteStableOperands(placeElement,0,at,93)) { return 0; } }
+            int32 depth=1;
+            while (depth>0) {
+                if (kinds[at]==0) { return 0; }
+                if (kinds[at]==91) { depth=depth+1; }
+                if (kinds[at]==93) { depth=depth-1; } at=at+1;
+            }
+        } else { more=false; } }
+    }
+    return at;
+}
+int32 comparisonEnd(int32 start,bool requireStable) {
+    if (kinds[start]!=1) { if (kinds[start]!=3) { return 0; } }
+    int32 at=projectionEnd(start,requireStable);
+    if (at==0) { return 0; }
+    int32 k=kinds[at];
+    if (k==41) { return at; } if (k==59) { return at; } if (k==44) { return at; }
+    if (k==93) { return at; } if (k==400) { return at; } if (k==401) { return at; }
+    return 0;
+}
+
+// Subsequent arguments and the called body must both preserve the projected
+// value to eliminate an independent argument snapshot.
+int32 placeArgumentEnd(int32 fn) {
+    if (fn<0) { return 0; }
+    if (kinds[cursor]!=1) { return 0; }
+    int32 at=projectionEnd(cursor,false);
+    if (at<=cursor+1) { return 0; }
+    if (kinds[at]!=41) { if (kinds[at]!=44) { return 0; } }
+    bool privateRoot=false; int32 root=findLocal(cursor);
+    if (root>=0) { if (kinds[cursor+1]==91) {
+        int32 t=backingType(localType[root]);
+        if (denseVector(t)) { if (denseItem(t)==textType) { privateRoot=privateTextDirectory(localName[root]); } }
+    } }
+    if (privateRoot) {
+        if (kinds[at]==41) { privateArgumentPlace=true; return at; }
+        if (remainingArgsExclude(at+1,localName[root])) { privateArgumentPlace=true; return at; }
+    }
+    if (kinds[at]==41) { return at; }
+    if (kiteStableOperands(placeElement,0,at+1,41)) { return at; }
+    return 0;
+}
+
+// A scalar value argument borrows its stable local through the call. An
+// aliased parameter receives only the stability granted by its entry contract.
+bool kiteBorrowBindingArgument() {
+    if (kinds[cursor]!=1) { return false; }
+    int32 local=findLocal(cursor); if (local<0) { return false; }
+    if (localType[local]!=textType) { return false; }
+    if (kinds[cursor+1]==41) { return true; }
+    if (kinds[cursor+1]!=44) { return false; }
+    return kiteStableOperands(placeBinding,localName[local],cursor+2,41);
+}
+
+// Materialize managed storage only at an owning destination. The projection
+// always has its own origin-bearing site, independent of the destination.
+int32 kiteBindPlace(int32 dst,int32 src,int32 want,bool explicit,bool shallow) {
+    if (isBorrow(want)) { return src; }
+    return copyOwnedSite(dst,src,want,explicit,shallow);
+}
+
+// These are compile-time access intervals, stacked during nested evaluation.
+// Copies and view operations reuse the existing allocation identity facts.
+vector<int32> activePlaces=new vector<int32>();
+int32 placeDepth=0;
+int32 enterPlace(int32 site) {
+    planPut(activePlaces,placeDepth,site); placeDepth=placeDepth+1; return 0;
+}
+int32 leavePlace() { placeDepth=placeDepth-1; return 0; }
+int32 checkPlaceDestruction(int32 site) {
+    int32 i=0; while (i<placeDepth) {
+        if (mayAlias(activePlaces[i],site)) { return error("operation destroys an active projection"); }
+        i=i+1;
+    } return 0;
+}
+
+// A borrowed field stores a pointer to its referent. Traversal verifies and
+// loads that pointer. Rebinding a field instead addresses the field slot.
+int32 kiteFieldPlace(int32 base,int32 kind,int32 token,int32 field) {
+    if (isBorrow(fieldType[field])) { return captureLoad(base,kind,token,field); }
+    return recordFieldAddress(base,kind,token,field);
+}
+
+// A managed element retains its allocation identity even when its directory
+// relocates. Resolve its index once and keep its borrow live until consumption.
+int32 kiteIndexedPlace(int32 directorySite,int32 item) {
+    int32 bracket=need(91);
+    enterPlace(directorySite);
+    int32 child=readMember(bracket,directorySite,item,false);
+    leavePlace();
+    return child;
+}
+int32 kiteElementOperation(int32 dir,int32 kind) {
+    int32 bracket=cursor;
+    int32 child=kiteIndexedPlace(dir,element(kind));
+    int32 t=backingType(element(kind));
+    enterPlace(child);
+    int32 value=0;
+    if (kinds[cursor]==61) { return error("element ownership replacement requires a container operation"); }
+    if (ordinary(t)) {
+        if (fieldAssignment(cursor)) { value=recordWrite( -1,t+1,child); }
+        else { value=recordOperation(t+1,child); }
+    } else { if (directory(t)) {
+        value=directoryExpr(bracket,child,t);
+    } else {
+        if (!denseVector(t)) { return error("private native element"); }
+        if (fieldAssignment(cursor)) {
+            need(91); writeDense(child,t); accept(59);
+        } else { value=vectorExpr(child,t); }
+    } }
+    leavePlace(); return value;
+}
+
+
+// Access domains describe physical storage, independent of the scalar type
+// being loaded. Multiple views of a record use the same domain. Arbitrary
+// ABI pointers and bulk copies keep the default may-alias behavior.
+int32 storageAccess(int32 domain) {
+    // Arbitrary byte offsets inside a trusted native span have no guaranteed
+    // alignment or disjoint type domain. Independent Kite alias lowering.
+    if (domain== -1) { return emitText(", align 1\n"); }
+    if (domain==1) { return emitText(", !tbaa !4\n"); }
+    if (domain==2) { return emitText(", !tbaa !5\n"); }
+    if (domain==3) { return emitText(", !tbaa !6\n"); }
+    return emitText("\n");
+}
+int32 storageDomains() {
+    emitText("!0 = !{!\"Clyth native storage\"}\n");
+    emitText("!1 = !{!\"managed record fields\", !0, i64 0}\n");
+    emitText("!2 = !{!\"intrinsic payload slots\", !0, i64 0}\n");
+    emitText("!3 = !{!\"intrinsic table occupancy\", !0, i64 0}\n");
+    // Descriptor and dense element storage cannot overlap. Other storage models
+    // have independent roots, and arbitrary native accesses remain untagged.
+    emitText("!7 = !{!\"dense storage\"}\n!8 = !{!\"descriptor\", !7}\n!9 = !{!\"element\", !7}\n!10 = !{!8,!8,i64 0}\n!11 = !{!9,!9,i64 0}\n");
+    return emitText("!4 = !{!1,!1,i64 0}\n!5 = !{!2,!2,i64 0}\n!6 = !{!3,!3,i64 0}\n");
+}

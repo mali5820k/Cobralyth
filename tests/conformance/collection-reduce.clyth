@@ -1,0 +1,10 @@
+int64 add(int64 total,int64 item) { return total+item; }
+string cat(string left,string right) { return left+right; }
+int32 main() {
+    List<string> words=new List<string>(); words.append("a"); words.append("b\0");
+    if (words.reduce("",cat)!="ab\0") { return 1; }
+    Map<int64,int64> scores=new Map<int64,int64>(); scores.put(7,4); scores.put(3,2);
+    Set<int64> keys=new Set<int64>(); keys.add(7); keys.add(3);
+    if (scores.reduceKeys(0,add)!=10 || scores.reduceValues(1,add)!=7 || keys.reduce(0,add)!=10) { return 2; }
+    return 0;
+}

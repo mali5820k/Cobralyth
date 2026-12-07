@@ -1,0 +1,54 @@
+struct Box<T> : Protocols(Copyable<Box<T>>) {
+    T contents;
+    Box<T> deepCopy() {
+        Box<T> other = new Box<T>();
+        other.contents = this.contents;
+        return other;
+    }
+}
+struct Note : Protocols(Copyable<Note>) {
+    vector<int32> text;
+    Note shallowCopy() {
+        Note other = new Note();
+        other.text = this.text;
+        return other;
+    }
+}
+view<vector<int32>> contents(view<Note> note) { return note.text; }
+view<NativeCell> cellView(view<NativeCell> cell) { return cell; }
+int32 offset = 3;
+int32 boxRead(view<Box<int32>> box) { return box.contents + offset; }
+DMABuffer device() {
+    DMABuffer owned = new DMABuffer();
+    return owned;
+}
+struct Vault {
+    private int32 number;
+    public int32 read() { return this.number; }
+}
+
+int32 readByte(string bytes,int32 i) { return cast<int32>(bytes[i]); }
+void requireByte(string bytes,int32 i) { int32 observed=readByte(bytes,i); }
+
+// This record and its table cross the separately compiled binary interface.
+// Its private published copy stays distinct from caller-owned key values.
+struct ModuleKey : Protocols(Copyable<ModuleKey>,Hashable,Equalable) {
+    int32 id; string label;
+    uintptr hash() { return hash_value(this.id); }
+    bool equals(auto other) { return this.id==other.id && this.label==other.label; }
+    ModuleKey deepCopy() { ModuleKey out=new ModuleKey(); out.id=this.id; out.label=this.label; return out; }
+}
+Map<ModuleKey,int64> makeKeyMap() {
+    Map<ModuleKey,int64> rows=new Map<ModuleKey,int64>();
+    ModuleKey key=new ModuleKey(); key.label="f\0"+"key"; int32 i=0;
+    while (i<32) { key.id=i; rows.put(key,cast<int64>(i+10)); i=i+1; }
+    return rows;
+}
+bool removePublicKey(view<Map<ModuleKey,int64>> rows,view<ModuleKey> key) { return rows.remove(key); }
+
+Map<int32,ModuleKey> makeValueMap() {
+    Map<int32,ModuleKey> rows=new Map<int32,ModuleKey>(); ModuleKey value=new ModuleKey();
+    value.label="v\0"+"a"; int32 i=0;
+    while (i<32) { value.id=i; rows.putCopy(i,value); i=i+1; } return rows;
+}
+ModuleKey withdrawPublicValue(view<Map<int32,ModuleKey>> rows,int32 id) { return rows.transfer(id); }

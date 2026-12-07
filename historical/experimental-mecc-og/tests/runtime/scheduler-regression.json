@@ -1,0 +1,131 @@
+{
+  "status": "FIXED",
+  "benchmarkRun": false,
+  "workload": "5 header probes + dynamic eviction + pipeline16 + 4 connections x100 requests alternating0/20/40headers + graceful shutdown",
+  "componentIsolation": [
+    {
+      "ir": "old",
+      "runtime": "old",
+      "status": "PASS",
+      "exitCode": 0,
+      "responses": "PASS",
+      "audit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "entitiesCreated": 36021,
+        "entitiesDestroyed": 36021,
+        "guardsCreated": 482085,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataOperations": 2458752
+      }
+    },
+    {
+      "ir": "old",
+      "runtime": "new",
+      "status": "FAIL",
+      "exitCode": 0,
+      "responses": "PASS",
+      "reason": "{'liveEntities': 798, 'liveRegions': 69, 'dynamicGuards': 778, 'regionsCreated': 2539, 'entitiesCreated': 36024, 'entitiesDestroyed': 35226, 'guardsCreated': 476513, 'guardsEnded': 475735, 'staticEntities': 0, 'staticBorrows': 0, 'moves': 0, 'promotions': 0, 'splits': 0, 'metadataReads': 2847491, 'metadataMutations': 2431696, 'metadataOperations': 5279187, 'cleanupDrains': 46741, 'cleanupRegionsVisited': 47956, 'openRegions': 0, 'closingRegions': 69, 'externalRootGuards': 0, 'crossRegionGuards': 130, 'closingCrossRegionGuards': 130}"
+    },
+    {
+      "ir": "new",
+      "runtime": "old",
+      "status": "PASS",
+      "exitCode": 0,
+      "responses": "PASS",
+      "audit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "entitiesCreated": 36021,
+        "entitiesDestroyed": 36021,
+        "guardsCreated": 434005,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataOperations": 2189733
+      }
+    },
+    {
+      "ir": "new",
+      "runtime": "new",
+      "status": "FAIL",
+      "exitCode": 0,
+      "responses": "PASS",
+      "reason": "{'liveEntities': 798, 'liveRegions': 71, 'dynamicGuards': 778, 'regionsCreated': 2544, 'entitiesCreated': 36030, 'entitiesDestroyed': 35232, 'guardsCreated': 429384, 'guardsEnded': 428606, 'staticEntities': 0, 'staticBorrows': 0, 'moves': 0, 'promotions': 0, 'splits': 0, 'metadataReads': 2629835, 'metadataMutations': 2166582, 'metadataOperations': 4796417, 'cleanupDrains': 46080, 'cleanupRegionsVisited': 47297, 'openRegions': 0, 'closingRegions': 71, 'externalRootGuards': 0, 'crossRegionGuards': 136, 'closingCrossRegionGuards': 136}"
+    }
+  ],
+  "restoredCanonicalScan": [
+    {
+      "ir": "old",
+      "runtime": "fixed",
+      "status": "PASS",
+      "exitCode": 0,
+      "responses": "PASS",
+      "audit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 2535,
+        "entitiesCreated": 36021,
+        "entitiesDestroyed": 36021,
+        "guardsCreated": 478200,
+        "guardsEnded": 478200,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 2857216,
+        "metadataMutations": 2443212,
+        "metadataOperations": 5300428,
+        "cleanupDrains": 445134,
+        "cleanupRegionsVisited": 23761600,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      }
+    },
+    {
+      "ir": "new",
+      "runtime": "fixed",
+      "status": "PASS",
+      "exitCode": 0,
+      "responses": "PASS",
+      "audit": {
+        "liveEntities": 0,
+        "liveRegions": 0,
+        "dynamicGuards": 0,
+        "regionsCreated": 2535,
+        "entitiesCreated": 36021,
+        "entitiesDestroyed": 36021,
+        "guardsCreated": 430766,
+        "guardsEnded": 430766,
+        "staticEntities": 0,
+        "staticBorrows": 0,
+        "moves": 0,
+        "promotions": 0,
+        "splits": 0,
+        "metadataReads": 2638051,
+        "metadataMutations": 2176831,
+        "metadataOperations": 4814882,
+        "cleanupDrains": 397700,
+        "cleanupRegionsVisited": 21215059,
+        "openRegions": 0,
+        "closingRegions": 0,
+        "externalRootGuards": 0,
+        "crossRegionGuards": 0,
+        "closingCrossRegionGuards": 0
+      }
+    }
+  ],
+  "decision": "REJECT dirty workqueue; keep pure-addition drain skip and reentrant cleanup rescan",
+  "currentRuntimeSha256": "2456a2c8aa90303137eb03990fd35493fa838216c0d395de7b5a37bfcda95d37"
+}

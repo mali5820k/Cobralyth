@@ -1,0 +1,16 @@
+int64 destroyed=0
+struct Item {int64 id;on_free(){destroyed+=1}}
+struct Box {Item* child}
+Item* make(int64 id){Item* item=new Item();item.id=id;return item}
+int32 work(){
+ Item* item=make(7)
+ Item*[] entries=array<Item*>(2)
+ entries[0]=item
+ Box* box=new Box()
+ box.child=entries[0]
+ if box.child.id!=7{return 1}
+ box.child=make(9)
+ if destroyed!=1||box.child.id!=9{return 2}
+ return 0
+}
+int32 main(){int32 result=work();if result!=0{return result};if destroyed!=2{return 3};return 0}

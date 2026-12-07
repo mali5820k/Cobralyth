@@ -1,0 +1,7 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+Item* make(){Item* p=new Item();p.id=17;return p}
+void inspect(Item* p){if p.id!=17{raise(bounds_error,"bad")}}
+Item* identity(Item* p){return p}
+int32 run(){inspect(make());if drops!=1{return 1};Item* p=identity(make());if p.id!=17||drops!=1{return 2};return 0}
+int32 main(){if run()!=0{return 1};if drops!=2{return 2};return 0}

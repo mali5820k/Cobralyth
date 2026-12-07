@@ -1,0 +1,431 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND (MIT OR Apache-2.0)
+// Provenance (sort-glidesort): shared/pivot.rs credits Glidesort for recursive median sampling; merge-tree scaling and depth also have Glidesort lineage
+// SPDX-FileCopyrightText: Copyright (c) The Rust Project Contributors
+// SPDX-FileCopyrightText: Driftsort: Orson Peters and Lukas Bergdoll; ipnsort: Lukas Bergdoll and Orson Peters.
+// Provenance (sort-rust-core): core slice/sort stable/drift, stable/quicksort, stable/merge, unstable/quicksort, unstable/heapsort and shared/pivot; checked scalar/index implementation
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Experimental adaptation of rust-lang/rust library/core/src/slice/sort,
+// revision 58cf8f9c35b355199727627d07ae34a4e2846d67.
+// Copyright (c) The Rust Project Contributors. MIT OR Apache-2.0.
+// Implementation lineage: Lukas Bergdoll and Orson Peters. Adaptive pivot
+// sampling derives from Orson Peters' Glidesort. See PROVENANCE.md and the
+// accompanying original licenses. Clyth changes use checked index ranges and
+// private permutation storage for fallible user comparisons on owned values.
+//
+// Copyright (c) The Rust Project Contributors
+//
+// Permission is hereby granted, free of charge, to any
+// person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the
+// Software without restriction, including without
+// limitation the rights to use, copy, modify, merge,
+// publish, distribute, sublicense, and/or sell copies of
+// the Software, and to permit persons to whom the Software
+// is furnished to do so, subject to the following
+// conditions:
+//
+// The above copyright notice and this permission notice
+// shall be included in all copies or substantial portions
+// of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+// ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+// TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+// PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+// SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+// CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+// OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+// IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
+
+int32 depthLimit(int32 n) {
+    int32 limit = 0;
+    while (n>1) {
+        n = n/2;
+        limit = limit+2;
+    }
+    return limit;
+}
+void invertRange(view<array<int32>> a, int32 lo, int32 hi) {
+    while (hi-lo>1) {
+        hi = hi-1;
+        int32 v = a[lo];
+        a[lo] = a[hi];
+        a[hi] = v;
+        lo = lo+1;
+    }
+}
+int32 runLength<C, P>(view<array<int32>> a, int32 lo, int32 hi, view<C> ctx, view<P> pred) {
+    if (hi-lo<2) {
+        return hi-lo;
+    }
+    int32 i = lo+2;
+    if (pred.before(ctx, a[lo+1], a[lo])) {
+        while (i<hi && pred.before(ctx, a[i], a[i-1])) {
+            i = i+1;
+        }
+        return lo-i;
+    }
+    while (i<hi && !pred.before(ctx, a[i], a[i-1])) {
+        i = i+1;
+    }
+    return i-lo;
+}
+int32 sampledPivot<C, P>(view<array<int32>> a, int32 lo, int32 n, view<C> ctx, view<P> pred) {
+    int32 stride = n/8;
+    int32 x = lo;
+    int32 y = lo+4*stride;
+    int32 z = lo+7*stride;
+    if (n >= 64) {
+        x = sampledPivot<C, P>(a, x, stride, ctx, pred);
+        y = sampledPivot<C, P>(a, y, stride, ctx, pred);
+        z = sampledPivot<C, P>(a, z, stride, ctx, pred);
+    }
+    bool xy = pred.before(ctx, a[x], a[y]);
+    bool xz = pred.before(ctx, a[x], a[z]);
+    if (xy != xz) {
+        return x;
+    }
+    if (pred.before(ctx, a[y], a[z]) != xy) {
+        return z;
+    }
+    return y;
+}
+void sortLeaf<C, P>(view<array<int32>> a, int32 lo, int32 hi, view<C> ctx, view<P> pred) {
+    if (hi-lo<2) {
+        return;
+    }
+    int32 i = lo+1;
+    while (i<hi) {
+        int32 x = a[i];
+        int32 j = i;
+        while (j>lo && pred.before(ctx, x, a[j-1])) {
+            a[j] = a[j-1];
+            j = j-1;
+        }
+        a[j] = x;
+        i = i+1;
+    }
+}
+void heapSift<C, P>(view<array<int32>> a, int32 lo, int32 count, int32 parent, view<C> ctx, view<P> pred) {
+    while (parent<count/2) {
+        int32 child = parent*2+1;
+        if (child+1<count && pred.before(ctx, a[lo+child], a[lo+child+1])) {
+            child = child+1;
+        }
+        if (!pred.before(ctx, a[lo+parent], a[lo+child])) {
+            return;
+        }
+        int32 tmp = a[lo+parent];
+        a[lo+parent] = a[lo+child];
+        a[lo+child] = tmp;
+        parent = child;
+    }
+}
+void heapRange<C, P>(view<array<int32>> a, int32 lo, int32 hi, view<C> ctx, view<P> pred) {
+    int32 n = hi-lo;
+    int32 j = n/2;
+    while (j>0) {
+        j = j-1;
+        heapSift<C, P>(a, lo, n, j, ctx, pred);
+    }
+    while (n>1) {
+        n = n-1;
+        int32 t = a[lo];
+        a[lo] = a[lo+n];
+        a[lo+n] = t;
+        heapSift<C, P>(a, lo, n, 0, ctx, pred);
+    }
+}
+// Cyclic Lomuto partition around an isolated pivot. Only scalar indices or
+// primitive keys occupy the gap; no owning payload can be duplicated here.
+int32 ipnPartition<C, P>(view<array<int32>> a, int32 lo, int32 hi, int32 pos, bool equal, view<C> ctx, view<P> pred) {
+    int32 pivot = a[pos];
+    a[pos] = a[lo];
+    a[lo] = pivot;
+    int32 first = lo+1;
+    int32 left = first;
+    int32 gap = first;
+    int32 saved = a[first];
+    int32 i = first;
+    while (i<hi) {
+        int32 x = saved;
+        if (i<hi-1) {
+            x = a[i+1];
+        }
+        bool pass = false;
+        if (equal) {
+            pass = !pred.before(ctx, pivot, x);
+        }
+        else {
+            pass = pred.before(ctx, x, pivot);
+        }
+        a[gap] = a[left];
+        a[left] = x;
+        if (pass) {
+            left = left+1;
+        }
+        gap = i+1;
+        i = i+1;
+    }
+    int32 split = left-1;
+    a[lo] = a[split];
+    a[split] = pivot;
+    return split;
+}
+void ipnQuick<C, P>(view<array<int32>> a, int32 lo, int32 hi, bool known, int32 ancestor, int32 limit, view<C> ctx, view<P> pred) {
+    while (hi-lo>16) {
+        if (limit == 0) {
+            heapRange<C, P>(a, lo, hi, ctx, pred);
+            return;
+        }
+        limit = limit-1;
+        int32 pos = sampledPivot<C, P>(a, lo, hi-lo, ctx, pred);
+        int32 pivot = a[pos];
+        bool equal = known && !pred.before(ctx, ancestor, pivot);
+        int32 split = ipnPartition<C, P>(a, lo, hi, pos, equal, ctx, pred);
+        if (equal) {
+            known = false;
+        }
+        else {
+            ipnQuick<C, P>(a, lo, split, known, ancestor, limit, ctx, pred);
+            known = true;
+            ancestor = pivot;
+        }
+        lo = split+1;
+    }
+    sortLeaf<C, P>(a, lo, hi, ctx, pred);
+}
+void ipnSort<C, P>(view<array<int32>> a, view<C> ctx, view<P> pred) {
+    int32 n = a.size();
+    if (n<2) {
+        return;
+    }
+    int32 run = runLength<C, P>(a, 0, n, ctx, pred);
+    if (run == n) {
+        return;
+    }
+    if (run == -n) {
+        invertRange(a, 0, n);
+        return;
+    }
+    ipnQuick<C, P>(a, 0, n, false, 0, depthLimit(n), ctx, pred);
+}
+// Stable left partition and reversed right partition followed by restoration.
+int32 stableSplit<C, P>(view<array<int32>> a, view<array<int32>> buf, int32 lo, int32 hi, int32 pivot, bool equal, view<C> ctx, view<P> pred) {
+    int32 left = 0;
+    int32 right = hi-lo;
+    int32 i = lo;
+    while (i<hi) {
+        int32 x = a[i];
+        bool pass = false;
+        if (equal) {
+            pass = !pred.before(ctx, pivot, x);
+        }
+        else {
+            pass = pred.before(ctx, x, pivot);
+        }
+        if (pass) {
+            buf[left] = x;
+            left = left+1;
+        }
+        else {
+            right = right-1;
+            buf[right] = x;
+        }
+        i = i+1;
+    }
+    a.copyRange(lo, buf, 0, left);
+    i = lo+left;
+    while (i<hi) {
+        a[i] = buf[hi-1-i+left];
+        i = i+1;
+    }
+    return lo+left;
+}
+void driftMerge<C, P>(view<array<int32>> a, view<array<int32>> buf, int32 lo, int32 mid, int32 hi, view<C> ctx, view<P> pred) {
+    int32 nl = mid-lo;
+    int32 nr = hi-mid;
+    if (nl <= nr) {
+        buf.copyRange(0, a, lo, nl);
+        int32 left = 0;
+        int32 right = mid;
+        int32 dest = lo;
+        while (left<nl && right<hi) {
+            if (pred.before(ctx, a[right], buf[left])) {
+                a[dest] = a[right];
+                right = right+1;
+            }
+            else {
+                a[dest] = buf[left];
+                left = left+1;
+            }
+            dest = dest+1;
+        }
+        a.copyRange(dest, buf, left, nl-left);
+    }
+    else {
+        buf.copyRange(0, a, mid, nr);
+        int32 left = mid;
+        int32 right = nr;
+        int32 dest = hi;
+        while (left>lo && right>0) {
+            dest = dest-1;
+            if (pred.before(ctx, buf[right-1], a[left-1])) {
+                left = left-1;
+                a[dest] = a[left];
+            }
+            else {
+                right = right-1;
+                a[dest] = buf[right];
+            }
+        }
+        a.copyRange(lo, buf, 0, right);
+    }
+}
+void stableFallback<C, P>(view<array<int32>> a, view<array<int32>> buf, int32 lo, int32 hi, view<C> ctx, view<P> pred) {
+    if (hi-lo <= 16) {
+        sortLeaf<C, P>(a, lo, hi, ctx, pred);
+        return;
+    }
+    int32 m = lo+(hi-lo)/2;
+    stableFallback<C, P>(a, buf, lo, m, ctx, pred);
+    stableFallback<C, P>(a, buf, m, hi, ctx, pred);
+    driftMerge<C, P>(a, buf, lo, m, hi, ctx, pred);
+}
+void driftQuick<C, P>(view<array<int32>> a, view<array<int32>> buf, int32 lo, int32 hi, bool known, int32 ancestor, int32 limit, view<C> ctx, view<P> pred) {
+    while (hi-lo>16) {
+        if (limit == 0) {
+            stableFallback<C, P>(a, buf, lo, hi, ctx, pred);
+            return;
+        }
+        limit = limit-1;
+        int32 pivot = a[sampledPivot<C, P>(a, lo, hi-lo, ctx, pred)];
+        bool equal = known && !pred.before(ctx, ancestor, pivot);
+        int32 mid = lo;
+        if (!equal) {
+            mid = stableSplit<C, P>(a, buf, lo, hi, pivot, false, ctx, pred);
+        }
+        if (mid == lo) {
+            lo = stableSplit<C, P>(a, buf, lo, hi, pivot, true, ctx, pred);
+            known = false;
+        }
+        else {
+            driftQuick<C, P>(a, buf, mid, hi, true, pivot, limit, ctx, pred);
+            hi = mid;
+        }
+    }
+    sortLeaf<C, P>(a, lo, hi, ctx, pred);
+}
+int32 absRun(int32 n) {
+    if (n<0) {
+        return -n;
+    }
+    return n;
+}
+// Positive lengths are sorted runs; negative lengths defer stable quicksort.
+int32 logicalMerge<C, P>(view<array<int32>> a, view<array<int32>> buf, int32 end, int32 left, int32 right, view<C> ctx, view<P> pred) {
+    int32 mid = end-absRun(right);
+    int32 lo = mid-absRun(left);
+    if (left<0 && right<0 && end-lo <= buf.size()) {
+        return lo-end;
+    }
+    if (left<0) {
+        driftQuick<C, P>(a, buf, lo, mid, false, 0, depthLimit(mid-lo), ctx, pred);
+    }
+    if (right<0) {
+        driftQuick<C, P>(a, buf, mid, end, false, 0, depthLimit(end-mid), ctx, pred);
+    }
+    driftMerge<C, P>(a, buf, lo, mid, end, ctx, pred);
+    return end-lo;
+}
+int32 mergeDepth(int32 l, int32 m, int32 r, uint64 factor) {
+    uint64 x = (cast<uint64>(l)+cast<uint64>(m))*factor;
+    uint64 y = (cast<uint64>(m)+cast<uint64>(r))*factor;
+    uint64 v = bit_xor(x, y);
+    int32 depth = 0;
+    while (v<9223372036854775808 && depth<64) {
+        v = v*2;
+        depth = depth+1;
+    }
+    return depth;
+}
+void driftSort<C, P>(view<array<int32>> a, view<C> ctx, view<P> pred) {
+    int32 n = a.size();
+    if (n<2) {
+        return;
+    }
+    if (n <= 16) {
+        sortLeaf<C, P>(a, 0, n, ctx, pred);
+        return;
+    }
+    int32 minRun = 64;
+    if (n <= 4096) {
+        if (n-n/2<64) {
+            minRun = n-n/2;
+        }
+    }
+    else {
+        int32 k = 1;
+        int32 bits = depthLimit(n)/2;
+        int32 j = 0;
+        while (j<(bits+1)/2) {
+            k = k*2;
+            j = j+1;
+        }
+        minRun = (k+n/k)/2;
+    }
+    int32 capacity = n;
+    if (n>2000000) {
+        capacity = n-n/2;
+        if (capacity<2000000) {
+            capacity = 2000000;
+        }
+    }
+    array<int32> buf = new array<int32>(capacity);
+    array<int32> runs = new array<int32>(66);
+    array<int32> depths = new array<int32>(66);
+    uint64 factor = (4611686018427387904+cast<uint64>(n)-1)/cast<uint64>(n);
+    int32 at = 0;
+    int32 stack = 0;
+    int32 prev = 0;
+    while (true) {
+        int32 next = 0;
+        int32 power = 0;
+        if (at<n) {
+            if (n-at >= minRun) {
+                next = runLength<C, P>(a, at, n, ctx, pred);
+            }
+            if (absRun(next) >= minRun) {
+                if (next<0) {
+                    next = -next;
+                    invertRange(a, at, at+next);
+                }
+            }
+            else {
+                int32 take = minRun;
+                if (n-at<take) {
+                    take = n-at;
+                }
+                next = -take;
+            }
+            power = mergeDepth(at-absRun(prev), at, at+absRun(next), factor);
+        }
+        while (stack>1 && depths[stack-1] >= power) {
+            stack = stack-1;
+            prev = logicalMerge<C, P>(a, buf, at, runs[stack], prev, ctx, pred);
+        }
+        if (at == n) {
+            break;
+        }
+        runs[stack] = prev;
+        depths[stack] = power;
+        stack = stack+1;
+        at = at+absRun(next);
+        prev = next;
+    }
+    if (prev<0) {
+        driftQuick<C, P>(a, buf, 0, n, false, 0, depthLimit(n), ctx, pred);
+    }
+}

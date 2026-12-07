@@ -1,0 +1,1367 @@
+// OG dynamic lifetime engine with synchronized metadata. This unit is compiled with
+// MECC disabled. Metadata and backing storage are explicitly released.
+import "cleanup_scheduler.clyth"
+
+extern C void* calloc(int64 count, int64 size)
+extern C int32 puts(string message)
+extern C int32 fflush(void* stream)
+extern C int32 printf(string format, ...)
+extern C char* getenv(string name)
+extern C int32 atexit(void() callback)
+extern C int64 __clyth_exception_capture(Exception exception)
+extern C void* clyth_exception_take()
+extern C void clyth_exception_restore(void* packet)
+extern C int32 pthread_once(int32* once, void() initialize)
+extern C int32 pthread_mutex_init(void* mutex, void* attributes)
+extern C int32 pthread_mutex_lock(void* mutex)
+extern C int32 pthread_mutex_unlock(void* mutex)
+extern C int32 pthread_cond_init(void* condition, void* attributes)
+extern C int32 pthread_cond_wait(void* condition, void* mutex)
+extern C int32 pthread_cond_broadcast(void* condition)
+
+struct OGRuntimeIndexNode {
+    uintptr key
+    void* value
+    OGRuntimeIndexNode* next
+}
+struct OGRuntimeIndex {
+    OGRuntimeIndexNode** buckets
+    int64 capacity
+    int64 count
+    OGRuntimeIndexNode* reusable
+    int64 reusable_count
+    uint64 allocated_nodes
+    uint64 reused_nodes
+}
+struct OGRuntimeRegion {
+    OGCleanupRegion* cleanup
+    OGRuntimeRegion* parent
+    OGRuntimeRegion* first_child
+    OGRuntimeRegion* previous_child
+    OGRuntimeRegion* next_child
+    OGRuntimeEntity* members
+    bool closing
+    bool callback
+    bool waiter
+}
+struct OGRuntimeEntity {
+    void* backing
+    void(void*) destroy
+    OGRuntimeRegion* region
+    OGRuntimeEntity* previous_member
+    OGRuntimeEntity* next_member
+    OGRuntimeEntity* owner
+    OGRuntimeEntity* first_child
+    OGRuntimeEntity* previous_child
+    OGRuntimeEntity* next_child
+    OGRuntimeSlot* owner_slot
+    OGRuntimeGuard* incoming
+    // A live incoming borrow from outside this leaf. Cleared before unlink frees it.
+    OGRuntimeGuard* blocking_incoming
+    OGRuntimeGuard* outgoing
+    bool owner_closed
+    bool retired
+    bool destroying
+    bool destructor_done
+}
+struct OGRuntimeGuard {
+    uintptr token
+    bool foreign
+    OGRuntimeEntity* source
+    OGRuntimeEntity* target
+    OGRuntimeSlot* slot
+    OGRuntimeGuard* previous_incoming
+    OGRuntimeGuard* next_incoming
+    OGRuntimeGuard* previous_outgoing
+    OGRuntimeGuard* next_outgoing
+}
+struct OGRuntimeSlot {
+    void* address
+    OGRuntimeEntity* source
+    OGRuntimeEntity* target
+    OGRuntimeGuard* borrow
+    bool owns
+}
+struct OGRuntimeState {
+    OGRuntimeIndex regions
+    OGRuntimeIndex entities
+    OGRuntimeIndex slots
+    OGRuntimeIndex guards
+    OGCleanupQueue pending
+    uint64 next_generation
+    uintptr next_token
+    uint64 regions_created
+    uint64 entities_created
+    uint64 entities_destroyed
+    uint64 guards_created
+    uint64 guards_ended
+    uint64 static_entities
+    uint64 static_borrows
+    uint64 moves
+    uint64 promotions
+    uint64 splits
+    uint64 cleanup_drains
+    uint64 cleanup_regions_visited
+    OGRuntimeSlot* reusable_slots
+    int64 reusable_slot_count
+    uint64 allocated_slots
+    uint64 reused_slots
+    int64 blocked_closers
+    int64 destructor_failure
+    bool audit_registered
+    bool draining
+}
+
+OGRuntimeState* og_dynamic_state
+int32 og_dynamic_once
+void* og_dynamic_mutex
+void* og_dynamic_condition
+void og_dynamic_initialize() {
+    // Bundled musl uses a 40-byte mutex and a 48-byte condition on 64-bit
+    // Linux. Allocator alignment and 64-byte storage also cover its 32-bit ABI.
+    og_dynamic_mutex = calloc(1, 64)
+    og_dynamic_condition = calloc(1, 64)
+    if og_dynamic_mutex == null || og_dynamic_condition == null { abort() }
+    if pthread_mutex_init(og_dynamic_mutex, null) != 0 { abort() }
+    if pthread_cond_init(og_dynamic_condition, null) != 0 { abort() }
+    og_dynamic_state = new OGRuntimeState()
+}
+void og_dynamic_enter() {
+    if pthread_once(&og_dynamic_once, og_dynamic_initialize) != 0 { abort() }
+    if pthread_mutex_lock(og_dynamic_mutex) != 0 { abort() }
+}
+void og_dynamic_leave() {
+    if pthread_mutex_unlock(og_dynamic_mutex) != 0 { abort() }
+}
+OGRuntimeState* og_dynamic_runtime() {
+    if pthread_once(&og_dynamic_once, og_dynamic_initialize) != 0 { abort() }
+    return og_dynamic_state
+}
+void og_dynamic_fail(string message) {
+    puts(message)
+    fflush(null)
+    abort()
+}
+void* og_dynamic_allocate(int64 bytes) {
+    void* storage = calloc(1, bytes)
+    if storage == null { og_dynamic_fail("OG metadata allocation failed") }
+    return storage
+}
+int64 og_dynamic_bucket(uintptr key, int64 capacity) {
+    // Use all address bits. Guard tokens and aligned pointer keys share this index.
+    uint64 mixed = cast<uint64>(key)
+    mixed = bit_xor(mixed, mixed / 8589934592) * 18397679294719823053
+    mixed = bit_xor(mixed, mixed / 8589934592) * 14181476777654086739
+    mixed = bit_xor(mixed, mixed / 8589934592)
+    return cast<int64>(bit_and(mixed, cast<uint64>(capacity - 1)))
+}
+void og_dynamic_grow_index(OGRuntimeIndex* index) {
+    int64 capacity = index.capacity
+    if capacity > 9223372036854775807 / sizeof(OGRuntimeIndexNode*) / 2 {
+        og_dynamic_fail("OG index capacity exhausted")
+    }
+    int64 next_capacity = 64
+    if capacity != 0 { next_capacity = capacity * 2 }
+    OGRuntimeIndexNode** buckets = cast<OGRuntimeIndexNode**>(calloc(next_capacity, sizeof(OGRuntimeIndexNode*)))
+    if buckets == null { og_dynamic_fail("OG index allocation failed") }
+    for int64 i = 0; i < capacity; i += 1 {
+        OGRuntimeIndexNode* node = index.buckets[i]
+        while node != null {
+            OGRuntimeIndexNode* next = node.next
+            int64 bucket = og_dynamic_bucket(node.key, next_capacity)
+            node.next = buckets[bucket]
+            buckets[bucket] = node
+            node = next
+        }
+    }
+    free(cast<void*>(index.buckets))
+    index.buckets = buckets
+    index.capacity = next_capacity
+}
+void* og_dynamic_lookup(OGRuntimeIndex* index, uintptr key) {
+    if key == 0 || index.buckets == null { return null }
+    OGRuntimeIndexNode* node = index.buckets[og_dynamic_bucket(key, index.capacity)]
+    while node != null {
+        if node.key == key { return node.value }
+        node = node.next
+    }
+    return null
+}
+void og_dynamic_insert(OGRuntimeIndex* index, uintptr key, void* value) {
+    if index.count == index.capacity { og_dynamic_grow_index(index) }
+    int64 bucket = og_dynamic_bucket(key, index.capacity)
+    OGRuntimeIndexNode* node = index.reusable
+    if node != null {
+        index.reusable = node.next
+        index.reusable_count -= 1
+        index.reused_nodes += 1
+    } else {
+        node = cast<OGRuntimeIndexNode*>(og_dynamic_allocate(sizeof(OGRuntimeIndexNode)))
+        index.allocated_nodes += 1
+    }
+    node.key = key
+    node.value = value
+    node.next = index.buckets[bucket]
+    index.buckets[bucket] = node
+    index.count += 1
+}
+void og_dynamic_remove(OGRuntimeIndex* index, uintptr key) {
+    OGRuntimeIndexNode** link = &index.buckets[og_dynamic_bucket(key, index.capacity)]
+    while link[0] != null && link[0].key != key { link = &link[0].next }
+    OGRuntimeIndexNode* node = link[0]
+    if node == null { og_dynamic_fail("OG index removal has no matching entry") }
+    link[0] = node.next
+    // Removed nodes are unreachable from the index before reuse. This cache
+    // owns metadata only; it holds no backing, owner, guard or generation.
+    if index.reusable_count < 256 {
+        node.key = 0
+        node.value = null
+        node.next = index.reusable
+        index.reusable = node
+        index.reusable_count += 1
+    } else { free(cast<void*>(node)) }
+    index.count -= 1
+}
+void og_dynamic_dispose_index(OGRuntimeIndex* index) {
+    if index.count != 0 { og_dynamic_fail("OG index still contains live entries") }
+    while index.reusable != null {
+        OGRuntimeIndexNode* node = index.reusable
+        index.reusable = node.next
+        free(cast<void*>(node))
+    }
+    index.reusable_count = 0
+    free(cast<void*>(index.buckets))
+    index.buckets = null
+    index.capacity = 0
+}
+OGRuntimeEntity* og_dynamic_entity(OGRuntimeState* state, void* backing) {
+    return cast<OGRuntimeEntity*>(og_dynamic_lookup(&state.entities, cast<uintptr>(backing)))
+}
+OGRuntimeSlot* og_dynamic_slot(OGRuntimeState* state, void* address) {
+    return cast<OGRuntimeSlot*>(og_dynamic_lookup(&state.slots, cast<uintptr>(address)))
+}
+bool og_dynamic_region_known(OGRuntimeState* state, OGRuntimeRegion* region) {
+    return og_dynamic_lookup(&state.regions, cast<uintptr>(region)) != null
+}
+void og_dynamic_schedule(OGRuntimeState* state, OGRuntimeRegion* region) {
+    og_cleanup_schedule(&state.pending, region.cleanup)
+}
+bool og_dynamic_contains(OGRuntimeEntity* entity, OGRuntimeEntity* root) {
+    while entity != null {
+        if entity == root { return true }
+        entity = entity.owner
+    }
+    return false
+}
+bool og_dynamic_retired_ancestor(OGRuntimeEntity* entity) {
+    while entity != null {
+        if entity.retired { return true }
+        entity = entity.owner
+    }
+    return false
+}
+
+void og_dynamic_set_parent(OGRuntimeState* state, OGRuntimeRegion* region, OGRuntimeRegion* parent) {
+    OGRuntimeRegion* old = region.parent
+    if old == parent { return }
+    if old != null {
+        if region.previous_child == null {
+            old.first_child = region.next_child
+        } else {
+            region.previous_child.next_child = region.next_child
+        }
+        if region.next_child != null { region.next_child.previous_child = region.previous_child }
+        if old.closing { og_dynamic_schedule(state, old) }
+    }
+    region.parent = parent
+    region.previous_child = null
+    region.next_child = null
+    if parent != null {
+        region.next_child = parent.first_child
+        if region.next_child != null { region.next_child.previous_child = region }
+        parent.first_child = region
+    }
+}
+void og_dynamic_link_member(OGRuntimeRegion* region, OGRuntimeEntity* entity) {
+    entity.region = region
+    entity.owner_closed = false
+    entity.previous_member = null
+    entity.next_member = region.members
+    if region.members != null { region.members.previous_member = entity }
+    region.members = entity
+}
+void og_dynamic_unlink_member(OGRuntimeEntity* entity) {
+    if entity.previous_member == null {
+        entity.region.members = entity.next_member
+    } else {
+        entity.previous_member.next_member = entity.next_member
+    }
+    if entity.next_member != null { entity.next_member.previous_member = entity.previous_member }
+}
+void og_dynamic_unlink_owner(OGRuntimeState* state, OGRuntimeEntity* entity) {
+    OGRuntimeEntity* owner = entity.owner
+    if owner == null { return }
+    if og_dynamic_retired_ancestor(owner) { og_dynamic_schedule(state, entity.region) }
+    if entity.previous_child == null { owner.first_child = entity.next_child }
+    else { entity.previous_child.next_child = entity.next_child }
+    if entity.next_child != null { entity.next_child.previous_child = entity.previous_child }
+    entity.owner = null
+    entity.previous_child = null
+    entity.next_child = null
+}
+void og_dynamic_rehome(OGRuntimeState* state, OGRuntimeEntity* entity, OGRuntimeRegion* region) {
+    OGRuntimeRegion* old = entity.region
+    if old == region { return }
+    og_dynamic_unlink_member(entity)
+    og_dynamic_link_member(region, entity)
+    if old.closing || entity.retired { og_dynamic_schedule(state, old) }
+    if region.closing || entity.retired { og_dynamic_schedule(state, region) }
+    OGRuntimeGuard* outgoing = entity.outgoing
+    while outgoing != null {
+        if outgoing.target.region == region || og_dynamic_retired_ancestor(outgoing.target) {
+            og_dynamic_schedule(state, outgoing.target.region)
+        }
+        outgoing = outgoing.next_outgoing
+    }
+    OGRuntimeEntity* child = entity.first_child
+    while child != null {
+        og_dynamic_rehome(state, child, region)
+        child = child.next_child
+    }
+}
+
+OGRuntimeGuard* og_dynamic_guard(OGRuntimeState* state, OGRuntimeEntity* source, OGRuntimeEntity* target, OGRuntimeSlot* slot) {
+    if target.destroying && !target.region.callback { og_dynamic_fail("OG borrow of a retiring generation") }
+    OGRuntimeGuard* guard
+    if slot == null { guard = cast<OGRuntimeGuard*>(og_dynamic_allocate(sizeof(OGRuntimeGuard))) }
+    else { guard = slot.borrow }
+    guard.source = source
+    guard.target = target
+    guard.slot = slot
+    guard.next_incoming = target.incoming
+    if target.incoming != null { target.incoming.previous_incoming = guard }
+    target.incoming = guard
+    if source != null {
+        guard.next_outgoing = source.outgoing
+        if source.outgoing != null { source.outgoing.previous_outgoing = guard }
+        source.outgoing = guard
+    }
+    state.guards_created += 1
+    return guard
+}
+// Slots and entity lists hold direct links to their guards. Only a guard
+// returned to a caller needs a token and an entry in the token index.
+void og_dynamic_register_guard(OGRuntimeState* state, OGRuntimeGuard* guard) {
+    state.next_token += 2
+    if state.next_token < 2 { og_dynamic_fail("OG guard identity exhausted") }
+    guard.token = state.next_token
+    og_dynamic_insert(&state.guards, guard.token, cast<void*>(guard))
+}
+// Removing a redundant guard cannot make a closed leaf or its region
+// eligible. Check the remaining guards on the affected entity only.
+bool og_dynamic_removal_enables_cleanup(OGRuntimeEntity* target, OGRuntimeEntity* source) {
+    if !target.region.closing && !og_dynamic_retired_ancestor(target) { return false }
+    // An owning subtree can become eligible through a descendant; retain its scan.
+    if target.owner != null || target.first_child != null { return true }
+    if source == target { return false }
+    // For an external borrow, preserve the region-wide transition as well.
+    bool external = target.region.closing && (source == null || source.region != target.region)
+    OGRuntimeGuard* remaining = target.incoming
+    while remaining != null {
+        OGRuntimeEntity* other = remaining.source
+        if external {
+            if other == null || other.region != target.region { return false }
+        } else if other != target {
+            return false
+        }
+        remaining = remaining.next_incoming
+    }
+    return true
+}
+void og_dynamic_end_guard(OGRuntimeState* state, OGRuntimeGuard* guard) {
+    OGRuntimeEntity* target = guard.target
+    OGRuntimeEntity* source = guard.source
+    if guard.previous_incoming == null { target.incoming = guard.next_incoming }
+    else { guard.previous_incoming.next_incoming = guard.next_incoming }
+    if guard.next_incoming != null { guard.next_incoming.previous_incoming = guard.previous_incoming }
+    if target.blocking_incoming == guard { target.blocking_incoming = null }
+    if og_dynamic_removal_enables_cleanup(target, source) { og_dynamic_schedule(state, target.region) }
+    if source != null {
+        if guard.previous_outgoing == null { source.outgoing = guard.next_outgoing }
+        else { guard.previous_outgoing.next_outgoing = guard.next_outgoing }
+        if guard.next_outgoing != null { guard.next_outgoing.previous_outgoing = guard.previous_outgoing }
+    }
+    if guard.token != 0 { og_dynamic_remove(&state.guards, guard.token) }
+    state.guards_ended += 1
+    if guard.slot == null { free(cast<void*>(guard)) }
+    if state.blocked_closers > 0 && pthread_cond_broadcast(og_dynamic_condition) != 0 { abort() }
+}
+void og_dynamic_dispose_slot(OGRuntimeState* state, OGRuntimeSlot* slot) {
+    og_dynamic_remove(&state.slots, cast<uintptr>(slot.address))
+    // Lists and the address index have already unlinked the slot and guard.
+    // Reuse under the same metadata mutex; address is now only a free-list link.
+    if state.reusable_slot_count < 1024 {
+        slot.address = cast<void*>(state.reusable_slots)
+        slot.source = null
+        slot.target = null
+        state.reusable_slots = slot
+        state.reusable_slot_count += 1
+    } else { free(cast<void*>(slot)) }
+}
+void og_dynamic_end_slot_guard(OGRuntimeState* state, OGRuntimeGuard* guard) {
+    OGRuntimeSlot* slot = guard.slot
+    og_dynamic_end_guard(state, guard)
+    if slot != null { og_dynamic_dispose_slot(state, slot) }
+}
+void og_dynamic_clear(OGRuntimeState* state, OGRuntimeSlot* slot) {
+    if slot == null { return }
+    if slot.owns {
+        OGRuntimeEntity* target = slot.target
+        target.owner_slot = null
+        target.retired = true
+        og_dynamic_schedule(state, target.region)
+    } else {
+        og_dynamic_end_guard(state, slot.borrow)
+    }
+    og_dynamic_dispose_slot(state, slot)
+}
+OGRuntimeSlot* og_dynamic_allocate_slot(OGRuntimeState* state, void* address, OGRuntimeEntity* source, OGRuntimeEntity* target) {
+    int64 slot_size = sizeof(OGRuntimeSlot)
+    OGRuntimeSlot* slot = state.reusable_slots
+    if slot != null {
+        state.reusable_slots = cast<OGRuntimeSlot*>(slot.address)
+        state.reusable_slot_count -= 1
+        state.reused_slots += 1
+        // Never inherit owns, token, foreign or any list link from a previous
+        // generation. Only the storage allocation is being recycled.
+        slot.owns = false
+    } else {
+        slot = cast<OGRuntimeSlot*>(og_dynamic_allocate(slot_size + sizeof(OGRuntimeGuard)))
+        state.allocated_slots += 1
+    }
+    uint8* storage = cast<uint8*>(slot)
+    // Metadata records use word-aligned layouts. The trailing guard belongs
+    // to the slot allocation and is released after both lists unlink it.
+    slot.borrow = cast<OGRuntimeGuard*>(&storage[slot_size])
+    // A value-struct temporary currently materializes heap copies in lowering.
+    // Reset the dead record in place instead; all links were unlinked before
+    // it entered the pool. No identity or lifetime is reused with the storage.
+    OGRuntimeGuard* guard = slot.borrow
+    guard.token = 0
+    guard.foreign = false
+    guard.source = null
+    guard.target = null
+    guard.slot = null
+    guard.previous_incoming = null
+    guard.next_incoming = null
+    guard.previous_outgoing = null
+    guard.next_outgoing = null
+    slot.address = address
+    slot.source = source
+    slot.target = target
+    return slot
+}
+
+bool og_dynamic_region_guarded(OGRuntimeRegion* region) {
+    OGRuntimeEntity* entity = region.members
+    while entity != null {
+        OGRuntimeGuard* guard = entity.incoming
+        while guard != null {
+            if guard.source == null || guard.source.region != region { return true }
+            guard = guard.next_incoming
+        }
+        entity = entity.next_member
+    }
+    return false
+}
+bool og_dynamic_subtree_guarded_at(OGRuntimeEntity* entity, OGRuntimeEntity* root) {
+    OGRuntimeGuard* guard = entity.incoming
+    while guard != null {
+        if !og_dynamic_contains(guard.source, root) { return true }
+        guard = guard.next_incoming
+    }
+    OGRuntimeEntity* child = entity.first_child
+    while child != null {
+        if og_dynamic_subtree_guarded_at(child, root) { return true }
+        child = child.next_child
+    }
+    return false
+}
+bool og_dynamic_root_guarded(OGRuntimeEntity* entity) {
+    if entity.first_child != null { return og_dynamic_subtree_guarded_at(entity, entity) }
+    if entity.blocking_incoming != null { return true }
+    OGRuntimeGuard* guard = entity.incoming
+    while guard != null {
+        if guard.source != entity {
+            entity.blocking_incoming = guard
+            return true
+        }
+        guard = guard.next_incoming
+    }
+    return false
+}
+void og_dynamic_run_destructor(OGRuntimeState* state, OGRuntimeEntity* entity) {
+    if entity.destructor_done { return }
+    entity.destructor_done = true
+    entity.destroying = true
+    if entity.destroy != null {
+        OGRuntimeRegion* region = entity.region
+        region.callback = true
+        int64 failure = 0
+        og_dynamic_leave()
+        try {
+            entity.destroy(entity.backing)
+        } catch(Exception error) {
+            failure = __clyth_exception_capture(error)
+        }
+        og_dynamic_enter()
+        if failure != 0 {
+            if state.destructor_failure != 0 { og_dynamic_fail("OG second exception during destructor cleanup") }
+            state.destructor_failure = failure
+        }
+        region.callback = false
+    }
+    entity.destroying = false
+}
+void og_dynamic_prepare_subtree(OGRuntimeState* state, OGRuntimeEntity* entity) {
+    og_dynamic_run_destructor(state, entity)
+    OGRuntimeEntity* child = entity.first_child
+    while child != null {
+        og_dynamic_prepare_subtree(state, child)
+        child = child.next_child
+    }
+}
+void og_dynamic_end_subtree(OGRuntimeState* state, OGRuntimeEntity* entity) {
+    while entity.outgoing != null { og_dynamic_end_slot_guard(state, entity.outgoing) }
+    OGRuntimeEntity* child = entity.first_child
+    while child != null {
+        og_dynamic_end_subtree(state, child)
+        child = child.next_child
+    }
+}
+bool og_dynamic_destroy(OGRuntimeState* state, OGRuntimeEntity* entity) {
+    if entity.destroying { return false }
+    og_dynamic_prepare_subtree(state, entity)
+    if og_dynamic_root_guarded(entity) { return false }
+    og_dynamic_end_subtree(state, entity)
+    entity.destroying = true
+    while entity.first_child != null {
+        OGRuntimeEntity* child = entity.first_child
+        child.retired = true
+        if !og_dynamic_destroy(state, child) {
+            entity.destroying = false
+            return false
+        }
+    }
+    while entity.incoming != null { og_dynamic_end_slot_guard(state, entity.incoming) }
+    if entity.owner_slot != null { og_dynamic_dispose_slot(state, entity.owner_slot) }
+    og_dynamic_unlink_owner(state, entity)
+    og_dynamic_unlink_member(entity)
+    og_dynamic_remove(&state.entities, cast<uintptr>(entity.backing))
+    free(entity.backing)
+    free(cast<void*>(entity))
+    state.entities_destroyed += 1
+    return true
+}
+bool og_dynamic_prepare_region(OGRuntimeState* state, OGRuntimeRegion* region) {
+    OGRuntimeEntity* entity = region.members
+    while entity != null {
+        if entity.owner == null && entity.owner_slot != null { return false }
+        entity = entity.next_member
+    }
+    while true {
+        entity = region.members
+        while entity != null && entity.destructor_done { entity = entity.next_member }
+        if entity == null { break }
+        og_dynamic_run_destructor(state, entity)
+    }
+    if og_dynamic_region_guarded(region) { return false }
+    entity = region.members
+    while entity != null {
+        while entity.outgoing != null { og_dynamic_end_slot_guard(state, entity.outgoing) }
+        entity = entity.next_member
+    }
+    return true
+}
+void og_dynamic_drain(OGRuntimeState* state) {
+    if state.draining || state.pending.count == 0 { return }
+    void* incoming = clyth_exception_take()
+    state.draining = true
+    state.cleanup_drains += 1
+    while state.pending.count > 0 {
+        OGCleanupRegion* work = og_cleanup_next(&state.pending)
+        OGRuntimeRegion* region = cast<OGRuntimeRegion*>(work.region)
+        state.cleanup_regions_visited += 1
+        if region.waiter || region.callback { continue }
+        bool closing = region.closing && !og_dynamic_region_guarded(region)
+        if closing { closing = og_dynamic_prepare_region(state, region) }
+        OGRuntimeEntity* entity = region.members
+        while entity != null {
+            OGRuntimeEntity* next = entity.next_member
+            bool root = entity.owner == null && entity.owner_slot == null
+            // A region closes each existing root's ownership obligation.
+            // A borrow of a different root cannot extend this root's lifetime.
+            // Later construction through a surviving region guard is excluded
+            // until that new root receives its own cleanup frontier.
+            bool owner_ended = root && (entity.owner_closed || closing)
+            if (owner_ended || entity.retired) && !og_dynamic_root_guarded(entity) {
+                if og_dynamic_destroy(state, entity) {
+                    og_dynamic_schedule(state, region)
+                    break
+                }
+            }
+            if next != null && next.region != region {
+                og_dynamic_schedule(state, region)
+                break
+            }
+            entity = next
+        }
+        if region.closing && region.members == null && region.first_child == null && !work.pending {
+            og_dynamic_set_parent(state, region, null)
+            og_dynamic_remove(&state.regions, cast<uintptr>(region))
+            free(cast<void*>(work))
+            free(cast<void*>(region))
+        }
+    }
+    if state.regions.count == 0 {
+        if state.guards_created != state.guards_ended { og_dynamic_fail("OG guard remains after region teardown") }
+        og_cleanup_dispose(&state.pending)
+        og_dynamic_dispose_index(&state.regions)
+        og_dynamic_dispose_index(&state.entities)
+        og_dynamic_dispose_index(&state.slots)
+        og_dynamic_dispose_index(&state.guards)
+        while state.reusable_slots != null {
+            OGRuntimeSlot* slot = state.reusable_slots
+            state.reusable_slots = cast<OGRuntimeSlot*>(slot.address)
+            free(cast<void*>(slot))
+        }
+        state.reusable_slot_count = 0
+    }
+    state.draining = false
+    // Finish releasing metadata before exposing a destructor failure to the
+    // caller's exceptional edge.
+    if state.destructor_failure != 0 {
+        if incoming != null { og_dynamic_fail("OG destructor threw during exceptional cleanup") }
+        incoming = cast<void*>(state.destructor_failure)
+        state.destructor_failure = 0
+    }
+    if incoming != null { clyth_exception_restore(incoming) }
+}
+void og_dynamic_mark_closing(OGRuntimeState* state, OGRuntimeRegion* region) {
+    region.closing = true
+    OGRuntimeEntity* entity = region.members
+    while entity != null {
+        entity.owner_closed = true
+        entity = entity.next_member
+    }
+    og_dynamic_schedule(state, region)
+    OGRuntimeRegion* child = region.first_child
+    while child != null {
+        og_dynamic_mark_closing(state, child)
+        child = child.next_child
+    }
+}
+
+// Public entry points initialize the state in og_dynamic_enter before
+// locking. Locked helpers share that initialization, and destructor
+// callbacks reacquire the mutex before resuming a helper.
+OGRuntimeRegion* og_region_create_locked(OGRuntimeRegion* parent) {
+    OGRuntimeState* state = og_dynamic_state
+    if parent != null && (!og_dynamic_region_known(state, parent) || parent.closing) {
+        og_dynamic_fail("OG unknown or closing region parent")
+    }
+    state.next_generation += 1
+    if state.next_generation == 0 { og_dynamic_fail("OG region generation exhausted") }
+    OGRuntimeRegion* region = cast<OGRuntimeRegion*>(og_dynamic_allocate(sizeof(OGRuntimeRegion)))
+    region.cleanup = cast<OGCleanupRegion*>(og_dynamic_allocate(sizeof(OGCleanupRegion)))
+    region.cleanup.generation = state.next_generation
+    region.cleanup.region = cast<void*>(region)
+    og_dynamic_set_parent(state, region, parent)
+    og_dynamic_insert(&state.regions, cast<uintptr>(region), cast<void*>(region))
+    state.regions_created += 1
+    if !state.audit_registered {
+        if atexit(og_dynamic_audit_at_exit) != 0 { og_dynamic_fail("OG audit registration failed") }
+        state.audit_registered = true
+    }
+    return region
+}
+void og_region_close_locked(OGRuntimeRegion* region) {
+    if region == null { return }
+    OGRuntimeState* state = og_dynamic_state
+    if !og_dynamic_region_known(state, region) || region.closing { og_dynamic_fail("OG duplicate or unknown region close") }
+    og_dynamic_mark_closing(state, region)
+    og_dynamic_waiters(state, region, true)
+    while og_dynamic_foreign_guarded(region) {
+        // The predicate and waiter count share the mutex with guard ending.
+        state.blocked_closers += 1
+        if pthread_cond_wait(og_dynamic_condition, og_dynamic_mutex) != 0 { abort() }
+        state.blocked_closers -= 1
+    }
+    og_dynamic_waiters(state, region, false)
+    og_dynamic_drain(state)
+}
+bool og_region_reparent_locked(OGRuntimeRegion* region, OGRuntimeRegion* parent) {
+    OGRuntimeState* state = og_dynamic_state
+    if !og_dynamic_region_known(state, region) || region.closing { return false }
+    if parent != null && (!og_dynamic_region_known(state, parent) || parent.closing) { return false }
+    OGRuntimeRegion* cursor = parent
+    while cursor != null {
+        if cursor == region { return false }
+        cursor = cursor.parent
+    }
+    og_dynamic_set_parent(state, region, parent)
+    og_dynamic_drain(state)
+    return true
+}
+void* og_entity_create_locked(OGRuntimeRegion* region, void* backing, void(void*) destroy) {
+    OGRuntimeState* state = og_dynamic_state
+    if backing == null || !og_dynamic_region_known(state, region) || og_dynamic_entity(state, backing) != null {
+        og_dynamic_fail("OG invalid entity construction")
+    }
+    if region.closing && !region.callback && !og_dynamic_region_guarded(region) {
+        og_dynamic_fail("OG construction has no live region obligation")
+    }
+    OGRuntimeEntity* entity = cast<OGRuntimeEntity*>(og_dynamic_allocate(sizeof(OGRuntimeEntity)))
+    entity.backing = backing
+    entity.destroy = destroy
+    og_dynamic_link_member(region, entity)
+    og_dynamic_insert(&state.entities, cast<uintptr>(backing), cast<void*>(entity))
+    state.entities_created += 1
+    return backing
+}
+void og_entity_retire_locked(void* backing) {
+    OGRuntimeState* state = og_dynamic_state
+    OGRuntimeEntity* entity = og_dynamic_entity(state, backing)
+    if entity == null || entity.destroying { og_dynamic_fail("OG retirement of non-live entity") }
+    entity.retired = true
+    og_dynamic_schedule(state, entity.region)
+    og_dynamic_drain(state)
+}
+void* og_borrow_begin_locked(void* backing, bool cross_thread) {
+    OGRuntimeState* state = og_dynamic_state
+    OGRuntimeEntity* entity = og_dynamic_entity(state, backing)
+    if entity == null { og_dynamic_fail("OG borrow requires a live entity") }
+    OGRuntimeGuard* guard = og_dynamic_guard(state, null, entity, null)
+    og_dynamic_register_guard(state, guard)
+    guard.foreign = cross_thread
+    return cast<void*>(guard.token)
+}
+void og_borrow_end_locked(void* token) {
+    if token == null { return }
+    OGRuntimeState* state = og_dynamic_state
+    OGRuntimeGuard* guard = cast<OGRuntimeGuard*>(og_dynamic_lookup(&state.guards, cast<uintptr>(token)))
+    if guard == null || guard.slot != null { og_dynamic_fail("OG unknown or ended guard token") }
+    og_dynamic_end_guard(state, guard)
+    og_dynamic_drain(state)
+}
+void og_bind_borrow_locked(void* owner, void* address, void* backing) {
+    OGRuntimeState* state = og_dynamic_state
+    OGRuntimeEntity* source = og_dynamic_entity(state, owner)
+    OGRuntimeEntity* target = og_dynamic_entity(state, backing)
+    if address == null || (owner != null && source == null) || (backing != null && target == null) {
+        og_dynamic_fail("OG invalid borrow publication")
+    }
+    OGRuntimeSlot* old = og_dynamic_slot(state, address)
+    if old != null && !old.owns && old.source == source && old.target == target { return }
+    // With no current slot and no target, only a pending drain can change
+    // state. Retain that drain before returning from the empty publication.
+    if old == null && target == null {
+        if state.pending.count != 0 { og_dynamic_drain(state) }
+        return
+    }
+    // Install the new guard before clearing the displaced generation.
+    OGRuntimeSlot* replacement = null
+    if target != null {
+        replacement = og_dynamic_allocate_slot(state, address, source, target)
+        og_dynamic_guard(state, source, target, replacement)
+    }
+    og_dynamic_clear(state, old)
+    if replacement != null {
+        og_dynamic_insert(&state.slots, cast<uintptr>(address), cast<void*>(replacement))
+    }
+    og_dynamic_drain(state)
+}
+void* og_target_locked(void* address) {
+    OGRuntimeSlot* slot = og_dynamic_slot(og_dynamic_state, address)
+    if slot == null { return null }
+    return slot.target.backing
+}
+void og_clear_slot_locked(void* address) { og_bind_borrow_locked(null, address, null) }
+
+void og_dynamic_convert_owner_slot(OGRuntimeState* state, OGRuntimeEntity* entity) {
+    OGRuntimeSlot* previous = entity.owner_slot
+    if previous == null { return }
+    entity.owner_slot = null
+    previous.owns = false
+    og_dynamic_guard(state, previous.source, entity, previous)
+}
+bool og_entity_move_locked(void* backing, OGRuntimeRegion* destination) {
+    OGRuntimeState* state = og_dynamic_state
+    OGRuntimeEntity* entity = og_dynamic_entity(state, backing)
+    if entity == null || entity.destroying || !og_dynamic_region_known(state, destination) || destination.closing { return false }
+    og_dynamic_convert_owner_slot(state, entity)
+    og_dynamic_unlink_owner(state, entity)
+    og_dynamic_rehome(state, entity, destination)
+    entity.retired = false
+    state.moves += 1
+    og_dynamic_drain(state)
+    return true
+}
+bool og_entity_promote_locked(void* backing, OGRuntimeRegion* destination) {
+    if !og_entity_move_locked(backing, destination) { return false }
+    og_dynamic_state.promotions += 1
+    return true
+}
+OGRuntimeRegion* og_entity_split_locked(void* backing, OGRuntimeRegion* parent) {
+    OGRuntimeRegion* region = og_region_create_locked(parent)
+    if og_entity_move_locked(backing, region) {
+        og_dynamic_state.splits += 1
+        return region
+    }
+    og_region_close_locked(region)
+    return null
+}
+void og_move_to_slot_locked(void* owner, void* address, void* backing) {
+    OGRuntimeState* state = og_dynamic_state
+    OGRuntimeEntity* source = og_dynamic_entity(state, owner)
+    OGRuntimeEntity* target = og_dynamic_entity(state, backing)
+    bool invalid_source = owner != null && (source == null || source.destroying)
+    bool invalid_target = backing != null && (target == null || target.destroying)
+    if address == null || invalid_source || invalid_target {
+        og_dynamic_fail("OG invalid ownership move")
+    }
+    if source != null && target != null && og_dynamic_contains(source, target) {
+        og_dynamic_fail("OG ownership cycle")
+    }
+    OGRuntimeSlot* old = og_dynamic_slot(state, address)
+    if old != null && old.owns && old.source == source && old.target == target { return }
+    if target != null { og_dynamic_convert_owner_slot(state, target) }
+    og_dynamic_clear(state, old)
+    if target != null {
+        og_dynamic_unlink_owner(state, target)
+        if source != null {
+            target.owner = source
+            target.next_child = source.first_child
+            if target.next_child != null { target.next_child.previous_child = target }
+            source.first_child = target
+            og_dynamic_rehome(state, target, source.region)
+            if og_dynamic_retired_ancestor(source) { og_dynamic_schedule(state, source.region) }
+        } else {
+            OGRuntimeRegion* region = og_region_create_locked(null)
+            og_dynamic_rehome(state, target, region)
+            region.closing = true
+            state.splits += 1
+        }
+        OGRuntimeSlot* slot = og_dynamic_allocate_slot(state, address, source, target)
+        og_dynamic_insert(&state.slots, cast<uintptr>(address), cast<void*>(slot))
+        slot.owns = true
+        target.owner_slot = slot
+        target.retired = false
+        state.moves += 1
+    }
+    og_dynamic_drain(state)
+}
+
+// Transitional symbols used by already emitted OG code. The implementation
+// underneath these entry points is the Clyth single-owner engine.
+OGRuntimeRegion* clyth_estate_create_locked() { return og_region_create_locked(null) }
+void clyth_estate_acquire_locked(OGRuntimeRegion* region) { og_dynamic_fail("OG acquire lacks a borrow endpoint") }
+void clyth_estate_release_locked(OGRuntimeRegion* region) { og_region_close_locked(region) }
+OGRuntimeRegion* clyth_estate_of_locked(void* backing) {
+    OGRuntimeEntity* entity = og_dynamic_entity(og_dynamic_state, backing)
+    if entity == null { return null }
+    return entity.region
+}
+void* clyth_estate_adopt_locked(OGRuntimeRegion* region, void* backing, bool compactable, void(void*) destroy) {
+    return og_entity_create_locked(region, backing, destroy)
+}
+void clyth_estate_finish_construction_locked(void* backing, void(void*) destroy) {
+    OGRuntimeEntity* entity = og_dynamic_entity(og_dynamic_state, backing)
+    if entity == null || entity.destroy != null || entity.destroying {
+        og_dynamic_fail("OG invalid construction completion")
+    }
+    entity.destroy = destroy
+}
+void clyth_estate_store_locked(void* owner, void* address, void* target) { og_bind_borrow_locked(owner, address, target) }
+void* clyth_estate_target_locked(void* address) { return og_target_locked(address) }
+void clyth_estate_copy_locked(void* owner, void* destination, void* source) {
+    og_bind_borrow_locked(owner, destination, og_target_locked(source))
+}
+void clyth_estate_copy_init_locked(void* owner, void* destination, void* source) {
+    clyth_estate_copy_locked(owner, destination, source)
+}
+void clyth_estate_clear_range_locked(void** addresses, int64 count) {
+    for int64 i=0; i<count; i+=1 { og_clear_slot_locked(cast<void*>(&addresses[i])) }
+}
+// Compiler stack roots need not be adjacent. Clear them in precisely their
+// lexical order, including the drain after each transition, under one lock.
+void og_clear_roots_locked(void** addresses, int64 count) {
+    for int64 i=0; i<count; i+=1 { og_clear_slot_locked(addresses[i]) }
+}
+void og_clear_roots(void** addresses, int64 count) {
+    og_dynamic_enter()
+    try { og_clear_roots_locked(addresses, count) }
+    catch(Exception error) { og_dynamic_leave(); raise error }
+    og_dynamic_leave()
+}
+void clyth_estate_free_locked(void* backing) { og_entity_retire_locked(backing) }
+void* clyth_estate_foreign_acquire_locked(void* backing) {
+    OGRuntimeState* state = og_dynamic_state
+    OGRuntimeEntity* target = og_dynamic_entity(state, backing)
+    if target == null { return null }
+    OGRuntimeGuard* guard = og_dynamic_guard(state, null, target, null)
+    og_dynamic_register_guard(state, guard)
+    guard.foreign = true
+    return cast<void*>(guard.token)
+}
+void clyth_estate_foreign_release_locked(void* token) { og_borrow_end_locked(token) }
+void og_static_entity_event_locked() { og_dynamic_state.static_entities += 1 }
+void og_static_borrow_event_locked() { og_dynamic_state.static_borrows += 1 }
+
+void og_runtime_report_locked() {
+    OGRuntimeState* state = og_dynamic_state
+    int64 closing = 0
+    int64 live_guards = 0
+    int64 cross_region = 0
+    int64 closing_cross_region = 0
+    int64 external = 0
+    for int64 i = 0; i < state.regions.capacity; i += 1 {
+        OGRuntimeIndexNode* node = state.regions.buckets[i]
+        while node != null {
+            if cast<OGRuntimeRegion*>(node.value).closing { closing += 1 }
+            node = node.next
+        }
+    }
+    for int64 i = 0; i < state.entities.capacity; i += 1 {
+        OGRuntimeIndexNode* node = state.entities.buckets[i]
+        while node != null {
+            OGRuntimeEntity* target = cast<OGRuntimeEntity*>(node.value)
+            OGRuntimeGuard* guard = target.incoming
+            while guard != null {
+                live_guards += 1
+                if guard.source == null {
+                    external += 1
+                } else if guard.source.region != target.region {
+                    cross_region += 1
+                    if guard.source.region.closing && target.region.closing { closing_cross_region += 1 }
+                }
+                guard = guard.next_incoming
+            }
+            node = node.next
+        }
+    }
+    string format = "OG_AUDIT {\"liveEntities\":%lld,\"liveRegions\":%lld,\"dynamicGuards\":%lld"
+    format += ",\"regionsCreated\":%llu,\"entitiesCreated\":%llu,\"entitiesDestroyed\":%llu"
+    format += ",\"guardsCreated\":%llu,\"guardsEnded\":%llu,\"staticEntities\":%llu,\"staticBorrows\":%llu"
+    format += ",\"moves\":%llu,\"promotions\":%llu,\"splits\":%llu,\"cleanupDrains\":%llu,\"cleanupRegionsVisited\":%llu"
+    format += ",\"openRegions\":%lld,\"closingRegions\":%lld,\"externalRootGuards\":%lld,\"crossRegionGuards\":%lld,\"closingCrossRegionGuards\":%lld}\n"
+    printf(format, state.entities.count, state.regions.count, live_guards,
+           state.regions_created, state.entities_created, state.entities_destroyed,
+           state.guards_created, state.guards_ended, state.static_entities, state.static_borrows,
+           state.moves, state.promotions, state.splits, state.cleanup_drains, state.cleanup_regions_visited,
+           state.regions.count-closing, closing, external, cross_region, closing_cross_region)
+    printf("OG_METADATA {\"slotAllocations\":%llu,\"slotReuses\":%llu,\"indexAllocations\":%llu,\"indexReuses\":%llu,\"cachedSlots\":%lld,\"cachedIndexNodes\":%lld}\n",
+           state.allocated_slots, state.reused_slots,
+           state.regions.allocated_nodes+state.entities.allocated_nodes+state.slots.allocated_nodes+state.guards.allocated_nodes,
+           state.regions.reused_nodes+state.entities.reused_nodes+state.slots.reused_nodes+state.guards.reused_nodes,
+           state.reusable_slot_count,
+           state.regions.reusable_count+state.entities.reusable_count+state.slots.reusable_count+state.guards.reusable_count)
+    fflush(null)
+}
+void og_dynamic_audit_at_exit() {
+    if getenv("CLYTH_OG_AUDIT") != null { og_runtime_report() }
+}
+
+void og_dynamic_waiters(OGRuntimeState* state, OGRuntimeRegion* region, bool waiting) {
+    region.waiter = waiting
+    if !waiting { og_dynamic_schedule(state, region) }
+    OGRuntimeRegion* child = region.first_child
+    while child != null {
+        og_dynamic_waiters(state, child, waiting)
+        child = child.next_child
+    }
+}
+bool og_dynamic_foreign_guarded(OGRuntimeRegion* region) {
+    OGRuntimeEntity* entity = region.members
+    while entity != null {
+        OGRuntimeGuard* guard = entity.incoming
+        while guard != null {
+            if guard.foreign { return true }
+            guard = guard.next_incoming
+        }
+        entity = entity.next_member
+    }
+    OGRuntimeRegion* child = region.first_child
+    while child != null {
+        if og_dynamic_foreign_guarded(child) { return true }
+        child = child.next_child
+    }
+    return false
+}
+
+OGRuntimeRegion* og_region_create(OGRuntimeRegion* parent) {
+    og_dynamic_enter()
+    OGRuntimeRegion* result
+    try {
+        result = og_region_create_locked(parent)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void og_region_close(OGRuntimeRegion* region) {
+    og_dynamic_enter()
+    try {
+        og_region_close_locked(region)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+bool og_region_reparent(OGRuntimeRegion* region, OGRuntimeRegion* parent) {
+    og_dynamic_enter()
+    bool result
+    try {
+        result = og_region_reparent_locked(region, parent)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void* og_entity_create(OGRuntimeRegion* region, void* backing, void(void*) destroy) {
+    og_dynamic_enter()
+    void* result
+    try {
+        result = og_entity_create_locked(region, backing, destroy)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void og_entity_retire(void* backing) {
+    og_dynamic_enter()
+    try {
+        og_entity_retire_locked(backing)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void* og_borrow_begin(void* backing, bool cross_thread) {
+    og_dynamic_enter()
+    void* result
+    try {
+        result = og_borrow_begin_locked(backing, cross_thread)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void og_borrow_end(void* token) {
+    og_dynamic_enter()
+    try {
+        og_borrow_end_locked(token)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void og_bind_borrow(void* owner, void* address, void* backing) {
+    og_dynamic_enter()
+    try {
+        og_bind_borrow_locked(owner, address, backing)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void* og_target(void* address) {
+    og_dynamic_enter()
+    void* result
+    try {
+        result = og_target_locked(address)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void og_clear_slot(void* address) {
+    og_dynamic_enter()
+    try {
+        og_clear_slot_locked(address)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+bool og_entity_move(void* backing, OGRuntimeRegion* destination) {
+    og_dynamic_enter()
+    bool result
+    try {
+        result = og_entity_move_locked(backing, destination)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+bool og_entity_promote(void* backing, OGRuntimeRegion* destination) {
+    og_dynamic_enter()
+    bool result
+    try {
+        result = og_entity_promote_locked(backing, destination)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+OGRuntimeRegion* og_entity_split(void* backing, OGRuntimeRegion* parent) {
+    og_dynamic_enter()
+    OGRuntimeRegion* result
+    try {
+        result = og_entity_split_locked(backing, parent)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void og_move_to_slot(void* owner, void* address, void* backing) {
+    og_dynamic_enter()
+    try {
+        og_move_to_slot_locked(owner, address, backing)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+OGRuntimeRegion* clyth_estate_create() {
+    og_dynamic_enter()
+    OGRuntimeRegion* result
+    try {
+        result = clyth_estate_create_locked()
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void clyth_estate_acquire(OGRuntimeRegion* region) {
+    og_dynamic_enter()
+    try {
+        clyth_estate_acquire_locked(region)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void clyth_estate_release(OGRuntimeRegion* region) {
+    og_dynamic_enter()
+    try {
+        clyth_estate_release_locked(region)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+OGRuntimeRegion* clyth_estate_of(void* backing) {
+    og_dynamic_enter()
+    OGRuntimeRegion* result
+    try {
+        result = clyth_estate_of_locked(backing)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void* clyth_estate_adopt(OGRuntimeRegion* region, void* backing, bool compactable, void(void*) destroy) {
+    og_dynamic_enter()
+    void* result
+    try {
+        result = clyth_estate_adopt_locked(region, backing, compactable, destroy)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void clyth_estate_finish_construction(void* backing, void(void*) destroy) {
+    og_dynamic_enter()
+    try {
+        clyth_estate_finish_construction_locked(backing, destroy)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void clyth_estate_store(void* owner, void* address, void* target) {
+    og_dynamic_enter()
+    try {
+        clyth_estate_store_locked(owner, address, target)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void* clyth_estate_target(void* address) {
+    og_dynamic_enter()
+    void* result
+    try {
+        result = clyth_estate_target_locked(address)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void clyth_estate_copy(void* owner, void* destination, void* source) {
+    og_dynamic_enter()
+    try {
+        clyth_estate_copy_locked(owner, destination, source)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void clyth_estate_copy_init(void* owner, void* destination, void* source) {
+    og_dynamic_enter()
+    try {
+        clyth_estate_copy_init_locked(owner, destination, source)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void clyth_estate_clear_range(void** addresses, int64 count) {
+    og_dynamic_enter()
+    try {
+        clyth_estate_clear_range_locked(addresses, count)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void clyth_estate_free(void* backing) {
+    og_dynamic_enter()
+    try {
+        clyth_estate_free_locked(backing)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void* clyth_estate_foreign_acquire(void* backing) {
+    og_dynamic_enter()
+    void* result
+    try {
+        result = clyth_estate_foreign_acquire_locked(backing)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+    return result
+}
+
+void clyth_estate_foreign_release(void* token) {
+    og_dynamic_enter()
+    try {
+        clyth_estate_foreign_release_locked(token)
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void og_static_entity_event() {
+    og_dynamic_enter()
+    try {
+        og_static_entity_event_locked()
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void og_static_borrow_event() {
+    og_dynamic_enter()
+    try {
+        og_static_borrow_event_locked()
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}
+
+void og_runtime_report() {
+    og_dynamic_enter()
+    try {
+        og_runtime_report_locked()
+    } catch(Exception error) {
+        og_dynamic_leave()
+        raise error
+    }
+    og_dynamic_leave()
+}

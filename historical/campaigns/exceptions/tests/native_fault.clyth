@@ -1,0 +1,1 @@
+int32 main(){int64* p=cast<int64*>(1);try{int64 value=*p;return cast<int32>(value)}catch(NullPointerException e){return 99};return 0}

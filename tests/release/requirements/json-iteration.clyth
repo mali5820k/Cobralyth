@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Standard JSON model and membership/iteration syntax.
+int32 main() {
+    JSONModel m=JSON.parse("{\"items\":[1,2]}");
+    JSONValue root=m.root();
+    if ("items" in root) {
+        int32 count=0;
+        for (entry in root.entries()) { if (entry.key!="items") { return 1; } }
+        for (value in root["items"]) { count=count+1; }
+        return count-2;
+    }
+    return 3;
+}

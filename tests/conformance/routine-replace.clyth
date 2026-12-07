@@ -1,0 +1,8 @@
+clythroutine finish(int32 x) -> int32 { return x+2; }
+clythroutine start(int32 x) -> int32 {
+    Routine<int32> child=run finish(x);
+    Vector<int32> values=new Vector<int32>();
+    values.push(x);
+    run as finish(values[0]+child.join());
+}
+int32 main() { Routine<int32> h=run start(19); return h.join()-42; }

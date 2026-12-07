@@ -1,0 +1,120 @@
+// Native Clyth translation of rapidhash_withSeed / rapidhash_internal.
+// Upstream: rapidhash 516ba6f041dd6cde632f163988b5938f6f8dc2f9, MIT.
+// Original license: third-party/rapidhash/LICENSE.
+// Matches the repository's ordinary (non-RESILIENT) C binding, not Jumbo/Nano.
+// Native implementation for the public hash module API.
+// All arithmetic is unsigned modulo 2^64. No managed buffers or hash FFI calls.
+
+// Native high and low words. Both projections have the same product SSA value.
+intrinsic_struct intrinsic_WordProduct {
+    private uint64 low;
+    private uint64 high;
+    uint64 lower() { return this.low; }
+    uint64 upper() { return this.high; }
+    constructor(uint64 a,uint64 b) { intrinsic_SetProduct(a,b); }
+}
+
+// Upper half of the full unsigned product used by upstream rapid_mum.
+uint64 hash_native_rapid_high(uint64 a, uint64 b) { return multiplyHigh(a,b); }
+
+// a,b: input words. Returns low(product) xor high(product), exactly rapid_mix.
+uint64 hash_native_rapid_mix(uint64 a, uint64 b) {
+    intrinsic_WordProduct p=new intrinsic_WordProduct(a,b); return bit_xor(p.lower(),p.upper());
+}
+
+// data: borrowed physical byte buffer; offset: readable byte offset.
+// Returns one little-endian word without requiring alignment or reading padding.
+uint64 hash_native_rapid_read32(string data, uint64 offset) {
+    return cast<uint64>(data.readLE32(offset));
+}
+
+// data/offset: at least eight readable bytes. Returns their little-endian value.
+uint64 hash_native_rapid_read64(string data, uint64 offset) {
+    return data.readLE64(offset);
+}
+
+// data: temporary physical input borrow; length: exact readable bytes; seed:
+// arbitrary 64-bit seed. Returns the pinned C binding's exact 64-bit hash.
+// The counted input supplies its own readable extent.
+uint64 hash_native_rapidhash(string data, uint64 seed) {
+    uint64 length = cast<uint64>(data.length);
+
+    uint64 s0 = cast<uint64>(10067880064238660809)
+    uint64 s1 = cast<uint64>(5418857496715711651)
+    uint64 s2 = cast<uint64>(3257665815644502181)
+    uint64 s3 = cast<uint64>(5573817676018592327)
+    uint64 s4 = cast<uint64>(11562461410679940143)
+    seed = bit_xor(seed, hash_native_rapid_mix(bit_xor(seed, s1), s0))
+    uint64 a = 0
+    uint64 b = 0
+    uint64 offset = 0
+    if (length <= 16) {
+        if (length >= 4) {
+            seed = bit_xor(seed, length)
+            if (length > 8) {
+                a = hash_native_rapid_read64(data, 0)
+                b = hash_native_rapid_read64(data, length-8)
+            } else {
+                a = hash_native_rapid_read32(data, 0)
+                b = hash_native_rapid_read32(data, length-4)
+            }
+        } else { if (length > 0) {
+            a = bit_or(cast<uint64>(data[0]) * 2048, cast<uint64>(data[length-1]))
+            b = cast<uint64>(data[length/2])
+        }
+        }
+    } else {
+        if (length > 80) {
+            uint64 see1 = seed
+            uint64 see2 = seed
+            uint64 see3 = seed
+            uint64 see4 = seed
+            while (length > 80) {
+                seed = hash_native_rapid_mix(bit_xor(hash_native_rapid_read64(data, offset), s0), bit_xor(hash_native_rapid_read64(data, offset+8), seed))
+                see1 = hash_native_rapid_mix(bit_xor(hash_native_rapid_read64(data, offset+16), s1), bit_xor(hash_native_rapid_read64(data, offset+24), see1))
+                see2 = hash_native_rapid_mix(bit_xor(hash_native_rapid_read64(data, offset+32), s2), bit_xor(hash_native_rapid_read64(data, offset+40), see2))
+                see3 = hash_native_rapid_mix(bit_xor(hash_native_rapid_read64(data, offset+48), s3), bit_xor(hash_native_rapid_read64(data, offset+56), see3))
+                see4 = hash_native_rapid_mix(bit_xor(hash_native_rapid_read64(data, offset+64), s4), bit_xor(hash_native_rapid_read64(data, offset+72), see4))
+                offset = offset + 80
+                length = length - 80
+            }
+            seed = bit_xor(seed, see1)
+            see2 = bit_xor(see2, see3)
+            seed = bit_xor(seed, see4)
+            seed = bit_xor(seed, see2)
+        }
+        if (length > 16) {
+            seed = hash_native_rapid_mix(bit_xor(hash_native_rapid_read64(data, offset), s1), bit_xor(hash_native_rapid_read64(data, offset+8), seed))
+            if (length > 32) {
+                seed = hash_native_rapid_mix(bit_xor(hash_native_rapid_read64(data, offset+16), s0), bit_xor(hash_native_rapid_read64(data, offset+24), seed))
+                if (length > 48) {
+                    seed = hash_native_rapid_mix(bit_xor(hash_native_rapid_read64(data, offset+32), s1), bit_xor(hash_native_rapid_read64(data, offset+40), seed))
+                    if (length > 64) {
+                        seed = hash_native_rapid_mix(bit_xor(hash_native_rapid_read64(data, offset+48), s0), bit_xor(hash_native_rapid_read64(data, offset+56), seed))
+                    }
+                }
+            }
+        }
+        b = hash_native_rapid_read64(data, offset+length-8)
+        a = bit_xor(hash_native_rapid_read64(data, offset+length-16), length)
+    }
+    a = bit_xor(a, s0)
+    b = bit_xor(b, seed)
+    intrinsic_WordProduct p=new intrinsic_WordProduct(a,b);
+    return hash_native_rapid_mix(bit_xor(p.lower(), seed), bit_xor(bit_xor(p.upper(), s0), length))
+}
+
+// value: one word serialized little-endian; seed: arbitrary seed. Returns the
+// same hash as eight input bytes, without materializing even a temporary array.
+uint64 hash_native_rapidhash_u64(uint64 value, uint64 seed) {
+    uint64 s0 = cast<uint64>(10067880064238660809)
+    uint64 s1 = cast<uint64>(5418857496715711651)
+    seed = bit_xor(bit_xor(seed, hash_native_rapid_mix(bit_xor(seed, s1), s0)), cast<uint64>(8))
+    uint64 a = bit_xor(bit_and(value, cast<uint64>(4294967295)), s0)
+    uint64 b = bit_xor(value / 4294967296, seed)
+    intrinsic_WordProduct p=new intrinsic_WordProduct(a,b);
+    return hash_native_rapid_mix(bit_xor(p.lower(), seed), bit_xor(bit_xor(p.upper(), s0), cast<uint64>(8)))
+}
+
+uint64 hash_u64(uint64 value) { return hash_native_rapidhash_u64(value, 0); }
+uint64 hash_i64(int64 value) { return hash_u64(cast<uint64>(value)); }

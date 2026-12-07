@@ -1,0 +1,54 @@
+{
+  "objectSha256": "4a39861e9de9d9abfdb06019430466f7d6aebd145dee5343373aa127d7364b3a",
+  "scope": "direct native object calls and source length proof",
+  "calls": {
+    "tlsTranscriptHash": [
+      ".text.drop.frame.sha256.Sha256",
+      ".text.unlikely.dense.grow",
+      "clyth_acquire_failed",
+      "clyth_exception_restore",
+      "clyth_exception_save",
+      "clyth_io_failed",
+      "f.sha256.Sha256.finishHex",
+      "free",
+      "k.status.sha256.Sha256.constructor",
+      "k.status.sha256.Sha256.update",
+      "malloc"
+    ],
+    "tlsDigest": [
+      "clyth_exception_restore",
+      "clyth_exception_save",
+      "f.tlsclient.tlsSecret",
+      "f.tlsclient.tlsTranscriptHash",
+      "free"
+    ],
+    "tlsSecret": [
+      "clyth_acquire_failed",
+      "clyth_exception_raise",
+      "clyth_exception_restore",
+      "clyth_exception_save",
+      "clyth_io_failed",
+      "free",
+      "malloc",
+      "memset"
+    ],
+    "tlsFinished": [
+      ".text.drop.tlskeys.HmacSha256",
+      ".text.drop.tlskeys.SecretSha256",
+      "clyth_acquire_failed",
+      "clyth_exception_restore",
+      "clyth_exception_save",
+      "f.tlskeys.HmacSha256.finish",
+      "f.tlskeys.newSecretSha256",
+      "f.tlskeys.tls13ExpandLabel",
+      "free",
+      "k.status.tlskeys.HmacSha256.constructor",
+      "k.status.tlskeys.HmacSha256.update",
+      "malloc",
+      "memset"
+    ]
+  },
+  "publicInput": "Sha256.update(view<Vector<uint8>>, 0, size) receives borrowed transcript. Non-secret native SHA pads in its own 64-byte block.",
+  "output": "tlsTranscriptHash returns 32 digest bytes; tlsDigest calls tlsSecret on those 32 only. CertificateVerify consumes public digest directly.",
+  "secretPaths": "HMAC and HKDF retain SecretSha256/SecretBytes; encrypted application data is decrypted into SecretBytes."
+}

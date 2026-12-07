@@ -1,0 +1,33 @@
+int32 memcmp(void* a, void* b, uintptr count);
+
+int64 entries_destroyed = 0
+int64 counters_destroyed = 0
+
+struct Entry { Left* parent; on_free() { entries_destroyed += 1 } }
+struct Left { Entry* backing }
+struct Right { int64 value; on_free() { counters_destroyed += 1 } }
+
+bool populate_after_foreign_call(Left* left, Right* right) {
+    // The compiler has no source body for this call. Both arguments must
+    // survive the call, but the call does not establish shared custody.
+    if memcmp(cast<void*>(left), cast<void*>(right), cast<uintptr>(0)) != 0 { return false }
+    Entry* backing = new Entry()
+    backing.parent = left
+    left.backing = backing
+    return left.backing == backing
+}
+
+int32 main() {
+    {
+        Left* left = new Left()
+        {
+            Right* right = new Right()
+            if !populate_after_foreign_call(left, right) { return 1 }
+        }
+        if counters_destroyed != 1 || entries_destroyed != 0 { return 2 }
+        Entry* backing = left.backing
+        if backing == null || backing.parent != left || backing.parent.backing != backing { return 3 }
+    }
+    if entries_destroyed != 1 { return 4 }
+    return 0
+}

@@ -1,0 +1,10 @@
+exception Exception {
+    RuntimeException {
+        NativeFailure, NullPointer,
+        MemoryFree { DoubleFree, UseAfterFree, InvalidFree }
+    }
+}
+struct CaughtException {
+    string identity;
+    string message;
+}

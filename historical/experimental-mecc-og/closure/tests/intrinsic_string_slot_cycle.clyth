@@ -1,0 +1,8 @@
+extern C int32 printf(string format,...)
+int64 destroyed=0
+struct Parent {string label;Child* child;on_free(){destroyed+=1}}
+struct Child {string label;Parent* parent;on_free(){destroyed+=1}}
+Parent* create(string label){Parent* p=new Parent();Child* c=new Child();p.label=label;p.child=c;printf("%s",p.label);return p}
+void point(Child* child,Parent* parent){child.parent=parent}
+void work(){Parent* p=create("");point(p.child,p)}
+int32 main(){work();if destroyed!=2{return 1};return 0}

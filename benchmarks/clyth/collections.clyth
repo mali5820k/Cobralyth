@@ -1,0 +1,137 @@
+struct GroupedKey : Protocols(Copyable<GroupedKey>,Hashable,Equalable) {
+    int32 id;
+    uintptr hash() { return cast<uintptr>(this.id/16); }
+    bool equals(auto other) { return this.id==other.id; }
+    GroupedKey deepCopy() { GroupedKey result=new GroupedKey(); result.id=this.id; return result; }
+}
+int32 key(int32 i,int32 n,int32 seed) { return bit_and(i*40503+seed,n-1); }
+void sampleCopy(int32 n,int32 seed) {
+    array<int32> a=new array<int32>(n);
+    int32 i=0; while (i<n) { a[i]=key(i,n,seed); i=i+1; }
+    uint64 start=monotonicNanos();
+    array<int32> copied=a;
+    uint64 elapsed=monotonicNanos()-start;
+    copied[0]=-1; int32 sum=0; i=0;
+    while (i<n) {
+        int32 expected=key(i,n,seed); int32 copyValue=expected; if (i==0) { copyValue=-1; }
+        if (a[i]==expected && copied[i]==copyValue) { sum=sum+1; } i=i+1;
+    }
+    emitUnsigned(elapsed); emitByte(32); emitNumber(n); emitByte(32); emitNumber(sum); emitByte(10);
+}
+int32 ownAndUse(view<array<int32>> source,int32 n,int32 seed) {
+    array<int32> owned=source;
+    int32 at=bit_and(seed,n-1); owned[at]=-1;
+    int32 i=0; int32 matches=0;
+    while (i<n) {
+        int32 wanted=key(i,n,seed); if (i==at) { wanted=-1; }
+        if (owned[i]==wanted) { matches=matches+1; }
+        i=i+1;
+    }
+    return matches;
+}
+void measureCopy(int32 op,int32 n,int32 seed) {
+    array<int32> source=new array<int32>(n);
+    int32 i=0;
+    while (i<n) { source[i]=key(i,n,seed); i=i+1; }
+    uint64 elapsed=0; int32 sum=0;
+    if (op==14) {
+        uint64 start=monotonicNanos(); sum=ownAndUse(source,n,seed); elapsed=monotonicNanos()-start;
+    } else {
+        array<int32> dest=new array<int32>(n);
+        uint64 start=monotonicNanos(); dest.copyRange(0,source,0,n); elapsed=monotonicNanos()-start;
+        dest[0]=-1; i=0;
+        while (i<n) {
+            int32 wanted=key(i,n,seed); if (i==0) { wanted=-1; }
+            if (dest[i]==wanted) { sum=sum+1; } i=i+1;
+        }
+    }
+    i=0; while(i<n) { if (source[i]!=key(i,n,seed)) { sum=-1; } i=i+1; }
+    emitUnsigned(elapsed); emitByte(32); emitNumber(n); emitByte(32); emitNumber(sum); emitByte(10);
+}
+string readCountedInput(string path) {
+    Vector<int32> bytes=new Vector<int32>(); int32 n=readFile(path,bytes);
+    string text=" ".repeat(n); int32 i=0;
+    while (i<n) { text[i]=cast<char>(bytes[i]); i=i+1; }
+    return text;
+}
+void measureCountedSearch(int32 n,int32 seed) {
+    string text=readCountedInput("haystack.bin");
+    string hit=readCountedInput("hit.bin"); string miss=readCountedInput("miss.bin");
+    int32 i=0; int64 sum=0; uint64 start=monotonicNanos();
+    while(i<n) {
+        int32 k=key(i,n,seed); int64 at=cast<int64>(bit_and(k,31));
+        if (bit_and(k,1)==0) { sum=sum+1+text.find_from(hit,at); }
+        else { sum=sum+1+text.find_from(miss,at); }
+        i=i+1;
+    }
+    uint64 elapsed=monotonicNanos()-start;
+    emitUnsigned(elapsed); emitByte(32); emitNumber(n); emitByte(32); emitUnsigned(cast<uint64>(sum)); emitByte(10);
+}
+void sample(int32 op,int32 n,int32 seed) {
+    if (op==14 || op==15) { measureCopy(op,n,seed); return; }
+    if (op==16) { measureCountedSearch(n,seed); return; }
+    if (op==9) { sampleCopy(n,seed); return; }
+    array<int32> a=new array<int32>(n);
+    Vector<int32> v=new Vector<int32>(); List<int32> list=new List<int32>();
+    Map<int32,int32> m=new Map<int32,int32>(); Set<int32> s=new Set<int32>();
+    array<string> text=["ab\0x","ab\0y"]; string needle="\0x";
+    int32 i=0;
+    while (i<n) {
+        if (op==4) { m.put(key(i,n,seed),0); }
+        if (op==5) { s.add(key(i,n,seed)); }
+        if (op==8) { a[i]=key(i,n,seed); }
+        i=i+1;
+    }
+
+    GroupedKey group=new GroupedKey(); Map<GroupedKey,int32> collision=new Map<GroupedKey,int32>();
+    if (op==12) { collision.reserve(n); }
+
+    int64 sum=0; i=0; uint64 start=monotonicNanos();
+    if (op==1) {
+        while (i<n) { a[key(i,n,seed)]=i; i=i+1; }
+        i=0; while (i<n) { sum=sum+cast<int64>(a[key(i,n,seed)]); i=i+1; }
+    }
+    if (op==2) { while (i<n) { v.push(key(i,n,seed)); i=i+1; } }
+    if (op==3) { while (i<n) { list.append(key(i,n,seed)); i=i+1; } }
+    if (op==4) { while (i<n) { m.put(key(i,n,seed),i+1); i=i+1; } }
+    if (op==5) { while (i<n) { if (!s.contains(key(i,n,seed)+n)) { sum=sum+1; } i=i+1; } }
+    if (op==6) {
+        while (i<n) { sum=sum+1+cast<int64>(text[bit_and(key(i,n,seed),1)].find_from(needle,0)); i=i+1; }
+    }
+    if (op==7) {
+        sum=cast<int64>(seed);
+        while (i<n) { sum=(sum*1664525+1013904223)%2147483647; i=i+1; }
+    }
+    if (op==8) { sortInt32<array<int32>>(a); }
+
+    if (op==10) { while (i<n) { list.prepend(key(i,n,seed)); i=i+1; } }
+    if (op==12) { while (i<n) { group.id=key(i,n,seed); collision.put(group,i+1); i=i+1; } }
+    uint64 elapsed=monotonicNanos()-start; i=0;
+    if (op==2) { while (i<v.size()) { if (v[i]==key(i,n,seed)) { sum=sum+1; } i=i+1; } }
+    if (op==3) {
+        Vector<int32> values=list.values();
+        while (i<values.size()) { if (values[i]==key(i,n,seed)) { sum=sum+1; } i=i+1; }
+    }
+    if (op==4) { while (i<n) { if (m.get(key(i,n,seed))==i+1) { sum=sum+1; } i=i+1; } }
+    if (op==8) { while (i<n) { if (a[i]==i) { sum=sum+1; } i=i+1; } }
+    if (op==10) {
+        Vector<int32> values=list.values();
+        while (i<values.size()) { if (values[i]==key(n-1-i,n,seed)) { sum=sum+1; } i=i+1; }
+    }
+    if (op==12) { while(i<n) { group.id=key(i,n,seed); if (collision.get(group)==i+1) { sum=sum+1; } i=i+1; } }
+    int32 count=n; if (op==1) { count=2*n; }
+    emitUnsigned(elapsed); emitByte(32); emitNumber(count); emitByte(32);
+    emitUnsigned(cast<uint64>(sum)); emitByte(10);
+}
+int32 main() {
+    vector<int32> bytes=new vector<int32>(); int32 length=readFile("case.input",bytes);
+    array<int32> args=new array<int32>(4); int32 value=0; int32 at=0; int32 i=0;
+    while (i<length) {
+        int32 ch=bytes[i];
+        if (ch>=48 && ch<=57) { value=value*10+ch-48; }
+        else { if (at>=4) { return 2; } args[at]=value; at=at+1; value=0; }
+        i=i+1;
+    }
+    if (at!=4) { return 2; }
+    i=0; while (i<args[3]) { sample(args[0],args[1],args[2]); i=i+1; } return 0;
+}

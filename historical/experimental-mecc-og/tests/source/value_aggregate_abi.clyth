@@ -1,0 +1,32 @@
+// Value records and array descriptors have initialized storage at public
+// calls. Sparse array elements remain nullable slots and copy independently.
+import collections
+struct Record { int64 number; string text; string[] words }
+Record copied(Record value) { return value }
+string[] copied_words(string[] value) { return value }
+int32 main() {
+    Record original
+    if original.number != 0 || original.text != "" || original.words.length != 0 { return 1 }
+    original.number = 42
+    original.text = "hello"
+    original.words = array<string>(3)
+    original.words[1] = "middle"
+    Record snapshot = copied(original)
+    snapshot.text[0] = 'H'
+    snapshot.words[1] = "changed"
+    if original.text != "hello" || original.words[1] != "middle" { return 2 }
+    if snapshot.number != 42 || snapshot.text != "Hello" || snapshot.words[0] != "" || snapshot.words[2] != "" { return 3 }
+    string[] empty
+    string[] empty_copy = copied_words(empty)
+    if empty_copy.length != 0 { return 4 }
+    List<string> values = List<string>(original.words)
+    values[1] = "list"
+    if original.words[1] != "middle" || values[1] != "list" { return 5 }
+    Record[] records = array<Record>(2)
+    records[1].words = array<string>(1)
+    records[1].words[0] = "nested"
+    Record[] records_copy = array<Record>(records, 2)
+    records_copy[1].words[0] = "copy"
+    if records[1].words[0] != "nested" || records_copy[0].words.length != 0 { return 6 }
+    return 0
+}

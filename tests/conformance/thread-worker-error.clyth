@@ -1,0 +1,2 @@
+int32 divide(int32 x) { return 1/x; }
+int32 main() { PosixThread owner=new PosixThread(divide,0); return owner.join(); }

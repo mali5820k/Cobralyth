@@ -1,0 +1,4 @@
+int32 main() {
+    if (intrinsic_TextMatchesAt("a",0,"a")) { return 0; }
+    return 1;
+}

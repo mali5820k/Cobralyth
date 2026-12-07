@@ -1,0 +1,4 @@
+import yyjson_clyth
+import file-io
+import string
+int32 main(string[] args){if args.length<2{return 2};string input=read_text(args[1]);int64 start=0;for int64 i=0;i<=input.length;i+=1{if i==input.length||input[i]=='\n'{if i>start{YYNumber n=yy_convert_number(cast<char*>(&input[start]),i-start,0);if !n.valid{println("error")}else{println(`${n.tag}:${json_unsigned_text(n.bits)}:${yy_number_text(n.tag,cast<int64>(n.bits),8)}`)}};start=i+1}};return 0}

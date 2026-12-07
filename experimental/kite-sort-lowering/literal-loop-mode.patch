@@ -1,0 +1,102 @@
+--- a/compiler/selfhost/effects.clyth
++++ b/compiler/selfhost/effects.clyth
+@@ -32,8 +32,57 @@
+     if (cost<=0) { return false; } if (cost>160) { return false; } if (cost>windowInlineBudget) { return false; }
+     windowInlineBudget=windowInlineBudget-cost; return true;
+ }
++// A constant argument that chooses the arm of a loop can expose two distinct
++// kernels. Only choose placement here. LLVM still lowers the complete body,
++// including any writes to the formal, bounds checks and exceptional edges.
++vector<int32> modeFormal=new vector<int32>();
++int32 literalModeBudget=0;
++int32 loopModeFormal(int32 fn) {
++    int32 begin=bodyBegin[fn]; int32 end=bodyEnd[fn];
++    if (end<=begin) { return -1; } if (end-begin>256) { return -1; }
++    int32 depth=0; int32 loop=0; bool awaiting=false; int32 i=begin+1;
++    while (i<end) {
++        if (kinds[i]==123) {
++            depth=depth+1; if (awaiting) { if (loop==0) { loop=depth; } awaiting=false; }
++        } else { if (kinds[i]==125) {
++            if (loop==depth) { loop=0; } depth=depth-1;
++        } else { if (kinds[i]==1) {
++            if (named(i,"while")) { awaiting=true; }
++            if (loop!=0) { if (named(i,"if")) {
++                int32 cond=i+1; if (kinds[cond]==40) { cond=cond+1; }
++                if (kinds[cond]==33) { cond=cond+1; }
++                if (kinds[cond]==1) { if (kinds[cond+1]==41) {
++                    int32 j=0; while (j<paramCount[fn]) {
++                        int32 k=paramBase[fn]+j;
++                        if (paramType[k]==truth) { if (sameName(cond,paramName[k])) { return j; } }
++                        j=j+1;
++                    }
++                } }
++            } }
++        } } }
++        i=i+1;
++    }
++    return -1;
++}
++bool exposeLiteralLoopMode(int32 fn,int32 base) {
++    if (fn==activeFunction) { return false; } if (breakTarget==0) { return false; }
++    if (bodyEnd[fn]<=bodyBegin[fn]) { return false; }
++    int32 cost=bodyEnd[fn]-bodyBegin[fn]; if (cost>literalModeBudget) { return false; }
++    int32 j=0;
++    while (j<paramCount[fn]) {
++        if (paramType[paramBase[fn]+j]==truth) {
++            int32 v=argValues[base+j];
++            if (v<valueEpoch.size()) { if (valueEpoch[v]==epoch) { if (valueKind[v]==truth) { if (knownInteger[v]!=0) {
++                if (modeFormal[fn]== -2) { modeFormal[fn]=loopModeFormal(fn); }
++                if (modeFormal[fn]==j) { literalModeBudget=literalModeBudget-cost; return true; }
++            } } } }
++        }
++        j=j+1;
++    }
++    return false;
++}
+ int32 declareEffects() {
+-    readsCountedWindow.push(0);
++    readsCountedWindow.push(0); modeFormal.push( -2);
+     failureSource.push(0); failureUsers.push( -1);
+     noFailureExit.push(0); textArgumentUsed.push(0); mayChangeBacking.push(0);
+     privateMethod.push(0); scalarObservers.push(0); returnedCeiling.push( -1); returnedGlobal.push(0); returnedSubtract.push(0); rangeReaders.push(0);
+--- a/compiler/selfhost/llvm.clyth
++++ b/compiler/selfhost/llvm.clyth
+@@ -224,7 +224,7 @@
+     if (isRoutineJoin(f)) { return emitRoutineJoin(f); }
+     beginKiteFunction();
+     activeFunction = f; observedKeyValue= -1;
+-    emittedFailure=false; windowInlineBudget=320; textSlots=0; textStatementBegin=0; argumentBuffers=0;
++    emittedFailure=false; literalModeBudget=512; windowInlineBudget=320; textSlots=0; textStatementBegin=0; argumentBuffers=0;
+     memberships = 0;
+     openCount = 0;
+     disposals = 0; unwinds = 0;
+--- a/compiler/selfhost/parser.clyth
++++ b/compiler/selfhost/parser.clyth
+@@ -258,7 +258,11 @@
+     emitCallArguments(fn,io,count,base,0,output);
+     if (constantFlag==1) { emitText(",i1 true"); } if (constantFlag==2) { emitText(",i1 false"); }
+     emitText(")");
+-    if (io==0) { if (exposeLoopWindow(callee)) { emitText(" alwaysinline"); } }
++    if (io==0) {
++        bool expose=exposeLoopWindow(callee);
++        if (!expose) { if (fn==callee) { expose=exposeLiteralLoopMode(fn,base); } }
++        if (expose) { emitText(" alwaysinline"); }
++    }
+     emitText("\n");
+     if (liveLocals>localsBeforeArgs) {
+         // The callee owns its by-value parameters on both return edges.
+@@ -542,12 +546,14 @@
+         result(id);
+         emitText("or i1 true, false\n");
+         currentType = truth;
++        recordValue(id,truth); knownInteger[id]=1; literalValue[id]=1;
+         return id;
+     }
+     if (keyword("false")) {
+         result(id);
+         emitText("or i1 false, false\n");
+         currentType = truth;
++        recordValue(id,truth); knownInteger[id]=1; literalValue[id]=0;
+         return id;
+     }
+     if (reserved(token)) {

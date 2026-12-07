@@ -1,0 +1,16 @@
+{
+  "cases": [
+    {
+      "name": "indexed_owner_cycle",
+      "features": [
+        "diagnostic: indexed owner / returned child / borrowed back edge"
+      ]
+    },
+    {
+      "name": "value_copy_index_backedge",
+      "features": [
+        "diagnostic: independent roots, copied aggregate and raw indexed back-edge"
+      ]
+    }
+  ]
+}

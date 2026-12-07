@@ -1,0 +1,15 @@
+{
+  "field": "lstat mtime, first UTC day of 1970 or earlier",
+  "active_scanned": {
+    "directory": 1534,
+    "link": 26,
+    "file": 21964
+  },
+  "epochCounts": {
+    "historical recovery material": 170,
+    "pinned upstream snapshots": 12,
+    "frozen translation references": 133,
+    "sealed distribution": 374
+  },
+  "documentationEpochEntries": 0
+}

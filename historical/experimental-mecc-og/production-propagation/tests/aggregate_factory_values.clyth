@@ -1,0 +1,6 @@
+int32 Tag=7
+struct Range {int64 begin;int64 end;constructor(int64 lo,int64 hi){begin=lo;end=hi}}
+struct Leaf {string name;Range span}
+struct View {int32 kind;void* payload}
+View make_view(string name,Range span){Leaf* p=new Leaf();p.name=name;p.span=span;View v;v.kind=Tag;v.payload=cast<void*>(p);return v}
+int32 main(){Range r;r.begin=4;r.end=9;View v=make_view("hello",r);View copy=v;if cast<Leaf*>(copy.payload).name.length!=5||cast<Leaf*>(v.payload).span.end!=9{return 1};return 0}

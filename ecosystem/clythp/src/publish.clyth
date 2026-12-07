@@ -1,0 +1,170 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Deterministic v1 JSON notice encoding and stored-ZIP publication. The
+// field ordering and ZIP epoch retain existing registry content identities.
+void pkgPutLe(view<Vector<uint8>> out,uint32 value,int32 width) {
+    int32 i=0;while(i<width) {out.push(cast<uint8>(value%256));value=value/256;i=i+1;}
+}
+void pkgUnicode(view<Vector<uint8>> bytes,int32 c) {
+    string digits="0123456789abcdef";pkgAppend(bytes,"\\u");
+    bytes.push(cast<uint8>(textByte(digits,(c/4096)%16)));bytes.push(cast<uint8>(textByte(digits,(c/256)%16)));
+    bytes.push(cast<uint8>(textByte(digits,(c/16)%16)));bytes.push(cast<uint8>(textByte(digits,c%16)));
+}
+void pkgQuoteTo(view<Vector<uint8>> bytes,string s) {
+    bytes.push(34);int32 i=0;
+    while(cast<int64>(i)<s.length) {
+        int32 c=textByte(s,i);i=i+1;
+        if(c<32 || c==34 || c==92 || c==127) {
+            if(c==34 || c==92) {bytes.push(92);bytes.push(cast<uint8>(c));}
+            else {if(c==8) {pkgAppend(bytes,"\\b");} else {if(c==12){pkgAppend(bytes,"\\f");} else {
+                if(c==10){pkgAppend(bytes,"\\n");}else{if(c==13){pkgAppend(bytes,"\\r");}else{
+                if(c==9){pkgAppend(bytes,"\\t");}else{pkgUnicode(bytes,c);}}}}}}
+        } else {
+            if(c<128) {bytes.push(cast<uint8>(c));}
+            else {
+                int32 left=0; int32 min=0;
+                if(c>=194 && c<=223) {left=1;min=128;c=c-192;}
+                else {if(c>=224 && c<=239) {left=2;min=2048;c=c-224;}
+                else {if(c>=240 && c<=244) {left=3;min=65536;c=c-240;} else {raise PackageError("expected UTF-8 text");}}}
+                while(left>0) {
+                    if(cast<int64>(i)>=s.length) {raise PackageError("truncated UTF-8 text");}
+                    int32 b=textByte(s,i);if(b<128 || b>191){raise PackageError("invalid UTF-8 continuation");}
+                    c=c*64+b-128;i=i+1;left=left-1;
+                }
+                if(c<min || c>1114111 || (c>=55296 && c<=57343)) {raise PackageError("invalid Unicode scalar");}
+                if(c>65535) {c=c-65536;pkgUnicode(bytes,55296+c/1024);pkgUnicode(bytes,56320+c%1024);} else {pkgUnicode(bytes,c);}
+            }
+        }
+    }
+    bytes.push(34);
+}
+string pkgQuote(string text) {
+    Vector<uint8> out=new Vector<uint8>();pkgQuoteTo(out,text);return string_from_bytes(out);
+}
+bool pkgBefore(string a,string b) {
+    int32 i=0;
+    while(cast<int64>(i)<a.length && cast<int64>(i)<b.length) {
+        int32 x=textByte(a,i);int32 y=textByte(b,i);if(x!=y){return x<y;}i=i+1;
+    }
+    return a.length<b.length;
+}
+void pkgSort(view<Vector<string>> keys) {
+    int32 i=1;while(i<keys.size()) {
+        string k=keys[i];int32 j=i;
+        while(j>0 && pkgBefore(k,keys[j-1])) {keys[j]=keys[j-1];j=j-1;}
+        keys[j]=k;i=i+1;
+    }
+}
+void pkgCanonicalTo(view<Vector<uint8>> out,view<JSONValue> value,int32 depth) {
+    if(depth>128) {raise PackageError("attribution document exceeds supported nesting depth");}
+    int32 kind=value.kind();
+    if(kind==7) {
+        out.push(123);Vector<string> keys=value.keys(); pkgSort(keys);int32 i=0;
+        while(i<keys.size()) {
+            if(i>0) {if(keys[i]==keys[i-1]){raise PackageError("duplicate JSON attribute");}pkgAppend(out,", ");}
+            string k=keys[i];pkgQuoteTo(out,k);pkgAppend(out,": ");JSONValue child=value[k];pkgCanonicalTo(out,child,depth+1);
+            i=i+1;
+        }
+        out.push(125);
+    } else {if(kind==6) {
+        out.push(91);Vector<JSONValue> members=value.values();int32 i=0;
+        while(i<members.size()) {if(i>0){pkgAppend(out,", ");}pkgCanonicalTo(out,members[i],depth+1);i=i+1;}out.push(93);
+    } else {if(kind==5) {pkgQuoteTo(out,pkgString(value));} else {if(kind==0){raise PackageError("invalid JSON value");}pkgAppend(out,value.write());}}}
+}
+string pkgCanonical(view<JSONValue> value) {
+    Vector<uint8> out=new Vector<uint8>();pkgCanonicalTo(out,value,0);return string_from_bytes(out);
+}
+struct PkgNotices {
+    Map<string,string> rows;
+    Vector<string> ids;
+    void add(string key,string row) {
+        if(this.rows.get(key)!="") {if(this.rows.get(key)!=row) {raise PackageError("inconsistent license records for "+key);}return;}
+        this.ids.push(key);this.rows.put(key,row);
+    }
+    void merge(string source) {
+        pkgCheckNotices(source);JSONModel parsed=JSON.parse(source);JSONValue d=parsed.root();JSONValue list=d["components"];
+        Vector<JSONValue> values=list.values();int32 i=0;
+        while(i<values.size()) {string key=pkgField(values[i],"id");this.add(key,pkgCanonical(values[i]));i=i+1;}
+    }
+    string serialize() {
+        if(this.ids.size()==0) {raise PackageError("package requires LICENSE or notices.json");}
+        pkgSort(this.ids);Vector<uint8> out=string_to_bytes("{\"components\": [");int32 i=0;
+        while(i<this.ids.size()) {if(i>0){pkgAppend(out,", ");}pkgAppend(out,this.rows.get(this.ids[i]));i=i+1;}
+        pkgAppend(out,"], \"schemaVersion\": 1}\n");return string_from_bytes(out);
+    }
+}
+struct PkgZipWriter {
+    Vector<uint8> payload;
+    Vector<uint8> directory;
+    PkgCrc crc;
+    int32 members;
+    void add(string name,string data) {
+        if (cast<int64>(this.payload.size())+cast<int64>(this.directory.size())+data.length+name.length*2+98>33554432) {
+            raise PackageError("package archive exceeds size limit");
+        }
+        uint32 cursor=cast<uint32>(this.payload.size());uint32 flags=0;int32 i=0;
+        while(cast<int64>(i)<name.length) {if(textByte(name,i)>=128) {flags=2048;}i=i+1;}
+        uint32 size=cast<uint32>(data.length);uint32 crc=this.crc.checksum(data,0,cast<int32>(size));
+        Vector<uint8> common=new Vector<uint8>();
+        pkgPutLe(common,20,2);pkgPutLe(common,flags,2);pkgPutLe(common,0,2);
+        pkgPutLe(common,0,2);pkgPutLe(common,33,2);pkgPutLe(common,crc,4);pkgPutLe(common,size,4);pkgPutLe(common,size,4);
+        pkgPutLe(common,cast<uint32>(name.length),2);pkgPutLe(common,0,2);
+        string header=string_from_bytes(common);pkgPutLe(this.payload,67324752,4);pkgAppend(this.payload,header);pkgAppend(this.payload,name);pkgAppend(this.payload,data);
+        pkgPutLe(this.directory,33639248,4);pkgPutLe(this.directory,788,2);pkgAppend(this.directory,header);
+        pkgPutLe(this.directory,0,2);pkgPutLe(this.directory,0,2);pkgPutLe(this.directory,0,2);
+        pkgPutLe(this.directory,cast<uint32>(2175008768),4);pkgPutLe(this.directory,cursor,4);pkgAppend(this.directory,name);
+        this.members=this.members+1;
+    }
+    string finish() {
+        uint32 start=cast<uint32>(this.payload.size());uint32 dir=cast<uint32>(this.directory.size());
+        pkgAppend(this.payload,string_from_bytes(this.directory));pkgPutLe(this.payload,101010256,4);pkgPutLe(this.payload,0,4);
+        pkgPutLe(this.payload,cast<uint32>(this.members),2);pkgPutLe(this.payload,cast<uint32>(this.members),2);
+        pkgPutLe(this.payload,dir,4);pkgPutLe(this.payload,start,4);pkgPutLe(this.payload,0,2);
+        return string_from_bytes(this.payload);
+    }
+}
+void pkgPublish(view<PkgOS> os,string directory,string registry) {
+    if(core_string_find_from(registry,"://",0)>=0){raise PackageError("publish to a local source registry");}
+    string metadata=os.call(1,directory,"package.json","");string sources=os.call(1,directory,"sources.txt","");
+    os.call(13,directory,"LICENSE","");bool hasLicense=os.status==0;
+    PkgManifest manifest=new PkgManifest();manifest.parse(metadata,sources,hasLicense);
+    PkgZipWriter archive=new PkgZipWriter(); PkgNotices notices=new PkgNotices();
+    int32 i=0;while(i<manifest.names.size()) {
+        string name=manifest.names[i];string content="";
+        if(name=="package.json"){content=metadata;}else{if(name=="sources.txt"){content=sources;}else{content=os.call(1,directory,name,"");}}
+        if(manifest.resources.contains(name) && content.length>4194304) {raise PackageError("oversized package resource");}
+        archive.add(name,content);
+        if(name=="LICENSE") {
+            JSONModel model=JSON.parse(metadata);JSONValue cfg=model.root();JSONValue credits=cfg["credits"];
+            if(credits.kind()!=6 || credits.size()==0){raise PackageError("package requires original author credits");}
+            string row="{\"credits\": "+pkgCanonical(credits)+", \"id\": "+pkgQuote(manifest.key)+", \"licenseFiles\": [{\"path\": \"LICENSE\", \"sha256\": "+pkgQuote(pkgSha(content))+", \"text\": "+pkgQuote(content)+"}], \"spdx\": "+pkgQuote(pkgField(cfg,"license"))+"}";
+            notices.add(manifest.key,row);
+        }
+        if(name!="package.json" && name!="LICENSE") {
+            string side=name+".licenses.json";os.call(13,directory,side,"");
+            if(os.status==0) {os.call(14,directory,side,"");if(os.status==0){notices.merge(os.call(1,directory,side,""));}}
+        }
+        i=i+1;
+    }
+    os.call(13,directory,"notices.json","");if(os.status==0) {notices.merge(os.call(1,directory,"notices.json",""));}
+    string bundle=archive.finish();string attribution=notices.serialize();pkgCheckNotices(attribution);
+    string srcid=pkgHash(bundle);string noticeid=pkgHash(attribution);
+    os.call(5,registry,"","");os.call(13,registry,"index","");string index="clythp-index-v1\n";
+    if(os.status==0){index=os.call(1,registry,"index","");}
+    string v1="clythp-index-v1\n";
+    if (manifest.hasRanges && core_string_find_from(index,v1,0)==0) {
+        Catalog original=new Catalog(); if (!original.parse(index)) { raise PackageError(original.problem); }
+        index="clythp-index-v2\n"+index.slice(cast<int32>(v1.length),cast<int32>(index.length));
+    }
+    string record=manifest.key+"\t"+srcid+"\t"+noticeid+"\t"+manifest.dependencies+"\n";
+    if(index.length+record.length>33554432){raise PackageError("registry exceeds size limit");}
+    string next=index+record;Catalog catalog=new Catalog();if(!catalog.parse(next)){raise PackageError(catalog.problem);}
+    os.call(19,registry,"objects","");i=0;
+    while(i<2) {
+        string id=srcid;string object=bundle;if(i==1){id=noticeid;object=attribution;}
+        string name="objects/"+id;os.call(13,registry,name,"");
+        if(os.status==0) {if(pkgHash(os.call(1,registry,name,""))!=id){raise PackageError("corrupt existing registry object");}}
+        else {os.call(6,registry+"/"+name,"",object);}i=i+1;
+    }
+    os.call(6,registry+"/index","",next);emitText(manifest.key);emitByte(10);
+}

@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct SameHash : Protocols(Hashable,Equalable,Copyable<SameHash>) {
+    int32 id;
+    uintptr hash() { return 0; }
+    bool equals(auto other) { return this.id==other.id; }
+    SameHash deepCopy() { SameHash v=new SameHash(); v.id=this.id; return v; }
+}
+int32 main() {
+    SameHash key=new SameHash(); Map<SameHash,int32> set=new Map<SameHash,int32>();
+    int32 i=0; while (i<1100) { key.id=i; set.put(key,i+1); i=i+1; }
+    key.id=1099; if (set.get(key)!=1100) { return 1; }
+    Map<SameHash,int32> other=set;
+    i=0; while (i<1100) { key.id=i; if (!set.remove(key)) { return 2; } i=i+2; }
+    i=0; while (i<1100) {
+        key.id=i; if (other.get(key)!=i+1 || set.contains_key(key)!=(i%2==1)) { return 3; }
+        i=i+1;
+    }
+    Set<int32> full=new Set<int32>(); full.add( -2147483648); full.add( -2147483647);
+    if (full.size()!=2 || !full.contains( -2147483647) || !full.remove( -2147483648)) { return 4; }
+    return 0;
+}

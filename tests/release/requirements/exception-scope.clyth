@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Typed exception release gate. The handler must retain the outer owner and release
+// the inner owner's resource before it receives the leaf exception.
+exception DeviceException { Protocol { InvalidFrame } }
+int32 released=0;
+struct Guard {
+    void on_free() { released=released+1; }
+}
+void decode() {
+    Guard guard=new Guard();
+    raise DeviceException.Protocol.InvalidFrame("bad frame");
+}
+int32 main() {
+    Vector<int32> outer=[42];
+    try { decode(); }
+    catch (DeviceException.Protocol error) {
+        if (error.message!="bad frame" || released!=1) { return 1; }
+        return outer[0]-42;
+    }
+    return 2;
+}

@@ -1,0 +1,51 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/core/og_region_closure.clyth"
+
+EstateCall* result_call(EstatePlan* callee, int64 result, int64 argument) {
+    EstateCall* call = new EstateCall()
+    call.callee = callee
+    call.result = result
+    if argument != 0 {
+        call.arguments = array<EstateArgument>(1)
+        call.arguments[0].parameter = 0
+        call.arguments[0].domain = argument
+    }
+    return call
+}
+
+int32 main() {
+    if og_region_closure_self_test() != 0 { return 1 }
+    EstatePlan* leaf = new_estate_plan()
+    estate_parameter(leaf, -1, 0)
+    leaf.result_custody[-1] = true
+    estate_callable_source(leaf, -1, 1)
+    EstatePlan* relay = new_estate_plan()
+    estate_parameter(relay, -2, 0)
+    relay.result_custody[1] = true
+    relay.calls.append(result_call(leaf, 1, -2))
+    leaf.calls.append(result_call(relay, -1, -1))
+
+    EstatePlan* allocator = new_estate_plan()
+    allocator.fresh_domains[4] = true
+    allocator.result_custody[4] = true
+    EstatePlan* caller = new_estate_plan()
+    caller.result_custody[5] = true
+    EstateCall* call = result_call(leaf, 5, 0)
+    call.callbacks = array<EstateCallbackEffect>(1)
+    call.callbacks[0].parameter = 1
+    call.callbacks[0].callee = allocator
+    caller.calls.append(call)
+
+    EstatePlan*[] plans = array<EstatePlan*>(4)
+    plans[0] = caller
+    plans[1] = relay
+    plans[2] = leaf
+    plans[3] = allocator
+    og_propagate_result_effects(plans)
+    if !relay.result_parameters[0] || relay.fresh_result { return 2 }
+    if !caller.fresh_result || !caller.fresh_domains[5] || caller.result_parameters.length != 0 { return 3 }
+    int64 sources = relay.parameter_sources.length
+    int64 revision = relay.revision
+    og_propagate_result_effects(plans)
+    if relay.parameter_sources.length != sources || relay.revision != revision { return 4 }
+    return 0
+}

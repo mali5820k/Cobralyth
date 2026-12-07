@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Clyth Set API and ownership facade. The native implementation in buckets.clyth
+// combines CC-derived payload layout with Boost.Unordered FOA probing, slot lookup
+// and erasure. See its section credits and ExternalLicenses.json.
+intrinsic_struct Set<T> : Protocols(Copyable<Set<T>>) {
+    intrinsic_for_plain(T) {
+        private intrinsic_Buckets<T,T,uint8,intrinsic_KeyOnly> buckets;
+        bool contains(T key) { return this.buckets.contains(key); }
+        bool add(T key) { return this.buckets.add(key); }
+        bool remove(T key) { return this.buckets.remove(key); }
+        T reduce(T initial,T(T,T) step) { return this.buckets.reduceKeys(initial,step); }
+    }
+    intrinsic_for_owned(T) {
+        private intrinsic_Buckets<T,view<T>,uint8,intrinsic_KeyOnly> buckets;
+        bool contains(view<T> key) { return this.buckets.contains(key); }
+        bool add(view<T> key) { return this.buckets.add(key); }
+        bool remove(view<T> key) { return this.buckets.remove(key); }
+    }
+    int32 size() { return this.buckets.size(); }
+    bool empty() { return this.buckets.empty(); }
+    void reserve(int32 n) { this.buckets.reserve(n); }
+    Vector<T> values() { return this.buckets.snapshotKeys(); }
+    void clear() { this.buckets.clear(); }
+    Set<T> deepCopy() { Set<T> out=new Set<T>(); this.buckets.cloneIntoEmpty(out.buckets); return out; }
+    Set<T> shallowCopy() { return this.deepCopy(); }
+}

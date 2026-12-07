@@ -1,0 +1,116 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Construction-time cost facts. Neither the loop proof nor its trip bound
+// participates in ownership verification or full-key certification.
+int32 layoutReadLimit=0;
+bool layoutEnumerated=false;
+
+bool localLayoutContract(int32 token) {
+    if (named(token,"intrinsic_EnumeratesLocalLayout")) { return true; }
+    if (named(token,"intrinsic_IndexedLayoutRead")) { return true; }
+    return named(token,"intrinsic_AcceptsLocalLayout");
+}
+bool layoutIndexExpression(int32 first,int32 end,int32 index,int32 derived) {
+    while (first<end) {
+        if (sameName(first,index)) { return true; }
+        if (derived>=0) { if (sameName(first,derived)) { return true; } }
+        first=first+1;
+    }
+    return false;
+}
+bool layoutChangesBound(int32 i,int32 bound) {
+    if (kinds[bound]!=1) { return false; }
+    if (!sameName(i,bound)) { return false; }
+    if (kinds[i+1]==61) { return true; }
+    if (kinds[i-1]==38) { return true; }
+    return kinds[i-1]==1;
+}
+// The read must be an unconditional initializer at loop-body depth one.
+// An unsealed method, short-circuit operand or conditional read supplies no demand.
+bool directLayoutRead(int32 i,int32 kind,int32 index,int32 derived,int32 end) {
+    if (!sameName(i,copyBinding)) { return false; }
+    if (kinds[i+1]!=46) { return false; } if (kinds[i+3]!=40) { return false; }
+    if (kinds[i-1]!=61) { return false; }
+    if (kinds[i-2]!=1) { return false; } if (kinds[i-3]!=1) { return false; }
+    int32 target=methodLookup(kind,i+2); if (target<0) { return false; }
+    if (starts[declName[target]]>=trustedLength()) { return false; }
+    if (!named(bodyBegin[target]+1,"intrinsic_IndexedLayoutRead")) { return false; }
+    int32 last=i+4; int32 nest=1;
+    while (nest>0) {
+        if (last>=end) { return false; }
+        if (kinds[last]==40) { nest=nest+1; } if (kinds[last]==41) { nest=nest-1; }
+        last=last+1;
+    }
+    return layoutIndexExpression(i+4,last-1,index,derived);
+}
+int32 derivedLayoutIndex(int32 i,int32 end,int32 index,int32 prior) {
+    if (simpleType(i)!=scalar) { return prior; }
+    if (kinds[i+1]!=1) { return prior; } if (kinds[i+2]!=61) { return prior; }
+    int32 stop=i+3;
+    while (stop<end) {
+        if (kinds[stop]==59) {
+            if (layoutIndexExpression(i+3,stop,index,-1)) { return i+1; }
+            return prior;
+        }
+        if (!totalAppendOperand(stop)) { return prior; }
+        stop=stop+1;
+    }
+    return prior;
+}
+int32 layoutLoopBody(int32 i,int32 end,int32 kind,int32 index,int32 bound) {
+    int32 depth=1; bool read=false; int32 derived= -1;
+    while (i+3<end) {
+        if (named(i,"break")) { return -1; } if (named(i,"continue")) { return -1; }
+        if (named(i,"return")) { return -1; } if (named(i,"raise")) { return -1; }
+        if (layoutChangesBound(i,bound)) { return -1; }
+        if (kinds[i]==123) { depth=depth+1; }
+        if (kinds[i]==125) { depth=depth-1; if (depth==0) { return -1; } }
+        if (kinds[i+1]==61) {
+            if (sameName(i,index)) {
+                if (depth!=1) { return -1; } if (!endsWithUnitStep(i,index)) { return -1; }
+                if (read) { return bound; } return -1;
+            }
+            if (derived>=0) { if (i!=derived) { if (sameName(i,derived)) { derived= -1; } } }
+        }
+        if (depth==1) {
+            derived=derivedLayoutIndex(i,end,index,derived);
+            if (directLayoutRead(i,kind,index,derived,end)) { read=true; }
+        }
+        i=i+1;
+    }
+    return -1;
+}
+int32 traversalBound(int32 site,int32 kind) {
+    int32 end=bodyEnd[activeFunction]; int32 head=site+2;
+    while (!named(head,"while")) {
+        if (head+8>=end) { return -1; }
+        if (kinds[head]==123) { return -1; } if (kinds[head]==125) { return -1; }
+        if (named(head,"return")) { return -1; } if (named(head,"raise")) { return -1; }
+        head=head+1;
+    }
+    if (head+8>=end) { return -1; }
+    if (kinds[head+1]!=40) { return -1; } if (kinds[head+2]!=1) { return -1; }
+    if (kinds[head+3]!=60) { return -1; } if (kinds[head+5]!=41) { return -1; }
+    if (kinds[head+6]!=123) { return -1; }
+    int32 index=head+2; int32 bound=head+4;
+    if (kinds[bound]==2) {
+        if (!fitsNumber(bound,scalar,false)) { return -1; }
+        if (checkedNumber(bound)<4096) { return -1; }
+    } else {
+        if (kinds[bound]!=1) { return -1; }
+        int32 local=findLocal(bound); if (local<0) { return -1; }
+        if (localType[local]!=scalar) { return -1; } if (sameName(index,bound)) { return -1; }
+    }
+    bool zero=false; int32 i=site+2;
+    while (i<head) {
+        if (layoutChangesBound(i,bound)) { return -1; }
+        if (sameName(i,index)) {
+            if (kinds[i+1]!=61) { return -1; } if (kinds[i+2]!=2) { return -1; }
+            if (kinds[i+3]!=59) { return -1; } if (!fitsNumber(i+2,scalar,false)) { return -1; }
+            zero=checkedNumber(i+2)==0;
+        }
+        i=i+1;
+    }
+    if (!zero) { return -1; }
+    return layoutLoopBody(head+7,end,kind,index,bound);
+}

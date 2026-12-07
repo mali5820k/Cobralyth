@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "description": "H2 and OG performance changes retain their ownership and protocol contracts. lazy_region active branch is additionally run with H2_MAKE=1.",
+  "cases": [
+    {
+      "name": "static_hpack",
+      "features": [
+        "immutable static entry reuse",
+        "process-wide descriptor identity across tables",
+        "borrowed return survives table closure"
+      ]
+    },
+    {
+      "name": "response_fields",
+      "features": [
+        "byte-exact encoding",
+        "dynamic table eviction",
+        "frame fragmentation",
+        "100 header limit"
+      ]
+    },
+    {
+      "name": "reentrant",
+      "features": [
+        "write completion reentrancy",
+        "two callbacks",
+        "socket teardown"
+      ]
+    },
+    {
+      "name": "local_metadata",
+      "features": [
+        "fixed local metadata reuse",
+        "indirect rebinding",
+        "direct rebinding",
+        "backing last use"
+      ]
+    },
+    {
+      "name": "lazy_region",
+      "features": [
+        "no region on inactive branch",
+        "zero live shutdown"
+      ]
+    },
+    {
+      "name": "duration_local",
+      "features": [
+        "nonretiring input projection",
+        "borrowed result",
+        "owner replacement retains guards"
+      ],
+      "requireFunctionCalls": {
+        "retire_read": {
+          "og_bind_borrow": 1
+        }
+      }
+    },
+    {
+      "name": "header_scratch",
+      "features": [
+        "scratch record reuse",
+        "distinct committed headers",
+        "dynamic-table eviction during insertion preserves pointer identity",
+        "request/response backing survives table closure"
+      ]
+    },
+    {
+      "name": "inline_final",
+      "features": [
+        "GET and HEAD final send",
+        "duplicate send rejection",
+        "zero live exceptional cleanup"
+      ]
+    },
+    {
+      "name": "parameter_metadata",
+      "features": [
+        "unchanged parameter metadata transport",
+        "direct and indirect rebinding",
+        "retired backing remains guarded"
+      ],
+      "requireFunctionCalls": {
+        "retired": {
+          "og_bind_borrow": 1
+        },
+        "direct": {
+          "clyth_estate_target": 1
+        },
+        "indirect": {
+          "clyth_estate_target": 1
+        }
+      }
+    },
+    {
+      "name": "inline_transfer",
+      "features": [
+        "public descriptor snapshot isolation",
+        "inline descriptor snapshot and final generator detachment",
+        "temporary body survives deferred emission",
+        "HEAD empty and fragmented response equivalence",
+        "duplicate send rejection"
+      ]
+    },
+    {
+      "name": "empty_construction",
+      "features": [
+        "fresh null fields and zero-filled pointer array require no metadata reconstruction",
+        "borrowed constructor input and helper/global publication retain transport",
+        "populated constructor and array copy retain transport",
+        "post-construction mutation and retired backing remain guarded",
+        "replacing a populated array clears the old slots without scanning the new empty backing",
+        "exactly-once destruction and zero-live shutdown"
+      ],
+      "requireFunctionCalls": {
+        "make_unknown": {
+          "clyth_estate_copy": 1
+        },
+        "make_copied": {
+          "clyth_estate_copy": 1
+        },
+        "make_populated": {
+          "clyth_estate_copy": 1
+        }
+      },
+      "maximumFunctionCalls": {
+        "Empty__ctor_inplace": {
+          "clyth_estate_copy": 0
+        },
+        "replace_with_empty": {
+          "clyth_estate_copy": 0
+        },
+        "make_empty": {
+          "clyth_estate_copy": 0,
+          "clyth_estate_copy_init": 0
+        }
+      }
+    },
+    {
+      "name": "projection_interval",
+      "features": [
+        "private output field guards cover lexical views and repeated reads",
+        "partial writes preserve the prior backing generation",
+        "independent publication survives replacement",
+        "address exposure and helper-mediated writes keep the general path",
+        "exceptional cleanup and exactly-once destruction"
+      ],
+      "requireRunPatterns": [
+        "OG_AUDIT \\{\"liveEntities\":0,\"liveRegions\":0,\"dynamicGuards\":0"
+      ],
+      "requireFunctionCalls": {
+        "interval": {
+          "fill.og.output.0": 1
+        },
+        "exceptional": {
+          "fill_or_raise.og.output.0": 1
+        },
+        "exposed": {
+          "clyth_estate_target": 1,
+          "fill": 1
+        },
+        "replacement": {
+          "clyth_estate_target": 1,
+          "fill": 2
+        },
+        "forwarded": {
+          "clyth_estate_target": 1,
+          "unsafe_fill": 1
+        }
+      },
+      "maximumFunctionCalls": {
+        "interval": {
+          "clyth_estate_target": 0,
+          "og_clear_roots": 0
+        },
+        "exceptional": {
+          "clyth_estate_target": 0
+        },
+        "exposed": {
+          "fill.og.output.0": 0
+        },
+        "replacement": {
+          "fill.og.output.0": 0
+        },
+        "forwarded": {
+          "unsafe_fill.og.output.0": 0
+        }
+      }
+    },
+    {
+      "name": "private_metadata_slots",
+      "features": [
+        "private mutable roots transport the committed backing target at joins",
+        "replacement retires the old generation while independent publication keeps it live",
+        "address exposure preserves runtime metadata lookup",
+        "exactly-once destruction"
+      ],
+      "requireRunPatterns": [
+        "OG_AUDIT \\{\"liveEntities\":0,\"liveRegions\":0,\"dynamicGuards\":0"
+      ],
+      "requireFunctionCalls": {
+        "private_join": {
+          "og_bind_borrow": 1
+        },
+        "exposed": {
+          "clyth_estate_target": 1
+        }
+      },
+      "maximumFunctionCalls": {
+        "private_join": {
+          "clyth_estate_target": 0
+        }
+      }
+    },
+    {
+      "name": "field_transport",
+      "features": [
+        "field publication fuses source lookup with destination binding",
+        "a destination expression that mutates the source retains the earlier observation",
+        "exactly-once destruction"
+      ],
+      "requireRunPatterns": [
+        "OG_AUDIT \\{\"liveEntities\":0,\"liveRegions\":0,\"dynamicGuards\":0"
+      ],
+      "requireFunctionCalls": {
+        "relocate": {
+          "clyth_estate_copy": 1
+        },
+        "evaluated_address": {
+          "clyth_estate_target": 1
+        }
+      },
+      "maximumFunctionCalls": {
+        "evaluated_address": {
+          "clyth_estate_copy": 0
+        }
+      }
+    },
+    {
+      "name": "scheduler_relocation",
+      "features": [
+        "active child and queue survive relocation and source scope exit",
+        "connection tree backlinks and queue identity preserved",
+        "zero-live scheduler teardown"
+      ],
+      "requireRunPatterns": [
+        "OG_AUDIT \\{\"liveEntities\":0,\"liveRegions\":0,\"dynamicGuards\":0"
+      ]
+    },
+    {
+      "name": "scheduler_recent_reuse",
+      "features": [
+        "recent ring wraps and closes an ancestor before reusing its backing",
+        "discarded leaf queues and transferred active child queue",
+        "queue and list identity through source detachment"
+      ],
+      "requireRunPatterns": [
+        "OG_AUDIT \\{\"liveEntities\":0,\"liveRegions\":0,\"dynamicGuards\":0"
+      ]
+    }
+  ]
+}

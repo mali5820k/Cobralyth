@@ -1,0 +1,39 @@
+import string
+import yyjson_clyth
+int64 cleanup_count=0
+struct OtherCleanup {on_free(){cleanup_count+=1}}
+struct Pair {int64 left;int64 right}
+struct TextPair {string text;int64 count}
+void fill_chars(char* dst,int64 n){for int64 i=0;i<n;i+=1{dst[i]='x'}}
+void fill_slot(string* output,int64 n){*output=string_storage(n);if n>0{char* data=cast<char*>(&(*output)[0]);fill_chars(data,n)}}
+string named_string(int64 n){string result=string_storage(n);return result}
+string written_string(int64 n){string result="";fill_slot(&result,n);return result}
+string direct_string(int64 n){return string_storage(n)}
+string wrapper_string(int64 n){return written_string(n)}
+Pair named_pair(int64 n){Pair result;result.left=n;result.right=n+1;return result}
+TextPair named_text(int64 n){TextPair result;result.text=string_storage(n);result.count=n;return result}
+int64[] named_array(int64 n){int64[] result=array<int64>(n);for int64 i=0;i<n;i+=1{result[i]=i};return result}
+string conditional_string(int64 n){string result=string_storage(n);if n==0{return result};return result}
+string[] nested_array(){string[] result=array<string>(3);result[0]="zero";result[1]="one";result[2]="two";return result}
+string copied_local(){string result="original";string copy=result;copy[0]='X';return result}
+string default_string(){string result;return result}
+TextPair default_text(){TextPair result;return result}
+string with_other_cleanup(){string result="live";OtherCleanup marker;return result}
+string borrowed_local(){string result=string_storage(32);char* bytes=cast<char*>(&result[0]);bytes[0]='b';return result}
+string borrowed_slot(){string result=string_storage(32);string* slot=&result;(*slot)[0]='s';return result}
+int32 main(){
+ string local_borrow=borrowed_local();string slot_borrow=borrowed_slot();if local_borrow[0]!='b'||slot_borrow[0]!='s'{return 15}
+ TextPair empty_text=default_text();if default_string()!=""||empty_text.text!=""{return 13};if with_other_cleanup()!="live"||cleanup_count!=1{return 14}
+ string[] words=nested_array();if words[1]!="one"||words[2]!="two"{return 11};if copied_local()!="original"{return 12}
+
+ for int64 i=0;i<128;i+=1{
+  string a=named_string(i);string b=wrapper_string(i);string c=direct_string(i);string d=conditional_string(i)
+  if a.length!=i||b.length!=i||c.length!=i||d.length!=i{return 1}
+  if i>0&&b[i-1]!='x'{return 2}
+  Pair p=named_pair(i);if p.left!=i||p.right!=i+1{return 3}
+  TextPair t=named_text(i);if t.text.length!=i||t.count!=i{return 4}
+  int64[] v=named_array(i);if v.length!=i{return 5};if i>0&&v[i-1]!=i-1{return 6}
+ }
+ JSONModel m=JSON.parse("{\"value\":\"abc\",\"n\":12}");string text=JSON.stringify(m);if text!="{\"value\":\"abc\",\"n\":12}"{return 7}
+ return 0
+}

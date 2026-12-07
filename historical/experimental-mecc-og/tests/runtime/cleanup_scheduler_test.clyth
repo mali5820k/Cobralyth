@@ -1,0 +1,32 @@
+import "../../runtime/cleanup_scheduler.clyth"
+
+int32 main() {
+    OGCleanupQueue queue
+    OGCleanupRegion*[] regions = array<OGCleanupRegion*>(512)
+    for int64 i=0; i<regions.length; i+=1 {
+        regions[i] = new OGCleanupRegion()
+        regions[i].generation = cast<uint64>(i + 1)
+    }
+
+    og_cleanup_schedule(&queue, regions[0])
+    og_cleanup_schedule(&queue, regions[511])
+    og_cleanup_schedule(&queue, regions[7])
+    og_cleanup_schedule(&queue, regions[7])
+    if queue.count != 3 { return 1 }
+    if og_cleanup_next(&queue) != regions[511] { return 2 }
+    if og_cleanup_next(&queue) != regions[7] { return 3 }
+    og_cleanup_schedule(&queue, regions[7])
+    if og_cleanup_next(&queue) != regions[7] { return 4 }
+    if og_cleanup_next(&queue) != regions[0] { return 5 }
+    if og_cleanup_next(&queue) != null { return 6 }
+
+    for int64 i=0; i<regions.length; i+=1 { og_cleanup_schedule(&queue, regions[i]) }
+    for int64 i=regions.length; i>0; i-=1 {
+        OGCleanupRegion* region = og_cleanup_next(&queue)
+        if region != regions[i - 1] || region.pending { return 7 }
+        free(cast<void*>(region))
+    }
+    og_cleanup_dispose(&queue)
+    if queue.count != 0 || queue.heap != null { return 8 }
+    return 0
+}

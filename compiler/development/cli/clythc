@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+# SPDX-License-Identifier: MIT
+# Public driver for the native Clyth frontend and the pinned musl linker.
+set -Eeuo pipefail
+self="$(realpath -- "${BASH_SOURCE[0]}")"
+prefix="$(cd -- "$(dirname -- "$self")/.." && pwd)"
+usage() { printf 'usage: clythc build SOURCE -o PROGRAM [--emit-llvm FILE]\n       clythc build-module SOURCE --name NAME -o MODULE\n       clythc emit-llvm SOURCE -o FILE [--module NAME=MODULE]\n       clythc check SOURCE [--stdin] [--name NAME] [--module NAME=MODULE]\n       clythc check PROJECT --buffers-stdin [--module NAME=MODULE]\n       clythc --metadata\n' >&2; exit 2; }
+if [[ $# == 1 && "$1" == --version ]]; then printf 'Clyth V1.0.0 (development)\n'; exit 0; fi
+if [[ $# == 1 && "$1" == --print-identity ]]; then
+  printf 'prefix=%s\n' "$prefix"
+  for asset in frontend:libexec/frontend platform:lib/platform.o native:lib/standard.o; do
+    digest="$(sha256sum "$prefix/${asset#*:}")"
+    printf '%s_sha256=%s\n' "${asset%%:*}" "${digest%% *}"
+  done
+  exit 0
+fi
+if [[ $# == 1 && "$1" == --metadata ]]; then
+  python3 -I -B "$prefix/libexec/diagnostics.py" --metadata "$prefix"
+  exit
+fi
+[[ $# -ge 2 ]] || usage
+action="$1"; source="$2"; shift 2
+case "$action" in build|build-module|emit-llvm|check) ;; *) usage ;; esac
+output=''; llvm=''; module_name=''; objects=(); bindings=(); supplied=(); buffers=0; from_stdin=0; source_paths=()
+while (( $# )); do
+  if [[ "$1" == --buffers-stdin && "$action" == check && "$buffers" == 0 && "$from_stdin" == 0 && -d "$source" ]]; then buffers=1; shift; continue; fi
+  if [[ "$1" == --stdin && "$action" == check && "$from_stdin" == 0 && "$buffers" == 0 ]]; then from_stdin=1; shift; continue; fi
+  [[ $# -ge 2 && -n "$2" ]] || usage
+  case "$1" in
+    -o) [[ "$action" != check && -z "$output" ]] || usage; output="$2" ;;
+    --name) [[ ( "$action" == build-module || "$action" == check ) && -z "$module_name" && "$2" =~ ^[A-Za-z_][A-Za-z_0-9]*$ ]] || usage; module_name="$2" ;;
+    --module) bindings+=("$2") ;;
+    --link-object) [[ "$action" == build && -f "$2" ]] || usage; objects+=("$(realpath -- "$2")"); supplied+=("$(realpath -- "$2")") ;;
+    --emit-llvm) [[ "$action" == build && -z "$llvm" ]] || usage; llvm="$2" ;;
+    *) usage ;;
+  esac
+  shift 2
+done
+[[ -n "$output" || "$action" == check ]] || usage
+[[ -f "$source" || -f "$source/sources.txt" || ( "$from_stdin" == 1 && ! -d "$source" ) ]] || usage
+source="$(realpath -m -- "$source")"
+if [[ -n "$output" ]]; then output="$(realpath -m -- "$output")"; fi
+[[ "$output" != "$source" && ! -d "$output" ]] || usage
+if [[ -n "$llvm" ]]; then
+  llvm="$(realpath -m -- "$llvm")"
+  [[ "$llvm" != "$output" && "$llvm" != "$source" && ! -d "$llvm" ]] || usage
+fi
+notice=""
+if [[ "$action" != emit-llvm && "$action" != check ]]; then
+  notice="${output}.licenses.json"
+  [[ "$notice" != "$source" && "$notice" != "$llvm" && ! -d "$notice" ]] || usage
+fi
+check_input() {
+  local path="$1"
+  [[ "$path" != "$output" && "$path" != "$llvm" && "$path" != "$notice" ]] || usage
+}
+for p in "${supplied[@]}"; do
+  check_input "$p"
+  if [[ -f "$p.licenses.json" ]]; then check_input "$(realpath -- "$p.licenses.json")"; fi
+done
+area="$PWD/.build/clythc"
+mkdir -p "$area"
+work="$(mktemp -d "$area/build.XXXXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+export TMPDIR="$work" ZIG_GLOBAL_CACHE_DIR="$area/zig-global" ZIG_LOCAL_CACHE_DIR="$area/zig-local"
+publish_with_notices() {
+  local artifact="$1" p
+  local -a inputs=()
+  for p in "${source_notices[@]}"; do inputs+=("$p"); done
+  [[ ! -d "$notice" && "$notice" != "$source" && "$notice" != "$llvm" ]] || usage
+  for p in "${supplied[@]}"; do
+    [[ "$p" != "$notice" ]] || usage
+    if [[ -f "$p.licenses.json" ]]; then inputs+=("$p.licenses.json"); fi
+  done
+  python3 -I -B "$prefix/libexec/notices.py" "$prefix/ExternalLicenses.json" "$work/licenses.json" "${inputs[@]}"
+  mv -fT -- "$work/licenses.json" "$notice"
+  mv -fT -- "$artifact" "$output"
+}
+
+source_notices=()
+original="$source"
+if (( from_stdin )); then [[ ! -d "$source" ]] || usage; cat > "$work/editor.clyth"; source="$work/editor.clyth"; fi
+if [[ -d "$source" ]]; then
+  declare -A seen=()
+  while IFS= read -r name || [[ -n "$name" ]]; do
+    [[ "$name" == *.clyth && "$name" != /* && "$name" != *'..'* ]] || usage
+    path="$(realpath -e -- "$source/$name")"
+    [[ "$path" == "$source/"* && -f "$path" && -z "${seen[$path]+x}" ]] || usage
+    check_input "$path"
+    seen[$path]=1
+    source_paths+=("$path")
+  done < "$source/sources.txt"
+  [[ ${#seen[@]} -gt 0 && "$output" != "$source/sources.txt" && "$llvm" != "$source/sources.txt" ]] || usage
+  if (( buffers )); then
+    python3 -I -B "$prefix/libexec/diagnostics.py" --stage-buffers "$work" "${source_paths[@]}"
+  fi
+  for i in "${!source_paths[@]}"; do
+    path="${source_paths[$i]}"
+    if [[ -f "$work/editor.$i" ]]; then path="$work/editor.$i"; fi
+    cat -- "$path" >> "$work/module.clyth"; printf '\n' >> "$work/module.clyth"
+  done
+  source="$work/module.clyth"
+else
+  source_paths+=("$original")
+fi
+# A source project can ship its own redistribution notices. Propagate
+# them through module compilation and every downstream static executable.
+if [[ "$action" == build || "$action" == build-module ]]; then
+  notice_sources=("${source_paths[@]}")
+  if [[ -d "$original" ]]; then notice_sources+=("$original/sources.txt"); fi
+  for p in "${notice_sources[@]}"; do
+    if [[ -f "$p.licenses.json" ]]; then
+      input_notice="$(realpath -e -- "$p.licenses.json")"
+      check_input "$input_notice"
+      source_notices+=("$input_notice")
+    fi
+  done
+fi
+if [[ "$module_name" == json ]]; then echo "json is supplied by the compiler prelude" >&2; exit 1; fi
+if [[ "$action" == build-module && -z "$module_name" ]]; then usage; fi
+# The framed regions identify the authority of each input. The application
+# cannot introduce module declarations by inserting frame bytes in Clyth text.
+declare -A bound=()
+names=(); sources=(); archives=()
+abi=""
+if (( ${#bindings[@]} )) || [[ "$action" == build-module ]]; then
+  abi="$(cat "$prefix/libexec/frontend" "$prefix/lib/platform.o" "$prefix/lib/standard.o" | sha256sum | cut -d' ' -f1)"
+fi
+for binding in "${bindings[@]}"; do
+  name="${binding%%=*}"; obj="${binding#*=}"
+  if [[ "$name" == json ]]; then echo "json is supplied by the compiler prelude" >&2; exit 1; fi
+  [[ "$name" =~ ^[A-Za-z_][A-Za-z_0-9]*$ && "$obj" != "$binding" && -f "$obj" && -z "${bound[$name]+x}" && "$name" != "$module_name" ]] || usage
+  obj="$(realpath -- "$obj")"
+  check_input "$obj"
+  if [[ -f "$obj.licenses.json" ]]; then check_input "$(realpath -- "$obj.licenses.json")"; fi
+  mod="$work/bound.${#names[@]}"
+  ar p "$obj" module.bind > "$mod.bind"
+  ar p "$obj" interface.clyth > "$mod.source"
+  ar p "$obj" unit.o > "$mod.link.o"
+  [[ -s "$mod.bind" && -s "$mod.link.o" ]] || { echo "Invalid Clyth module: $name" >&2; exit 1; }
+  {
+    read -r tag compiled identity api_digest object_digest
+    [[ "$tag" == clyth-module-v1 && "$compiled" == "$abi" && "$identity" == "$name" ]] || { echo "Incompatible Clyth module: $name" >&2; exit 1; }
+    [[ "$(sha256sum "$mod.source" | cut -d' ' -f1)" == "$api_digest" && "$(sha256sum "$mod.link.o" | cut -d' ' -f1)" == "$object_digest" ]] || { echo "Damaged Clyth module: $name" >&2; exit 1; }
+    while read -r dep hash; do
+      [[ "$dep" =~ ^[A-Za-z_][A-Za-z_0-9]*$ && "${bound[$dep]-}" == "$hash" ]] || { echo "Missing or mismatched dependency of $name: $dep" >&2; exit 1; }
+    done
+  } < "$mod.bind"
+  bound[$name]="$(sha256sum -- "$obj" | cut -d' ' -f1)"
+  supplied+=("$obj"); archives+=("$obj"); names+=("$name"); sources+=("$mod.source"); objects+=("$mod.link.o")
+done
+unit="${module_name:-application}"
+names+=("$unit"); sources+=("$source")
+mode=A; [[ -z "$module_name" ]] || mode=L
+if [[ "$action" == check ]]; then mode=D; [[ -z "$module_name" ]] || mode=E; fi
+{
+  printf '\0%s%d\n' "$mode" "${#names[@]}"
+  for i in "${!names[@]}"; do
+    bytes="$(wc -c < "${sources[$i]}")"
+    printf '%s %d\n' "${names[$i]}" "$((bytes + 1))"
+  done
+  for input in "${sources[@]}"; do cat -- "$input"; printf '\n'; done
+} > "$work/units"
+if [[ "$action" == check ]]; then
+  status=0
+  "$prefix/libexec/frontend" < "$work/units" > "$work/program.ll" 2> "$work/frontend.err" || status=$?
+  python3 -I -B "$prefix/libexec/diagnostics.py" "$work" "$status" json 0 "" 0 "${#archives[@]}" "${archives[@]}" "${source_paths[@]}"
+  exit "$status"
+fi
+"$prefix/libexec/frontend" < "$work/units" > "$work/program.ll"
+if [[ "$action" == emit-llvm ]]; then mv -fT -- "$work/program.ll" "$output"; exit 0; fi
+case "$(uname -m)" in x86_64) arch=x86_64 ;; aarch64) arch=aarch64 ;; *) usage ;; esac
+export CLYTH_ZIG="$prefix/zig/$arch-linux/zig-$arch-linux-0.16.0/zig"
+export CLYTH_ZIG_TARGET="$arch-linux-musl" CLYTH_ZIG_STATIC=1 CLYTH_PRODUCTION_LTO=off
+unset CLYTH_POLICY_COMMAND_LOG
+for object in "${objects[@]}"; do
+  [[ "$object" != "$output" && "$object" != "$llvm" ]] || usage
+  "$prefix/libexec/audit_no_gnu_abi.sh" "$object" >&2
+done
+if [[ "$action" == build-module ]]; then
+  "$prefix/libexec/zig-c.sh" -g0 -ffunction-sections -fdata-sections -Wno-override-module -c "$work/program.ll" -o "$work/unit.o"
+  {
+    printf 'clyth-module-v1 %s %s %s %s\n' "$abi" "$module_name" "$(sha256sum "$source" | cut -d' ' -f1)" "$(sha256sum "$work/unit.o" | cut -d' ' -f1)"
+    for dep in "${names[@]}"; do
+      if [[ "$dep" != "$module_name" ]]; then printf '%s %s\n' "$dep" "${bound[$dep]}"; fi
+    done
+  } > "$work/module.bind"
+  "$prefix/libexec/audit_no_gnu_abi.sh" "$work/unit.o" >&2
+  cp -- "$source" "$work/interface.clyth"
+  ar rcsD "$work/module.cmod" "$work/unit.o" "$work/interface.clyth" "$work/module.bind"
+  publish_with_notices "$work/module.cmod"
+  exit 0
+fi
+"$prefix/libexec/zig-c.sh" -g0 -s -Wno-override-module -Wl,--gc-sections "$work/program.ll" "$prefix/lib/platform.o" "$prefix/lib/standard.o" "${objects[@]}" "$prefix/lib/allocator.o" -o "$work/program"
+if [[ -n "$llvm" ]]; then mv -fT -- "$work/program.ll" "$llvm"; fi
+publish_with_notices "$work/program"

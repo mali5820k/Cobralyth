@@ -1,0 +1,9 @@
+clythroutine leaf(int32 n) -> int32 { return 84/n; }
+clythroutine parent(int32 n) -> int32 {
+    Routine<int32> task=run leaf(n);
+    return task.join();
+}
+int32 main() {
+    Routine<int32> task=run parent(2);
+    return task.join()-42;
+}

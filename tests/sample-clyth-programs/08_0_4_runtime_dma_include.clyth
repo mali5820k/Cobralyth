@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import dma
+extern C int32 printf(string format, ...)
+
+int32 main(string[] args) {
+    printf("dma runtime include linked\n")
+    return 0
+}

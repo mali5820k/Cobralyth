@@ -1,0 +1,32 @@
+import h2o_clyth
+H2HpackText* closed_static(){
+ H2HpackTable table;H2HpackCursor cursor;H2HpackHeader header
+ char[] bytes=array<char>(1);bytes[0]=cast<char>(130)
+ if h2HpackDecodeHeader(&table,&bytes[0],1,&cursor,&header)!=0{return null}
+ return header.value
+}
+int32 main(){
+ H2HpackText* retained=closed_static();if retained==null||retained.text!="GET"{return 9}
+ H2HpackTable first;H2HpackTable second
+ char[] encoded=array<char>(1);encoded[0]=cast<char>(130)
+ H2HpackCursor cursor;H2HpackHeader a;H2HpackHeader b;H2HpackHeader other
+ if h2HpackDecodeHeader(&first,&encoded[0],1,&cursor,&a)!=0{return 1}
+ cursor.at=0;if h2HpackDecodeHeader(&first,&encoded[0],1,&cursor,&b)!=0{return 2}
+ if a.name!=b.name||a.value!=b.value||a.name.text!=":method"||a.value.text!="GET"{return 3}
+ cursor.at=0;if h2HpackDecodeHeader(&second,&encoded[0],1,&cursor,&other)!=0{return 4}
+ if other.name!=a.name||other.value!=a.value{return 5}
+ // Dynamic-table clearing must not overwrite borrowed static entries.
+ h2HpackClear(&first);if a.value.text!="GET"||b.name.text!=":method"{return 6}
+ encoded[0]=cast<char>(131);cursor.at=0
+ H2HpackHeader post;if h2HpackDecodeHeader(&first,&encoded[0],1,&cursor,&post)!=0{return 7}
+ if post.name!=a.name||post.value==a.value||post.value.text!="POST"||a.value.text!="GET"{return 8}
+ // Every indexed descriptor must agree with the pinned RFC table.
+ for int64 i=0;i<h2HpackStaticToken.length;i+=1{
+  encoded[0]=cast<char>(129+i)
+  cursor.at=0
+  if h2HpackDecodeHeader(&second,&encoded[0],1,&cursor,&post)!=0{return 10}
+  int64 token=h2HpackStaticToken[i]
+  if post.name.token!=token||post.name.text!=h2TokenNames[token]||post.value.text!=h2HpackStaticValue[i]{return 11}
+ }
+ return 0
+}

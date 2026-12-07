@@ -1,0 +1,18 @@
+int32 middle(int32 n) { return n / 2; }
+int32 main() {
+    vector<int32> numbers = new vector<int32>();
+    numbers.push(1); numbers.push(2); numbers.push(3); numbers.push(4);
+    int32 got = numbers.transfer(middle(numbers.size()));
+    if (got != 3) { return 1; }
+    if (numbers[2] != 4) { return 2; }
+    vector<vector<int32>> items = new vector<vector<int32>>();
+    view<vector<int32>> a = items.push(new vector<int32>()); a.push(1);
+    view<vector<int32>> b = items.push(new vector<int32>()); b.push(2);
+    view<vector<int32>> c = items.push(new vector<int32>()); c.push(3);
+    vector<int32> picked = items.transfer(middle(items.size()));
+    view<vector<int32>> first = items[0]; view<vector<int32>> last = items[1];
+    if (first[0] != 1) { return 3; }
+    if (last[0] != 3) { return 4; }
+    if (picked[0] != 2) { return 5; }
+    return 0;
+}

@@ -1,0 +1,6 @@
+int64 destroyed=0
+struct Node {Node* parent;Node*[] elements;on_free(){destroyed+=1}}
+void append(Node* owner,Node* value){int64 n=owner.elements.length;owner.elements=array<Node*>(owner.elements,n+1);owner.elements[n]=value}
+void point(Node* child,Node* parent){child.parent=parent}
+void work(){Node* parent=new Node();Node* child=new Node();append(parent,child);point(child,parent);if parent.elements[0]!=child||child.parent!=parent{raise NullPointerException()}}
+int32 main(){work();if destroyed!=2{return 1};return 0}

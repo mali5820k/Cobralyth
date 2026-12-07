@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSD-2-Clause
+// SPDX-FileCopyrightText: Patrick Pelissier, copyright (c) 2017–2026; see each header for original years
+// Provenance (mlib): m-dict.h DICT_OA inline storage. Clyth substitutes a byte sidecar for reserved key values.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Derived portions: M*LIB, copyright (c) 2017-2026 Patrick Pelissier (BSD-2-Clause). See /ExternalLicenses.json for file and operation boundaries.
+    // Use a byte sidecar for EMPTY/DELETED/FULL. All user key values remain representable.
+    private uint64 rowWidth(uint64 w) { return w; }
+    private uint64 metaBytes(int32 n) { return cast<uint64>(n); }
+    private uint64 rowBytes(int32 n) { return cast<uint64>(n)*this.width(); }
+    private void resetPool() {}
+    private uint64 address(uint64 base,uint64 t,int32 i) { return intrinsic_SpanOffset(base,cast<uint64>(i),this.width()); }
+    private uint64 residentHash(uint64 t,int32 i,uint64 row) { return this.hashAddress(row+this.keyOffset()); }
+    private int32 state(uint64 t,int32 i) { return cast<int32>(intrinsic_SpanLoad(t+cast<uint64>(i),uint8)); }
+    private bool hashMatches(int32 i,uint64 h) { return true; }
+    private void install(int32 i,uint64 h) { intrinsic_SpanWrite(this.tags+cast<uint64>(i),uint8,cast<uint8>(2)); }
+    private void erase(int32 i) { intrinsic_SpanWrite(this.tags+cast<uint64>(i),uint8,cast<uint8>(1)); }

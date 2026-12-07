@@ -1,0 +1,10 @@
+// Argument evaluation owns a snapshot before a later argument changes its
+// source. The observer itself can read those bytes without a second copy.
+int64 check(string saved, int64 offset) { return saved[offset] }
+int64 edit(string* value) { (*value)[0] = 'x'; return 0 }
+int32 main() {
+    string value = "abc"
+    if check(value, 1 + 1) != 'c' { return 1 }
+    if check(value, edit(&value)) != 'a' || value[0] != 'x' { return 2 }
+    return 0
+}

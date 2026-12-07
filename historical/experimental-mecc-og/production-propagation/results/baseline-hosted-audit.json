@@ -1,0 +1,32 @@
+{
+  "scope": "Actual OG-hosted compiler compilation; not full self-host convergence",
+  "compilerSha256": "8b97f58c69a0b5c913d23b4ccda007d6649aef04d28e1128aa9655f5a31f8be4",
+  "code": 0,
+  "seconds": 346.09462863199997,
+  "audit": {
+    "liveEntities": 18855,
+    "liveRegions": 3419,
+    "dynamicGuards": 56104,
+    "regionsCreated": 3850,
+    "entitiesCreated": 19097,
+    "entitiesDestroyed": 242,
+    "guardsCreated": 1325564,
+    "guardsEnded": 1269460,
+    "staticEntities": 0,
+    "staticBorrows": 0,
+    "moves": 0,
+    "promotions": 0,
+    "splits": 0,
+    "metadataReads": 6447476,
+    "metadataMutations": 5871613,
+    "metadataOperations": 12319089,
+    "cleanupDrains": 1273016,
+    "cleanupRegionsVisited": 3111636320,
+    "openRegions": 0,
+    "closingRegions": 3419,
+    "externalRootGuards": 0,
+    "crossRegionGuards": 35475,
+    "closingCrossRegionGuards": 35475
+  },
+  "status": "FAIL"
+}

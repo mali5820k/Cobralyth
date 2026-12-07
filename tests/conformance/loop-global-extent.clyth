@@ -1,0 +1,14 @@
+int32 extent=8;
+int32 lane(int32 i) { return bit_and(i,extent-1); }
+int32 sum(string bytes,int32 count) {
+    int32 total=0; int32 i=0;
+    while (i<count) { total=total+cast<int32>(bytes[lane(i)]); i=i+1; }
+    return total;
+}
+int32 main() {
+    if (sum("",0)!=0 || sum("abcdefgh",8)!=804) { return 1; }
+    extent=4; if (sum("abcd",8)!=788) { return 2; }
+    extent=32; if (sum("abc",3)!=294) { return 3; }
+    extent=0; if (sum("ab",2)!=195) { return 4; }
+    return 0;
+}

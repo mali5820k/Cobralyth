@@ -1,0 +1,4 @@
+struct Leaf {int64[] values;string text}
+struct Parent {Leaf* child;string text}
+int64 work(){Parent* p=new Parent();Leaf* c=new Leaf();p.child=c;c.values=array<int64>(3);c.values[0]=7;c.values[1]=9;c.text="backing";return p.child.values[0]+p.child.values[1]+p.child.values.length}
+int32 main(){if work()!=19{return 1};return 0}

@@ -1,0 +1,6 @@
+int32 main() {
+    array<string> rows=["aaa","bbb"];
+    NativeCell live=new NativeCell();
+    emitNumber(cast<int32>(rows[2].find_from("b",0)));
+    return 0;
+}

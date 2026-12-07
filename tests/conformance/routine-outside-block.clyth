@@ -1,0 +1,7 @@
+int32 main() {
+    if (true) {
+        clythroutine local(int32 i) -> int32 { return i; }
+    }
+    Routine<int32> t=run local(2);
+    return t.join();
+}

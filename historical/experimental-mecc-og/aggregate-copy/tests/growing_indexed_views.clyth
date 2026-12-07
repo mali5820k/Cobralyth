@@ -1,0 +1,7 @@
+struct Data {int64 value}
+struct View {Data* data}
+struct Root {View[] views}
+Root* saved
+View make_view(){View result;result.data=new Data();result.data.value=91;return result}
+void setup(){saved=new Root();saved.views=array<View>(1);saved.views[0]=make_view();saved.views=array<View>(saved.views,8);saved.views[7]=saved.views[0]}
+int32 main(){setup();if saved.views[0].data!=saved.views[7].data||saved.views[7].data.value!=91{return 1};saved=null;return 0}

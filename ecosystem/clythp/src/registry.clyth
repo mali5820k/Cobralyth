@@ -1,0 +1,244 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+bool validPackageName(string name) {
+    if (name.length == 0 || name.length > 64 || name == "json" || name == "application") { return false; }
+    int32 i = 0;
+    while (cast<int64>(i) < name.length) {
+        int32 c = cast<int32>(name[i]);
+        bool lower = c >= 97 && c <= 122;
+        bool digit = c >= 48 && c <= 57;
+        if (!lower && (i == 0 || (!digit && c != 95))) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+struct PackageVersion {
+    int32 major;
+    int32 minor;
+    int32 patch;
+    bool parse(string version) {
+        Vector<string> parts = core_string_split(version,".");
+        if (parts.size()!=3) { return false; }
+        int32 i=0;
+        while (i<3) {
+            string part=parts[i];
+            if (part.length<1 || part.length>9 || (part.length>1 && part[0]=='0')) { return false; }
+            int32 value=0; int32 j=0;
+            while (cast<int64>(j)<part.length) {
+                int32 digit=cast<int32>(part[j])-48;
+                if (digit<0 || digit>9) { return false; }
+                value=value*10+digit; j=j+1;
+            }
+            if (i==0) { this.major=value; }
+            if (i==1) { this.minor=value; }
+            if (i==2) { this.patch=value; }
+            i=i+1;
+        }
+        return true;
+    }
+    int32 compare(view<PackageVersion> other) {
+        if (this.major!=other.major) { return this.major-other.major; }
+        if (this.minor!=other.minor) { return this.minor-other.minor; }
+        return this.patch-other.patch;
+    }
+}
+struct Requirement {
+    string name;
+    string text;
+    PackageVersion version;
+    int32 mode;
+    bool parse(string text) {
+        if (text.length>96) { return false; }
+        int32 at=cast<int32>(core_string_find_from(text,"@",0));
+        if (at<1 || cast<int64>(at+1)>=text.length) { return false; }
+        this.text=text;
+        this.name=text.slice(0,at);
+        if (!validPackageName(this.name)) { return false; }
+        int32 start=at+1;
+        this.mode=0;
+        if (text[start]=='^' || text[start]=='~') {
+            this.mode=cast<int32>(text[start]); start=start+1;
+        }
+        return this.version.parse(text.slice(start,cast<int32>(text.length)));
+    }
+    bool accepts(view<PackageVersion> candidate) {
+        int32 diff=candidate.compare(this.version);
+        if (diff==0) { return true; }
+        if (diff<0 || this.mode==0 || candidate.major!=this.version.major) { return false; }
+        if (this.mode==94 && candidate.major>0) { return true; }
+        if (candidate.minor!=this.version.minor) { return false; }
+        return this.mode==126 || candidate.minor>0;
+    }
+}
+bool validPackageId(string key) {
+    Requirement spec=new Requirement();
+    return spec.parse(key) && spec.mode==0;
+}
+bool validChecksum(string text) {
+    if (text.length != 64) { return false; }
+    int32 i = 0;
+    while (i < 64) {
+        int32 c = cast<int32>(text[i]);
+        if (!(c >= 48 && c <= 57) && !(c >= 97 && c <= 102)) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+struct PackageRecord {
+    string key;
+    string name;
+    string line;
+    PackageVersion version;
+    int32 previousVersion;
+    bool hasRanges;
+    int32 dependencyStart;
+    int32 dependencyCount;
+}
+// A decision is replayed only while all earlier choices remain the same.
+// Trying a lower version drops every choice made under the abandoned branch.
+struct VersionChoices {
+    Vector<int32> chosen;
+    Vector<int32> alternatives;
+    bool retry() {
+        while (this.alternatives.size()>0) {
+            int32 last=this.alternatives.size()-1;
+            int32 next=this.alternatives.transfer(last);
+            this.chosen.transfer(last);
+            if (next!=0) { this.chosen.push(next); this.alternatives.clear(); return true; }
+        }
+        return false;
+    }
+}
+struct Catalog {
+    Vector<PackageRecord> records;
+    Vector<Requirement> dependencies;
+    Map<string,int32> positions;
+    Map<string,int32> newestRow;
+    string problem;
+    bool located;
+
+    bool parse(string input) {
+        Vector<string> lines = core_string_split(input, "\n");
+        this.located=lines.size()>0 && lines[0]=="clythp-lock-v3";
+        if (lines.size() < 2 || (lines[0] != "clythp-index-v1" && lines[0] != "clythp-index-v2" && !this.located) || lines[lines.size()-1] != "") {
+            this.problem = "expected a newline-terminated package index or lock"; return false;
+        }
+        int32 i = 1;
+        while (i < lines.size()-1) {
+            string line = lines[i];
+            Vector<string> fields = core_string_split(line, "\t");
+            if ((!this.located && fields.size()!=4) || (this.located && fields.size()!=8)) {
+                this.problem="unexpected number of package fields"; return false;
+            }
+            if (this.located) {
+                pkgCheckLocation(fields[4]);pkgCheckLocation(fields[5]);
+                pkgCheckLicense(fields[6]);
+                if (!pkgSupportsCompiler(fields[7])) { this.problem="incompatible Clyth SDK requirement"; return false; }
+            }
+            string key = fields[0];
+            Requirement identity=new Requirement();
+            if (!identity.parse(key) || identity.mode!=0 || !validChecksum(fields[1]) || !validChecksum(fields[2])) {
+                this.problem = "invalid package identity or content digest"; return false;
+            }
+            if (this.positions.get(key) != 0) { this.problem = "duplicate package version: " + key; return false; }
+            int32 slot = this.records.size(); this.records.growTo(slot+1);
+            view<PackageRecord> record = this.records[slot];
+            record.key = key; record.name=identity.name; record.line=line; record.version.major=identity.version.major; record.version.minor=identity.version.minor; record.version.patch=identity.version.patch;
+            record.dependencyStart=this.dependencies.size();
+            record.previousVersion=this.newestRow.get(identity.name);
+            this.newestRow.put(identity.name,slot+1);
+            if (fields[3] != "-") {
+                Vector<string> deps = core_string_split(fields[3], ",");
+                Set<string> declared=new Set<string>();
+                int32 j = 0;
+                while (j < deps.size()) {
+                    string dep = deps[j];
+                    int32 index=this.dependencies.size();
+                    this.dependencies.growTo(index+1);
+                    view<Requirement> spec=this.dependencies[index];
+                    if (!spec.parse(dep) || declared.contains(dep) || (spec.mode!=0 && lines[0]=="clythp-index-v1")) {
+                        this.problem = "invalid or duplicate dependency of " + key; return false;
+                    }
+                    declared.add(dep); if (spec.mode!=0) { record.hasRanges=true; }
+                    record.dependencyCount=record.dependencyCount+1;
+                    j = j + 1;
+                }
+            }
+            this.positions.put(key,this.records.size());
+            i = i + 1;
+        }
+        return true;
+    }
+    // Catalog rows may arrive in any order. Consider only this name's chain.
+    // The exact lookup and locked-graph verification stay independent of registry size.
+    int32 selectVersion(view<Requirement> spec,view<VersionChoices> decisions) {
+        if (spec.mode==0) { return this.positions.get(spec.text); }
+        int32 cursor=decisions.alternatives.size();
+        int32 pick=0; int32 next=0;
+        bool replay=cursor<decisions.chosen.size();
+        if (replay) { pick=decisions.chosen[cursor]; }
+        int32 row=this.newestRow.get(spec.name);
+        while (row!=0) {
+            view<PackageRecord> candidate=this.records[row-1];
+            if (spec.accepts(candidate.version) && row!=pick) {
+                if (!replay && (pick==0 || candidate.version.compare(this.records[pick-1].version)>0)) {
+                    next=pick; pick=row;
+                } else {
+                    if (pick!=0 && candidate.version.compare(this.records[pick-1].version)<0 &&
+                         (next==0 || candidate.version.compare(this.records[next-1].version)>0)) { next=row; }
+                }
+            }
+            row=candidate.previousVersion;
+        }
+        if (pick!=0) {
+            if (!replay) { decisions.chosen.push(pick); }
+            decisions.alternatives.push(next);
+        }
+        return pick;
+    }
+    bool tryClosure(view<Requirement> root,view<VersionChoices> decisions,view<Vector<int32>> order) {
+        int32 first=this.selectVersion(root,decisions);
+        if (first==0) { this.problem="unknown package: "+root.text; return false; }
+        Vector<int32> stack=[first-1]; Vector<int32> next=[0];
+        array<int32> state=new array<int32>(this.records.size());
+        Map<string,int32> selected=new Map<string,int32>();
+        selected.put(root.name,first);
+        state[first-1]=1;
+        while (stack.size()>0) {
+            int32 top=stack.size()-1; int32 index=stack[top];
+            view<PackageRecord> item=this.records[index];
+            int32 edge=next[top];
+            if (edge==item.dependencyCount) {
+                order.push(index); state[index]=2; stack.transfer(top); next.transfer(top);
+            } else {
+                next[top]=edge+1;
+                view<Requirement> dep=this.dependencies[item.dependencyStart+edge];
+                int32 found=selected.get(dep.name);
+                if (found==0) {
+                    found=this.selectVersion(dep,decisions);
+                    if (found==0) { this.problem="missing dependency: "+dep.text+" required by "+item.key; return false; }
+                    selected.put(dep.name,found);
+                } else {
+                    if (!dep.accepts(this.records[found-1].version)) {
+                        this.problem="conflicting versions: "+item.key+" requires "+dep.text+"; selected "+this.records[found-1].key;
+                        return false;
+                    }
+                }
+                if (state[found-1]==1) { this.problem="dependency cycle at "+this.records[found-1].key; return false; }
+                if (state[found-1]==0) { state[found-1]=1; stack.push(found-1); next.push(0); }
+            }
+        }
+        return true;
+    }
+    bool resolve(string target,view<Vector<int32>> order) {
+        Requirement spec=new Requirement();
+        if (!spec.parse(target)) { this.problem="invalid package requirement: "+target; return false; }
+        VersionChoices decisions=new VersionChoices();
+        while (true) {
+            order.clear();
+            if (this.tryClosure(spec,decisions,order)) { return true; }
+            if (!decisions.retry()) { order.clear(); return false; }
+        }
+        return false;
+    }
+}

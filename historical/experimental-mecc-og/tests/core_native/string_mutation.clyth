@@ -1,0 +1,2 @@
+string work(string text){string copy=text;copy[0]=cast<char>(122);return copy}
+int32 main(){string original="alpha";string result=work(original);if original!="alpha"||result!="zlpha"{return 1};return 0}

@@ -1,0 +1,14 @@
+int32 main() {
+    array<uint16> a=new array<uint16>(4); a[2]=65535;
+    array<uint16> b=a; b[2]=3;
+    if (a[2]!=65535 || b.length!=4 || b[1]!=0) { return 1; }
+    Vector<string> names=["a\0b","x"];
+    Vector<string> copy=names; copy[0]="changed";
+    if (names[0].length!=3 || copy.transfer(0)!="changed" || copy[0]!="x") { return 2; }
+    array<string> words=new array<string>(5);
+    if (words[4]!="" || words[2].length!=0) { return 3; }
+    array<bool> flags=[false,true,false]; flags[0]=true;
+    if (!flags[0] || !flags[1]) { return 4; }
+    array<int32> plain=new array<int32>(17); plain[16]=-10;
+    view<array<int32>> viewOf=plain; return viewOf[16]+10;
+}

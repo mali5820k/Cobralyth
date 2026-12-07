@@ -1,0 +1,1 @@
+int32 main() { int32 value = new int32(7); return value; }

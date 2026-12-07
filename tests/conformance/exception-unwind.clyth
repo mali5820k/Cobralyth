@@ -1,0 +1,22 @@
+exception Wire { Broken, Short }
+exception Peer { Broken }
+int32 dropped=0;
+struct Tracker { void on_free() { dropped=dropped+1; } }
+clythroutine child() -> int32 { raise Wire.Short("worker"); }
+int32 main() {
+    Tracker outer=new Tracker(); Vector<int32> data=[42];
+    try {
+        Tracker middle=new Tracker();
+        try {
+            Tracker inner=new Tracker(); Routine<int32> pending=run child();
+            raise Wire.Broken("a\0b");
+        }
+        catch (Peer.Broken wrong) { return 4; }
+    }
+    catch (Wire.Short wrong) { return 5; }
+    catch (Wire problem) {
+        if (problem.message!="a\0b" || dropped!=2) { return 6; }
+        if (!("Wire.Broken" in problem.identity)) { return 7; }
+        return data[0]-42;
+    }
+}

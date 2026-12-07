@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
 const vscode = require('vscode');
 const cp = require('child_process');
 const path = require('path');
@@ -6,6 +8,7 @@ let proc;
 let pending = new Map();
 let nextID = 1;
 let recv = Buffer.alloc(0);
+const compilerDiagnostics = new WeakMap();
 const diagnostics = vscode.languages.createDiagnosticCollection('clyth');
 
 function toRange(r) {
@@ -42,9 +45,16 @@ function handle(msg) {
     const ds = (msg.params.diagnostics || []).map(d => {
       const x = new vscode.Diagnostic(toRange(d.range), d.message, Math.max(0, (d.severity || 1) - 1));
       x.source = d.source || 'clyth-lsp';
+      x.code = d.code;
+      x.relatedInformation = (d.relatedInformation || []).map(item =>
+        new vscode.DiagnosticRelatedInformation(new vscode.Location(
+          vscode.Uri.parse(item.location.uri), toRange(item.location.range)), item.message));
+      if (d.data?.hints?.length) x.message += '\n' + d.data.hints.join('\n');
+      compilerDiagnostics.set(x, d);
       return x;
     });
-    diagnostics.set(uri, ds);
+    const open = vscode.workspace.textDocuments.find(doc => doc.uri.toString() === uri.toString());
+    if (!open || msg.params.version == null || open.version === msg.params.version) diagnostics.set(uri, ds);
   }
 }
 function consume(data) {
@@ -79,7 +89,20 @@ async function activate(context) {
   proc.on('exit', code => { if (code && code !== 0) vscode.window.showErrorMessage(`clyth-lsp exited with code ${code}`); });
 
   const root = vscode.workspace.workspaceFolders?.[0]?.uri.toString() || null;
-  await request('initialize', { processId: process.pid, rootUri: root, capabilities: {} });
+  const identifierSegmentation = () => {
+    const cfg = vscode.workspace.getConfiguration('clyth');
+    return {
+      enabled: cfg.get('identifierSegmentation.enabled', true),
+      separator: cfg.get('identifierSegmentation.separator', '-')
+    };
+  };
+  await request('initialize', {
+    processId: process.pid,
+    rootUri: root,
+    capabilities: { textDocument: { inlayHint: {} } },
+    initializationOptions: { identifierSegmentation: identifierSegmentation(),
+      compilerModules: vscode.workspace.getConfiguration('clyth').get('lsp.compilerModules', []) }
+  });
   notify('initialized', {});
 
   const open = doc => {
@@ -92,6 +115,11 @@ async function activate(context) {
   }));
   context.subscriptions.push(vscode.workspace.onDidCloseTextDocument(doc => {
     if (doc.languageId === 'clyth') { notify('textDocument/didClose', { textDocument: docID(doc) }); diagnostics.delete(doc.uri); }
+  }));
+  context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(e => {
+    if (e.affectsConfiguration('clyth.identifierSegmentation')) {
+      notify('workspace/didChangeConfiguration', { settings: { identifierSegmentation: identifierSegmentation() } });
+    }
   }));
 
   const sel = { language: 'clyth', scheme: 'file' };
@@ -110,6 +138,26 @@ async function activate(context) {
       return new vscode.SemanticTokens(new Uint32Array(r?.data || []));
     }
   }, semanticLegend));
+  context.subscriptions.push(vscode.languages.registerInlayHintsProvider(sel, {
+    async provideInlayHints(doc, range) {
+      const cfg = identifierSegmentation();
+      if (!cfg.enabled) return [];
+      const r = await request('textDocument/inlayHint', {
+        textDocument: docID(doc),
+        range: { start: toPos(range.start), end: toPos(range.end) }
+      });
+      return (r || []).map(h => {
+        const hint = new vscode.InlayHint(new vscode.Position(h.position.line, h.position.character), h.label);
+        if (h.tooltip) {
+          const value = typeof h.tooltip === 'string' ? h.tooltip : (h.tooltip.value || '');
+          hint.tooltip = new vscode.MarkdownString(value);
+        }
+        hint.paddingLeft = Boolean(h.paddingLeft);
+        hint.paddingRight = Boolean(h.paddingRight);
+        return hint;
+      });
+    }
+  }));
   context.subscriptions.push(vscode.languages.registerCompletionItemProvider(sel, {
     async provideCompletionItems(doc, pos) {
       const r = await request('textDocument/completion', { textDocument: docID(doc), position: toPos(pos) });
@@ -142,6 +190,36 @@ async function activate(context) {
       return (r || []).map(x => new vscode.DocumentSymbol(x.name, x.detail || '', Math.max(0, (x.kind || 1) - 1), toRange(x.range), toRange(x.selectionRange)));
     }
   }));
+  context.subscriptions.push(vscode.commands.registerCommand('clyth.applyCheckedEdit', async change => {
+    const doc = vscode.workspace.textDocuments.find(d => d.uri.toString() === change.textDocument.uri);
+    if (!doc || doc.version !== change.textDocument.version) {
+      vscode.window.showInformationMessage('The document changed. Request the correction again.');
+      return;
+    }
+    const edit = new vscode.WorkspaceEdit();
+    for (const entry of change.edits) edit.replace(doc.uri, toRange(entry.range), entry.newText);
+    await vscode.workspace.applyEdit(edit);
+  }));
+  context.subscriptions.push(vscode.languages.registerCodeActionsProvider(sel, {
+    async provideCodeActions(doc, range, context) {
+      const diagnostics = context.diagnostics.map(d => compilerDiagnostics.get(d)).filter(Boolean);
+      if (!diagnostics.length) return [];
+      const version = doc.version;
+      const proposals = await request('textDocument/codeAction', { textDocument: docID(doc),
+        range: { start: toPos(range.start), end: toPos(range.end) }, context: { diagnostics } });
+      if (doc.version !== version) return [];
+      const actions = [];
+      for (const proposal of proposals || []) {
+        const changes = proposal.edit?.documentChanges;
+        if (changes?.length !== 1 || changes[0].textDocument?.uri !== doc.uri.toString() ||
+            changes[0].textDocument.version !== version) continue;
+        const action = new vscode.CodeAction(proposal.title, vscode.CodeActionKind.QuickFix);
+        action.command = { title: proposal.title, command: 'clyth.applyCheckedEdit', arguments: changes };
+        actions.push(action);
+      }
+      return actions;
+    }
+  }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }));
   context.subscriptions.push(vscode.languages.registerRenameProvider(sel, {
     async provideRenameEdits(doc, pos, newName) {
       const r = await request('textDocument/rename', { textDocument: docID(doc), position: toPos(pos), newName });

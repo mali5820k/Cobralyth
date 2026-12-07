@@ -1,0 +1,24 @@
+// Executes the production Clyth region contract used by the Go source port.
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/core/og_region_closure.clyth"
+
+int32 main() {
+ if og_region_closure_self_test()!=0{return 1}
+ EstatePlan* leaf=new_estate_plan();estate_parameter(leaf,-1,0);leaf.result_domains[-2]=true
+ og_record_region_field(leaf,-1,-2,"type_info",3,false,2);og_record_region_borrow(leaf,-1,-2)
+ EstatePlan* caller=new_estate_plan();estate_class(caller,1);caller.og_private_origins[1]=true
+ og_record_region_field(caller,1,2,"type_info",1,true,1)
+ EstateCall* call=new EstateCall();call.callee=leaf;call.result=3;call.arguments=array<EstateArgument>(1);call.arguments[0].domain=1;call.arguments[0].parameter=0;caller.calls.append(call)
+ EstatePlan*[] plans=array<EstatePlan*>(2);plans[0]=caller;plans[1]=leaf;og_close_source_regions(plans)
+ if !og_region_same_object(caller,2,3)||og_region_same_object(caller,1,2){return 2}
+ int64 revision=caller.revision;int64 fields=caller.og_fields.length;int64 borrows=caller.og_borrows.length
+ og_close_source_regions(plans)
+ if caller.revision!=revision||caller.og_fields.length!=fields||caller.og_borrows.length!=borrows{return 3}
+ EstatePlan* replaced=new_estate_plan();estate_class(replaced,1);replaced.og_private_origins[1]=true
+ og_record_region_field(replaced,1,2,"type_info",1,true,1);og_record_region_field(replaced,1,4,"type_info",2,true,4);replaced.calls.append(call);plans[0]=replaced;og_close_source_regions(plans)
+ if og_region_same_object(replaced,3,2)||og_region_same_object(replaced,3,4){return 4}
+ EstatePlan* exposed=new_estate_plan();exposed.og_world_effects=true;exposed.og_private_origins[1]=true;og_record_region_field(exposed,1,2,"payload",1,true,0)
+ if og_region_slot_replaced(exposed,1,"payload"){return 5}
+ exposed.og_publications[1]=true;if !og_region_slot_replaced(exposed,1,"payload"){return 6}
+ printf("SOURCE_REGION_CONTRACT independent-cycle=pass stable-projection=pass repeated-solve=pass overwrite=pass world-effects=pass\n")
+ return 0
+}

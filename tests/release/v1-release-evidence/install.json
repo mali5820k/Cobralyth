@@ -1,0 +1,9 @@
+{
+  "release": "clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47",
+  "repeatInstall": true,
+  "detachedDistribution": true,
+  "isolatedCompile": true,
+  "quietBuild": true,
+  "nativeExit": 0,
+  "removed": true
+}

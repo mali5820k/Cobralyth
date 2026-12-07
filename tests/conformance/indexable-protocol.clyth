@@ -1,0 +1,13 @@
+protocol Indexable { auto on_read_index(auto index); void on_write_index(auto index,auto value); }
+struct Table<T> : Protocols(Indexable) {
+    T item; int32 last;
+    T on_read_index(int32 index) { this.last=index; return this.item; }
+    void on_write_index(int32 index,T value) { this.last=index; this.item=value; }
+}
+int32 seq=0;
+int32 next() { seq=seq+1; return seq; }
+int32 main() {
+    Table<string> data=new Table<string>(); data[next()]="a\0b";
+    string result=data[next()]; if (result!="a\0b" || data.last!=2 || seq!=2) { return 1; }
+    return 0;
+}

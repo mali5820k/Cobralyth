@@ -1,0 +1,6 @@
+struct Leaf {int64 value}
+struct View {Leaf* backing}
+View make_view(int64 n){Leaf* p=new Leaf();p.value=n;View v;v.backing=p;return v}
+View forward(int64 n){View local=make_view(n);View copy=local;return copy}
+View forward_again(int64 n){View local=forward(n);return local}
+int32 main(){View v=forward_again(37);View copy=v;if copy.backing.value!=37{return 1};return 0}

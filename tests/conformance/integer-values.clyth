@@ -1,0 +1,15 @@
+uint64 maximum = 18446744073709551615;
+int16 minimum = -32768;
+char lineEnd = '\r';
+
+int32 main() {
+    uint8 u = 255;
+    if (u + 1 != 0) { return 1; }
+    if (maximum / 2 != 9223372036854775807) { return 2; }
+    if (minimum / 2 != -16384) { return 3; }
+    if (lineEnd != '\x0D') { return 4; }
+    if (cast<int32>('A') != 65) { return 5; }
+    int64 big = 2147483648 + 1;
+    if (big != 2147483649) { return 6; }
+    return 0;
+}

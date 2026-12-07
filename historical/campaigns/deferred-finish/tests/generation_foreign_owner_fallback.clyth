@@ -1,0 +1,6 @@
+struct Batch {int64 id}
+struct Socket {Batch* pending}
+extern C int32 foreign_observe(Socket* socket)
+void install(Socket* socket){Batch* batch=new Batch();batch.id=42;socket.pending=batch;int32 status=foreign_observe(socket)}
+void cancel(Socket* socket){socket.pending=null}
+int32 main(){Socket* socket=new Socket();install(socket);cancel(socket);return 0}

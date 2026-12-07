@@ -1,0 +1,13 @@
+error[CLY1102]: Unknown variable 'coutn'.
+  → main.clyth:3:9
+    2 │     int32 count = 10;
+    3 │     return coutn;
+      │            ^^^^^
+  note: 'count' is in scope here.
+    → main.clyth:2:8
+      2 │     int32 count = 10;
+        │           ^^^^^
+  suggestion: Did you mean 'count'?
+      │     return count;
+
+Compilation failed: 1 error.

@@ -1,0 +1,690 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-FileCopyrightText: Ash Vardanian and StringZilla contributors. See the original CITATION.cff, DOI 10.5281/zenodo.21472333.
+// Provenance (stringzilla): Optional midpoint screening for a counted needle with matching ends and a distinct middle; adaptation of the multibyte filter in find/haswell.h
+// See ExternalLicenses.json for revisions, original notices and license texts.
+bool pointerResult(int32 t) {
+    if (owns(t)) { return true; }
+    if (t == textType) { return true; }
+    return isBorrow(t);
+}
+
+int32 llvmType(int32 t) {
+    if (t == voidType) { return emitText("void"); }
+    if (integerBits(t) > 0) { emitText("i"); return emitNumber(integerBits(t)); }
+    if (owns(t)) { return emitText("ptr"); }
+    if (t<0) { return emitText("{ptr,i1}"); }
+    if (t==callbackType) { return emitText("ptr"); }
+    if (t == wide) {
+        return emitText("i64");
+    }
+    if (t == scalar) {
+        return emitText("i32");
+    }
+    if (t == truth) {
+        return emitText("i1");
+    }
+    if (t == textType) {
+        return emitText("ptr");
+    }
+    if (isBorrow(t)) {
+        if (!owns(t)) {
+            return emitText("ptr");
+        }
+    }
+    return error("expected scalar ABI type");
+}
+
+int32 spelling(int32 token) {
+    int32 i = starts[token];
+    while (i < ends[token]) {
+        emitByte(moduleByte(i));
+        i = i + 1;
+    }
+    if (specialTag(token) != 0) {
+        printSpecialization(specialTag(token));
+    }
+    return 0;
+}
+
+int32 fresh() {
+    sequence = sequence + 1;
+    return sequence;
+}
+
+int32 reg(int32 id) {
+    emitText("%r");
+    return emitNumber(id);
+}
+
+int32 slot(int32 token) {
+    emitText("%s");
+    return emitNumber(token);
+}
+
+int32 globalSlot(int32 token) {
+    int32 unit = unitOf(token);
+    if (unit > 0) {
+        if (buildingModule) { emitText("@g."); printUnit(unit); return spelling(token); }
+        if (unit != mainUnit) { emitText("@g."); printUnit(unit); return spelling(token); }
+    }
+    emitText("@g");
+    return emitNumber(token);
+}
+
+int32 result(int32 id) {
+    flushScalar();
+    return rawResult(id);
+}
+
+int32 rawResult(int32 id) {
+    emitText("  ");
+    reg(id);
+    return emitText(" = ");
+}
+
+int32 lastLabel = 0;
+int32 label(int32 id) {
+    lastLabel = id;
+    startBlock(id);
+    emitText("b");
+    emitNumber(id);
+    return emitText(":\n");
+}
+
+int32 branch(int32 id) {
+    flushScalar();
+    trackTarget(id);
+    endBlock();
+    emitText("  br label %b");
+    emitNumber(id);
+    return emitText("\n");
+}
+
+int32 conditional(int32 value, int32 yes, int32 no) {
+    flushScalar();
+    trackTarget(yes);
+    trackTarget(no);
+    endBlock();
+    emitText("  br i1 ");
+    reg(value);
+    emitText(", label %b");
+    emitNumber(yes);
+    emitText(", label %b");
+    emitNumber(no);
+    return emitText("\n");
+}
+
+int32 address(int32 b) {
+    if (b < 0) {
+        return globalSlot(0 - b - 1);
+    }
+    return slot(b);
+}
+
+int32 escapeByte(int32 c, int32 offset) {
+    if (c == 110) {
+        return 10;
+    }
+    if (c == 114) {
+        return 13;
+    }
+    if (c == 116) {
+        return 9;
+    }
+    if (c == 48) {
+        return 0;
+    }
+    if (c == 92) {
+        return 92;
+    }
+    if (c == 34) {
+        return 34;
+    }
+    return sourceError(offset, "unsupported string escape");
+}
+
+int32 hexDigit(int32 n) {
+    if (n < 10) {
+        return emitByte(n + 48);
+    }
+    return emitByte(n + 55);
+}
+
+// Both passes advance over the same validated escape representation.
+int32 stringEscapeWidth(int32 p) {
+    if (moduleByte(p+1) != 120) { return 2; }
+    if (parseHexDigit(moduleByte(p+2)) < 0) { return sourceError(p,"hex byte escape requires two digits"); }
+    if (parseHexDigit(moduleByte(p+3)) < 0) {
+        return sourceError(p,"hex byte escape requires two digits");
+    }
+    return 4;
+}
+
+int32 literalByteCount(int32 token) {
+    int32 p = starts[token] + 1;
+    int32 end = ends[token] - 1;
+    int32 size = 0;
+    while (p < end) {
+        if (moduleByte(p) == 92) {
+            p = p + stringEscapeWidth(p) - 1;
+        }
+        size = size + 1;
+        p = p + 1;
+    }
+    return size;
+}
+int32 emitLiteralBytes(int32 token) {
+    int32 p=starts[token]+1; int32 end=ends[token]-1;
+    while (p < end) {
+        int32 c = moduleByte(p);
+        if (c == 92) {
+            if (moduleByte(p+1) == 120) {
+                c = parseHexDigit(moduleByte(p+2))*16 + parseHexDigit(moduleByte(p+3));
+                p = p + 3;
+            } else {
+                p = p + 1;
+                c = escapeByte(moduleByte(p), p);
+            }
+        }
+        emitByte(92);
+        hexDigit(c / 16);
+        hexDigit(c % 16);
+        p = p + 1;
+    }
+    return 0;
+}
+int32 literal(int32 token) {
+    int32 size=literalByteCount(token);
+    emitText("@lit");
+    emitNumber(token);
+    emitText(" = private constant {i32, [");
+    emitNumber(size);
+    emitText(" x i8]} {i32 ");
+    emitNumber(size);
+    emitText(", [");
+    emitNumber(size);
+    emitText(" x i8] c");
+    emitByte(34);
+    emitLiteralBytes(token); emitByte(34);
+    // The counted-string ABI reserves bit zero for nonliteral backing.
+    return emitText("}, align 4\n");
+}
+
+int32 declareSlot(int32 token, int32 t) {
+    if (t==textType) { if (token>bodyBegin[activeFunction]) {
+        if (localTextBuffer(token)) { emitText("  %text.inline."); emitNumber(token); emitText(" = alloca [28 x i8],align 4\n"); }
+        emitText("  %text.cap."); emitNumber(token); emitText(" = alloca i64\n");
+    } }
+    emitText("  ");
+    slot(token);
+    emitText(" = alloca ");
+    llvmType(t);
+    return emitText("\n");
+}
+
+// All local direct calls use the same exceptional-result contract, including
+// recursive and forward calls. Native/imported symbols retain their declared ABI.
+bool scalarOutcome(int32 kind) {
+    if (kind==truth) { return true; }
+    return integerBits(kind)>0;
+}
+int32 outcomeType(int32 kind) {
+    emitText("{"); llvmType(kind); return emitText(",i1}");
+}
+int32 functionBody(int32 f) {
+    if (isRoutineJoin(f)) { return emitRoutineJoin(f); }
+    beginKiteFunction();
+    activeFunction = f; observedKeyValue= -1;
+    emittedFailure=false; windowInlineBudget=320; textSlots=0; textStatementBegin=0; argumentBuffers=0;
+    memberships = 0;
+    openCount = 0;
+    disposals = 0; unwinds = 0;
+    origins = 0; partitions = 0;
+    captures = 0; formals = 0; adopted = 0;
+    syntheticSites = 0;
+    usedSites = 0; arrayFrameBytes=0;
+    liveLocals = 0;
+    scopeBegin = 0;
+    emitText("define ");
+    bool localLinkage=starts[declName[f]]<trustedLength();
+    // The native vector adapter calls this Clyth growth policy by symbol.
+    if (!buildingModule) { if (named(declName[f],"coreCapacity")) { localLinkage=false; } }
+    if (specialTag(declName[f])!=0) { localLinkage=true; }
+    if (lexicalScopeOf(f)>=0) { localLinkage=true; }
+    if (methodOwner[f]!=0) {
+        if (specialTag(resourceName[(methodOwner[f]-100)/4])!=0) { localLinkage=true; }
+    }
+    int32 returnKind=declType[f];
+    bool pair=scalarOutcome(returnKind); bool handoff=detachedResults[f]!=0;
+    activeRecordField=recordResultField(f);
+    bool output=owns(returnKind); if (handoff) { output=false; } if (activeRecordField>=0) { output=false; }
+    bool privateOutcome=true; if (buildingModule) { if (!localLinkage) { privateOutcome=false; } }
+    if (pair) { if (privateOutcome) { emitText("internal "); } outcomeType(returnKind); emitText(" @k.result."); }
+    else { if (returnKind==voidType) { if (privateOutcome) { emitText("internal "); } emitText("i1 @k.status."); }
+    else {
+        if (activeRecordField>=0) { emitText("internal "); storageType(returnKind); emitText(" @k.value."); }
+        else { if (handoff) { emitText("internal ptr @k.owner."); } else {
+            if (localLinkage) { emitText("internal "); } llvmType(returnKind); emitText(" @f.");
+        } }
+    } }
+    methodSymbol(f);
+    emitText("(");
+    int32 j = 0;
+    int32 base = paramBase[f];
+    if (output) { emitText("ptr %output"); }
+    while (j < paramCount[f]) {
+        if (separator(j,output)) {
+            emitText(", ");
+        }
+        int32 t = paramType[base + j];
+        llvmType(t);
+        emitText(" ");
+        if (isBorrow(t)) {
+            managedAddress(paramName[base + j]);
+        }
+        else {
+            emitText("%p");
+            emitNumber(j);
+        }
+        j = j + 1;
+    }
+    emitText(")");
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+    int32 hint=bodyBegin[f]+1;
+    if (starts[hint]<trustedLength()) { if (named(hint,"intrinsic_AlternateFor")) { if (kinds[hint+4]==59) { hint=hint+5; } } }
+    bool inlineBody=false; bool outlineBody=false;
+    if (starts[hint]<trustedLength()) {
+        if (methodOwner[f]!=0) {
+            inlineBody=named(hint,"intrinsic_InlineBody"); outlineBody=named(hint,"intrinsic_OutlineBody");
+        }
+    }
+    if (activeRecordField>=0) { if (delegateTarget[f]>=0) { inlineBody=true; } }
+    if (outlineBody) { emitText(" noinline"); }
+    else { if (inlineBody) { emitText(" alwaysinline"); } }
+
+    emitText(" {\nentry:\n  br label %storage\nbody:\n");
+    j = 0;
+    while (j < paramCount[f]) {
+        int32 t = paramType[base + j];
+        int32 n = paramName[base + j];
+        addLocal(n, t);
+        // A later rebinding can reach an earlier exceptional exit on a
+        // backedge. Create the lexical slot before lowering either path.
+        if (t==textType) { makeTextSlot(0-n-1); }
+        bool valueOwner=owns(t); if (methodOwner[f]!=0) { if (constructorOf(methodOwner[f])==f) { valueOwner=false; } }
+        if (valueOwner) {
+            localStorage[liveLocals-1]=n; recordLifecycle(t);
+            emitText("  "); managedAddress(n); emitText(" = getelementptr i8,ptr %p"); emitNumber(j); emitText(",i64 0\n");
+        } else { if (isBorrow(t)) {
+            localStorage[liveLocals - 1] = n;
+            enterFormal(n, t);
+            if (directory(backingType(t))) { enterFormal(n, element(backingType(t))); }
+        }
+        else {
+            declareSlot(n, t);
+            emitText("  store ");
+            llvmType(t);
+            emitText(" %p");
+            emitNumber(j);
+            emitText(", ptr ");
+            slot(n);
+            emitText("\n");
+        }
+        }
+        j = j + 1;
+    }
+    int32 i = bodyBegin[f];
+    while (i < bodyEnd[f]) {
+        if (named(i,"for")) { if (kinds[i+1]==40) { if (named(i+3,"in")) { declareSlot(i+2,textType); } } }
+        int32 t = simpleType(i);
+        if (t != 0) {
+            if (kinds[i + 1] == 1) {
+                declareSlot(i + 1, t);
+            }
+        }
+        i = i + 1;
+    }
+    cursor = bodyBegin[f];
+    if (block() == 0) {
+        if (declType[f] != voidType) { return error("missing return"); }
+        // block() released its locals. Parameters remain in the outer scope.
+        dropChecked(0,emptySite,0); endBlock(); emitText("  ret i1 true\n");
+    }
+    lowerPlacement();
+    verifyFunction(); finishPlaceEffects(f);
+    if (scalarObservers[f]!=0) { returnedCeiling[f]=currentReturnedCeiling; }
+    if (currentGlobal>0) { if (arithmeticReader(f)) {
+        returnedGlobal[f]=currentGlobal; returnedSubtract[f]=currentSubtract; rangeReaders[f]=1;
+    } }
+    if (!emittedFailure) { noFailureExit[f]=1; }
+    emitText("storage:\n");
+    if (activeRecordField>=0) { emitText("  %output = alloca "); storageType(returnKind); emitText("\n"); }
+    emitText("  %pending = alloca [3 x ptr]\n");
+    emitTextFrame();
+    i = 0;
+    while (i < usedSites) {
+        if (arrayStackCount[i]>0) {
+            if (stableStorage[i]!=0) { return error("local array storage escaped placement verification"); }
+            emitText("  "); stackArrayName(storageSites[i]); emitText(" = alloca ["); emitNumber(arrayStackCount[i]);
+            emitText(" x "); llvmType(denseItem(storageTypes[i])); emitText("]\n");
+        }
+        if (stableStorage[i] == 0) {
+            emitText("  ");
+            managedAddress(storageSites[i]);
+            emitText(" = alloca ");
+            if (usesFrame(i)) { emitText("%frame."); nativeName(storageTypes[i]); } else { storageType(storageTypes[i]); }
+            emitText("\n");
+        }
+        i = i + 1;
+    }
+    emitText("  br label %body\n");
+    emitText("}\n"); resolveFrameEntries(); textUnwindDefinition();
+    if (activeRecordField>=0) { return recordResultWrapper(f,returnKind,activeRecordField,localLinkage); }
+    if (handoff) { return nativeOwnerWrapper(f,returnKind,localLinkage); }
+    if (!pair) { if (returnKind!=voidType) { return 0; } }
+    // Only the public/indirect entry discards the effect result. On these
+    // boundaries a failure is also recorded in the native diagnostic state.
+    emitText("define "); if (localLinkage) { emitText("internal "); }
+    llvmType(returnKind); emitText(" @f."); methodSymbol(f); emitText("("); statusParameters(f);
+    if (pair) { emitText(") {\n  %reply = call "); outcomeType(returnKind); emitText(" @k.result."); }
+    else { emitText(") {\n  call i1 @k.status."); }
+    methodSymbol(f); emitText("("); statusParameters(f);
+    if (pair) {
+        emitText(")\n  %v = extractvalue "); outcomeType(returnKind); emitText(" %reply,0\n  ret "); llvmType(returnKind);
+        return emitText(" %v\n}\n");
+    }
+    return emitText(")\n  ret void\n}\n");
+}
+int32 statusParameters(int32 f) {
+    int32 i=0;
+    while (i<paramCount[f]) {
+        if (i>0) { emitText(","); }
+        llvmType(paramType[paramBase[f]+i]); emitText(" %p"); emitNumber(i); i=i+1;
+    }
+    return 0;
+}
+
+// Compare a short counted span using its first and last native words. The
+// ranges may overlap. Every load stays wholly inside the admitted extent.
+int32 emitEqualWords(int32 width) {
+    emitText("words"); emitNumber(width); emitText(":\n  %tail"); emitNumber(width);
+    emitText(" = sub i64 %len,"); emitNumber(width); emitText("\n");
+    int32 side=0;
+    while (side<2) {
+        string name="a"; if (side==1) { name="b"; }
+        emitText("  %"); emitText(name); emitText("tail"); emitNumber(width);
+        emitText(" = getelementptr i8,ptr %"); emitText(name); emitText(",i64 %tail"); emitNumber(width); emitText("\n");
+        emitText("  %"); emitText(name); emitText("0w"); emitNumber(width); emitText(" = load i"); emitNumber(width*8);
+        emitText(",ptr %"); emitText(name); emitText(",align 1\n");
+        emitText("  %"); emitText(name); emitText("1w"); emitNumber(width); emitText(" = load i"); emitNumber(width*8);
+        emitText(",ptr %"); emitText(name); emitText("tail"); emitNumber(width); emitText(",align 1\n");
+        side=side+1;
+    }
+    int32 pos=0; while (pos<2) {
+        emitText("  %eq"); emitNumber(pos); emitText("w"); emitNumber(width); emitText(" = icmp eq i"); emitNumber(width*8);
+        emitText(" %a"); emitNumber(pos); emitText("w"); emitNumber(width); emitText(",%b"); emitNumber(pos); emitText("w"); emitNumber(width); emitText("\n"); pos=pos+1;
+    }
+    emitText("  %both"); emitNumber(width); emitText(" = and i1 %eq0w"); emitNumber(width);
+    emitText(",%eq1w"); emitNumber(width); emitText("\n  ret i1 %both"); emitNumber(width); return emitText("\n");
+}
+
+int32 countedByteEquality() {
+    emitText("define internal i1 @text.equal.bytes(ptr %a,ptr %b,i64 %len) {\n");
+    emitText("  %large = icmp ugt i64 %len,32\n  br i1 %large,label %many,label %medium\n");
+    emitText("medium:\n  %pair = icmp ugt i64 %len,16\n  br i1 %pair,label %words16,label %small\n");
+    emitText("small:\n  %wide = icmp uge i64 %len,8\n  br i1 %wide,label %words8,label %small4\n");
+    emitText("small4:\n  %word = icmp uge i64 %len,4\n  br i1 %word,label %words4,label %small2\n");
+    emitText("small2:\n  %half = icmp uge i64 %len,2\n  br i1 %half,label %words2,label %small1\n");
+    emitText("small1:\n  %empty = icmp eq i64 %len,0\n  br i1 %empty,label %zero,label %byte\nzero:\n  ret i1 true\n");
+    emitText("byte:\n  %x = load i8,ptr %a\n  %y = load i8,ptr %b\n  %ok = icmp eq i8 %x,%y\n  ret i1 %ok\n");
+    emitEqualWords(16); emitEqualWords(8); emitEqualWords(4); emitEqualWords(2);
+    return emitText("many:\n  %equal = call i1 @bytes.equal.long(ptr %a,ptr %b,i64 %len)\n  ret i1 %equal\n}\n");
+}
+
+// The optional middle-byte screen adapts StringZilla find/haswell.h (Ash
+// Vardanian, Apache-2.0). It runs on surviving equal-endpoint candidates when
+// the midpoint differs. Ownership, range checks and verification are unchanged.
+// Both endpoint vectors cover exactly 32 legal candidate starts. A final
+// overlapping window masks previously visited positions. The low set bit
+// selects the first remaining match on our little-endian SDK targets.
+// For a statically small legal window all candidate reads are in bounds and
+// have no effects. Select in reverse order so the earliest equal span wins.
+// Dynamic extents retain the ordinary early-exit search.
+int32 emitTinySearch() {
+    emitText("  %fixed.extent = call i1 @llvm.is.constant.i64(i64 %delta)\n");
+    emitText("  %fixed.width = call i1 @llvm.is.constant.i64(i64 %m)\n");
+    emitText("  %known = and i1 %fixed.extent,%fixed.width\n");
+    emitText("  %few = icmp ult i64 %delta,4\n");
+    emitText("  %narrow = icmp ule i64 %m,8\n");
+    emitText("  %shape = and i1 %few,%narrow\n");
+    emitText("  %eager = and i1 %known,%shape\n");
+    emitText("  br i1 %eager,label %tiny,label %dispatch\n");
+    emitText("tiny:\n");
+    emitText("  %current = phi i64 [%limit,%prepare],[%prevpos,%tiny]\n");
+    emitText("  %prior = phi i64 [-1,%prepare],[%best,%tiny]\n");
+    emitText("  %item = getelementptr i8,ptr %hay,i64 %current\n");
+    emitText("  %match = call i1 @text.equal.bytes(ptr %item,ptr %pattern,i64 %m)\n");
+    emitText("  %best = select i1 %match,i64 %current,i64 %prior\n");
+    emitText("  %prevpos = sub i64 %current,1\n");
+    emitText("  %firstpos = icmp eq i64 %current,%start\n");
+    emitText("  br i1 %firstpos,label %tinyhit,label %tiny\n");
+    emitText("tinyhit:\n");
+    emitText("  ret i64 %best\n");
+    emitText("dispatch:\n");
+    return 0;
+}
+int32 emitSearchWindow() {
+    emitText("declare i1 @llvm.is.constant.i64(i64)\n");
+    emitText("define internal i64 @text.find.window(ptr %text,ptr %needle,i64 %start) alwaysinline {\n");
+    emitText("entry:\n  %n = call i64 @text.length(ptr %text)\n  %m = call i64 @text.length(ptr %needle)\n  %limit = sub nsw i64 %n,%m\n  %after = icmp sgt i64 %start,%limit\n  %negative = icmp slt i64 %start,0\n  %invalid = or i1 %after,%negative\n  br i1 %invalid,label %miss,label %valid\n");
+    emitText("valid:\n  %empty = icmp eq i64 %m,0\n  br i1 %empty,label %emptyhit,label %prepare\n");
+    emitText("emptyhit:\n  ret i64 %start\n");
+    emitText("prepare:\n  %hay = call ptr @text.bytes(ptr %text)\n  %pattern = call ptr @text.bytes(ptr %needle)\n  %delta = sub nsw i64 %limit,%start\n");
+    emitTinySearch();
+    emitText("  %small = icmp ult i64 %delta,31\n  br i1 %small,label %tail,label %vectors\n");
+    emitText("tail:\n  %index = phi i64 [%start,%dispatch],[%next,%advance]\n  %p = getelementptr i8,ptr %hay,i64 %index\n  %same = call i1 @text.equal.bytes(ptr %p,ptr %pattern,i64 %m)\n  br i1 %same,label %shortfound,label %advance\n");
+    emitText("shortfound:\n  ret i64 %index\n");
+    emitText("advance:\n  %next = add nuw i64 %index,1\n  %end = icmp eq i64 %index,%limit\n  br i1 %end,label %miss,label %tail\n");
+    emitText("vectors:\n  %first = load i8,ptr %pattern,align 1\n  %lastoff = sub nuw i64 %m,1\n  %lastp = getelementptr i8,ptr %pattern,i64 %lastoff\n  %last = load i8,ptr %lastp,align 1\n  %f = insertelement <32 x i8> poison,i8 %first,i32 0\n  %l = insertelement <32 x i8> poison,i8 %last,i32 0\n  %fs = shufflevector <32 x i8> %f,<32 x i8> poison,<32 x i32> zeroinitializer\n  %ls = shufflevector <32 x i8> %l,<32 x i8> poison,<32 x i32> zeroinitializer\n  %middle = lshr i64 %m,1\n  %mp = getelementptr i8,ptr %pattern,i64 %middle\n  %mb = load i8,ptr %mp,align 1\n  %one = insertelement <32 x i8> poison,i8 %mb,i32 0\n  %ms = shufflevector <32 x i8> %one,<32 x i8> poison,<32 x i32> zeroinitializer\n  %endsSame = icmp eq i8 %first,%last\n  %interesting = icmp ne i8 %mb,%first\n  %collision = and i1 %endsSame,%interesting\n  %lastgroup = sub nuw i64 %limit,31\n  %complete = icmp ule i64 %m,2\n  br label %group\n");
+    emitText("group:\n  %pos = phi i64 [%start,%vectors],[%following,%step]\n  %overlap = icmp ugt i64 %pos,%lastgroup\n  %base = select i1 %overlap,i64 %lastgroup,i64 %pos\n  %skip = sub nuw i64 %pos,%base\n  %skip32 = trunc i64 %skip to i32\n  %fresh = shl i32 -1,%skip32\n  %a = getelementptr i8,ptr %hay,i64 %base\n  %av = load <32 x i8>,ptr %a,align 1\n  %fa = icmp eq <32 x i8> %av,%fs\n  %matches = bitcast <32 x i1> %fa to i32\n  %absent = icmp eq i32 %matches,0\n  br i1 %absent,label %step,label %endpoints\nendpoints:\n  %b = getelementptr i8,ptr %a,i64 %lastoff\n  %bv = load <32 x i8>,ptr %b,align 1\n  %lb = icmp eq <32 x i8> %bv,%ls\n  %both = and <32 x i1> %fa,%lb\n  %bits = bitcast <32 x i1> %both to i32\n  %mask = and i32 %bits,%fresh\n  %usable = icmp ne i32 %mask,0\n  %longer = icmp ugt i64 %m,2\n  %worth = and i1 %longer,%collision\n  %screen = and i1 %usable,%worth\n  br i1 %screen,label %middleprobe,label %test\nmiddleprobe:\n  %mm = getelementptr i8,ptr %a,i64 %middle\n  %vm = load <32 x i8>,ptr %mm,align 1\n  %mc = icmp eq <32 x i8> %vm,%ms\n  %midbits = bitcast <32 x i1> %mc to i32\n  %filtered = and i32 %midbits,%mask\n  br label %test\n");
+    emitText("test:\n  %pending = phi i32 [%mask,%endpoints],[%filtered,%middleprobe],[%left,%reject]\n  %none = icmp eq i32 %pending,0\n  br i1 %none,label %step,label %candidate\n");
+    emitText("candidate:\n  %lane = call i32 @llvm.cttz.i32(i32 %pending,i1 true)\n  %offset = zext i32 %lane to i64\n  %hit = add nuw i64 %base,%offset\n  br i1 %complete,label %found,label %verify\n");
+    emitText("verify:\n  %at = getelementptr i8,ptr %hay,i64 %hit\n  %equal = call i1 @text.equal.bytes(ptr %at,ptr %pattern,i64 %m)\n  br i1 %equal,label %found,label %reject\n");
+    emitText("reject:\n  %prev = sub i32 %pending,1\n  %left = and i32 %pending,%prev\n  br label %test\n");
+    emitText("found:\n  ret i64 %hit\n");
+    emitText("step:\n  %done = icmp eq i64 %base,%lastgroup\n  %following = add nuw i64 %base,32\n  br i1 %done,label %miss,label %group\n");
+    emitText("miss:\n  ret i64 -1\n");
+    emitText("}\n");
+    return 0;
+}
+
+int32 stringOperations() {
+    emitText("declare i32 @memcmp(ptr,ptr,i64)\n"); emitLongByteEquality(); emitDynamicByteFill(); countedByteEquality();
+    emitText("declare i32 @clyth_io_failed(ptr) cold\n");
+    emitText("@arith.zero = private constant [17 x i8] c\"division by zero\\00\"\n");
+    emitText("@arith.overflow = private constant [26 x i8] c\"integer division overflow\\00\"\n");
+    emitText("@text.bounds = private constant [26 x i8] c\"string index out of range\\00\"\n");
+    emitText("define internal i64 @text.length(ptr %text) {\n");
+    emitText("  %raw = call ptr @text.raw(ptr %text)\n  %count = load i32, ptr %raw\n");
+    emitText("  %length = zext i32 %count to i64\n");
+    emitText("  ret i64 %length\n");
+    emitText("}\n");
+    emitText("define internal i32 @text.peek(ptr %text,i32 %index) {\n");
+    emitText("  %n = call i64 @text.length(ptr %text)\n  %i = sext i32 %index to i64\n  %ok = icmp ult i64 %i,%n\n");
+    emitText("  br i1 %ok,label %load,label %miss\nmiss:\n  ret i32 -1\nload:\n");
+    emitText("  %data = call ptr @text.bytes(ptr %text)\n  %p = getelementptr i8,ptr %data,i64 %i\n");
+    emitText("  %byte = load i8,ptr %p\n  %v = zext i8 %byte to i32\n  ret i32 %v\n}\n");
+    // Reject invalid slices before forming an address. Lengths are counted
+    // bytes including embedded zeros. Check the same last legal start as the search.
+    emitText("declare i64 @llvm.fshr.i64(i64,i64,i64)\ndeclare i32 @llvm.cttz.i32(i32,i1 immarg)\ndeclare i1 @llvm.expect.i1(i1,i1)\n");
+    emitSearchWindow();
+    emitText("define internal i1 @text.matches.at(ptr %text,i64 %at,ptr %pattern) {\n");
+    emitText("  %n = call i64 @text.length(ptr %text)\n  %m = call i64 @text.length(ptr %pattern)\n");
+    emitText("  %inside = icmp ule i64 %m,%n\n  %last = sub i64 %n,%m\n  %fits = icmp ule i64 %at,%last\n");
+    emitText("  %ok = and i1 %inside,%fits\n  br i1 %ok,label %compare,label %miss\nmiss:\n  ret i1 false\n");
+    emitText("compare:\n  %base = call ptr @text.bytes(ptr %text)\n  %a = getelementptr i8,ptr %base,i64 %at\n");
+    emitText("  %b = call ptr @text.bytes(ptr %pattern)\n  %same = call i1 @text.equal.bytes(ptr %a,ptr %b,i64 %m)\n");
+    emitText("  ret i1 %same\n}\n");
+    emitText("declare void @llvm.prefetch.p0(ptr,i32 immarg,i32 immarg,i32 immarg)\ndeclare ptr @memchr(ptr,i32,i64)\ndeclare void @llvm.assume(i1)\n");
+    emitText("define internal i64 @text.find.byte(ptr %text,i64 %at,i64 %end,i8 %byte) {\n");
+    emitText("  %n = call i64 @text.length(ptr %text)\n  %inside = icmp ule i64 %end,%n\n  %any = icmp ult i64 %at,%end\n");
+    emitText("  %ok = and i1 %inside,%any\n  br i1 %ok,label %scan,label %miss\nscan:\n");
+    emitText("  %base = call ptr @text.bytes(ptr %text)\n  %from = getelementptr i8,ptr %base,i64 %at\n");
+    emitText("  %len = sub i64 %end,%at\n  %c = zext i8 %byte to i32\n  %p = call ptr @memchr(ptr %from,i32 %c,i64 %len)\n");
+    emitText("  %found = icmp ne ptr %p,null\n  br i1 %found,label %hit,label %miss\nhit:\n");
+    emitText("  %pnum = ptrtoint ptr %p to i64\n  %baseNum = ptrtoint ptr %base to i64\n");
+    // memchr returned a non-null address in the exact bounded span supplied
+    // above. Carry both ends of that contract to subsequent projections.
+    emitText("  %index = sub i64 %pnum,%baseNum\n  %lower = icmp uge i64 %index,%at\n  %upper = icmp ult i64 %index,%end\n");
+    emitText("  call void @llvm.assume(i1 %lower)\n  call void @llvm.assume(i1 %upper)\n  ret i64 %index\nmiss:\n  ret i64 -1\n}\n");
+    emitText("define internal i1 @text.equal(ptr %a, ptr %b) {\n");
+    emitText("  %len = call i64 @text.length(ptr %a)\n");
+    emitText("  %other = call i64 @text.length(ptr %b)\n");
+    emitText("  %same = icmp eq i64 %len, %other\n");
+    emitText("  br i1 %same, label %compare, label %different\n");
+    emitText("different:\n");
+    emitText("  ret i1 false\n");
+    emitText("compare:\n");
+    emitText("  %left = call ptr @text.bytes(ptr %a)\n");
+    emitText("  %right = call ptr @text.bytes(ptr %b)\n");
+    emitText("  %equal = call i1 @text.equal.bytes(ptr %left,ptr %right,i64 %len)\n");
+    emitText("  ret i1 %equal\n");
+    emitText("}\n");
+    return 0;
+}
+
+int32 module() {
+    emitText("source_filename = \"clyth\"\n");
+    exceptionConstants(); storageDomains();
+    emitText("@span.default.scalar = private constant i64 0, align 8\n");
+    emitText("@span.default.text = private constant ptr @empty.text, align 8\n");
+    emitText("@span.zeros32 = private constant [32 x i8] zeroinitializer, align 16\n");
+    emitText("@span.empty.tag = private constant [4 x i16] [i16 1,i16 0,i16 0,i16 0], align 8\n");
+    emitText("@kite.failed.record = private constant i8 0, align 4\n");
+    emitText("@empty.text = private constant {i32} zeroinitializer, align 4\n");
+    emitText("declare i32 @clyth_nativeReadBytes(ptr,ptr)\ndeclare i32 @clyth_nativeWriteBytes(ptr,ptr)\ndeclare i64 @clyth_nativeHashBytes(ptr,i64)\n");
+    emitText("declare i64 @clyth_nativeMonotonicNanos()\n");
+    stringOperations(); textValueDefinitions(); argumentBufferDefinition();
+    resourceDefinitions();
+    directoryDefinitions();
+    emitText("declare i32 @clyth_nativeMap(ptr,ptr,i32)\ndeclare i64 @clyth_nativeRapidHash(ptr)\ndeclare i32 @clyth_emitUnsigned(i64)\ndeclare i32 @clyth_nativeWriteFile(ptr,ptr)\ndeclare i32 @clyth_nativeReadFile(ptr,ptr)\ndeclare i32 @clyth_contractCount()\ndeclare i32 @clyth_contractByte(i32,i32,i32)\n");
+    emitText("declare i32 @clyth_trustedLength()\ndeclare i32 @clyth_trustedByte(i32)\ndeclare i32 @clyth_sourceByte(i32)\n");
+    emitText("declare i32 @clyth_emitByte(i32)\ndeclare i32 @clyth_emitText(ptr)\ndeclare i32 @clyth_emitNumber(i32)\ndeclare i32 @clyth_failAt(i32,ptr)\n");
+    emitText("declare i32 @clyth_failed() nounwind willreturn memory(read)\ndeclare void @v_copy(ptr,ptr)\ndeclare void @d_push(ptr,ptr)\ndeclare void @d_remove(ptr,i32)\ndeclare void @d_clear(ptr)\n");
+    emitText("declare i32 @v_size(ptr)\ndeclare i32 @v_get(ptr,i32)\ndeclare void @v_set(ptr,i32,i32)\n");
+    int32 i = 0;
+    while (i < kinds.size()) {
+        if (kinds[i] == 3) {
+            literal(i);
+        }
+        i = i + 1;
+    }
+    i = 0;
+    int32 entry = -1;
+    while (i < declName.size()) {
+        if (declKind[i] == 1) {
+            if (modulePrototype(i)) { externalFunction(i); } else { functionBody(i); }
+            if (named(declName[i], "main")) {
+                require(declType[i], scalar);
+                if (paramCount[i] != 0) {
+                    return error("invalid main type");
+                }
+                if (buildingModule) { return error("library declares main"); }
+                entry = declName[i];
+            }
+        }
+        else {
+            bool external = imported(declName[i]);
+            int32 fixedCount=0;
+            if (!external) { if (fixedArray(declType[i])) { fixedCount=emitStaticArray(i); } }
+            globalSlot(declName[i]);
+            if (external) { emitText(" = external global "); }
+            else {
+                if (buildingModule) { if (unitOf(declName[i])==0) { emitText(" = internal global "); } else { emitText(" = global "); } }
+                else { emitText(" = internal global "); }
+            }
+            if (external) {
+                fieldLLVMType(declType[i]);
+                emitText("\n");
+            } else {
+            if (ordinary(declType[i])) {
+                storageType(declType[i]); emitText(" zeroinitializer\n");
+            } else { if (denseVector(declType[i])) {
+                if (fixedArray(declType[i])) {
+                    emitText("{ptr,i32,i32} {ptr @array.data."); emitNumber(i); emitText(",i32 ");
+                    emitNumber(fixedCount); emitText(",i32 "); emitNumber(fixedCount); emitText("}\n");
+                } else { emitText("{ptr,i32,i32} zeroinitializer\n"); }
+            }
+            else {
+                if (declType[i] == truth) {
+                    emitText("i1 ");
+                    spelling(bodyBegin[i]);
+                }
+                else {
+                    llvmType(declType[i]); emitText(" ");
+                    int32 start = bodyBegin[i];
+                    if (kinds[start] == 4) { emitNumber(characterAt(starts[start])); }
+                    else {
+                        bool neg = kinds[start] == 45;
+                        if (neg) { start = start + 1; }
+                        emitMagnitude(start,neg);
+                    }
+                }
+                emitText("\n");
+            } }
+            }
+        }
+        i = i + 1;
+    }
+    emitRoutineEntries(); verifyWorkers(); emitTextArgumentPolicies(); finishResultEffects();
+    adapterDeclarations();
+    packedOperations();
+    directoryDestructors();
+    emitDirectoryCopies();
+    emitLiteralDirectories();
+    emitManagedArrays();
+    if (!buildingModule) {
+    if (entry < 0) {
+        return error("missing main");
+    }
+    emitText("define i32 @clyth_program() {\n  %code = call i32 @f.");
+    spelling(entry);
+    emitText("()\n  ret i32 %code\n}\ndefine void @clyth_globals_drop() {\n");
+    } else {
+        emitText("define void @module."); printUnit(mainUnit); emitText("cleanup() {\n");
+    }
+    i = declName.size();
+    while (i > 0) {
+        i = i - 1;
+        if (declKind[i] == 2) {
+            if (denseVector(declType[i])) {
+                if (!imported(declName[i])) {
+                if (fixedArray(declType[i])) {
+                    if (denseItem(declType[i])==textType) {
+                        emitText("  call void @text.vector.clear(ptr "); globalSlot(declName[i]); emitText(")\n");
+                    }
+                } else {
+                emitText("  call void @"); denseDropSymbol(declType[i]); emitText("(ptr ");
+                globalSlot(declName[i]);
+                emitText(")\n");
+                } }
+            }
+        }
+    }
+    if (!buildingModule) {
+        i = mainUnit - 1;
+        while (i > 0) {
+            emitText("  call void @module."); printUnit(i); emitText("cleanup()\n");
+            i = i - 1;
+        }
+    }
+    emitText("  ret void\n}\n");
+    i = 1;
+    while (i < mainUnit) {
+        emitText("declare void @module."); printUnit(i); emitText("cleanup()\n");
+        i = i + 1;
+    }
+    return 0;
+}

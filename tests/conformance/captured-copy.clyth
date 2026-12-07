@@ -1,0 +1,30 @@
+struct Window : Protocols(Copyable<Window>) {
+    view<vector<int32>> backing;
+    Window shallowCopy() {
+        Window copy = new Window();
+        copy.backing = this.backing;
+        return copy;
+    }
+}
+Window make(view<vector<int32>> data) {
+    Window box = new Window();
+    box.backing = data;
+    return box;
+}
+view<vector<int32>> expose(view<Window> x) { return x.backing; }
+int32 main() {
+    vector<int32> data = new vector<int32>(); data.push(13);
+    Window a = make(data);
+    Window b = a.shallowCopy();
+    a = null;
+    view<vector<int32>> retained = expose(b);
+    retained[0] = 17;
+    vector<Window> group = new vector<Window>();
+    group.push(b);
+    vector<Window> duplicate = group;
+    Window moved = duplicate.transfer(0);
+    view<vector<int32>> reborrowed = expose(moved);
+    group.clear();
+    if (reborrowed[0] != 17) { return 1; }
+    return 0;
+}

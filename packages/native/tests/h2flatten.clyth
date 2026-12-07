@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    H2Buffer out=new H2Buffer(); H2HpackTable enc=new H2HpackTable(); H2HpackTable dec=new H2HpackTable();
+    H2HpackBlock response=new H2HpackBlock(); response.status=201; response.contentLength=42;
+    H2HpackHeader custom=new H2HpackHeader(); h2StaticBytes(custom.name,"x-repeated"); h2StaticBytes(custom.value,"a stable value");
+    custom.token=-1; response.append(custom);
+    int32 octets=h2HpackFlattenResponse(out,enc,4096,3,11,response,"server",true);
+    if (octets<=11 || enc.size()!=2) { return 1; }
+    view<Vector<uint8>> data=out.data(); H2Frame frame=new H2Frame(data); Vector<uint8> payload=new Vector<uint8>();
+    int32 pos=0;
+    while (pos<out.size) {
+        int64 len=frame.decode(pos,11); if (len<9 || frame.streamId!=3) { return 2; }
+        if (pos==0 && (frame.type!=1 || frame.flags!=1)) { return 3; }
+        if (pos>0 && frame.type!=9) { return 4; }
+        int32 i=0;
+        while (cast<int64>(i)<frame.length) { payload.push(frame.payloadByte(i)); i=i+1; }
+        pos=pos+cast<int32>(len);
+        if ((pos==out.size)!=(bit_and(frame.flags,4)!=0)) { return 5; }
+    }
+    H2HpackBlock decoded=new H2HpackBlock();
+    if (payload.size()!=octets || h2HpackParseResponse(dec,payload,false,decoded)!=0 || decoded.status!=201 || decoded.count!=3) { return 6; }
+    view<H2HpackHeader> field=decoded.headers[1]; view<H2HpackHeader> length=decoded.headers[2];
+    if (string_from_bytes(field.name)!="x-repeated" || string_from_bytes(field.value)!="a stable value" ||
+        string_from_bytes(length.name)!="content-length" || string_from_bytes(length.value)!="42") { return 7; }
+    out.reset(); int32 next=h2HpackFlattenTrailers(out,enc,4096,3,16384,response);
+    if (next!=1 || data[9]!=190 || dec.size()!=2) { return 8; }
+    H2HpackBlock request=new H2HpackBlock(); request.method="GET"; request.authority="example.org";
+    request.path="/index.html"; request.scheme="https"; out.reset();
+    if (h2HpackFlattenRequest(out,enc,4096,2,13,request,false,false,1)<4) { return 9; }
+    payload.resize(0); pos=0;
+    while (pos<out.size) {
+        int64 len=frame.decode(pos,13); if (len<9 || frame.streamId!=1) { return 10; } int32 at=0;
+        if (pos==0) { if (frame.type!=5 || h2PayloadWord(frame,0,4)!=2) { return 11; } at=4; }
+        else { if (frame.type!=9) { return 12; } }
+        while (cast<int64>(at)<frame.length) { payload.push(frame.payloadByte(at)); at=at+1; }
+        pos=pos+cast<int32>(len); if ((pos==out.size)!=(bit_and(frame.flags,4)!=0)) { return 13; }
+    }
+    // Encoder and decoder used matching response history; trailers carried only an index.
+    H2HpackBlock promised=new H2HpackBlock();
+    if (h2HpackParseRequest(dec,payload,true,promised)!=0 || promised.method!="GET" ||
+        promised.path!="/index.html" || promised.authority!="example.org" || promised.scheme!="https") { return 14; }
+    out.reset(); request.method="CONNECT";
+    if (h2HpackFlattenRequest(out,enc,4096,5,16384,request,true,true,0)<=0) { return 15; }
+    if (frame.decode(0,16384)!=cast<int64>(out.size) || frame.type!=1 || frame.flags!=5) { return 16; }
+    payload.resize(cast<int32>(frame.length)); payload.copyRange(0,data,9,payload.size());
+    H2HpackBlock tunnel=new H2HpackBlock();
+    if (h2HpackParseRequest(dec,payload,true,tunnel)!=0 || tunnel.method!="CONNECT" ||
+        tunnel.pseudoMap!=9 || tunnel.authority!="example.org" || tunnel.expect!="100-continue") { return 17; }
+    return 0;
+}

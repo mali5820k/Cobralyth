@@ -1,0 +1,7 @@
+int64 drops=0
+int64 destroyed=0
+struct Node {int64 value;on_free(){destroyed+=1}}
+Node* retained
+struct Box {Node* node;on_free(){drops+=1;retained=node}}
+Box make(){Box box;box.node=new Node();box.node.value=7;return box}
+int32 main(){int64 value=make().node.value;if value!=7||drops!=2||retained==null||retained.value!=7||destroyed!=0{return 1};retained=null;if destroyed!=1{return 2};return 0}

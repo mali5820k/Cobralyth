@@ -1,0 +1,4 @@
+struct Leaf {int64 id}
+struct Tree {Leaf* child}
+Tree* make(){Tree* root=new Tree();root.child=new Leaf();root.child.id=29;return root}
+int32 main(){Tree* root=make();Leaf* first=root.child;Leaf* second=first;if second.id!=29{return 1};return 0}

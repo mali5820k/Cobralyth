@@ -1,17 +1,23 @@
 #!/usr/bin/env sh
+# SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+# SPDX-License-Identifier: MIT
 set -eu
+export LC_ALL=C TZ=UTC
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-BUILD="$ROOT/lsp/.build"
+BUILD="${CLYTH_LSP_BUILD:-$ROOT/.build/lsp}"
 BIN="$BUILD/bin"
-DIST="${CLYTH_LSP_DIST:-$ROOT/dist/lsp}"
-rm -rf "$BUILD/packages" "$DIST"
-mkdir -p "$BUILD/packages" "$DIST"
+output="${CLYTH_LSP_DIST:-$ROOT/dist/lsp}"
+mkdir -p "$BUILD" "$output"
+packages=$(mktemp -d "$BUILD/packages.XXXXXXXX")
+DIST=$(mktemp -d "$output/.staging.XXXXXXXX")
+trap 'rm -rf -- "$packages" "$DIST"' EXIT
+
 "$ROOT/scripts/build-lsp.sh"
 
 make_unix_package() {
     editor=$1
     source_dir=$2
-    package_dir="$BUILD/packages/$editor-clyth-lsp"
+    package_dir="$packages/$editor-clyth-lsp"
     mkdir -p "$package_dir/editor" "$package_dir/bin"
     cp -R "$source_dir"/. "$package_dir/editor/"
     cp "$ROOT/LICENSE" "$package_dir/LICENSE"
@@ -38,7 +44,7 @@ EOS
 
 # Fresh
 make_unix_package fresh "$ROOT/lsp/editors/fresh"
-FRESH="$BUILD/packages/fresh-clyth-lsp"
+FRESH="$packages/fresh-clyth-lsp"
 cat > "$FRESH/install.sh" <<'EOF_FRESH'
 #!/usr/bin/env sh
 set -eu
@@ -51,11 +57,11 @@ cp -R "$HERE/editor" "$config"
 printf 'Installed Clyth Fresh language pack to %s\n' "$config"
 EOF_FRESH
 chmod +x "$FRESH/install.sh"
-tar -C "$BUILD/packages" -czf "$DIST/fresh-clyth-lsp.tar.gz" fresh-clyth-lsp
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$packages" -czf "$DIST/fresh-clyth-lsp.tar.gz" fresh-clyth-lsp
 
 # Vim
 make_unix_package vim "$ROOT/lsp/editors/vim"
-VIM="$BUILD/packages/vim-clyth-lsp"
+VIM="$packages/vim-clyth-lsp"
 cat > "$VIM/install.sh" <<'EOF_VIM'
 #!/usr/bin/env sh
 set -eu
@@ -69,11 +75,12 @@ cp -R "$HERE/editor/plugin/." "$dest/plugin/"
 printf 'Installed Clyth Vim support to %s\n' "$dest"
 EOF_VIM
 chmod +x "$VIM/install.sh"
-tar -C "$BUILD/packages" -czf "$DIST/vim-clyth-lsp.tar.gz" vim-clyth-lsp
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$packages" -czf "$DIST/vim-clyth-lsp.tar.gz" vim-clyth-lsp
 
 # Neovim
 make_unix_package nvim "$ROOT/lsp/editors/neovim"
-NVIM="$BUILD/packages/nvim-clyth-lsp"
+NVIM="$packages/nvim-clyth-lsp"
+cp -R "$ROOT/lsp/editors/vim/ftdetect" "$NVIM/editor/ftdetect"
 mkdir -p "$NVIM/editor/syntax"
 cp "$ROOT/lsp/editors/vim/syntax/clyth.vim" "$NVIM/editor/syntax/clyth.vim"
 cat > "$NVIM/install.sh" <<'EOF_NVIM'
@@ -90,26 +97,36 @@ printf 'Installed Clyth Neovim support to %s\n' "$dest"
 printf "Enable it with: vim.lsp.enable('clyth')\n"
 EOF_NVIM
 chmod +x "$NVIM/install.sh"
-tar -C "$BUILD/packages" -czf "$DIST/nvim-clyth-lsp.tar.gz" nvim-clyth-lsp
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$packages" -czf "$DIST/nvim-clyth-lsp.tar.gz" nvim-clyth-lsp
 
 # Notepad++: Windows x64 package with syntax/LSP configuration and server binary.
-NPP="$BUILD/packages/notepadpp-clyth-lsp"
+NPP="$packages/notepadpp-clyth-lsp"
 mkdir -p "$NPP/bin"
 cp -R "$ROOT/lsp/editors/notepadpp"/. "$NPP/"
 cp "$BIN/win32-x64/clyth-lsp.exe" "$NPP/bin/clyth-lsp.exe"
 cp "$ROOT/LICENSE" "$NPP/LICENSE"
-python3 - "$NPP" "$DIST/notepadpp-clyth-lsp.zip" <<'PY_NPP'
-import pathlib, sys, zipfile
-root = pathlib.Path(sys.argv[1])
-out = pathlib.Path(sys.argv[2])
-with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as archive:
-    for path in root.rglob('*'):
+# ZIP's first representable timestamp is 1980-01-01. Preserve executable
+# modes while excluding the staging directory's dates and enumeration order.
+zip_package() {
+    python3 - "$@" <<'PY_ZIP'
+from pathlib import Path
+import sys
+import zipfile
+root, dest = map(Path, sys.argv[1:3])
+prefix = sys.argv[3]
+with zipfile.ZipFile(dest, 'w') as archive:
+    for path in sorted(root.rglob('*')):
         if path.is_file():
-            archive.write(path, pathlib.Path(root.name) / path.relative_to(root))
-PY_NPP
+            info = zipfile.ZipInfo((Path(prefix) / path.relative_to(root)).as_posix())
+            info.create_system = 3
+            info.external_attr = (0o100755 if path.stat().st_mode & 0o111 else 0o100644) << 16
+            archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+PY_ZIP
+}
+zip_package "$NPP" "$DIST/notepadpp-clyth-lsp.zip" "${NPP##*/}"
 
 # VS Code: self-contained VSIX, no npm/vsce dependency.
-VS="$BUILD/packages/vscode-clyth-lsp"
+VS="$packages/vscode-clyth-lsp"
 mkdir -p "$VS/extension/bin"
 cp "$ROOT/lsp/editors/vscode/package.json" "$ROOT/lsp/editors/vscode/extension.js" "$ROOT/lsp/editors/vscode/language-configuration.json" "$VS/extension/"
 cp "$ROOT/LICENSE" "$VS/extension/LICENSE"
@@ -140,10 +157,12 @@ pkg=json.loads((root/'extension/package.json').read_text())
   <Default Extension="" ContentType="application/octet-stream" />
   <Override PartName="/extension.vsixmanifest" ContentType="text/xml" />
 </Types>''')
-with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
-    for p in root.rglob('*'):
-        if p.is_file(): z.write(p,p.relative_to(root).as_posix())
 PY
+zip_package "$VS" "$DIST/vscode-clyth-lsp.VSIX" ''
 
 printf '\nLSP/editor release artifacts:\n'
-for f in "$DIST"/*; do printf '  %s\n' "$f"; done
+for f in "$DIST"/*; do
+    name=${f##*/}
+    mv -f -- "$f" "$output/$name"
+    printf '  %s\n' "$output/$name"
+done

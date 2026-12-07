@@ -1,0 +1,5 @@
+struct Leaf {int64 id}
+struct Tree {Leaf* child}
+extern C void unknown(Leaf* value)
+Tree* make(){Tree* root=new Tree();root.child=new Leaf();root.child.id=29;return root}
+int32 main(){Tree* root=make();unknown(root.child);return 0}

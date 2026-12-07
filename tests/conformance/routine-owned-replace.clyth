@@ -1,0 +1,6 @@
+clythroutine finish(Vector<int32> xs) -> Vector<int32> { xs.push(2); return xs; }
+clythroutine start(Vector<int32> xs) -> Vector<int32> { run as finish(xs.transfer()); }
+int32 main() {
+    Vector<int32> owner=[40]; Routine<Vector<int32>> h=run start(owner.transfer());
+    Vector<int32> result=h.join(); return result[0]+result[1]-42;
+}

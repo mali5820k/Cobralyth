@@ -1,0 +1,4 @@
+struct Item {Item* next;string text;int64 value}
+Item* make(int64 value){Item* result=new Item();result.value=value;return result}
+int64 work(){Item* parent=make(5);Item* child=make(13);parent.next=child;return parent.value+parent.next.value}
+int32 main(){if work()!=18{return 1};return 0}

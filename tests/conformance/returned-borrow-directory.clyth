@@ -1,0 +1,5 @@
+struct Cell { int32 value; }
+Vector<view<Cell>> bad() {
+    Cell local=new Cell(); Vector<view<Cell>> rows=new Vector<view<Cell>>(); rows.push(local); return rows;
+}
+int32 main() { return 0; }

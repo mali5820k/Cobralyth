@@ -1,0 +1,14 @@
+// A callback can replace the old generation. It must not receive the closed
+// helper certificate even when this test's callback is available as source.
+struct Queue {int64[] values}
+struct Node {Queue* queue}
+void replace(Node* source){Queue* replacement=new Queue();replacement.values=array<int64>(1);replacement.values[0]=99;source.queue=replacement}
+void relay(Node* source,void(Node*) callback){callback(source)}
+int64 work(){
+ Node* source=new Node();Queue* old=new Queue();old.values=array<int64>(1);old.values[0]=17;source.queue=old
+ Queue* view=source.queue
+ relay(source,replace)
+ if source.queue==view||source.queue.values[0]!=99{return -1}
+ return view.values[0]
+}
+int32 main(){if work()!=17{return 1};return 0}

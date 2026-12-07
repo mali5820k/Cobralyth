@@ -1,0 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import aesgcm
+int32 main(){
+    SecretBytes key=new SecretBytes(16);SecretBytes nonce=new SecretBytes(12);SecretBytes body=new SecretBytes(0);
+    Vector<uint8> aad=new Vector<uint8>();Vector<uint8> answer=[88,226,252,206,250,126,48,97,54,127,29,87,164,231,69,90];
+    Vector<uint8> sealed=aesGcmSeal(key,nonce,aad,body);
+    if(sealed.size()!=16){return 1;}
+    int32 i=0;while(i<16){if(sealed[i]!=answer[i]){return 2;}i=i+1;}
+    SecretBytes original=aesGcmOpen(key,nonce,aad,sealed,0);
+    if(original.size()!=0){return 3;}
+    sealed[1]=0;
+    try{SecretBytes invalid=aesGcmOpen(key,nonce,aad,sealed,0);return 4;}
+    catch(Exception tag){return 0;}
+}

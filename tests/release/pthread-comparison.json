@@ -1,0 +1,86 @@
+{
+  "unit": "ns per create, execute and join",
+  "cpu": 0,
+  "system": "Linux-7.2.9-200.nobara.fc44.x86_64-x86_64-with-glibc2.43",
+  "native_threads_per_sample": 1024,
+  "warmup_blocks": 1,
+  "seed": 3377,
+  "compiler": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/releases/clyth-v1.0.0-b287340fe089b5ad152a63db4bd5dc15a9c0f47cdf25b883587c22fda4d9c492/bin/clythc",
+  "binary_sha256": {
+    "language": "ac231a95c08e2d55c9cee8515c4e4620b6c8472e80b1550f140de6da2c921cf7",
+    "posix": "c50c0150a6c4804ec62098b3adec47fdd3adbaebe2a432c3ea65e07fdac54055",
+    "pthread": "8a4d653b9652172a3f210bfe372bef25ce3bd62f43e1f206b474f6dc87448711"
+  },
+  "medians": {
+    "language": 13787.14306640625,
+    "posix": 13595.79248046875,
+    "pthread": 13738.72314453125
+  },
+  "paired_language_over_posix_median": 1.009478123662677,
+  "paired_median_percentile_bootstrap_95": [
+    0.9979538122494015,
+    1.0298567679723345
+  ],
+  "samples": [
+    {
+      "language": 14592.5732421875,
+      "pthread": 13671.0400390625,
+      "posix": 13470.478515625
+    },
+    {
+      "pthread": 13751.8095703125,
+      "language": 13739.298828125,
+      "posix": 13621.6962890625
+    },
+    {
+      "pthread": 13280.4873046875,
+      "posix": 13603.8154296875,
+      "language": 13756.3984375
+    },
+    {
+      "posix": 13538.669921875,
+      "language": 13613.0703125,
+      "pthread": 13621.1962890625
+    },
+    {
+      "posix": 13883.2802734375,
+      "pthread": 13760.2666015625,
+      "language": 14804.9228515625
+    },
+    {
+      "language": 13991.66015625,
+      "posix": 13383.72265625,
+      "pthread": 14082.365234375
+    },
+    {
+      "pthread": 13725.63671875,
+      "language": 13485.46875,
+      "posix": 13587.76953125
+    },
+    {
+      "pthread": 13627.064453125,
+      "posix": 14103.390625,
+      "language": 13817.8876953125
+    },
+    {
+      "posix": 13519.1748046875,
+      "language": 13712.3623046875,
+      "pthread": 13815.5166015625
+    },
+    {
+      "pthread": 13533.7021484375,
+      "posix": 13554.2626953125,
+      "language": 13571.560546875
+    },
+    {
+      "language": 13977.7998046875,
+      "posix": 13834.984375,
+      "pthread": 13967.3212890625
+    },
+    {
+      "language": 13819.2158203125,
+      "posix": 13893.8056640625,
+      "pthread": 14237.171875
+    }
+  ]
+}

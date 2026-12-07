@@ -1,0 +1,7 @@
+clythroutine worker(int32 id) -> int32 { return id*3; }
+int32 main() {
+    Routine<int32> task=run worker(14);
+    Routine<int32> moved=task.transfer();
+    Routine<int32> child=run worker(2);
+    return moved.join()-42;
+}

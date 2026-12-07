@@ -1,0 +1,460 @@
+{
+  "archive": "clyth-native-tls-experimental-0.4.0-x86_64-linux-musl.tar.gz",
+  "archiveSha256": "f49cc2979ea28c58f821cccc325b99a69c8e7a6d0f914f3faa70deb0fba7c8a6",
+  "files": {
+    "experimental/native-tls/checkpoint/smoke.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "a532f7dd899892e687ea569bd4d5a960719d8d6f37f6ee2c02bffb8c7173646e"
+    },
+    "experimental/native-tls/p256/build.sh": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "dd341c19dc588a88871b74e1b91a8b94d7cb0b2b00f6ff9bc5355c724b7fac46"
+    },
+    "experimental/native-tls/p256/constants.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "34d8f3475e4fb3cb8dd59b201871f381fe67a7d78096b565ef34c52858fd8f0b"
+    },
+    "experimental/native-tls/p256/ecdh.clyth": {
+      "components": [
+        "bearssl-i31-p256-ecdh"
+      ],
+      "license": "MIT",
+      "sha256": "7060c3a06dee705d9818f3880e2dcfd9bc994a6644cedd997cf97daba9895fc4"
+    },
+    "experimental/native-tls/p256/field.clyth": {
+      "components": [
+        "bearssl-i31-p256-ecdh"
+      ],
+      "license": "MIT",
+      "sha256": "1166fd2e7e65ee6f8d07a9fa10fca18ac60bef42974b79b01e8a9df9412b06d2"
+    },
+    "experimental/native-tls/p256/jacobian.clyth": {
+      "components": [
+        "bearssl-i31-p256-ecdh"
+      ],
+      "license": "MIT",
+      "sha256": "d8d1a312ed0cca03f3254a7b0655cab1ab34375057a7e1cc5aeded9ad50fd233"
+    },
+    "experimental/native-tls/p256/tests/allocator.c": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "4582cb52dce343719bf777a50f1f64b9a3fec42a0c686c06fa97bb96d17bb917"
+    },
+    "experimental/native-tls/p256/tests/ephemeral.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "1fbab2c10d6e5012cfa4e29e403fe5fc5eebcdf4714ef88d17398ea4c85b1b3a"
+    },
+    "experimental/native-tls/p256/tests/field.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "2ee8b2a649a6ef1358de207da30bb3584b1b71a5242e0faa5b7458e99d6278ec"
+    },
+    "experimental/native-tls/p256/tests/peer.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "ec8cd4771c1214d501f7b18f585a6922de9816e569d0c629ea14601f2bbeafa4"
+    },
+    "experimental/native-tls/p256/tests/qualify.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "3fc59c2c72d66170195a7ee7c446aecf0ba90d58c154120a8cf767e96fb73712"
+    },
+    "experimental/native-tls/p256/tests/safety.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "bd359e6358bceb7a923ed07b2d5b5f1624041dce555440dcd267d739ff042743"
+    },
+    "experimental/native-tls/p256/tests/wycheproof.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "f1667c5cf8ab0b1892ba244e9e61e02cb97e175e355ae850e60ad8bd530b2477"
+    },
+    "experimental/native-tls/package.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "d61241475a09805237ff05d5c3872edff1763aca549f580f7049231facffafa8"
+    },
+    "experimental/native-tls/protocol/build.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "65ca96f19e07051b30336dacee85bc2fdb9e6472303ad7d7d576413396a2ae08"
+    },
+    "experimental/native-tls/protocol/pki/authenticate.patch": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "6fda3c70d2878ebd4cf6edd5faddd9e84368b05aab1d54c75cd090732dd04d9c"
+    },
+    "experimental/native-tls/protocol/pki/groups.patch": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "171e066929523572665d299fe11f02fdbcb47db20325c563ae07ed40d294c884"
+    },
+    "experimental/native-tls/protocol/retry.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "7b69fabce0c420dc0e9b6f02fda319d959e87ef7e30385bca109a93493290a33"
+    },
+    "experimental/native-tls/protocol/suites.patch": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "0aee998e1c38fe3463bc563ce84c108f6e21c3e99989c8ef59b7f3bd28e8a379"
+    },
+    "experimental/native-tls/protocol/tests/fatal.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "771d67fb4ee700d4b5db6b72fb9e7d42fcdfb7af54ff8ca37cda5427eb34caf4"
+    },
+    "experimental/native-tls/protocol/tests/peer.c": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "1b8845209dbe3ff8b560c99e0160d4707c43527f8a18abd9482b9602ca03e30e"
+    },
+    "experimental/native-tls/protocol/tests/service.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "14bc6946e529b797614c981d8b07cd34901312c0d65cd81014bfb5535e9650c1"
+    },
+    "experimental/native-tls/protocol/tests/ticket.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "04c56a38f1a9d110ec3611699345055b33c415ceaf6e550b2ad5992850d2b31a"
+    },
+    "experimental/native-tls/protocol/tests/update.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "a3472447d6e428c209f13e83bd536865161734675e5f581ae57641c2a4abd78b"
+    },
+    "experimental/native-tls/protocol/tests/updates.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "6356b378e3db114c48c0d987d6f29d53ad9787a65387e3381c0e0fcf20d0c770"
+    },
+    "experimental/native-tls/protocol/ticket.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "84642d243ec16e3312d14b8c8570ed1b8105bc7561edfaac471914ef5709b9f7"
+    },
+    "experimental/native-tls/protocol/ticket.patch": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "206408b672cbddd19b036f28a725aefb7c4ee0e5bc7f0564bd4c1a0334c0dc57"
+    },
+    "experimental/native-tls/record/aes.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "d215ad38cc2161618946651cc9bcb1c6f5110fa878dc4a37f3236838adcf1bc0"
+    },
+    "experimental/native-tls/record/gcm.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "6d3a0a38a62bec8d7b1b13c143f1a1d971531030dda33363ad90b70be769ebcd"
+    },
+    "experimental/native-tls/record/ghash.clyth": {
+      "components": [
+        "cifra-gf128"
+      ],
+      "license": "CC0-1.0 AND MIT",
+      "sha256": "a59d00fb7136421b958ec791f8ea8d09a0a396ed797cbd25f340f7845c8faf13"
+    },
+    "experimental/native-tls/record/sbox.clyth": {
+      "components": [
+        "bearssl-ct-aes-sbox"
+      ],
+      "license": "MIT",
+      "sha256": "1243b354651e7e5db14575dd6e2f5331671e4e9b25e8228f56402ef8caf8e7d2"
+    },
+    "experimental/native-tls/record/tests/oracle.go": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "ab1811aeca9e2ee53b559e541798840b41f2458c987c9f05b8b80e09bc1809fd"
+    },
+    "experimental/native-tls/record/tests/published.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "186ac8fafea4f09952e533d68af0eb5b5805cd0130f857dd82d35cf914d9a059"
+    },
+    "experimental/native-tls/record/tests/qualify.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "8322cee6fe94a7255b3ec8979dc3137ee57e7c8aa1064476b483b19970b55849"
+    },
+    "experimental/native-tls/record/tests/vector.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "3aa55aa5e1eeb2d5555ed1a3a170e749e8193009553d1678471661aa3cd84ee8"
+    },
+    "experimental/native-tls/registry/build.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "07a5b125015603c70a72f0780f6066ed9e84ccb2ebcc504e05ccc102aad1d1fc"
+    },
+    "experimental/native-tls/registry/candidate-downloads.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "3e28f6926aa25f59b3b60afe841054f7bcd18c08291bc88a11db8418137d20b1"
+    },
+    "experimental/native-tls/registry/dial.c": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "3191cd1f1663263330f5d14da55664e97df6228b759572c7086fdd394887813b"
+    },
+    "experimental/native-tls/registry/download.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "52aebaa162864e01e88026cf35c6d290d48aa2c997c41cc395d8e0fd25bb95bb"
+    },
+    "experimental/native-tls/registry/local-registry.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "248b10e3ec4ada45b1945dae95b9de8f7d6614abf2fe08b4dda810cddf9a0c04"
+    },
+    "experimental/native-tls/registry/path-policy-check.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "43022bb440a2a51e650c1eb7ad6332c11c9c4e94d065bde6411942193af8b152"
+    },
+    "experimental/native-tls/registry/policy-check.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "091a435df4edd6e4083aca54fb89ceaee90c2caf8299f220ec322a91ce94892f"
+    },
+    "experimental/native-tls/registry/policy-public.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "af9c6eb790b2fc8c571dab72f732b5ca4ecdff5fa23bda69779593c23e41fdf7"
+    },
+    "experimental/native-tls/registry/public-downloads.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "acbf634eece3045db074f0f6f2e7ff48a5138a530cdb6a6ea6369bb6bb77b9fa"
+    },
+    "experimental/native-tls/registry/shipped-trust.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "d4fc938b4ffcd3fa892228d03c9219d63e2fab3faf9b50305a34f1ece1466aa1"
+    },
+    "experimental/native-tls/registry/system-policy.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "832be2a947048e040db6885220ff60a3c467f4a06f2913224f33090633144a32"
+    },
+    "experimental/native-tls/rsa/build.sh": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "2ee4527b8ae52efdff0dfe11d11466d487addf634a17b076d6c8530635ff75e8"
+    },
+    "experimental/native-tls/rsa/key.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "37b8a5d9afc04907681fa8a02902f682464965c7f7a0e7d3fff1e2ef974e136c"
+    },
+    "experimental/native-tls/rsa/limbs.clyth": {
+      "components": [
+        "mbedtls-rsa-private-profile"
+      ],
+      "license": "MIT AND Apache-2.0",
+      "sha256": "7bf4cf5a842d7f986b5df3f0a6f6b27b472ad209a4c3c71ae87ad31fc1c2e87f"
+    },
+    "experimental/native-tls/rsa/osabi/check-contract.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "777932af72f0bcec07b4862529c55ae48f59443c232b459fde6ee89703955a8e"
+    },
+    "experimental/native-tls/rsa/osabi/descriptor.c": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "c03471c42a8ca7411cec283e741c75082f1dedec77c7e038f2ca1dcf9f8ebabf"
+    },
+    "experimental/native-tls/rsa/osabi/launcher.c": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "4ec15645d75d277a57f1b0846bad2439b610f49080f7eae34b080de4dabc6b5c"
+    },
+    "experimental/native-tls/rsa/osabi/ports.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "71c05b996bdb445f9a479442340f2550cfa9ba8c3107c9af276b6b8adf49e7a2"
+    },
+    "experimental/native-tls/rsa/osabi/scalars.ll": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "af30bb5509feb4d8d053324c4b2dcc595019378e7033c71da4eb191f0c427363"
+    },
+    "experimental/native-tls/rsa/service/serve.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "a9693ecd827c94acd117b391d2d761fd27d7994373c601a065a8c183d1745505"
+    },
+    "experimental/native-tls/rsa/sign.clyth": {
+      "components": [
+        "mbedtls-rsa-private-profile"
+      ],
+      "license": "MIT AND Apache-2.0",
+      "sha256": "43811ef4b2f1927c4a1a9d2fc5230c136a5812494c56de08e93360ea087a58b9"
+    },
+    "experimental/native-tls/rsa/tests/allocator.c": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "a513a3b88a139f36280c4fc3be9d1736b7a07826c581ff36825acf38ff25d991"
+    },
+    "experimental/native-tls/rsa/tests/cleanup.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "b9fbc85c1993901a32a8a566120cc823ba7b818854e9d008457be4f260592e6a"
+    },
+    "experimental/native-tls/rsa/tests/control-flow.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "8a7380af9002bd41019ee6b570e18673b52b40aa78eba65ee3916640018b98aa"
+    },
+    "experimental/native-tls/rsa/tests/power.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "64911e49be0c0ba5d962919b4e9ddb931c7a96b9f4dae29a4da2f159bd5647c0"
+    },
+    "experimental/native-tls/rsa/tests/qualify.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "d898e73bca6513032e3865d06c83e9845217f5d9311445ded00c4e5a601fba67"
+    },
+    "experimental/native-tls/rsa/tests/service-widths.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "739d855a8177e68ea95b7a35d958808ad0d97eb2845d9a68beb0d1eff6fd4ac4"
+    },
+    "experimental/native-tls/rsa/tests/sign.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "df46478e30d491a499f4cd32bc6c88e63c88c4f8a632af0539779994d5853b77"
+    },
+    "experimental/native-tls/rsa/tests/verify-signature.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "b429806cfdb3a3a81231d5fe35dfcd287a1894802480f2edbc3339ca7fbf8a12"
+    },
+    "experimental/native-tls/rsa/tests/wire.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "6a49ab4fedbfe3c3ded5b9e6dd400237f959fcd7043c602d3fe3f638b4761655"
+    },
+    "experimental/native-tls/x509/certificate.clyth": {
+      "components": [
+        "mbedtls-x509-profile",
+        "mbedtls-pkix-public-sha2-ec"
+      ],
+      "license": "MIT AND Apache-2.0",
+      "sha256": "dce8326347d4598c11d3eabe91807a7a78f9da3be951f0f0217a2aa9da4a091a"
+    },
+    "experimental/native-tls/x509/ecdsa.clyth": {
+      "components": [
+        "mbedtls-x509-profile",
+        "mbedtls-pkix-public-sha2-ec"
+      ],
+      "license": "MIT AND Apache-2.0",
+      "sha256": "22fd9d8f029e6439e2a91d78158d6aab708f2b7c9e19d3dbd80d959c2db5bf3c"
+    },
+    "experimental/native-tls/x509/path.clyth": {
+      "components": [
+        "mbedtls-x509-profile",
+        "mbedtls-pkix-public-sha2-ec"
+      ],
+      "license": "MIT",
+      "sha256": "bec42fc6df3ac930debf3bf12608c98615fd858ec773ec57fd605d1c12c1176e"
+    },
+    "experimental/native-tls/x509/policy.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "2e97044b89f58884832b46d818eff0edce60c6e97416cfc589bd1e04f7c5d882"
+    },
+    "experimental/native-tls/x509/revocation.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "d7ebb5f372d267a99faafc05a8c0b5050c03ba8fe30e084a1178cfb13aa8d6bc"
+    },
+    "experimental/native-tls/x509/rsa.clyth": {
+      "components": [
+        "mbedtls-x509-profile",
+        "mbedtls-pkix-public-sha2-ec"
+      ],
+      "license": "MIT AND Apache-2.0",
+      "sha256": "c78341d0904f06f40672b463434b7b3b7a899b5c11f090958158ed9efbba4e1d"
+    },
+    "experimental/native-tls/x509/tests/cleanup.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "1741c2d99d188d0de68a5a72f2d321bde41e5407d97734baff8aec3efe225eea"
+    },
+    "experimental/native-tls/x509/tests/cleanup.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "5111c04383c85ab26afcce3b6caf90e72c3d3946216c446e9bf3449fc32ff909"
+    },
+    "experimental/native-tls/x509/tests/client.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "4cfd84d9e2f861a8d392b6fc4892999958cfdda90a89691277f1771ec06c61b5"
+    },
+    "experimental/native-tls/x509/tests/crls.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "08dec0f0b732d784c2eeed98574a26bc16b56b3a3dbf0017d13b51e5ab3fe155"
+    },
+    "experimental/native-tls/x509/tests/proof.clyth": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "91c16de922911508e15aad85f6ec3956af35b0dc2496872d11d66fa44e315c69"
+    },
+    "experimental/native-tls/x509/tests/qualify.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "27d9cf45acec1d722536fd08f5c454f66254a95522297155f9727e7d202ac167"
+    },
+    "experimental/native-tls/x509/tests/wycheproof.py": {
+      "components": [],
+      "license": "MIT",
+      "sha256": "f1208a2209e60c4e22e5803405185188b0dcb93e835c4145d1d406945ce0c154"
+    },
+    "experimental/native-tls/x509/upstream/ecdsa.c": {
+      "components": [
+        "mbedtls-pkix-public-sha2-ec"
+      ],
+      "license": "Apache-2.0 OR GPL-2.0-or-later",
+      "sha256": "9c02115727714c0d6fff5cc47ca01c5f375b0e8eda54f935b0c16d23e45b0325"
+    },
+    "experimental/native-tls/x509/upstream/ecp.c": {
+      "components": [
+        "mbedtls-pkix-public-sha2-ec"
+      ],
+      "license": "Apache-2.0 OR GPL-2.0-or-later",
+      "sha256": "9f2385f20e34df5e469eed28337738c28fdf99925a10492646c1a767bab465e6"
+    },
+    "experimental/native-tls/x509/upstream/ecp_curves.c": {
+      "components": [
+        "mbedtls-pkix-public-sha2-ec"
+      ],
+      "license": "Apache-2.0 OR GPL-2.0-or-later",
+      "sha256": "db2d2c08fd5b7a28d9a082cdce1af6c266bafd5dfbdee0f162183a07fa0bfe86"
+    },
+    "experimental/native-tls/x509/upstream/sha512.c": {
+      "components": [
+        "mbedtls-pkix-public-sha2-ec"
+      ],
+      "license": "Apache-2.0 OR GPL-2.0-or-later",
+      "sha256": "d5f237a4f40660dd4fcd09ee995a67a2811a62f4e93348f837bc30e3a76693b7"
+    },
+    "experimental/native-tls/x509/wide_hash.clyth": {
+      "components": [
+        "mbedtls-x509-profile",
+        "mbedtls-pkix-public-sha2-ec"
+      ],
+      "license": "MIT AND Apache-2.0",
+      "sha256": "ed816cb2c94c5ab8774f155dfdc8a5a3d05202b0ddf9c1d14c7e2284277690b7"
+    }
+  },
+  "registry": "experimental/native-tls/ExternalLicenses.experimental.json",
+  "registrySha256": "1fd35439224cbf7964ddc38e1d4cb50aa71854a1d75f48d0ca4d43350cc43265"
+}

@@ -1,0 +1,8 @@
+// Pinned seed library. The caller checks zero before requesting native storage.
+int32 coreCapacity(int32 current) {
+    if (current < 0) { return 0; }
+    if (current == 2147483647) { return 0; }
+    if (current == 0) { return 128; }
+    if (current > 1073741823) { return 2147483647; }
+    return current * 2;
+}

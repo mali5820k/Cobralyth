@@ -1,0 +1,5 @@
+int64 destroyed=0
+struct Value {int64 id constructor(int64 id){this.id=id} on_free(){destroyed=destroyed*10+this.id}}
+int64 failure(){raise IOException("argument");return 0}
+void consume(Value value,int64 number){}
+int32 main(){try{consume(Value(3),failure());return 1}catch(IOException e){};if destroyed!=3{return 2};return 0}

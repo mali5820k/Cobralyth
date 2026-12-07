@@ -1,0 +1,16 @@
+int32 main() {
+    string prefix="AB"; string piece="aZc"; piece[1]=cast<char>(0);
+    string snapshot=prefix; int32 i= -3;
+    while (i<97) { prefix=prefix+piece; i=i+1; }
+    if (i!=97 || prefix.length!=302 || snapshot!="AB" || prefix[299]!=97 || prefix[300]!=0 || prefix[301]!=99) { return 1; }
+    string empty=""; i=0; while (i<107) { prefix=prefix+empty; i=i+1; }
+    if (prefix.length!=302 || i!=107) { return 2; }
+    i=3; while (i<2) { prefix=prefix+piece; i=i+1; }
+    if (i!=3 || piece.length!=3) { return 3; }
+    string start="x"; string same="x"; i=0;
+    while (i<37) { start=start+same; i=i+1; }
+    if (start.length!=38 || same!="x") { return 4; }
+    string self="z"; i=0; while (i<4) { self=self+self; i=i+1; }
+    if (self.length!=16) { return 5; }
+    return 0;
+}

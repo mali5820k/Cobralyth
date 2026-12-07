@@ -1,0 +1,5 @@
+#include "yyjson.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int main(int argc,char**argv){if(argc<3)return 2;char*base=malloc(4096);yyjson_alc fixed,*a;int dynamic=!strcmp(argv[1],"dynamic");if(dynamic)a=yyjson_alc_dyn_new();else{if(!yyjson_alc_pool_init(&fixed,base,4096))return 2;a=&fixed;}FILE*f=fopen(argv[2],"r");void*p[32]={0};size_t sizes[32]={0};char op;int slot;size_t n;while(fscanf(f," %c %d %zu",&op,&slot,&n)==3){if(op=='A'){if(p[slot])return 3;p[slot]=a->malloc(a->ctx,n);if(p[slot]){memset(p[slot],slot+1,n);sizes[slot]=n;}}else if(op=='R'){if(p[slot]){void*q=a->realloc(a->ctx,p[slot],sizes[slot],n);if(q){for(size_t i=0;i<sizes[slot];i++)if(((unsigned char*)q)[i]!=slot+1)return 4;p[slot]=q;sizes[slot]=n;memset(q,slot+1,n);}}}else if(op=='F'){if(p[slot])a->free(a->ctx,p[slot]);p[slot]=0;sizes[slot]=0;}else return 2;printf("%d %lld %zu\n",slot,p[slot]?(dynamic?1:(long long)((char*)p[slot]-base)):-1LL,sizes[slot]);}for(int i=0;i<32;i++)if(p[i])a->free(a->ctx,p[i]);if(dynamic)yyjson_alc_dyn_free(a);else{void*q=a->malloc(a->ctx,4064);if(!q)return 5;a->free(a->ctx,q);}fclose(f);free(base);return 0;}

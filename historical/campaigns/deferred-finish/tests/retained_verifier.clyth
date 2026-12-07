@@ -1,0 +1,2 @@
+import "../../compiler/clyth/bootstrap-v1/internal/compiler/core/core_state_ownership_test.clyth"
+int32 main(){return core_retained_self_test()}

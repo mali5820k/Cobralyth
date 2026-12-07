@@ -1,0 +1,7 @@
+int64 destroyed=0
+struct Child {int64 id;on_free(){destroyed+=1}}
+struct Batch {int64[] backing;Child* child}
+struct Socket {Batch* pending}
+void install(Socket* socket,int64 value){Batch* batch=new Batch();batch.backing=array<int64>(2);batch.backing[0]=value;batch.backing[1]=value+1;batch.child=new Child();batch.child.id=value;socket.pending=batch}
+int32 run(){Socket* socket=new Socket();install(socket,7);if socket.pending.backing[0]!=7||socket.pending.backing[1]!=8||socket.pending.child.id!=7{return 1};socket.pending=null;if destroyed!=1{return 2};install(socket,9);if socket.pending.backing[0]!=9{return 3};return 0}
+int32 main(){if run()!=0{return 1};if destroyed!=2{return 2};return 0}

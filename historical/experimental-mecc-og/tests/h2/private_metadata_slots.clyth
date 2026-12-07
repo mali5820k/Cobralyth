@@ -1,0 +1,43 @@
+int64 destroyed=0
+struct Text {int64 value;on_free(){destroyed+=1}}
+struct Published {Text* text}
+
+void assign_text(Text** slot,Text* text){*slot=text}
+
+int64 private_join(bool select_first){
+ Text* current=null
+ {
+  Text* first=new Text();first.value=17
+  Text* second=new Text();second.value=29
+  if select_first{current=first}else{current=second}
+ }
+ Published published
+ published.text=current
+ if current!=published.text{return -1}
+ {
+  Text* replacement=new Text();replacement.value=5
+  current=replacement
+ }
+ if current.value!=5{return -2}
+ return published.text.value
+}
+
+int64 exposed(){
+ Text* current=null
+ {
+  Text* first=new Text();first.value=31
+  Text* second=new Text();second.value=37
+  current=first
+  assign_text(&current,second)
+ }
+ Published published
+ published.text=current
+ return published.text.value
+}
+
+int32 main(){
+ if private_join(true)!=17||destroyed!=3{return 1}
+ if private_join(false)!=29||destroyed!=6{return 2}
+ if exposed()!=37||destroyed!=8{return 3}
+ return 0
+}

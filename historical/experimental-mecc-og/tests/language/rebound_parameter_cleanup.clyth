@@ -1,0 +1,20 @@
+int64 destroyed = 0
+struct Entry { int64 value; on_free() { destroyed += 1 } }
+
+int64 read_rebound(Entry* ref) {
+    int64 before = ref.value
+    ref = new Entry()
+    ref.value = 7
+    return before + ref.value
+}
+
+int32 main() {
+    {
+        Entry* initial = new Entry()
+        initial.value = 3
+        if read_rebound(initial) != 10 || initial.value != 3 { return 1 }
+        if destroyed != 1 { return 2 }
+    }
+    if destroyed != 2 { return 3 }
+    return 0
+}

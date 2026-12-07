@@ -1,0 +1,6 @@
+int32 main() {
+    Vector<NativeCell> owners=new Vector<NativeCell>();
+    owners.push(new NativeCell()); owners.push(new NativeCell());
+    array<int32> duplicates=[1,1]; owners.applyOrder(duplicates);
+    return 2;
+}

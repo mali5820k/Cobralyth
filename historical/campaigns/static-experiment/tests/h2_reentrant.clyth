@@ -1,0 +1,4 @@
+import h2o_clyth
+int64 completed=0
+void complete(H2Socket* socket,int32 error){completed+=1;if completed==1{h2SocketWrite(socket,"head","body",complete)}}
+int32 main(){H2Loop loop;H2Socket* socket=h2SocketCreate(&loop,-1);h2SocketWrite(socket,"head","body",complete);h2LoopRunPending(&loop);if completed!=2{return 1};h2SocketClose(socket);h2LoopDispose(&loop);return 0}

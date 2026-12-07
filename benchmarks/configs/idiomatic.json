@@ -1,0 +1,147 @@
+{
+  "sizes": [
+    1024,
+    16384
+  ],
+  "seed": 173,
+  "cases": [
+    {
+      "id": "array.scatter",
+      "code": 1,
+      "type": "i32",
+      "semantics": "Write a permutation, then sum indexed values in permutation order. Two accesses per key."
+    },
+    {
+      "id": "vector.growth",
+      "code": 2,
+      "type": "i32",
+      "semantics": "Append into an initially empty growable sequence, including growth. Verify contents after timing."
+    },
+    {
+      "id": "list.append",
+      "code": 3,
+      "type": "i32",
+      "semantics": "Append into an initially empty doubly linked list. Verify sequence after timing."
+    },
+    {
+      "id": "map.replace",
+      "code": 4,
+      "type": "i32",
+      "semantics": "Replace all present scalar values in a prefilled hash table. Verify mapped values after timing."
+    },
+    {
+      "id": "set.miss",
+      "code": 5,
+      "type": "i32",
+      "semantics": "Probe prefilled hash set for disjoint keys, verify every miss."
+    },
+    {
+      "id": "string.find",
+      "code": 6,
+      "type": "ascii-nul",
+      "semantics": "Find NUL plus a letter in one of two runtime strings selected by the key. Search covers embedded NUL. Half hit at byte two, half miss."
+    },
+    {
+      "id": "scalar.recurrence",
+      "code": 7,
+      "type": "i64",
+      "semantics": "Seeded multiplicative recurrence modulo 2147483647. Each step depends on its predecessor."
+    },
+    {
+      "id": "array.sort",
+      "code": 8,
+      "type": "i32",
+      "semantics": "Sort a populated fixed-length array in place. Check ordered sequence after timing. Library algorithms differ."
+    },
+    {
+      "code": 10,
+      "id": "list.prepend",
+      "type": "i32",
+      "semantics": "Prepend to an initially empty doubly linked list. Verify reverse insertion order after timing."
+    },
+    {
+      "code": 11,
+      "id": "list.known_node_edit",
+      "type": "i32",
+      "semantics": "Insert and erase one node beside a retained interior cursor. Two constant-time edits per key; locating the cursor is outside timing.",
+      "languages": [
+        "c",
+        "cpp",
+        "go",
+        "java",
+        "csharp",
+        "javascript"
+      ],
+      "unsupported": {
+        "clyth": "The public List API accepts an index; it exposes no retained native node cursor.",
+        "rust": "Stable std::collections::LinkedList has no equivalent stable mutable interior cursor API."
+      }
+    },
+    {
+      "code": 12,
+      "id": "map.collision_insert",
+      "type": "custom-i32",
+      "semantics": "Insert distinct keys into a reserved table with a user hash of key / 16 and full-key equality. Sixteen keys per hash. Validate all entries.",
+      "languages": [
+        "c",
+        "cpp",
+        "clyth",
+        "java",
+        "csharp",
+        "rust"
+      ],
+      "unsupported": {
+        "go": "Built-in map has no per-key hash override.",
+        "javascript": "Native Map has no user-defined hashing/equality hook."
+      }
+    },
+    {
+      "code": 13,
+      "id": "scalar.float_recurrence",
+      "type": "f64",
+      "semantics": "Loop-carried binary64 average of the seeded key sequence, scaled by 1024 then truncated for the checksum.",
+      "languages": [
+        "c",
+        "cpp",
+        "go",
+        "rust",
+        "java",
+        "csharp",
+        "javascript"
+      ],
+      "unsupported": {
+        "clyth": "The qualified scalar profile lacks binary64 arithmetic."
+      }
+    },
+    {
+      "code": 14,
+      "id": "array.owned_copy_lifecycle",
+      "type": "i32",
+      "semantics": "Allocate an independent dynamic destination, copy, mutate one seeded index, check every destination element, and release it before the clock stops. Check the source after timing. Per element.",
+      "languages": [
+        "clyth",
+        "c",
+        "cpp",
+        "rust"
+      ],
+      "unsupported": {
+        "go": "Reclamation is GC-scheduled; releasing the destination before the stop clock is not equivalent.",
+        "java": "Reclamation is GC-scheduled; releasing the destination before the stop clock is not equivalent.",
+        "csharp": "Reclamation is GC-scheduled; releasing the destination before the stop clock is not equivalent.",
+        "javascript": "Reclamation is GC-scheduled; releasing the destination before the stop clock is not equivalent."
+      }
+    },
+    {
+      "code": 15,
+      "id": "array.preallocated_copy",
+      "type": "i32",
+      "semantics": "Copy all elements into an existing independent destination. Allocation, mutation, independence checks and cleanup are outside the timer. Per element."
+    },
+    {
+      "code": 16,
+      "id": "string.counted_search",
+      "type": "ascii-nul",
+      "semantics": "Search a runtime-sized byte string with alternating runtime hit/miss needles and varying starting offsets. Data include embedded NUL. Per query."
+    }
+  ]
+}

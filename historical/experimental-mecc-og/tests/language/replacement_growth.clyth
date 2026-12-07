@@ -1,0 +1,5 @@
+int64 destroyed=0
+struct Item {int64 id;on_free(){destroyed+=1}}
+Item* make(int64 id){Item* result=new Item();result.id=id;return result}
+int32 work(){Item*[] values=array<Item*>(1);values[0]=make(17);values=array<Item*>(values,16);if values[0].id!=17{return 1};values[0]=make(29);if values[0].id!=29{return 2};return 0}
+int32 main(){if work()!=0{return 1};if destroyed!=2{return 2};return 0}

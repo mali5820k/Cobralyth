@@ -1,0 +1,11 @@
+{
+  "name": "cdb_cli",
+  "version": "0.1.0",
+  "license": "MIT",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [
+    "cdb@0.1.0"
+  ]
+}

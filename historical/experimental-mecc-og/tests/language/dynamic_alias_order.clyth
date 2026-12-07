@@ -1,0 +1,7 @@
+int64 destroyed=0
+struct Item {int64 id;on_free(){destroyed+=1}}
+Item* external
+Item*[] registry
+void publish(bool scalar_first){Item* item=new Item();item.id=71;if scalar_first{external=item;registry[0]=item}else{registry[0]=item;external=item}}
+int32 one(bool scalar_first){registry=array<Item*>(1);publish(scalar_first);if external==null||external.id!=71||registry[0].id!=71{return 1};registry[0]=null;if external.id!=71{return 2};external=null;registry=array<Item*>(0);return 0}
+int32 main(){if one(true)!=0||destroyed!=1{return 1};if one(false)!=0||destroyed!=2{return 2};return 0}

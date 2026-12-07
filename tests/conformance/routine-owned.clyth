@@ -1,0 +1,13 @@
+struct Packet : Protocols(Copyable<Packet>) {
+    Vector<int32> bytes;
+    Packet deepCopy() { Packet p=new Packet(); p.bytes=this.bytes.deepCopy(); return p; }
+}
+clythroutine update(Packet value) -> Packet { value.bytes.push(2); return value; }
+int32 main() {
+    Packet p=new Packet(); p.bytes.push(40);
+    Routine<Packet> one=run update(p);
+    Routine<Packet> two=run update(p.transfer());
+    Packet moved=two.join(); Packet copied=one.join();
+    if (moved.bytes.size()!=2 || copied.bytes.size()!=2) { return 1; }
+    moved.bytes[0]=9; return copied.bytes[0]+copied.bytes[1]-42;
+}

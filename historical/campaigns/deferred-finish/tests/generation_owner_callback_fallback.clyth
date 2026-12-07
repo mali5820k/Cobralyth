@@ -1,0 +1,9 @@
+int64 destroyed=0
+struct Child {on_free(){destroyed+=1}}
+struct Batch {Child* child}
+struct Socket {Batch* pending;void(Socket*) callback}
+void install(Socket* socket,void(Socket*) callback){if socket.callback!=null{return};Batch* batch=new Batch();batch.child=new Child();socket.pending=batch;socket.callback=callback}
+void notify(Socket* socket){socket.callback(socket)}
+void cancel(Socket* socket){socket.pending=null}
+void observed(Socket* socket){}
+int32 main(){Socket* socket=new Socket();install(socket,observed);notify(socket);cancel(socket);if destroyed!=1{return 1};return 0}

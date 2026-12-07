@@ -1,0 +1,2 @@
+clythroutine make(int32 n) -> Vector<int32> { Vector<int32> result=[n]; return result; }
+int32 main() { Routine<Vector<int32>> unclaimed=run make(123); return 0; }

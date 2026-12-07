@@ -1,0 +1,8 @@
+int64 drops=0
+struct Plain {Plain* source;int64 value;string name}
+struct Watched {on_free(){drops+=1}}
+struct Parent {Plain* child;Watched* other;string name}
+Plain* retained
+Plain* clone_plain(Plain* source){Plain* result=new Plain();result.source=source;result.value=71;return result}
+void work(Plain* source){Parent* parent=new Parent();parent.other=new Watched();parent.child=clone_plain(source);retained=parent.child}
+int32 main(){Plain* source=new Plain();work(source);if drops!=1||retained==null||retained.value!=71{return 1};retained=null;if drops!=1{return 2};return 0}

@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A trusted type can offer an equivalent copy optimized for a restricted use set.
+// Reject unknown uses, aliases, whole-owner transfers and callbacks. Every method
+// still has a correct general implementation if an optimization is omitted.
+vector<int32> localLayoutCopy=new vector<int32>();
+int32 copyBinding=0;
+int32 copyExpression=0;
+int32 selectLocalLayout(int32 standard,int32 kind,int32 site) {
+    if (site!=copyExpression) { return standard; }
+    if (copyBinding<0) { return standard; }
+    if (standard<0) { return standard; }
+    if (site+1>=bodyEnd[activeFunction]) { return standard; }
+    if (kinds[site]!=1) { return standard; }
+    if (kinds[site+1]!=59) { return standard; }
+    int32 index=(kind-100)/4;
+    if (index>=localLayoutCopy.size()) { return standard; }
+    int32 alternative=localLayoutCopy[index]; if (alternative<0) { return standard; }
+    if (paramCount[alternative]!=3) { return standard; }
+    if (paramType[paramBase[alternative]+1]!=scalar) { return standard; }
+    if (paramType[paramBase[alternative]+2]!=truth) { return standard; }
+    layoutEnumerated=false; int32 token=site+2;
+    while (token<bodyEnd[activeFunction]) {
+        if (kinds[token]==1) { if (sameName(token,copyBinding)) {
+            if (token+3>=bodyEnd[activeFunction]) { return standard; }
+            if (kinds[token+1]!=46) { return standard; }
+            if (kinds[token+3]!=40) { return standard; }
+            int32 target=methodLookup(kind,token+2); if (target<0) { return standard; }
+            if (starts[declName[target]]>=trustedLength()) { return standard; }
+            if (modulePrototype(target)) { return standard; }
+            if (paramCount[target]>1) { if (kinds[token+4]==41) { return standard; } }
+            if (named(bodyBegin[target]+1,"intrinsic_EnumeratesLocalLayout")) { layoutEnumerated=true; }
+            if (!localLayoutContract(bodyBegin[target]+1)) { return standard; }
+
+        } }
+        token=token+1;
+    }
+    layoutReadLimit=traversalBound(site,kind);
+    if (layoutReadLimit>=0) { diagnosticSpan(site,"local-layout"); return alternative; } return standard;
+}

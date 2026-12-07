@@ -1,0 +1,9 @@
+int64 destroyed=0
+struct Parent {Middle* middle;on_free(){destroyed+=1}}
+struct Middle {Child* child;on_free(){destroyed+=1}}
+struct Child {Parent* parent;on_free(){destroyed+=1}}
+Parent* create(){Parent* parent=new Parent();Middle* middle=new Middle();Child* child=new Child();middle.child=child;parent.middle=middle;return parent}
+Child* project(Parent* parent){return parent.middle.child}
+void attach(Child* child,Parent* parent){child.parent=parent}
+void work(){Parent* parent=create();attach(project(parent),parent)}
+int32 main(){work();if destroyed!=3{return 1};return 0}

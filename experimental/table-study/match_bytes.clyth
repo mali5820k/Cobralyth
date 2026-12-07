@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+    // Read exactly sixteen bytes from a trusted readable extent and return a
+    // bit per equal lane. Byte accesses may overlap payload word accesses.
+    if (op==34 || op==37) {
+        int32 byte=expression(1); int32 kind=currentType; if (op==34) { byte=contextual(byte,kind,u8Type); } else { byte=contextual(byte,kind,u32Type); } need(41);
+        int32 lanes=fresh(); result(lanes); emitText("load <16 x i8>,ptr "); reg(p); emitText(",align 1\n");
+        int32 first=fresh(); int32 splat=fresh();
+        if (op==37) {
+            // Repeat a four-byte pattern. Input order follows the native word
+            // representation on the supported little-endian targets.
+            result(first); emitText("insertelement <4 x i32> poison,i32 "); reg(byte); emitText(",i32 0\n");
+            int32 words=fresh(); result(words); emitText("shufflevector <4 x i32> "); reg(first); emitText(",<4 x i32> poison,<4 x i32> zeroinitializer\n");
+            result(splat); emitText("bitcast <4 x i32> "); reg(words); emitText(" to <16 x i8>\n");
+        } else {
+            result(first); emitText("insertelement <16 x i8> poison,i8 "); reg(byte); emitText(",i32 0\n");
+            result(splat); emitText("shufflevector <16 x i8> "); reg(first); emitText(",<16 x i8> poison,<16 x i32> zeroinitializer\n");
+        }
+        int32 equal=fresh(); result(equal); emitText("icmp eq <16 x i8> "); reg(lanes); emitText(","); reg(splat); emitText("\n");
+        int32 packed=fresh(); result(packed); emitText("bitcast <16 x i1> "); reg(equal); emitText(" to i16\n");
+        int32 id=fresh(); result(id); emitText("zext i16 "); reg(packed); emitText(" to i32\n"); currentType=u32Type; return id;
+    }

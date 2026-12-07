@@ -1,0 +1,3 @@
+{"schemaVersion":1,"packages":[
+{"name":"digest","version":"0.1.0","source":"objects/4e5579cc20b667aed753e8921fd0cb4f08c9891cb9f70a18f8b0cfad7af89f33","notices":"objects/9381aeea5fc8f51255e8739af2cf7eb5acffd425da16a90612a15a93f80301b0","sourceBlake2b256":"4e5579cc20b667aed753e8921fd0cb4f08c9891cb9f70a18f8b0cfad7af89f33","noticesBlake2b256":"9381aeea5fc8f51255e8739af2cf7eb5acffd425da16a90612a15a93f80301b0","dependencies":[],"license":"MIT","compiler":"1.0.0","noticeComponents":[{"id":"digest@0.1.0","spdx":"MIT"},{"id":"monocypher-blake2b","spdx":"BSD-2-Clause"}]}
+]}

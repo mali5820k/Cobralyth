@@ -1,0 +1,106 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import sha256
+
+string pkgString(view<JSONValue> value) {
+    if (value.kind()!=5) { raise PackageError("expected a JSON string"); }
+    // The JSON object-key API exposes decoded, counted strings (including NUL).
+    JSONModel wrapper=JSON.parse("{"+value.write()+":0}");
+    JSONValue object=wrapper.root();
+    Vector<string> keys=object.keys();
+    if (keys.size()!=1) { raise PackageError("invalid JSON string"); }
+    return keys[0];
+}
+string pkgField(view<JSONValue> value,string name) {
+    JSONValue child=value[name]; return pkgString(child);
+}
+string pkgSha(string text) {
+    Vector<uint8> bytes=string_to_bytes(text); Sha256 hash=new Sha256();
+    hash.update(bytes,0,bytes.size()); return hash.finishHex();
+}
+void pkgCheckNotices(string data) {
+    JSONModel model=JSON.parse(data); JSONValue doc=model.root();
+    JSONValue version=doc["schemaVersion"]; JSONValue components=doc["components"];
+    if (version.write()!="1" || components.kind()!=6 || components.size()<1) {
+        raise PackageError("expected a version-1 package notice");
+    }
+    Vector<JSONValue> rows=components.values(); int32 i=0;
+    while (i<rows.size()) {
+        view<JSONValue> row=rows[i];
+        if (pkgField(row,"id")=="" || pkgField(row,"spdx")=="") { raise PackageError("missing component license identifier"); }
+        JSONValue licenses=row["licenseFiles"];
+        if (licenses.kind()!=6 || licenses.size()<1) { raise PackageError("missing original license text"); }
+        Vector<JSONValue> files=licenses.values(); int32 j=0;
+        while (j<files.size()) {
+            view<JSONValue> file=files[j];
+            string text=pkgField(file,"text");
+            if (text=="" || pkgSha(text)!=pkgField(file,"sha256")) { raise PackageError("original license text does not match its checksum"); }
+            j=j+1;
+        }
+        i=i+1;
+    }
+}
+struct PkgManifest {
+    Vector<string> names;
+    Vector<string> sources;
+    Set<string> reserved;
+    Set<string> resources;
+    string key;
+    string dependencies;
+    bool hasRanges;
+    void member(string name) {
+        if (!pkgPath(name) || this.reserved.contains(name)) { raise PackageError("duplicate or invalid package member: "+name); }
+        this.reserved.add(name); this.names.push(name);
+    }
+    void parse(string json,string manifest,bool license) {
+        JSONModel parsed=JSON.parse(json); JSONValue root=parsed.root();
+        this.key=pkgField(root,"name")+"@"+pkgField(root,"version");
+        if (!validPackageId(this.key)) { raise PackageError("invalid package identifier"); }
+        this.dependencies="-";
+        if (root.contains("dependencies")) {
+            JSONValue deps=root["dependencies"];
+            if (deps.kind()!=6) { raise PackageError("expected package dependency array"); }
+            Set<string> seen=new Set<string>(); int32 i=0;
+            while (i<deps.size()) {
+                JSONValue d=deps.at(i); string dep=pkgString(d);
+                Requirement spec=new Requirement();
+                if (!spec.parse(dep) || seen.contains(dep)) { raise PackageError("invalid package dependency"); }
+                seen.add(dep); if (spec.mode!=0) { this.hasRanges=true; }
+                if (i==0) { this.dependencies=dep; } else { this.dependencies=this.dependencies+","+dep; }
+                i=i+1;
+            }
+        }
+        this.member("package.json"); this.member("sources.txt");
+        this.reserved.add("sources.zip"); this.reserved.add("notices.json"); this.reserved.add("sources.txt.licenses.json");
+        Vector<string> files=core_string_split(manifest,"\n"); int32 count=files.size();
+        if (count>0 && files[count-1]=="") { count=count-1; }
+        if (count<1 || count>4096) { raise PackageError("invalid source manifest length"); }
+        int32 i=0;
+        while (i<count) {
+            string name=files[i];
+            if (core_string_find_from(name,"..",0)>=0 || string_ends_with(name,".clyth")==0) { raise PackageError("invalid source path"); }
+            this.member(name); this.sources.push(name); this.reserved.add(name+".licenses.json"); i=i+1;
+        }
+        this.reserved.add("LICENSE");
+        if (root.contains("resources")) {
+            JSONValue list=root["resources"];
+            if (list.kind()!=6 || list.size()>256) { raise PackageError("invalid package resource list"); }
+            int32 j=0;
+            while (j<list.size()) {
+                JSONValue value=list.at(j); string name=pkgString(value);
+                if (name.length>1024 || core_string_find_from(name,":",0)>=0) { raise PackageError("invalid package resource"); }
+                this.member(name); this.resources.add(name); j=j+1;
+            }
+        }
+        if (license) { this.names.push("LICENSE"); }
+        i=0;
+        while (i<this.names.size()) {
+            string name=this.names[i]; int32 j=0;
+            while (cast<int64>(j)<name.length) {
+                if (name[j]=='/' && this.reserved.contains(name.slice(0,j))) { raise PackageError("file and directory paths overlap"); }
+                j=j+1;
+            }
+            i=i+1;
+        }
+    }
+}

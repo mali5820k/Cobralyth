@@ -1,0 +1,8 @@
+int64 dropped=0
+struct Leaf {int64 id}
+struct Tree {Leaf* child}
+struct Shared {int64 id;on_free(){dropped+=1}}
+Shared* retained
+Tree* make(){Tree* root=new Tree();root.child=new Leaf();root.child.id=29;return root}
+int32 work(){Tree* root=make();Leaf* alias=root.child;Shared* shared=new Shared();shared.id=71;retained=shared;if alias.id!=29{return 1};return 0}
+int32 main(){if work()!=0||dropped!=0||retained.id!=71{return 1};retained=null;if dropped!=1{return 2};return 0}

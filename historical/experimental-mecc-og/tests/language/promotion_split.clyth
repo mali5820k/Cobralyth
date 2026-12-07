@@ -1,0 +1,8 @@
+int64 buffer_destroyed=0
+int64 token_destroyed=0
+struct Buffer {int64[] bytes;on_free(){buffer_destroyed+=1}}
+struct Token {int64 id;on_free(){token_destroyed+=1}}
+struct Request {Buffer* large;Token* token}
+Token* retained
+void make(){Request* request=new Request();request.large=new Buffer();request.large.bytes=array<int64>(4096);request.large.bytes[0]=71;request.token=new Token();request.token.id=29;retained=request.token}
+int32 main(){make();if retained==null||retained.id!=29||token_destroyed!=0{return 1};if buffer_destroyed!=1{return 2};retained=null;if token_destroyed!=1{return 3};return 0}

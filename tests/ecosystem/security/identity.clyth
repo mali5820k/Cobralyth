@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import tlsserver
+
+int32 main() {
+    Vector<uint8> leaf=new Vector<uint8>(); readBytes("leaf.der",leaf);
+    Vector<uint8> chain=new Vector<uint8>(); readBytes("issuer.der",chain);
+    try { TlsServerIdentity identity=new TlsServerIdentity(leaf,chain); }
+    catch (Exception.RuntimeException.NativeFailure failure) { return 9; }
+    catch (Exception other) { return 8; }
+    return 0;
+}

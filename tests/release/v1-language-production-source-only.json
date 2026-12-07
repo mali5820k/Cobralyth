@@ -1,0 +1,10 @@
+{
+  "enclosing_filesystem_sandbox": true,
+  "source_files": 455,
+  "stage2": "6775614d8d611a32cbf5f69f29643a804fe0d983dc5be25e9a0118791d30e040",
+  "stage3": "6775614d8d611a32cbf5f69f29643a804fe0d983dc5be25e9a0118791d30e040",
+  "stage3_llvm": "d9d96c4ce6c7295c3635aec67003143244f96195c8029321888844ef74794d0e",
+  "release": "clyth-v1.0.0-72561301e69937bc3f069f31b2ff8aba7230f332f9ac5b8f1053539d2423710c",
+  "matches_current_assets": true,
+  "matches_current_package": true
+}

@@ -1,0 +1,6 @@
+int64 drops=0
+struct Node {int64 value}
+struct Box {Node* node;on_free(){drops+=1}}
+Box make(Node* node){Box box;box.node=node;return box}
+int64 invoke(Node* node,int64(int64) fn){return fn(node.value)}
+int32 main(){Node* node=new Node();node.value=7;int64 before=drops;int64 result=invoke(make(node).node,(int64 x)=>{return x+1});if result!=8||drops!=before+2{return 1};return 0}

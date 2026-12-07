@@ -1,0 +1,18 @@
+view<vector<int32>> item(view<vector<view<vector<int32>>>> items, int32 i) {
+    return items[i];
+}
+int32 main() {
+    vector<int32> data = new vector<int32>();
+    data.push(19);
+    vector<view<vector<int32>>> refs = new vector<view<vector<int32>>>();
+    refs.push(data);
+    view<vector<int32>> a = item(refs, 0);
+    a[0] = 21;
+    int32 ix = data[0] - 21;
+    view<vector<int32>> b = refs.transfer(ix);
+    refs.push(b);
+    refs.clear();
+    if (data[0] != 21) { return 1; }
+    if (b[0] != 21) { return 2; }
+    return 0;
+}

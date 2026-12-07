@@ -1,0 +1,9 @@
+struct Box : Indexable {void on_write_index(int64 index,string value){raise IOException("write")};string on_read_index(int64 index){raise IOException("read")}}
+Box object(){raise IOException("object")}
+int64 index(){raise IOException("index")}
+string text(){return "owned"+" rhs"}
+int32 main(){Box box;int64 caught=0
+ try{box[0]=text()}catch(IOException e){caught+=1}
+ try{object()[0]=text()}catch(IOException e){caught+=1}
+ try{box[index()]=text()}catch(IOException e){caught+=1}
+ if caught!=3{return 1};return 0}

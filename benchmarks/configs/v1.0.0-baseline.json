@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "clyth-v1.0.0-performance-baseline",
+  "release": "clyth-v1.0.0-17f2d7083b92adeea83a6dc70b9b05814f61dacdee30f2e535778f53447bb258",
+  "previous_release": "clyth-v1.0.0-12aadc35fde2442269a8d8eda3987bce83861a4723d6bcedd7708326922c86ec",
+  "frontend_sha256": "b772069b8768918f214dfb53d6d4e236b2fdcfaa4f2f836185aef5805bf9854b",
+  "canonical_llvm_sha256": "6222b529f0377b7ed8377cdcbe6a0dce917e116fc3b3ccab8b3eac66072069a5",
+  "sources": {
+    "string_confirmation": "1204fef4ae9c1a0ca4f7adae28e310528388bed564397af8de3f790d7e852725",
+    "string_primary": "2d0a53884c186282a1a5218b846011bb94f71fac0a9be5a08f5714e2546c31a2",
+    "http2": "657105287a0a61904f0224946b3bed92c2c228ad72d2e7bf83af919cbbd91f2f",
+    "linked_lists": "6e12cf7da45564cbbbc5cc277aa3790b28b5a128f41a778414412d9dbbb71ac4",
+    "jit_confirmation": "9bb328d9d5422a5ec3e9b439e9eecd9795d0c7339f90987d52600422b29f28aa",
+    "idiomatic": "b9d9c1cd1b1fdca38d92d329769e111d4e888145df95991cef1afe7e4f41d0e0",
+    "previous_native_campaign": "d9e39222fd26d51554a8b23bde3ef218de614f1303044a093f818b1b6faa91f3",
+    "native_campaign": "e61dc8cd991e0cf620389550a1c6c0b692e017633e6f02671b00723b87092fde",
+    "http1": "f08bdff1b94d2219620b306168d76954e1653166e32b4419fe310bc0aa461e84"
+  },
+  "performance_candidate": "clyth-v1.0.0-f767b0f62ec6adfdf9c961ea70778618d6a020b0e5a3e68e448782d40a092738",
+  "toolchains": {
+    "schema_version": 1,
+    "architecture": "x86_64",
+    "rust": {
+      "release": "rustc 1.99.1 (58cf8f9c3 2026-10-13) (Fedora 1.99.1-2.fc44)",
+      "compiler": "rustc 1.99.1 (58cf8f9c3 2026-10-13) (Fedora 1.99.1-2.fc44)\nbinary: rustc\ncommit-hash: 58cf8f9c35b355199727627d07ae34a4e2846d67\ncommit-date: 2026-10-13\nhost: x86_64-unknown-linux-gnu\nrelease: 1.99.1\nLLVM version: 22.1.8",
+      "edition": "2021",
+      "optimization": "opt-level=2"
+    },
+    "dotnet": {
+      "sdk": "11.0.100-rc.3.26522.148",
+      "runtime": "11.0.0-rc.3.26522.148",
+      "target": "net11.0",
+      "implementations": [
+        "dotnet-tiered-jit",
+        "dotnet-native-aot"
+      ],
+      "native_rid": "fedora.44-x64",
+      "native_aot_verified": true
+    }
+  },
+  "provider_evidence": "experimental-providers/SDK-COMPARISON.md"
+}

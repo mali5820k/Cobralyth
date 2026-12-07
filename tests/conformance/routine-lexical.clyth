@@ -1,0 +1,10 @@
+clythroutine relay(int32 x) -> int32 {
+    clythroutine final(int32 x) -> int32 { return x+1; }
+    run as final(x);
+}
+int32 main() {
+    clythroutine final(int32 y) -> int32 { return y*2; }
+    Routine<int32> a=run final(20);
+    Routine<int32> b=run relay(1);
+    return a.join()+b.join()-42;
+}

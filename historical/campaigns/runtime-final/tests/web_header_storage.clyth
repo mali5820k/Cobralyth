@@ -1,0 +1,19 @@
+import web
+int32 main(){
+ string input="X-One: first\r\nX-Two: second\r\nx-one: last"
+ WebHeaders headers;headers.initialize(cast<char*>(&input[0]),0,input.length,3)
+ headers.addSpan(0,5,7,5);headers.addSpan(14,5,21,6);headers.addSpan(29,5,36,4)
+ if headers.length!=2||headers.get("X-ONE")!="last"||headers.get("x-two")!="second"||headers.contains_key("absent"){return 1}
+ input[36]='Z';if headers.get("x-one")!="last"{return 2}
+ string retained=headers.get("x-one");WebHeaders copy=headers
+ headers.put("X-ONE","changed");headers.put("New","added")
+ if headers.length!=3||copy.get("x-one")!="last"||retained!="last"{return 3}
+ if headers.keys().length!=3||headers.values().length!=3{return 4}
+ Map<string,string> snapshot=headers.toMap();headers.clear()
+ if headers.length!=0||headers.get("x-one")!=""||snapshot.get("x-one")!="changed"{return 5}
+ if !copy.remove("X-ONE")||copy.remove("missing")||copy.length!=1||copy.get("x-two")!="second"{return 6}
+ copy.put("x-one","again");if copy.get("X-ONE")!="again"{return 7}
+ string fresh="New: fresh";copy.initialize(cast<char*>(&fresh[0]),0,fresh.length,1);copy.addSpan(0,3,5,5)
+ if copy.length!=1||copy.get("new")!="fresh"||copy.keys().length!=1||copy.contains_key("x-two"){return 8}
+ return 0
+}

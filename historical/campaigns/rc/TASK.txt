@@ -1,0 +1,1091 @@
+# CLYTH V1.0.0 — FINAL TECHNICAL RELEASE BLITZ — ASTRA HIGH
+
+Start from the latest verified source checkpoint:
+
+`Clyth_V1_Exception_Throughput_Verified_2026-10-23.tar.gz`
+
+If the provided filename contains a duplicate-download suffix such as `(1)`, treat it as the same checkpoint.
+
+Also preserve all accepted LSP/public-style work from the most recent merged source state:
+
+- camelCase public API direction
+- PascalCase types/exceptions
+- GUI-only identifier segmentation
+- subtle-hyphen LSP presentation
+- no source-level identifier rewriting
+
+This is the **final major technical engineering pass before Clyth V1.0.0 release preparation**.
+
+Time limit:
+
+- maximum 3 hours
+- checkpoint every coherent accepted milestone
+- keep working while measurable low-risk progress continues
+- stop early if all technical release goals are green
+- do not spend time polishing documentation prose or release marketing
+
+Production remains frozen:
+
+- Zig 0.16.0
+- Core IR ON
+- LLVM O2
+- LTO OFF
+- MECC ON
+- -j4
+
+Do NOT:
+
+- redesign language syntax
+- add new V1 language features
+- reopen exception semantics
+- replace musl
+- start libclyth integration
+- upgrade Zig
+- redesign Core IR
+- replace LLVM
+- perform a giant internal naming refactor
+- rewrite completed yyjson work
+- reopen Phase 1 container optimization without a demonstrated regression
+- weaken correctness to win benchmarks
+
+The source language is now effectively frozen.
+
+This pass is about:
+
+1. finishing obvious compiler/runtime optimization opportunities
+2. completing and optimizing the first-party Clyth web framework
+3. performing broad final technical regression validation
+4. producing one clean consolidated restore-tested source archive
+
+---
+
+# 1. Current compiler state — treat as verified baseline
+
+The exception-enabled compiler is now substantially recovered from the original throughput regression.
+
+Known before/after measurements from the verified exception-throughput work:
+
+    LLVM input:
+        ~317.34 MB -> ~135.17 MB
+
+    clean self-build median:
+        ~184.77 s -> ~53.88 s
+
+    generated functions:
+        ~59,546 -> ~4,809
+
+    LLVM instruction lines:
+        ~5.29 million -> ~2.40 million
+
+    pending-exception loads:
+        ~129,953 -> ~33,681
+
+    longest LLVM object compilation:
+        ~82.5 s -> ~16.2 s
+
+    LLVM lowering:
+        ~96.8 s -> ~26.7 s
+
+The important architectural wins include:
+
+- nothrow effect propagation
+- removal of redundant exception checks
+- shared exceptional cleanup
+- elimination of structurally duplicated exception IR
+- preservation of exact exception semantics
+- preservation of exact deterministic convergence
+
+All current exception semantics are frozen:
+
+- `try`
+- `catch`
+- `raise`
+- typed catch selection
+- nested propagation
+- re-raise
+- MECC cleanup
+- exactly-once destruction
+- compiler-generated NullPointerException guards
+- proven-non-null guard removal
+- Thread/Promise exception transport
+- consumer-side re-raise
+- FFI propagation barriers
+- graceful uncaught diagnostics
+- native memory faults distinct from language null exceptions
+
+Do not alter these semantics.
+
+---
+
+# 2. Compiler optimizer — final evidence-driven sweep
+
+Perform one final profiler-guided sweep for obvious remaining low-risk compiler throughput wins.
+
+This is NOT permission for another broad compiler rewrite.
+
+Focus only where measurements show clear waste.
+
+Candidates include:
+
+- duplicate immutable constants
+- repeated diagnostic strings
+- repeated source-location strings
+- duplicate exception type-name constants
+- redundant static metadata
+- remaining trivial pending-exception loads
+- redundant exception-state stores
+- repeated cold helper bodies
+- remaining identical exceptional CFG suffixes
+- duplicate catch-dispatch structures
+- unnecessary wrapper-generated exception scaffolding
+- unnecessary LLVM function generation
+- stale exception metadata in proven-nothrow code
+
+Prefer general rules.
+
+Do NOT add workload-specific hacks.
+
+If identical immutable data can legally share storage because identity is unobservable, canonicalize it.
+
+If remaining exception machinery cannot affect ordinary proven-nothrow code, eliminate it.
+
+Measure every accepted change.
+
+Record at minimum:
+
+    LLVM input bytes
+    LLVM instruction lines
+    generated function count
+    pending-exception loads
+    exceptional cleanup block count
+    Core optimization time
+    LLVM lowering time
+    backend time
+    clean self-build time
+    peak memory where practical
+
+If the remaining compiler gap requires risky architectural changes, stop.
+
+The current ~53.88 s state is already dramatically improved.
+
+Do not destabilize V1 chasing historical hosted-worker numbers.
+
+---
+
+# 3. yyjson — freeze completed work
+
+Do NOT reopen general yyjson optimization.
+
+The native Clyth yyjson port is considered release-usable and sufficiently mature for V1.
+
+Established work includes:
+
+- faithful upstream-derived native port
+- attribution/provenance retained
+- strict differential testing
+- extensive Unicode coverage
+- mutation testing
+- lifetime/destruction testing
+- managed/threaded usage
+- native large-payload parse at C-tier performance
+- caller-buffer stringify at C-tier performance
+- general Core return-storage forwarding fixing the expensive by-value stringify path
+
+Remaining exhaustive yyjson extension/API/streaming parity is allowed to continue later as library work.
+
+Do not hold V1 or this pass hostage to every optional yyjson feature.
+
+Only touch yyjson if:
+
+- a current regression test fails
+- web-framework work exposes a genuine correctness issue
+- a general compiler optimization automatically improves it
+
+Do not write yyjson-specific compiler optimizations.
+
+---
+
+# 4. Public naming/style state
+
+The public Clyth naming convention is now:
+
+    camelCase:
+        functions
+        methods
+        variables
+        parameters
+        fields
+
+    PascalCase:
+        structs
+        types
+        enums
+        exceptions
+        other named types
+
+    UPPER_SNAKE_CASE:
+        true constants where appropriate
+
+Examples:
+
+    getUserName()
+    processRequest()
+    thread.isActive()
+    thread.asyncJoin()
+    mutex.withLock(...)
+    list.safeGet(index)
+
+Types:
+
+    Thread
+    Promise
+    JsonValue
+    NullPointerException
+    IndexOutOfBoundsException
+
+Do NOT spend this technical pass mechanically renaming every internal compiler identifier.
+
+Internal compiler snake_case is acceptable.
+
+If public runtime/web APIs are touched, prefer the new camelCase convention.
+
+---
+
+# 5. LSP identifier segmentation — preserve
+
+The current LSP supports GUI-only camelCase segmentation.
+
+Actual source:
+
+    parseHTTP2Response
+
+may be visually displayed as:
+
+    parse-HTTP2-Response
+
+This is editor presentation only.
+
+Requirements:
+
+- do not alter source text
+- do not alter compiler grammar
+- do not alter diagnostics positions
+- do not alter rename semantics
+- do not alter copying
+- preserve acronym groups such as HTTP2, UTF8, GPU
+- continue to ignore comments/strings for segmentation
+- preserve the subtle-hyphen default/recommended style
+
+Ensure the LSP remains buildable and its tests remain green.
+
+Do not spend significant time expanding this feature during the current pass.
+
+---
+
+# 6. Standard exceptions — keep small
+
+Do not create a huge exception hierarchy.
+
+Current intended standard direction:
+
+    Exception
+    ├── NullPointerException
+    ├── ArithmeticException
+    │   └── DivideByZeroException
+    └── IndexOutOfBoundsException
+
+Do not automatically standardize:
+
+- OverflowException
+- FileNotFoundException
+- PermissionException
+- EndOfFileException
+- InvalidArgumentException
+- InvalidStateException
+- ParseException
+
+Normal file/IO failures generally belong in explicit API results/status.
+
+Compiler parse errors are diagnostics, not runtime exceptions.
+
+Custom application/library exceptions remain user-definable through normal exception inheritance.
+
+Do not expand this hierarchy during the current pass unless required for existing tests.
+
+---
+
+# 7. Checked indexing direction — do not tax normal indexing
+
+Ordinary indexing must not suddenly gain mandatory exception checks.
+
+Desired API direction:
+
+    container[index]
+        -> normal existing access behavior
+
+    container.safeGet(index)
+        -> explicit checked access
+        -> invalid index raises IndexOutOfBoundsException
+
+Core may erase the `safeGet()` bounds check when range proof establishes safety.
+
+Do not force this feature into V1 during the current pass unless it already exists or is required for consistency.
+
+Most importantly:
+
+Do NOT make all indexing implicitly checked.
+
+---
+
+# 8. Main remaining technical target — Clyth web framework
+
+The first-party web framework is now the largest unfinished runtime/performance target.
+
+Current framework already has important correctness foundations:
+
+- routing
+- JSON
+- keep-alive
+- malformed-request handling
+- worker concurrency
+- graceful shutdown
+- bounded reusable connection slots
+- managed native job lifetime
+- corrected temporary/request string lifetime
+- repeated connection stress
+- zero explicit outstanding allocations after shutdown in verified stress
+- ThreadPool/Promise runtime integration remains available
+
+Existing benchmark history has shown Clyth in roughly the 60k–75k req/s range depending on workload/harness.
+
+For the intended single-core matched-resource benchmark, current Clyth performance is approximately:
+
+    ~60k requests/s
+
+while a strong Rust implementation reaches approximately:
+
+    ~75k+ requests/s
+
+The immediate target is therefore roughly a 25% uplift.
+
+This is realistic enough to attack aggressively, but do not cheat the benchmark.
+
+---
+
+# 9. Web benchmark methodology
+
+Build a benchmark ladder so the cost of each layer is visible.
+
+At minimum include:
+
+    accept + close
+    keep-alive empty response
+    plaintext response
+    static JSON response
+    static route
+    route parameter
+    request headers
+    request body
+    JSON parse
+    JSON parse + stringify
+    representative real handler
+
+Use:
+
+- one pinned server CPU/core for the single-core target
+- load generator on separate CPU(s) where practical
+- fixed client concurrency
+- warmup
+- repeated measured runs
+- median and spread
+- identical response payloads
+- identical keep-alive behavior
+- identical resource constraints
+
+Do not compare unmatched workloads.
+
+Do not claim absolute superiority from unrelated online benchmark configurations.
+
+The goal is matched relative performance.
+
+---
+
+# 10. Web optimization priority — connection lifecycle
+
+Profile the entire connection/request lifecycle.
+
+Measure separately:
+
+    accept cost
+    connection initialization
+    request parser setup
+    request object creation
+    header parsing
+    route dispatch
+    response construction
+    write path
+    keep-alive reset
+    connection teardown
+
+Find what is actually costing time.
+
+Prioritize:
+
+- connection object reuse
+- parser-state reuse
+- request object reuse where lifetime permits
+- response buffer reuse
+- per-worker scratch buffers
+- bounded reusable storage
+- avoiding repeated initialization
+- avoiding repeated managed allocation
+- avoiding repeated estate construction
+
+A second request on an existing keep-alive connection should perform as little connection-level setup as possible.
+
+---
+
+# 11. Zero-copy request views
+
+Where ownership permits, request data should remain borrowed views into the receive buffer.
+
+Candidates:
+
+- HTTP method
+- path
+- query string
+- header names
+- header values
+- body slices
+- route parameter slices
+
+Do not allocate owned strings merely to inspect them.
+
+Only materialize ownership when:
+
+- data escapes request lifetime
+- user explicitly requests an owned copy
+- mutation requires independent storage
+- lifetime proof cannot establish borrowing safety
+
+Reuse existing Core temporal/borrow/ownership machinery.
+
+Do not create an unsafe special web-only aliasing rule.
+
+---
+
+# 12. Static response/header caching
+
+Aggressively remove repeated work for immutable server metadata.
+
+Possible candidates:
+
+- status lines
+- common HTTP header names
+- common MIME strings
+- server header
+- static plaintext body
+- static JSON body
+- route metadata
+- method tokens
+- content-length formatting where statically known
+- immutable header blocks
+
+For truly static responses, precompute as much as possible.
+
+Do not repeatedly construct:
+
+    HTTP/1.1 200 OK
+    Content-Type
+    Content-Length
+    Connection
+
+when exact immutable bytes can be reused.
+
+Storage identity must remain unobservable.
+
+---
+
+# 13. Route dispatch
+
+Static route dispatch should compile toward extremely simple machine behavior.
+
+Investigate whether the current route system performs unnecessary:
+
+- allocation
+- map lookup
+- string copying
+- hashing
+- managed object creation
+- dynamic dispatch
+- temporary construction
+
+For fixed route tables, consider general compilation approaches such as:
+
+- length partition
+- first-byte partition
+- prefix grouping
+- hash/switch
+- trie/radix structure
+- generated comparison tree
+
+Choose based on evidence.
+
+Do not hardcode benchmark routes.
+
+The optimization must apply generally to normal Clyth route definitions.
+
+---
+
+# 14. Write path / syscall reduction
+
+Profile the response write path.
+
+Avoid multiple tiny writes when possible.
+
+Evaluate:
+
+- contiguous reusable output buffers
+- vectored I/O
+- `writev`
+- response-header + body coalescing
+- batching where legal
+- avoiding repeated formatting
+- avoiding unnecessary copies into temporary buffers
+
+Only investigate more specialized Linux batching such as:
+
+    sendmmsg
+    recvmmsg
+
+if profiling shows syscall overhead is actually significant.
+
+Do not overcomplicate the framework without evidence.
+
+---
+
+# 15. Accept/work distribution
+
+Profile whether connection handoff costs meaningful time.
+
+If the current architecture uses:
+
+    acceptor
+        ->
+    queue
+        ->
+    worker
+
+measure:
+
+- queue synchronization
+- ownership transfer
+- wakeups
+- cache-line contention
+- ThreadPool overhead
+
+Where Linux architecture and correctness permit, investigate:
+
+    SO_REUSEPORT
+
+with per-worker listening sockets as an alternative that can eliminate centralized accept handoff.
+
+Do not adopt it blindly.
+
+Measure both designs.
+
+Keep a portable/internal abstraction boundary where possible.
+
+---
+
+# 16. Exception overhead on web hot paths
+
+This is an important validation target for the newly optimized exception system.
+
+Hot request processing that is proven nothrow should not pay exception polling cost.
+
+Audit:
+
+- parser loop
+- route dispatch
+- header scanning
+- static response path
+- buffer reset
+- keep-alive loop
+- write preparation
+
+Ensure proven-nothrow paths contain no unnecessary:
+
+- pending-exception loads
+- pending-exception stores
+- exceptional cleanup blocks
+- catch dispatch scaffolding
+
+If web optimization exposes a general nothrow/effect-analysis improvement, implement it generally.
+
+Do not make web-specific compiler exceptions.
+
+---
+
+# 17. Allocation/copy accounting
+
+Instrument representative web workloads.
+
+Track:
+
+    allocations/request
+    bytes allocated/request
+    owned string constructions/request
+    copies/request
+    request-state resets
+    response-buffer growth
+    outstanding allocations
+    shutdown cleanup
+
+Target:
+
+- zero or near-zero steady-state managed allocations for simple keep-alive plaintext
+- minimal allocations for JSON
+- flat long-run allocation state
+- zero outstanding explicit allocations after shutdown
+
+Do not optimize by leaking or permanently accumulating connection state.
+
+---
+
+# 18. Keep-alive fast path
+
+The keep-alive path should be treated as the primary hot path.
+
+After the first request on a connection, repeated requests should reuse:
+
+- connection slot
+- socket state
+- parser state
+- receive buffer
+- response buffer
+- route metadata
+- worker state
+- common response metadata
+
+Avoid repeatedly rebuilding managed structures.
+
+Measure first-request versus subsequent-request cost separately if useful.
+
+---
+
+# 19. Web correctness gates
+
+Do not trade protocol correctness for benchmark speed.
+
+Validate at minimum:
+
+- malformed request rejection
+- partial reads
+- fragmented headers
+- oversized headers
+- invalid content length
+- keep-alive
+- connection close
+- pipelining behavior if supported
+- repeated requests per connection
+- graceful shutdown
+- worker shutdown
+- client disconnect during response
+- request body lifetime
+- header view lifetime
+- route parameter lifetime
+- JSON request/response
+- concurrency
+- slow clients where relevant
+- bounded memory growth
+- allocation cleanup
+- sanitizer/runtime stress
+
+If HTTP pipelining is not supported, document/reject correctly.
+
+Do not silently mis-handle it.
+
+---
+
+# 20. Performance target
+
+Primary matched-resource target:
+
+    >= 75k requests/s
+
+for the agreed single-core baseline workload if technically achievable without sacrificing correctness.
+
+This is a target, not permission to cheat.
+
+If the framework stops below that level:
+
+- report the exact bottleneck
+- provide profile evidence
+- explain what remains
+- do not fabricate parity
+
+If it exceeds the target:
+
+- continue only while obvious low-risk wins remain
+- do not redesign the whole server chasing leaderboard numbers
+
+The framework should be fast because Clyth compiles ergonomic code efficiently, not because the benchmark route bypasses the real framework.
+
+---
+
+# 21. Web API ergonomics
+
+Preserve an approachable first-party API.
+
+Do not turn normal application code into a low-level epoll/syscall exercise merely for speed.
+
+The implementation may be sophisticated internally.
+
+The public model should remain straightforward.
+
+Examples should follow camelCase.
+
+Keep the framework compatible with future:
+
+- ORM/data layer
+- connection pools
+- typed routing
+- middleware
+- streaming
+- WebSocket work
+- application servers
+
+Do not implement all of those now.
+
+---
+
+# 22. Runtime/ecosystem final regression
+
+After compiler and web work stabilizes, run broad technical validation.
+
+At minimum:
+
+## Compiler
+
+- Core self-tests
+- foundation suite
+- focused suite
+- broad acceptance groups
+- exact self-host convergence
+- exact `-j1` / `-j4` equivalence
+- stripped executable convergence
+- fresh extraction restore
+
+## Exceptions
+
+- all focused exception tests
+- allocation interception
+- zero-leak cases
+- managed exception stress
+- Thread/Promise exception transport
+- FFI barrier
+- uncaught diagnostics
+
+## Runtime
+
+- native strings
+- List
+- Map
+- Set
+- `in`
+- concurrency
+- file I/O
+- threading
+- managed results
+- destruction/MECC
+
+## JSON
+
+- existing yyjson differential/correctness suites
+- representative parse/stringify smoke/performance checks
+
+Do not restart a major JSON optimization campaign.
+
+## Web
+
+- protocol correctness
+- long-run allocation stability
+- stress
+- single-core benchmark ladder
+- multi-worker scaling sanity
+- clean shutdown
+
+## LSP
+
+- `go test ./...`
+- LSP build
+- identifier segmentation behavior
+- VS Code extension syntax/config validation
+
+---
+
+# 23. Performance regression protection
+
+Re-run representative known-good performance probes.
+
+At minimum protect:
+
+    List<int64>.get
+    Map<int64,int64> hit
+    Set<int64> hit
+
+and representative:
+
+    native string operations
+    yyjson parse/stringify
+    exception-free hot code
+    concurrency
+    web plaintext
+    web JSON
+
+Do not require exact historic nanosecond values on a noisy host.
+
+Look for meaningful regressions.
+
+---
+
+# 24. Raylib / clyth-ui / CDB
+
+Do NOT block V1 on completing these.
+
+Their current state is useful but intentionally incomplete.
+
+Raylib:
+
+- preserve existing source
+- preserve CPU/input work
+- do not spend this pass building the full GPU/audio/window provider
+
+clyth-ui:
+
+- preserve current retained/headless foundation
+- do not expand into a production GUI framework now
+
+CDB:
+
+- preserve current skeleton/architecture
+- do not turn this into a debugger-development pass
+
+These continue after V1.
+
+---
+
+# 25. experimental-libclyth
+
+Leave experimental libclyth isolated.
+
+Production stays on musl via Zig.
+
+Do not integrate libclyth into the default runtime.
+
+Do not benchmark it as production.
+
+Preserve experimental source and documentation only.
+
+---
+
+# 26. Final source-tree hygiene
+
+Before final packaging of this technical checkpoint:
+
+Remove:
+
+- build trees
+- generated LLVM
+- generated objects
+- giant logs
+- stale benchmark scratch files
+- temporary binaries
+- redundant checkpoints
+- accidental cache directories
+
+Keep:
+
+- compiler source
+- runtime source
+- official modules
+- package manager source
+- LSP source
+- web framework source
+- benchmark scripts
+- tests
+- release scripts
+- experimental-libclyth source
+- licenses/provenance
+- concise reports
+- concise restore instructions
+
+Do not merge the separate website/docs repository into the compiler source tree.
+
+---
+
+# 27. Consolidate tarballs at the end
+
+During the pass, checkpoint as needed.
+
+At the END:
+
+Do not leave the user with five competing “latest” archives.
+
+Merge all accepted changes into ONE canonical final technical source archive.
+
+Conceptual final name:
+
+`Clyth_V1_RC_Technical_Verified_2026-10-24.tar.gz`
+
+The exact date/name may reflect completion time.
+
+This final archive must include:
+
+- latest verified compiler
+- optimized exception implementation
+- accepted final Core optimizer work
+- runtime/stdlib
+- concurrency
+- native strings
+- native yyjson port
+- web framework
+- LSP including identifier segmentation
+- package manager source
+- benchmark tooling
+- installer/release scripts already present
+- official modules
+- experimental-libclyth isolated source
+- tests
+- licenses/provenance
+- concise handoff/report
+
+Do not include:
+
+- obsolete intermediate tarballs
+- binaries unless explicitly required as a separate recovery companion
+- build trees
+- generated LLVM
+- giant logs
+
+If a verified recovery compiler companion remains necessary, keep it as a clearly separate companion artifact and document exactly why.
+
+---
+
+# 28. Final restore validation
+
+From a fresh extraction of the exact final archive:
+
+1. verify expected source tree
+2. rebuild with pinned Zig 0.16.0
+3. run self-host convergence
+4. verify `-j1` / `-j4`
+5. run exception release gates
+6. run runtime/concurrency gates
+7. run JSON smoke/differential gates
+8. run web correctness/stress gates
+9. run LSP tests/build
+10. rerun representative performance measurements
+
+Record hashes where useful.
+
+The archive being delivered must be the archive that was actually restore-tested.
+
+---
+
+# 29. Final handoff report
+
+Produce a concise final engineering report containing:
+
+## Compiler
+
+- final LLVM input size
+- final function count
+- final pending-exception count
+- final compiler timing
+- any final optimizer rules added
+- convergence state
+
+## Exceptions
+
+- validation summary
+- leak/sanitizer state
+- Thread/Promise state
+
+## yyjson
+
+- confirm frozen/release-usable state
+- confirm no unnecessary rework performed
+- list any non-release-blocking parity items still deferred
+
+## Web
+
+- benchmark methodology
+- starting requests/s
+- final requests/s
+- percentage improvement
+- allocations/request
+- keep-alive behavior
+- JSON performance
+- single-core result
+- multi-worker sanity
+- exact remaining bottleneck if target not reached
+
+## Runtime
+
+- string/container/concurrency regression state
+
+## LSP
+
+- build/tests green
+- identifier segmentation preserved
+
+## Final archive
+
+- exact filename
+- SHA-256
+- archive size
+- restore-test result
+
+Clearly separate:
+
+    DONE
+    DEFERRED POST-V1
+    BLOCKER
+
+Ideally the BLOCKER section is empty.
+
+---
+
+# 30. Definition of success
+
+This pass succeeds when:
+
+- Clyth compiler semantics remain frozen
+- exception correctness remains intact
+- compiler throughput remains recovered or improves safely
+- no obvious low-risk compiler IR waste remains
+- yyjson stays stable and release-usable
+- web framework correctness is hardened
+- web single-core throughput materially improves toward or beyond the ~75k target
+- steady-state web allocation behavior is controlled
+- existing runtime/compiler performance does not regress
+- LSP remains green
+- all accepted work is merged into one canonical restore-tested source archive
+
+The objective is no longer to invent Clyth.
+
+The objective is to finish the engineering.
+
+Preserve the language.
+
+Remove unnecessary cost.
+
+Make the web framework competitive.
+
+Validate everything.
+
+Merge the result.
+
+Then stop adding V1 features.

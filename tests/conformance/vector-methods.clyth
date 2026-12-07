@@ -1,0 +1,12 @@
+int32 main() {
+    Vector<int32> v=new Vector<int32>(); if (!v.empty() || v.get(-1)!=0 || v.pop()!=0) { return 1; }
+    v.append(7); v.push_front(5); v.set(0,6); if (v.first()!=6 || v.last()!=7 || !v.contains(7)) { return 2; }
+    if (!v.remove_value(7) || v.remove_value(7) || v.pop_front()!=6 || !v.empty()) { return 3; }
+    Vector<string> words=new Vector<string>(); words.append("na"+"me"); words.push_front("a\0b");
+    if (words.get(2)!="" || words.first()!="a\0b" || words.pop()!="name" || !words.remove_value("a\0b")) { return 4; }
+    words.reserve(12); if (words.capacity<12) { return 5; }
+    words.append("new"); words.shrink_to_fit(); if (words.capacity()!=1 || words.first()!="new") { return 6; }
+    words.clear(); words.shrink_to_fit(); if (words.capacity!=0) { return 7; }
+    List<string> chain=new List<string>(); chain.append("a"+"b"); string held=chain.transfer(0);
+    if (chain.size()!=0 || held!="ab") { return 8; } return 0;
+}

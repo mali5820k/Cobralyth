@@ -1,0 +1,26 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import yyjson_clyth
+import string
+int32 main(){
+ JSONModel model=JSON.parse("{\"user\":{\"name\":\"Clyth\"},\"array\":[1,2,3]}")
+ if !model.valid||!("user" in model)||model["user"]["name"].as_string()!="Clyth"{return 1}
+ model["enabled"]=true;model["user"]["name"]="Native";model["array"][1]=42
+ if !model["enabled"].as_bool()||model["user"]["name"].as_string()!="Native"||model["array"][1].number_text()!="42"{return 2}
+ JSONValue array=model["array"];array.append(JSON.string_value("tail"));if array.size()!=4||array[3].as_string()!="tail"{return 3}
+ int64 count=0;for entry in model.entries(){if entry.key=="user"{count+=1}};if count!=1{return 4}
+ JSONValue saved=model["user"];for int64 i=0;i<100;i+=1{model["k"+`${i}`]=i};if saved["name"].as_string()!="Native"{return 5}
+ JSONModel reparsed=JSON.parse(JSON.stringify(model));if !reparsed.valid||reparsed["array"].size()!=4{return 6}
+ JSONParser buffered;buffered.flags=YYJSON_READ_NUMBER_AS_RAW;buffered.feed("[\"a\\u");buffered.feed("0000b\",1e400]");JSONModel b=buffered.finish();if !b.valid||b[0].as_string().length!=3||b[1].number_text()!="1e400"{return 7}
+ JSONModel fresh=JSONModel();fresh["answer"]=42;if fresh["answer"].number_text()!="42"{return 8}
+ JSONValue clone=model.root();model["copy"]=clone;if model["copy"]["user"]["name"].as_string()!="Native"{return 9}
+ string source="{\"text\":\"a\\u0000b\"}"
+ JSONModel borrowed=JSON.parse(&source)
+ if !borrowed.valid||borrowed["text"].as_string().length!=3||source!="{\"text\":\"a\\u0000b\"}"{return 10}
+ source="replaced";if borrowed["text"].as_string().length!=3{return 11}
+ JSONModel survived=borrowed_source_lifetime();if !survived.valid||survived["value"].as_string()!="retained"{return 12}
+ string encoded="old output";JSON.stringify_into(borrowed,&encoded);if encoded!="{\"text\":\"a\\u0000b\"}"{return 14}
+ JSON.stringify_into(model,&encoded);JSONModel output_check=JSON.parse(&encoded);if !output_check.valid||output_check["array"].size()!=4{return 15}
+ return 0
+}
+JSONModel borrowed_source_lifetime(){string text="{\"value\":\"retained\"}";return JSON.parse(&text)}

@@ -1,0 +1,23 @@
+error[CLY2101]: 'person' refers to an object that no longer exists.
+  → people.clyth:10:5
+     9 │     people.clear();
+    10 │     person.name = "Alice";
+       │     ^^^^^^
+  note: 'people' owned the collection when this view was created.
+    → people.clyth:6:20
+      6 │     Vector<Person> people = new Vector<Person>();
+        │                    ^^^^^^
+  note: View bound here.
+    → people.clyth:8:18
+      8 │     view<Person> person = people[0];
+        │                  ^^^^^^
+  note: Backing lifetime ended here.
+    → people.clyth:9:12
+      9 │     people.clear();
+        │            ^^^^^
+  hint: Keep the owner alive through this access.
+  hint: An independent copy would keep its own value and mutations would no longer affect the original.
+  suggestion: Create an independent copy (mutations affect the copy)
+      │     Person person = people[0];
+
+Compilation failed: 1 error.

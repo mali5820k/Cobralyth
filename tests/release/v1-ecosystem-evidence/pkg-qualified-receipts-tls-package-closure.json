@@ -1,0 +1,54 @@
+{
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "packages": [
+    "sha256",
+    "tlskeys",
+    "tlsrecords",
+    "x25519",
+    "x509",
+    "tlsclient"
+  ],
+  "lockSha256": "ce971c3007c8da99ce8c5802567107efd3edacbf220f0e7e823aea1bddab6b5c",
+  "registryAbsentOnResync": true,
+  "offlineRebuild": true,
+  "equalNativeObjects": {
+    "sha256": "5ccd6a712acd419fd03044e4df0d8bb1f5b5285cf83e3ba3e8a15b9b99d74e79",
+    "tlskeys": "f39dd10ac7c9e80dd1efc79b07624cf38ac7665ad50152443dd8ec697f3ba4b2",
+    "tlsrecords": "bd4e03e962dcec9d386fbdef60b72948ba1deda195c22d59943788cdd68a0dce",
+    "x25519": "43e912c326784580da80933ef32f92c7f83de867b54a7649e2d740fa49ab0db7",
+    "x509": "04bb2763909f2165a2ae8e029181063d7510938dea3f63357b8d6cc0e4a3d09a",
+    "tlsclient": "4a39861e9de9d9abfdb06019430466f7d6aebd145dee5343373aa127d7364b3a"
+  },
+  "equalModuleArchives": {
+    "sha256": "ea868c2228ecccd9db60ef5053b03c96989b3eca512fadf76323bfbc8a4cd0bc",
+    "tlskeys": "68e9d0107fe699ebb8afda09c7ca339e0204f7d28bb43e02e04980dc0e258982",
+    "tlsrecords": "67bb2a3ebc2b5f2bc92d10f21f418cc4d4b75aeb70a1aa7bf0b730164e9c02c9",
+    "x25519": "46808b09592aaaecee3015b40d04cbdc138156f5ef955e6d6aedaaa824b2aa49",
+    "x509": "aff04f8039cd6ec0e5d8632fca519d389eeceeb357916774a7b49267cdc064f5",
+    "tlsclient": "a5372d0453b106277fc02031f71af8483e2ec1cb896ca9dea57699d6efc0bfc5"
+  },
+  "equalExampleElf": "101c26f0e8dccd43d82ca738372a84c99a9e2d48a2877347c4b1451623258c7e",
+  "installedWireChecks": {
+    "success": "binary HTTP/1.1 response, two TLS application records and mutual close_notify",
+    "wrong-dns": "client closed rejected peer",
+    "deadline": "client closed stalled peer"
+  },
+  "app": "examples/get.clyth",
+  "exampleUsageExit": 2,
+  "staticMusl": true,
+  "retainedUpstreamNotices": [
+    "mbedtls-hkdf",
+    "mbedtls-sha256",
+    "mbedtls-x509-profile",
+    "monocypher-ietf-aead",
+    "monocypher-x25519"
+  ],
+  "propagatedPackageIds": [
+    "sha256@0.1.0",
+    "tlskeys@0.1.0",
+    "tlsrecords@0.1.0",
+    "x25519@0.1.0",
+    "x509@0.1.0",
+    "tlsclient@0.1.0"
+  ]
+}

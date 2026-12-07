@@ -1,0 +1,7 @@
+int64 destroyed=0
+struct Node {int64 value;on_free(){destroyed+=1}}
+struct View {Node* payload;Node* get(){return this.payload};void replace(Node* node){this.payload=node}}
+Node* published
+View make(){View view;view.payload=new Node();view.payload.value=7;return view}
+void work(){View view=make();Node* old=view.get();Node* node=new Node();node.value=9;view.replace(node);if old.value!=7||view.get().value!=9{raise NullPointerException()};published=old}
+int32 main(){work();if destroyed!=1||published==null||published.value!=7{return 1};published=null;if destroyed!=2{return 2};return 0}

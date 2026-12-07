@@ -1,0 +1,49 @@
+extern C void* memset(void* pointer,int32 value,int64 count)
+extern C void og_entity_retire(void* backing)
+int64 destroyed
+struct Node {int64 value;on_free(){destroyed+=1}}
+struct Inner {Node* field}
+struct Empty {Node* field;Node*[] slots;Inner nested;constructor(){this.slots=array<Node*>(16)}}
+struct Borrowed {Node* field;constructor(Node* value){this.field=value}}
+Node* seed
+Node*[] seeds
+struct Unknown {Node* field;constructor(){initialize(&this)}}
+void initialize(Unknown* value){value.field=seed}
+struct Copied {Node*[] slots;constructor(){this.slots=array<Node*>(seeds,seeds.length)}}
+struct Populated {Node* field;constructor(){this.field=new Node();this.field.value=11}}
+Empty* make_empty(){Empty* result=new Empty();memset(cast<void*>(result),0,0);return result}
+Unknown* make_unknown(){Unknown* result=new Unknown();memset(cast<void*>(result),0,0);return result}
+Copied* make_copied(){Copied* result=new Copied();memset(cast<void*>(result),0,0);return result}
+Populated* make_populated(){Populated* result=new Populated();memset(cast<void*>(result),0,0);return result}
+int32 exercise(){
+ Empty* e=make_empty();if e.field!=null||e.nested.field!=null||e.slots.length!=16{return 1}
+ for int64 i=0;i<e.slots.length;i+=1{if e.slots[i]!=null{return 2}}
+ // The empty-construction certificate must not affect later field mutation.
+ e.field=new Node();e.field.value=7;Node* saved=e.field;e.field=null;if saved.value!=7{return 3}
+ Node* n=new Node();n.value=9;seed=n;seeds=array<Node*>(1);seeds[0]=n
+ Borrowed* b=new Borrowed(n);Unknown* u=make_unknown();Copied* c=make_copied();Populated* p=make_populated()
+ seed=null;seeds=array<Node*>(0);og_entity_retire(cast<void*>(n));n=null
+ if b.field!=u.field||b.field!=c.slots[0]||b.field.value!=9||p.field.value!=11{return 4}
+ if destroyed!=0{return 5}
+ return 0
+}
+void replace_with_empty(Empty* holder){holder.slots=array<Node*>(16)}
+int32 exercise_replacement(){
+ Empty* holder=make_empty()
+ Node* item=new Node()
+ item.value=17
+ holder.slots[0]=item
+ og_entity_retire(cast<void*>(item))
+ item=null
+ if destroyed!=3||holder.slots[0].value!=17{return 1}
+ replace_with_empty(holder)
+ if holder.slots.length!=16||holder.slots[0]!=null||destroyed!=4{return 2}
+ return 0
+}
+int32 main(){
+ if exercise()!=0{return 1}
+ if destroyed!=3{return 2}
+ if exercise_replacement()!=0{return 3}
+ if destroyed!=4{return 4}
+ return 0
+}

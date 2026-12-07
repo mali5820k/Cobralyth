@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+    private uint64 controls(uint64 tags,uint64 group) { return tags+group*16; }
+    private uint64 payloadGroup(uint64 data,uint64 group) { return intrinsic_SpanOffset(data,group*15,this.width()); }
+    private void allocateLayout(int32 capacity) { this.allocateBlocks(capacity,true); }
+    private void allocateBlocks(int32 capacity,bool clearTags) {
+        intrinsic_Block rows=new intrinsic_Block();
+        rows.data=intrinsic_SpanAllocate(this.rowBytes(capacity));
+        uint64 controls=intrinsic_SpanAllocate(this.metaBytes(capacity));
+        if (clearTags) { intrinsic_SpanZero(controls,this.metaBytes(capacity)); }
+        this.tags=controls; this.data=rows.data; rows.data=0;
+    }
+    private void freeLayout(uint64 data,uint64 tags) {
+        if (data!=0) { intrinsic_SpanFree(data); intrinsic_SpanFree(tags); }
+    }
+    private void stageLayout(view<intrinsic_Buckets<K,Q,V,S>> out) {
+        out.allocateBlocks(this.cap,false);
+        intrinsic_SpanClone(out.data,this.data,this.rowBytes(this.cap));
+        intrinsic_SpanClone(out.tags,this.tags,this.metaBytes(this.cap));
+    }

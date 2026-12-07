@@ -1,0 +1,41 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 observed(int32 i) { return i+17; }
+int32 safe(view<Map<string,int32>> m,string key,view<Vector<int32>> values) {
+    if (m.contains_key(key)) {
+        int32 otherwise=observed(2);
+        return m.get(key);
+    } else {
+        m.put(key,values.size());
+    }
+    return -1;
+}
+int32 invalidate(view<Map<string,int32>> other) { other.clear(); return 19; }
+int32 aliasHit(view<Map<string,int32>> m,view<Map<string,int32>> other,string key) {
+    if (m.contains_key(key)) {
+        int32 unused=invalidate(other);
+        return m.get(key);
+    }
+    return -2;
+}
+int32 inserts(view<Map<string,int32>> m,string key) { m.put(key,17); return 31; }
+int32 aliasMiss(view<Map<string,int32>> m,string key) {
+    if (m.contains_key(key)) { return m.get(key); } else { m.put(key,inserts(m,key)); }
+    return 0;
+}
+int32 fails(int32 n) { return 12/n; }
+int32 lazy(view<Map<int32,int32>> m,int32 key,int32 n) {
+    if (m.contains_key(key)) { return m.get(key); } else { m.put(key,fails(n)); }
+    return 0;
+}
+int32 main() {
+    Map<string,int32> m=new Map<string,int32>();
+    Vector<int32> v=new Vector<int32>(); v.push(7);
+    string k="a\0b";
+    if (safe(m,k,v)!=-1 || safe(m,k,v)!=1) { return 1; }
+    if (aliasHit(m,m,k)!=0 || m.size()!=0) { return 2; }
+    if (aliasMiss(m,k)!=0 || m.size()!=1 || m.get(k)!=31) { return 3; }
+    Map<int32,int32> numbers=new Map<int32,int32>(); numbers.put(3,24);
+    if (lazy(numbers,3,0)!=24 || lazy(numbers,4,6)!=0 || numbers.get(4)!=2) { return 4; }
+    return 0;
+}

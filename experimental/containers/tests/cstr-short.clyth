@@ -1,0 +1,8 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 main() {
+    StcString text=new StcString("abcdefghijklmnopqrstuv");
+    StcString copy=text; copy.set(1,0);
+    if (copy.at(1)!=0 || text.at(1)!=98 || copy.capacity()!=22) { return 1; }
+    return 0;
+}

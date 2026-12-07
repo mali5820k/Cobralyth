@@ -1,0 +1,9 @@
+import boxes
+int32 main() {
+    NativeCell live=new NativeCell();
+    if (readByte("\0",0)!=0) { return 2; }
+    requireByte("x",0);
+    requireByte("x",1);
+    emitText("ran past a failed module call");
+    return 3;
+}

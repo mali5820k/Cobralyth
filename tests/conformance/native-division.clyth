@@ -1,0 +1,12 @@
+int8 rem8(int8 x,int8 y) { return x%y; }
+int16 quotient16(int16 x,int16 y) { return x/y; }
+int32 rem32(int32 x,int32 y) { return x%y; }
+int64 rem64(int64 x,int64 y) { return x%y; }
+uint64 uq(uint64 x,uint64 y) { return x/y; }
+int32 main() {
+    if (rem8(-128,-1)!=0 || quotient16(-32768,2)!= -16384) { return 1; }
+    if (rem32(-2147483648,-1)!=0 || rem64(-9223372036854775808,-1)!=0) { return 2; }
+    if (rem32(-17,-5)!= -2 || rem64(17,-5)!=2) { return 3; }
+    if (uq(18446744073709551615,3)!=6148914691236517205) { return 4; }
+    return 0;
+}

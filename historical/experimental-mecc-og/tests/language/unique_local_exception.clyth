@@ -1,0 +1,4 @@
+struct Item {int64 value}
+Item* make(int64 v){Item* item=new Item();item.value=v;return item}
+void work(){Item* item=make(9);if item.value!=9{return};raise(bounds_error,"owned result")}
+int32 main(){try{work();return 1}catch(Exception e){return 0}}

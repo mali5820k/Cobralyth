@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Compile through the test-only heap instrumentation overlay, not production imports.
+import web
+extern C int64 clyth_test_heap_stat(int32 kind)
+string receiver_source(){return "AbCdEf"}
+int32 receiver_round(){
+ if receiver_source().lowercase().capitalize()!="Abcdef"{return 1}
+ string named="AbCdEf";string* borrowed=&named
+ string result=borrowed.lowercase();if result!="abcdef"||named!="AbCdEf"{return 2}
+ if (named=receiver_source()).lowercase()!="abcdef"||named!="AbCdEf"{return 5}
+ if "".copy().lowercase()!=""{return 3}
+ if receiver_source().copy().lowercase()!="abcdef"{return 4}
+ return 0
+}
+int32 main(){
+ if receiver_round()!=0{return 1}
+ int64 before_count=clyth_test_heap_stat(0);int64 before_bytes=clyth_test_heap_stat(1)
+ for int64 i=0;i<2048;i+=1{if receiver_round()!=0{return 2}}
+ if clyth_test_heap_stat(0)!=before_count{return 3}
+ if clyth_test_heap_stat(1)!=before_bytes{return 4}
+ return 0
+}

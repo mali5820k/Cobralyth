@@ -1,0 +1,5 @@
+clythroutine fail(int32 x) -> int32 { return 1/x; }
+Vector<int32> build() {
+    Routine<int32> h=run fail(0); Vector<int32> owned=[42]; return owned;
+}
+int32 main() { Vector<int32> output=build(); return output[0]; }

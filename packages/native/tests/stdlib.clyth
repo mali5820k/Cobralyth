@@ -1,0 +1,46 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import paths
+import workers
+int32 doubleValue(int32 value) { return value*2; }
+int32 checkHash(string text,uint64 seed) {
+    vector<uint8> packed=new vector<uint8>();
+    int64 i=0;
+    while (i<text.length) { packed.push(cast<uint8>(text[i])); i=i+1; }
+    if (hash_native_rapidhash(text,seed)!=rapidHashBytes(packed,seed)) { return 1; }
+    return 0;
+}
+int32 main() {
+    vector<uint8> bytes=[0,128,255]; view<vector<uint8>> alias=bytes;
+    Vector<uint8> copy=bytes;
+    bytes.resize(4); bytes.copyRange(2,alias,1,2); bytes[1]=31;
+    if (bytes.size()!=4 || copy.size()!=3 || bytes.transfer(0)!=0) { return 1; }
+    if (alias[0]!=31 || copy[0]!=0) { return 2; }
+    Vector<int32> other=[7,-4,10]; other.push(12);
+    if (other.transfer(1)!=-4 || other[2]!=12) { return 3; }
+    if (string_find("a\0b\xff","\0b")!=1 || string_find("","")!=0) { return 4; }
+    if (string_ends_with("a\0b","\0b")!=1 || string_starts_with("a\0b","\0")!=0) { return 5; }
+    if (file_io_path_length("/a/b//\0tail")!=6 || file_io_path_tail_end("/a/b//")!=4 || file_io_path_tail_start("/a/b",4)!=3) { return 6; }
+    vector<int32> values=[1,3,-3];
+    ParallelBatch jobs=new ParallelBatch(4);
+    if (jobs.apply(values,doubleValue)!=3 || values[0]!=2 || values[1]!=6 || values[2]!=-6) { return 7; }
+    if (writeBytes("payload.bin",alias)!=3) { return 8; }
+    vector<uint8> loaded=[9,9];
+    if (readBytes("payload.bin",loaded)!=3 || loaded[0]!=31 || loaded[1]!=128 || loaded[2]!=255) { return 9; }
+    if (hash_u64(506097522914230528)!=rapidHash("\x00\x01\x02\x03\x04\x05\x06\x07")) { return 10; }
+    if (checkHash("",0)!=0 || checkHash("a\0",42)!=0 || checkHash("\xff\x80\x00",9)!=0 ||
+        checkHash("abcd",0)!=0 || checkHash("123456789",10)!=0 ||
+        checkHash("0123456789abcdefghijklmnopqrstuvwxyz",0)!=0 ||
+        checkHash("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",4294967299)!=0) { return 11; }
+    array<string> parts=["/a//","//b/c","", "/d//"];
+    if (file_io_join_paths(parts)!="/a/b/c/d//" || path_extension_copy(".profile")!="" ||
+        path_basename_copy("/a/hi.c//")!="hi.c" || path_dirname_copy("/a/hi.c//")!="/a" ||
+        path_extension_copy("/a/hi.c\0tail")!=".c") { return 12; }
+    if (write_text("bytes.txt","x\0y\xff")!=4 || read_text("bytes.txt")!="x\0y\xff") { return 13; }
+    FileStream out=new FileStream("stream.bin","wb"); out.write(loaded,1,2); out.flush(); out.close(); out.close();
+    FileStream input=new FileStream("stream.bin","rb"); FileStream moved=input.transfer();
+    Vector<uint8> buf=[10,11,12,13]; if (moved.read(buf,1,3)!=2 || buf[1]!=128 || buf[2]!=255 ||
+        buf[0]!=10 || buf[3]!=13 || moved.read(buf,0,3)!=0) { return 14; }
+    PosixThread worker=new PosixThread(doubleValue,21); if (worker.join()!=42 || !worker.completed()) { return 15; }
+    return 0;
+}

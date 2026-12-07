@@ -1,0 +1,22 @@
+{
+  "checks": [
+    "OpenSSL-issued two-certificate chain, exact case-insensitive DNS SAN, independently pinned root",
+    "wrong DNS, CN fallback, wildcard and IP rejection, expiration, not-yet-valid and malformed clock",
+    "signed wrong usage, CA leaf, wildcard, critical/unsupported restrictions, missing extensions, wrong signature algorithm",
+    "different RSA signing key with identical issuer name, DER truncation/indefinite/tail, modified leaf and root signatures",
+    "three RSA key widths, positive TLS server CertificateVerify and rejected salt, MGF, client context, signature, transcript changes"
+  ],
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "source": "Mbed TLS 3.6.7",
+  "oracle": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)",
+  "keySizes": [
+    2048,
+    3072,
+    4096
+  ],
+  "publicExponent": 65537,
+  "publicArithmeticComparisons": 27,
+  "nativeStaticApplication": true,
+  "transitiveNotices": true,
+  "appSha256": "8849b2e8209847d88ae1b80c8f37d1ba8ce43eba7d41b6dfb364124013ac04d8"
+}

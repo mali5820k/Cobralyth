@@ -1,0 +1,32 @@
+// Inner scopes differ; completed inner cleanup must reach the same live outer
+// obligation without running any destructor twice or losing the exception.
+int64 order=0
+struct Owner {int64 id;constructor(int64 id){this.id=id};on_free(){order=order*10+this.id}}
+void run(int64 at){
+ Owner outer=Owner(1)
+ if at<=2{
+  Owner inner=Owner(2)
+  if at==1{raise Exception("one")}
+  Owner later=Owner(3)
+  raise Exception("two")
+ }else{
+  Owner inner=Owner(4)
+  if at==3{raise Exception("three")}
+  Owner later=Owner(5)
+  raise Exception("four")
+ }
+}
+int32 main(){
+ for int64 repeat=0;repeat<100;repeat+=1{
+  for int64 at=1;at<=4;at+=1{
+   order=0;int64 caught=0
+   try{run(at)}catch(Exception e){caught+=1;if e.message.length<3{return 2}}
+   if caught!=1{return 1}
+   if at==1&&order!=21{return 3}
+   if at==2&&order!=321{return 4}
+   if at==3&&order!=41{return 5}
+   if at==4&&order!=541{return 6}
+  }
+ }
+ return 0
+}

@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 main() {
+    Vector<int32> input=new Vector<int32>(); if (readFile("size.bin",input)!=1) { return 1; }
+    int32 n=1024; if (input[0]!=0) { n=262144; }
+    Vector<int32> values=new Vector<int32>(); int32 i=0;
+    uint64 start=monotonicNanos();
+    while (i<n) { values.push(bit_and(i*40503,65535)); i=i+1; }
+    uint64 elapsed=monotonicNanos()-start; uint64 sum=0; i=0;
+    while (i<n) { sum=sum+cast<uint64>(values[i]); i=i+1; }
+    emitUnsigned(elapsed); emitByte(32); emitNumber(n); emitByte(32); emitUnsigned(sum); emitByte(10); return 0;
+}

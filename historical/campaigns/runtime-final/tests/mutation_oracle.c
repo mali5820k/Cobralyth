@@ -1,0 +1,11 @@
+#include "yyjson.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int main(int argc,char**argv){if(argc<2)return 2;yyjson_doc*in=yyjson_read_file(argv[1],0,0,0);if(!in)return 2;yyjson_mut_doc*d=yyjson_mut_doc_new(NULL);yyjson_mut_val*arr=yyjson_mut_arr(d),*obj=yyjson_mut_obj(d);size_t i,max;yyjson_val*cmd;yyjson_arr_foreach(yyjson_doc_get_root(in),i,max,cmd){const char*op=yyjson_get_str(yyjson_obj_get(cmd,"op"));const char*key=yyjson_get_str(yyjson_obj_get(cmd,"key"));if(!key)key="";size_t at=(size_t)yyjson_get_sint(yyjson_obj_get(cmd,"at")),count=(size_t)yyjson_get_sint(yyjson_obj_get(cmd,"count"));yyjson_val*src=yyjson_obj_get(cmd,"value");yyjson_mut_val*v=src?yyjson_val_mut_copy(d,src):yyjson_mut_null(d);bool ok=false;
+#define OP(s) (!strcmp(op,s))
+if(OP("insert"))ok=yyjson_mut_arr_insert(arr,v,at);else if(OP("prepend"))ok=yyjson_mut_arr_prepend(arr,v);else if(OP("remove"))ok=yyjson_mut_arr_remove(arr,at)!=NULL;else if(OP("range"))ok=at<=INT64_MAX&&yyjson_mut_arr_remove_range(arr,at,count);else if(OP("rotate"))ok=yyjson_mut_arr_rotate(arr,at);else if(OP("clear"))ok=yyjson_mut_arr_clear(arr);else if(OP("replace"))ok=yyjson_mut_arr_replace(arr,at,v)!=NULL;
+else if(OP("add"))ok=yyjson_mut_obj_add(obj,yyjson_mut_strcpy(d,key),v);else if(OP("put"))ok=yyjson_mut_obj_put(obj,yyjson_mut_strcpy(d,key),v);else if(OP("erase"))ok=yyjson_mut_obj_remove_key(obj,key)!=NULL;else if(OP("objInsert"))ok=yyjson_mut_obj_insert(obj,yyjson_mut_strcpy(d,key),v,at);else if(OP("objRotate"))ok=yyjson_mut_obj_rotate(obj,at);else if(OP("objClear"))ok=yyjson_mut_obj_clear(obj);else if(OP("clone")){yyjson_mut_val*k=yyjson_mut_strcpy(d,key),*copy=yyjson_mut_val_mut_copy(d,arr);ok=yyjson_mut_obj_replace(obj,k,copy)||yyjson_mut_obj_add(obj,k,copy);}
+else if(OP("iterArray")){yyjson_mut_arr_iter it=yyjson_mut_arr_iter_with(arr);size_t n=0;while(yyjson_mut_arr_iter_next(&it)){if(!(n++%2))yyjson_mut_arr_iter_remove(&it);}ok=true;}else if(OP("iterObject")){yyjson_mut_obj_iter it=yyjson_mut_obj_iter_with(obj);size_t n=0;while(yyjson_mut_obj_iter_next(&it)){if(!(n++%2))yyjson_mut_obj_iter_remove(&it);}ok=true;}
+char*a=yyjson_mut_val_write(arr,0,0),*o=yyjson_mut_val_write(obj,0,0);printf("%d:%s:%s\n",ok,a,o);free(a);free(o);
+}yyjson_mut_doc_free(d);yyjson_doc_free(in);return 0;}

@@ -1,0 +1,14 @@
+int32 limit=9;
+int32 sampleWord(int32 i) { return i*3+2; }
+int32 changeLimit(int32 i) { if (i==1) { limit=2; } return i; }
+int32 main() {
+    Vector<int64> exact=new Vector<int64>(); exact.reserve(8); exact.push(41);
+    int32 i= -2; while (i<5) { exact.push(cast<int64>(sampleWord(i))); i=i+1; }
+    if (i!=5 || exact.size()!=8 || exact[0]!=41 || exact[1]!= -4 || exact[7]!=14) { return 1; }
+    int32 stop=1; while (i<stop) { exact.push(cast<int64>(i)); i=i+1; }
+    Vector<int32> grown=new Vector<int32>(); i=0; while (i<limit) { grown.push(sampleWord(i)); i=i+1; }
+    if (grown.size()!=9 || grown[8]!=26) { return 2; }
+    i=0; while (i<limit) { grown.push(changeLimit(i)); i=i+1; }
+    if (grown.size()!=11 || grown[10]!=1 || i!=2 || exact.size()!=8) { return 3; }
+    return 0;
+}

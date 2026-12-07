@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+void unwindSecret() {
+    SecretBytes data = new SecretBytes(129);
+    data.set(128, 42);
+    data.set(129, 12);
+}
+int32 main() {
+    SecretBytes empty = new SecretBytes(0);
+    empty.erase();
+    SecretBytes key = new SecretBytes(129);
+    if (key.get(128) != 0) { return 1; }
+    key.set(0, 37);
+    key.set(128, 42);
+    SecretBytes saved = key.transfer();
+    if (saved.get(0) != 37 || saved.get(128) != 42) { return 2; }
+    saved.erase();
+    int32 i = 0;
+    while (i < saved.size()) {
+        if (saved.get(i) != 0) { return 3; }
+        i = i + 1;
+    }
+    saved.set(5, 99);
+    try { unwindSecret(); }
+    catch (SecretBytesError.OutOfBounds error) { return 0; }
+    return 4;
+}

@@ -1,0 +1,93 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// The trusted C ABI borrows each buffer only for the duration of one
+// syscall. Linux retains integer readiness tokens, never a Clyth address.
+// These operations return either a result or negative errno.
+int32 netOperation(int32 name) {
+    if (named(name,"intrinsic_NetListen")) { return 1; }
+    if (named(name,"intrinsic_NetConnect")) { return 2; }
+    if (named(name,"intrinsic_NetPort")) { return 3; }
+    if (named(name,"intrinsic_NetAccept")) { return 4; }
+    if (named(name,"intrinsic_NetClose")) { return 5; }
+    if (named(name,"intrinsic_NetRead")) { return 6; }
+    if (named(name,"intrinsic_NetWrite")) { return 7; }
+    if (named(name,"intrinsic_NetWritev")) { return 8; }
+    if (named(name,"intrinsic_NetWriteOwned")) { return 12; }
+    if (named(name,"intrinsic_NetPollOpen")) { return 9; }
+    if (named(name,"intrinsic_NetPollChange")) { return 10; }
+    if (named(name,"intrinsic_NetPollWait")) { return 11; }
+    if (named(name,"intrinsic_NetWatchTermination")) { return 13; }
+    if (named(name,"intrinsic_NetTerminationRequested")) { return 14; }
+    if (named(name,"intrinsic_NetArgByte")) { return 15; }
+    if (named(name,"intrinsic_NetListenIPv4")) { return 16; }
+    if (named(name,"intrinsic_NetRequestStop")) { return 17; }
+    return 0;
+}
+string netSymbol(int32 op) {
+    if (op==1) { return "listen"; }
+    if (op==2) { return "connect"; }
+    if (op==3) { return "port"; }
+    if (op==4) { return "accept"; }
+    if (op==5) { return "close"; }
+    if (op==6) { return "read"; }
+    if (op==7) { return "write"; }
+    if (op==8) { return "writev"; } if (op==12) { return "writev"; }
+    if (op==9) { return "poll_open"; }
+    if (op==10) { return "poll_change"; }
+    if (op==11) { return "poll_wait"; }
+    if (op==13) { return "watch_termination"; }
+    if (op==14) { return "termination_requested"; }
+    if (op==15) { return "arg_byte"; }
+    if (op==16) { return "listen_ipv4"; }
+    if (op==17) { return "request_stop"; }
+    return "";
+}
+string netSignature(int32 op) {
+    if (op==15) { return "ii"; } if (op==16) { return "ii"; }
+    if (op==1) { return "i"; }
+    if (op==2) { return "i"; }
+    if (op==3) { return "i"; }
+    if (op==4) { return "i"; }
+    if (op==5) { return "i"; }
+    if (op==6) { return "ibii"; }
+    if (op==7) { return "ibii"; }
+    if (op==8) { return "idvvii"; } if (op==12) { return "iDvvii"; }
+    if (op==9) { return ""; }
+    if (op==10) { return "iiiui"; }
+    if (op==11) { return "iwvi"; }
+    return "";
+}
+int32 netKind(int32 code) {
+    if (code==105) { return scalar; } if (code==117) { return wide; }
+    if (code==98) { return byteVector+1; } if (code==118) { return vectorType+1; }
+    if (code==119) { return denseKind(wide,false)+1; }
+    if (code==68) { return internDirectory(byteVector,false)+1; }
+    return internDirectory(byteVector+1,false)+1;
+}
+int32 netDeclarations() {
+    int32 op=1; while (op<=17) {
+        if (op==12) { op=op+1; }
+        string sig=netSignature(op); emitText("declare i32 @clyth_net_"); emitText(netSymbol(op)); emitText("(");
+        int32 i=0; while (textByte(sig,i)>=0) {
+            if (i!=0) { emitText(","); } int32 code=textByte(sig,i);
+            if (code==105) { emitText("i32"); } else { if (code==117) { emitText("i64"); } else { emitText("ptr"); } }
+            i=i+1;
+        } emitText(")\n"); op=op+1;
+    } return 0;
+}
+int32 emitNetCall(int32 op) {
+    string sig=netSignature(op); int32 base=argDepth; int32 i=0;
+    while (textByte(sig,i)>=0) {
+        if (i!=0) { need(44); } int32 t=netKind(textByte(sig,i)); int32 value=0;
+        if (isBorrow(t)) {
+            value=ownedInit(t); if (directory(backingType(t))) { requireMembersLive(value); }
+        } else { value=expression(1); value=contextual(value,currentType,t); }
+        planPut(argValues,argDepth,value); argDepth=argDepth+1; i=i+1;
+    }
+    need(41); int32 id=fresh(); result(id); emitText("call i32 @clyth_net_"); emitText(netSymbol(op)); emitText("(");
+    i=0; while (textByte(sig,i)>=0) {
+        if (i!=0) { emitText(","); } int32 t=netKind(textByte(sig,i)); llvmType(t); emitText(" ");
+        if (isBorrow(t)) { managedAddress(argValues[base+i]); } else { reg(argValues[base+i]); } i=i+1;
+    }
+    emitText(")\n"); argDepth=base; currentType=scalar; return id;
+}

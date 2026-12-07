@@ -1,0 +1,15 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Copyright (c) 2022 Martin Leitner-Ankerl <martin.ankerl@gmail.com>
+// Provenance (tables-unordered-dense): detail::wyhash::hash(uint64_t), multiply with golden-ratio constant then xor the high and low product halves; existing native Clyth RapidHash supplies the fold
+// Provenance (tables-wyhash-lineage): Multiply-and-fold intellectual lineage credited by unordered_dense; no additional wyhash source file integrated
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Experimental table-private scalar hashing. The word-mix choice and multiplier
+// are adapted from ankerl::unordered_dense v4.8.1, detail::wyhash::hash(uint64_t).
+// Copyright (c) 2022 Martin Leitner-Ankerl. The original notice is supplied in
+// ANKERL-LICENSE.txt. Its wyhash subsection has its upstream Unlicense in WYHASH-LICENSE.txt.
+// The existing Clyth RapidHash multiply-and-fold primitive supplies the same
+// unsigned 128-bit product operation. See ExternalLicenses.json for RapidHash.
+uint64 tableScalarMix(uint64 key) {
+    return hash_native_rapid_mix(key,cast<uint64>(11400714819323198485));
+}

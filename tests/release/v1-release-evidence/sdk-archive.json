@@ -1,0 +1,10 @@
+{
+  "archive": "Clyth-V1.0.0-linux-x86_64.tar.zst",
+  "sha256": "8de7d8c05595e1019d9a7b40ed6b645d3d41903b75880fec025f09564995adf6",
+  "repeatedArchiveIdentical": true,
+  "unpacked": true,
+  "allLinksContained": true,
+  "relocated": true,
+  "appExit": 0,
+  "uninstalled": true
+}

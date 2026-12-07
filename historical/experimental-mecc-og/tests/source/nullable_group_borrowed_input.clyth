@@ -1,0 +1,54 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/buffer.clyth"
+
+int64 destroyed = 0
+struct Leaf { int64 value; on_free() { destroyed += 1 } }
+struct Box { Leaf* leaf; Leaf* backing }
+struct Payload { Box* first; Box* second }
+struct Entry { Payload* payload }
+struct Table { ValueBuffer<Entry*> entries }
+
+Entry* append_entry(Table* table) {
+    Entry* entry = new Entry()
+    table.entries.append(entry)
+    return entry
+}
+Box* make_box(Leaf* backing) {
+    Box* box = new Box()
+    box.leaf = new Leaf()
+    box.leaf.value = 42
+    box.backing = backing
+    return box
+}
+Table* build(Leaf* backing, bool clear_first, bool clear_second, int64 fail) {
+    Table* table = new Table()
+    Entry* entry = append_entry(table)
+    Payload* payload = new Payload()
+    Box* target = make_box(backing)
+    Box* selected = target
+    if clear_first { selected = null }
+    if clear_second { target = null }
+    if fail == 1 { raise Exception("before") }
+    payload.first = selected
+    if fail == 2 { raise Exception("between") }
+    payload.second = target
+    entry.payload = payload
+    if fail == 3 { raise Exception("after") }
+    return table
+}
+int32 main() {
+    Leaf* backing = new Leaf()
+    backing.value = 99
+    {
+        Table* first = build(backing, true, false, 0)
+        Payload* payload = first.entries.storage[0].payload
+        if payload.first != null || payload.second.backing != backing { return 1 }
+        if payload.second.backing.value != 99 || payload.second.leaf.value != 42 { return 2 }
+    }
+    if destroyed != 1 || backing.value != 99 { return 3 }
+    {
+        Table* second = build(backing, false, true, 0)
+        if second.entries.storage[0].payload.first.backing != backing { return 4 }
+    }
+    if destroyed != 2 || backing.value != 99 { return 5 }
+    return 0
+}

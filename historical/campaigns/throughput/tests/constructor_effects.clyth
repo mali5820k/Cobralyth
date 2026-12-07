@@ -1,0 +1,18 @@
+int64 destroyed=0
+struct Quiet {string text;constructor(string text="quiet"){this.text=text}}
+struct Child : Parents(Quiet) {int64 count}
+string failDefault(){raise Exception("default argument")}
+struct DefaultArgument {string text;constructor(string text=failDefault()){this.text=text}}
+struct FailedChild : Parents(DefaultArgument) {int64 count}
+struct Throwing {constructor(){raise Exception("constructor")}}
+struct ThrowsFromParent : Parents(Throwing) {int64 count}
+struct Cleanup {string text;constructor(string text){this.text=text};on_free(){destroyed+=1;raise Exception("destructor")}}
+int32 main(){
+ Child good;if good.text!="quiet"{return 1}
+ int64 caught=0
+ try{FailedChild failed}catch(Exception e){caught+=1}
+ try{ThrowsFromParent failed}catch(Exception e){caught+=1}
+ try{Cleanup value=Cleanup("owned")}catch(Exception e){caught+=1}
+ if caught!=3||destroyed!=1{return 2}
+ return 0
+}

@@ -1,0 +1,226 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Scalar SSA is built per basic block. Only pure typed operations enter this
+// queue. Memory, calls and exceptional edges flush it before crossing a block.
+vector<int32> valueEpoch = new vector<int32>();
+vector<int32> valueKind = new vector<int32>();
+vector<int32> knownInteger = new vector<int32>();
+vector<int32> literalValue = new vector<int32>();
+vector<int32> instruction = new vector<int32>();
+vector<int32> destination = new vector<int32>();
+vector<int32> leftOperand = new vector<int32>();
+vector<int32> rightOperand = new vector<int32>();
+int32 epoch = 0;
+int32 pending = 0;
+int32 beginKiteFunction() {
+    if (pending != 0) {
+        return error("unterminated Kite basic block");
+    }
+    epoch = epoch + 1; currentReturnedCeiling= -2; currentGlobal=0; currentSubtract=0;
+    checkingFunction = true;
+    targetCount = 0;
+    terminated = false;
+    sequence = 0;
+    return 0;
+}
+
+int32 recordValue(int32 id, int32 kind) {
+    if (kind == 0) {
+        return id;
+    }
+    while (valueEpoch.size() <= id) {
+        valueEpoch.push(0);
+        valueKind.push(0);
+        knownInteger.push(0);
+        literalValue.push(0);
+    }
+    if (valueEpoch[id] == epoch) {
+        require(valueKind[id], kind);
+    }
+    else {
+        valueEpoch[id] = epoch;
+        valueKind[id] = kind;
+        knownInteger[id] = 0;
+    }
+    return id;
+}
+
+int32 queueScalar(int32 op, int32 target, int32 a, int32 b) {
+    if (pending == instruction.size()) {
+        instruction.push(op);
+        destination.push(target);
+        leftOperand.push(a);
+        rightOperand.push(b);
+    }
+    else {
+        instruction[pending] = op;
+        destination[pending] = target;
+        leftOperand[pending] = a;
+        rightOperand[pending] = b;
+    }
+    pending = pending + 1;
+    return target;
+}
+
+int32 kiteInteger(int32 id, int32 value) {
+    recordValue(id, scalar);
+    knownInteger[id] = 1;
+    literalValue[id] = value;
+    return queueScalar(0, id, value, 0);
+}
+
+bool equalsLiteral(int32 id, int32 value) {
+    if (knownInteger[id] == 0) {
+        return false;
+    }
+    return literalValue[id] == value;
+}
+
+// Bounds stored by Kite are nonnegative signed-32 ceilings. Reject products
+// outside that range before multiplication, including for wider SSA types.
+int32 recordProductCeiling(int32 id,int32 a,int32 b) {
+    int32 left=unsignedCeiling(a); int32 right=unsignedCeiling(b);
+    if (left<0) { return id; } if (right<0) { return id; }
+    if (right==0) { return setCeiling(id,0); }
+    if (left>2147483647/right) { return id; }
+    return setCeiling(id,left*right);
+}
+int32 kiteBinary(int32 op, int32 a, int32 b) {
+    require(valueEpoch[a], epoch);
+    require(valueEpoch[b], epoch);
+    require(valueKind[a], scalar);
+    require(valueKind[b], scalar);
+    currentType = scalar;
+    if (precedence(op) < 5) {
+        currentType = truth;
+    }
+    if (op == 43) {
+        if (equalsLiteral(a, 0)) {
+            return b;
+        }
+        if (equalsLiteral(b, 0)) {
+            return a;
+        }
+    }
+    if (op == 45) {
+        if (equalsLiteral(b, 0)) {
+            return a;
+        }
+    }
+    if (op == 42) {
+        if (equalsLiteral(a, 1)) {
+            return b;
+        }
+        if (equalsLiteral(b, 1)) {
+            return a;
+        }
+    }
+    int32 id = fresh();
+    recordValue(id, currentType);
+    if (op==45) { int32 root=maskRoot(a);
+        if (root!=0) { if (maskExact[a]!=0) { if (maskSubtract[a]==0) { if (numberKnown(b)) {
+            int32 c=unsignedCeiling(b); if (c>=0) { rangeMask(id,root,c,true); }
+        } } } }
+    }
+    if (op==42) { recordProductCeiling(id,a,b); }
+    return queueScalar(op, id, a, b);
+}
+
+int32 flushScalar() {
+    int32 i = 0;
+    while (i < pending) {
+        int32 op = instruction[i];
+        rawResult(destination[i]);
+        if (op == 0) {
+            emitText("add i32 0, ");
+            emitNumber(leftOperand[i]);
+        }
+        else {
+            opcode(op);
+            emitText(" i32 ");
+            reg(leftOperand[i]);
+            emitText(", ");
+            reg(rightOperand[i]);
+        }
+        emitText("\n");
+        i = i + 1;
+    }
+    pending = 0;
+    return 0;
+}
+
+// Block labels use the same per-function namespace as SSA temporaries.
+// Generated intrinsic bodies have their own closed templates. User functions
+// must discharge every branch target before their LLVM is committed.
+vector<int32> targetEpoch = new vector<int32>();
+vector<int32> definedEpoch = new vector<int32>();
+vector<int32> targets = new vector<int32>();
+int32 targetCount = 0;
+bool checkingFunction = false;
+bool terminated = false;
+int32 trackTarget(int32 id) {
+    if (!checkingFunction) {
+        return 0;
+    }
+    while (targetEpoch.size() <= id) {
+        targetEpoch.push(0);
+        definedEpoch.push(0);
+    }
+    if (targetEpoch[id] != epoch) {
+        if (targets.size() == targetCount) {
+            targets.push(id);
+        }
+        else {
+            targets[targetCount] = id;
+        }
+        targetCount = targetCount + 1;
+        targetEpoch[id] = epoch;
+    }
+    return 0;
+}
+
+int32 endBlock() {
+    if (!checkingFunction) {
+        return 0;
+    }
+    if (terminated) {
+        return error("duplicate CFG terminator");
+    }
+    terminated = true;
+    return 0;
+}
+
+int32 startBlock(int32 id) {
+    if (!checkingFunction) {
+        return 0;
+    }
+    if (!terminated) {
+        return error("unclosed CFG predecessor");
+    }
+    trackTarget(id);
+    if (definedEpoch[id] == epoch) {
+        return error("duplicate CFG label");
+    }
+    definedEpoch[id] = epoch;
+    terminated = false;
+    return 0;
+}
+
+int32 verifyFunction() {
+    if (placeDepth!=0) { return error("unclosed Kite place access"); }
+    if (!terminated) {
+        return error("missing CFG exit");
+    }
+    if (pending != 0) {
+        return error("unlowered scalar SSA");
+    }
+    int32 i = 0;
+    while (i < targetCount) {
+        if (definedEpoch[targets[i]] != epoch) {
+            return error("undefined CFG successor");
+        }
+        i = i + 1;
+    }
+    checkingFunction = false;
+    return 0;
+}

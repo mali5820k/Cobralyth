@@ -1,0 +1,26 @@
+// A batch owns one growing Vector. All 16,384 values are checked before return.
+bool batch(int32 seed) {
+    Vector<int32> values=new Vector<int32>();
+    int32 i=0; while(i<16384){values.push(bit_and(i*40503+seed,16383));i=i+1;}
+    i=0; while(i<16384){if(values[i]!=bit_and(i*40503+seed,16383)){return false;}i=i+1;}
+    return true;
+}
+int32 main(){
+    ProcessControl process=new ProcessControl(); int32 seconds=0; int32 i=0; int32 ch=process.argumentByte(1,0);
+    while(ch>=48 && ch<=57){seconds=10*seconds+ch-48;i=i+1;ch=process.argumentByte(1,i);}
+    if(seconds<1 || seconds>600){return 2;}
+    array<int32> bins=new array<int32>(256); uint64 origin=monotonicNanos(); uint64 edge=1000000000;
+    int32 seed=173;
+    while(true){
+        uint64 start=monotonicNanos();if(!batch(seed)){return 3;}
+        uint64 end=monotonicNanos();uint64 ns=end-start;int32 shift=0;
+        while(ns>=16 && shift<30){ns=ns/2;shift=shift+1;}
+        int32 b=shift*8+cast<int32>(ns);if(b>255){b=255;}
+        bins[b]=bins[b]+1;seed=bit_and(seed+1,16383);
+        if(end-origin>=edge){
+            emitUnsigned(end-origin);i=0;while(i<256){emitByte(32);emitNumber(bins[i]);bins[i]=0;i=i+1;}emitByte(10);
+            if(edge>=cast<uint64>(seconds)*1000000000){break;}edge=edge+1000000000;
+        }
+    }
+    return 0;
+}

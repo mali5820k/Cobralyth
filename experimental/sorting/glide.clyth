@@ -1,0 +1,215 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-FileCopyrightText: Orson Peters, author of Glidesort 0.1.2; Apache-2.0 chosen for the experimental adaptation.
+// Provenance (sort-glidesort): LogicalRun creation and merge states, bidirectional stable partition and buffered triple/quad merging
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Experimental full-scratch adaptation of Glidesort 0.1.2 by Orson Peters.
+// Origin: github.com/orlp/glidesort, a9bac7f27179d7d2d97ab6fdebbd42dd6477de3d.
+// Upstream offers MIT OR Apache-2.0. Distributed here under Apache-2.0.
+// See licenses/LICENSE-APACHE, licenses/Glidesort-notice and PROVENANCE.md.
+// The original logical run states, Powersort scheduling and bidirectional
+// stable partition operate on scalar keys or private indices in this port.
+int32 glidePartition<C, P>(view<array<int32>> a, view<array<int32>> buf, int32 lo, int32 hi, int32 pivot, bool equal, view<C> ctx, view<P> pred) {
+    int32 i = lo;
+    int32 j = hi;
+    int32 left = lo;
+    int32 right = hi;
+    int32 front = 0;
+    int32 back = hi-lo;
+    while (i<j) {
+        int32 x = a[i];
+        bool take = false;
+        if (equal) {
+            take = !pred.before(ctx, pivot, x);
+        }
+        else {
+            take = pred.before(ctx, x, pivot);
+        }
+        if (take) {
+            a[left] = x;
+            left = left+1;
+        }
+        else {
+            buf[front] = x;
+            front = front+1;
+        }
+        i = i+1;
+        if (i<j) {
+            j = j-1;
+            x = a[j];
+            if (equal) {
+                take = !pred.before(ctx, pivot, x);
+            }
+            else {
+                take = pred.before(ctx, x, pivot);
+            }
+            if (take) {
+                back = back-1;
+                buf[back] = x;
+            }
+            else {
+                right = right-1;
+                a[right] = x;
+            }
+        }
+    }
+    int32 fromBack = (hi-lo)-back;
+    a.copyRange(left, buf, back, fromBack);
+    int32 boundary = left+fromBack;
+    a.copyRange(boundary, buf, 0, front);
+    return boundary;
+}
+void glideQuick<C, P>(view<array<int32>> a, view<array<int32>> buf, int32 lo, int32 hi, bool known, int32 ancestor, int32 limit, view<C> ctx, view<P> pred) {
+    while (hi-lo >= 48) {
+        if (limit == 0) {
+            stableFallback<C, P>(a, buf, lo, hi, ctx, pred);
+            return;
+        }
+        limit = limit-1;
+        int32 pivot = a[sampledPivot<C, P>(a, lo, hi-lo, ctx, pred)];
+        bool equal = known && !pred.before(ctx, ancestor, pivot);
+        int32 mid = glidePartition<C, P>(a, buf, lo, hi, pivot, equal, ctx, pred);
+        if (!equal && mid == lo) {
+            mid = glidePartition<C, P>(a, buf, lo, hi, pivot, true, ctx, pred);
+            equal = true;
+        }
+        if (!equal) {
+            glideQuick<C, P>(a, buf, lo, mid, false, 0, limit, ctx, pred);
+        }
+        lo = mid;
+        known = !equal;
+        ancestor = pivot;
+    }
+    sortLeaf<C, P>(a, lo, hi, ctx, pred);
+}
+// Merge two sorted runs into non-overlapping storage from both ends.
+// Front ties consume the left run, back ties consume the right run.
+void glideInto<C, P>(view<array<int32>> a, view<array<int32>> dst, int32 lo, int32 mid, int32 hi, view<C> ctx, view<P> pred) {
+    int32 l = lo;
+    int32 r = mid;
+    int32 leftEnd = mid;
+    int32 rightEnd = hi;
+    int32 front = lo;
+    int32 back = hi;
+    while (l<leftEnd && r<rightEnd) {
+        if (pred.before(ctx, a[r], a[l])) {
+            dst[front] = a[r];
+            r = r+1;
+        }
+        else {
+            dst[front] = a[l];
+            l = l+1;
+        }
+        front = front+1;
+        if (l<leftEnd && r<rightEnd) {
+            back = back-1;
+            if (pred.before(ctx, a[rightEnd-1], a[leftEnd-1])) {
+                leftEnd = leftEnd-1;
+                dst[back] = a[leftEnd];
+            }
+            else {
+                rightEnd = rightEnd-1;
+                dst[back] = a[rightEnd];
+            }
+        }
+    }
+    dst.copyRange(front, a, l, leftEnd-l);
+    front = front+(leftEnd-l);
+    dst.copyRange(front, a, r, rightEnd-r);
+}
+// Split markers encode an unsorted run (-1), sorted run (0) or two
+// adjacent sorted runs (positive absolute index of the second run).
+int32 glideCombine<C, P>(view<array<int32>> a, view<array<int32>> buf, int32 lo, int32 mid, int32 hi, int32 l, int32 r, view<C> ctx, view<P> pred) {
+    if (l<0 && r<0) {
+        return -1;
+    }
+    if (l<0) {
+        glideQuick<C, P>(a, buf, lo, mid, false, 0, depthLimit(mid-lo), ctx, pred);
+        l = 0;
+    }
+    if (r<0) {
+        glideQuick<C, P>(a, buf, mid, hi, false, 0, depthLimit(hi-mid), ctx, pred);
+        r = 0;
+    }
+    if (l == 0 && r == 0) {
+        return mid;
+    }
+    if (l>0) {
+        glideInto<C, P>(a, buf, lo, l, mid, ctx, pred);
+    }
+    else {
+        buf.copyRange(lo, a, lo, mid-lo);
+    }
+    if (r>0) {
+        glideInto<C, P>(a, buf, mid, r, hi, ctx, pred);
+    }
+    else {
+        buf.copyRange(mid, a, mid, hi-mid);
+    }
+    glideInto<C, P>(buf, a, lo, mid, hi, ctx, pred);
+    return 0;
+}
+void glideSort<C, P>(view<array<int32>> a, view<C> ctx, view<P> pred) {
+    int32 n = a.size();
+    if (n<48) {
+        sortLeaf<C, P>(a, 0, n, ctx, pred);
+        return;
+    }
+    array<int32> buf = new array<int32>(n);
+    array<int32> starts = new array<int32>(66);
+    array<int32> splits = new array<int32>(66);
+    array<int32> depths = new array<int32>(66);
+    uint64 factor = (4611686018427387904+cast<uint64>(n)-1)/cast<uint64>(n);
+    int32 at = 0;
+    int32 prev = 0;
+    int32 split = -1;
+    int32 stack = 0;
+    while (at<n) {
+        int32 length = 0;
+        int32 state = -1;
+        if (n-at >= 48) {
+            int32 run = runLength<C, P>(a, at, n, ctx, pred);
+            int32 size = absRun(run);
+            if (size >= 48 && cast<int64>(size)*cast<int64>(size) >= cast<int64>((n-at)/2)) {
+                length = size;
+                state = 0;
+                if (run<0) {
+                    invertRange(a, at, at+size);
+                }
+            }
+        }
+        if (length == 0) {
+            length = 48;
+            if (n-at<48) {
+                length = n-at;
+            }
+        }
+        if (at>0) {
+            int32 power = mergeDepth(prev, at, at+length, factor);
+            while (stack>0 && depths[stack-1] >= power) {
+                stack = stack-1;
+                split = glideCombine<C, P>(a, buf, starts[stack], prev, at, splits[stack], split, ctx, pred);
+                prev = starts[stack];
+            }
+            starts[stack] = prev;
+            splits[stack] = split;
+            depths[stack] = power;
+            stack = stack+1;
+        }
+        prev = at;
+        split = state;
+        at = at+length;
+    }
+    while (stack>0) {
+        stack = stack-1;
+        split = glideCombine<C, P>(a, buf, starts[stack], prev, n, splits[stack], split, ctx, pred);
+        prev = starts[stack];
+    }
+    if (split<0) {
+        glideQuick<C, P>(a, buf, 0, n, false, 0, depthLimit(n), ctx, pred);
+    }
+    if (split>0) {
+        glideInto<C, P>(a, buf, 0, split, n, ctx, pred);
+        a.copyRange(0, buf, 0, n);
+    }
+}

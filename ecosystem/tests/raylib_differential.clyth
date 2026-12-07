@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import raylib_clyth
+import raylib_reference
+import file-io
+int32 main(){
+ float32[] v=array<float32>(10);float32[] overlap=array<float32>(4);uint64 random=1234567
+ for int64 iteration=0;iteration<10000;iteration+=1{
+  for int64 j=0;j<10;j+=1{random=(random*1664525+1013904223)%4294967296;v[j]=cast<float32>(cast<int64>(random%1000)-500)/cast<float32>(8)}
+  Vector2 p=Vector2(v[0],v[1]);Vector2 q=Vector2(v[2],v[3]);Vector2 r=Vector2(v[4],v[5]);Vector2 s=Vector2(v[6],v[7]);Rectangle a=Rectangle(v[2],v[3],v[4],v[5]);Rectangle b=Rectangle(v[6],v[7],v[8],v[9])
+  if CheckCollisionPointRec(p,a)!=(rlc_collision(0,&v[0])!=0){return 1}
+  if CheckCollisionPointCircle(p,q,v[4])!=(rlc_collision(1,&v[0])!=0){return 2}
+  if CheckCollisionPointTriangle(p,q,r,s)!=(rlc_collision(2,&v[0])!=0){return 3}
+  if CheckCollisionRecs(a,b)!=(rlc_collision(3,&v[0])!=0){return 4}
+  if CheckCollisionCircles(p,v[4],q,v[5])!=(rlc_collision(4,&v[0])!=0){return 5}
+  if CheckCollisionCircleRec(p,v[6],a)!=(rlc_collision(5,&v[0])!=0){println(`case ${iteration}: ${v[0]} ${v[1]} ${v[2]} ${v[3]} ${v[4]} ${v[5]} ${v[6]}`);return 6}
+  rlc_overlap(&v[0],&overlap[0]);Rectangle result=GetCollisionRec(a,b);if result.x!=overlap[0]||result.y!=overlap[1]||result.width!=overlap[2]||result.height!=overlap[3]{return 7}
+ }
+ Color color=Color(17,93,201,255);RayDrawList draw
+ for int64 i=0;i<100;i+=1{float32 rotation=cast<float32>(i)*cast<float32>(3.6);draw.clear();draw.line(Vector2(cast<float32>(1),cast<float32>(2)),Vector2(cast<float32>(3),cast<float32>(4)),color);draw.triangle(Vector2(cast<float32>(-1),cast<float32>(2)),Vector2(cast<float32>(3),cast<float32>(-4)),Vector2(cast<float32>(9),cast<float32>(6)),color);draw.rectangle_pro(Rectangle(cast<float32>(7),cast<float32>(9),cast<float32>(23),cast<float32>(17)),Vector2(cast<float32>(3),cast<float32>(5)),rotation,color);rlc_draw(rotation)
+  if draw.count!=rlc_count(){return 8};for int64 j=0;j<draw.count;j+=1{if draw.colors[j]!=rlc_color(cast<int32>(j))||draw.modes[j]!=rlc_mode(cast<int32>(j)){return 9};for int64 k=0;k<2;k+=1{float32 delta=draw.coordinates[j*2+k]-rlc_coordinate(cast<int32>(j*2+k));if delta>cast<float32>(0.00001)||delta<cast<float32>(-0.00001){return 10}}}
+ };return 0
+}

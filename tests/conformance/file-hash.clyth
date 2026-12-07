@@ -1,0 +1,14 @@
+int32 main() {
+    string bytes = "H2\0Clyth";
+    if (writeFile("roundtrip.bin", bytes) != 8) { return 1; }
+    vector<int32> contents = new vector<int32>();
+    contents.push(99);
+    if (readFile("roundtrip.bin", contents) != 8) { return 2; }
+    if (contents[0] != 72) { return 3; }
+    if (contents[2] != 0) { return 4; }
+    if (contents[7] != 104) { return 5; }
+    uint64 hash = rapidHash(bytes);
+    if (hash != rapidHash(bytes)) { return 6; }
+    emitUnsigned(hash);
+    return 0;
+}

@@ -1,0 +1,34 @@
+// Empty lanes before and between committed rows must never acquire cleanup.
+// The allocation-failure sweep exercises every partial key/value prefix.
+struct GroupRow : Protocols(Hashable,Equalable,Copyable<GroupRow>) {
+    int64 id;
+    string bytes;
+    uintptr hash() { return hash_value(this.id); }
+    bool equals(auto key) { return this.id==key.id && this.bytes==key.bytes; }
+    GroupRow deepCopy() {
+        GroupRow copy=new GroupRow(); copy.id=this.id; copy.bytes=this.bytes; return copy;
+    }
+}
+int32 main() {
+    GroupRow key=new GroupRow(); key.bytes="k\0"+"v";
+    GroupRow value=new GroupRow(); value.bytes="o\0"+"k";
+    Map<GroupRow,GroupRow> table=new Map<GroupRow,GroupRow>();
+    table.reserve(32);
+    int32 i=0;
+    while (i<10) { key.id=cast<int64>(i); value.id=key.id+1; table.putCopy(key,value); i=i+1; }
+    key.id=9; value.id=128; value.bytes="new"+" value"; table.putCopy(key,value);
+    GroupRow replacement=table.get(key);
+    if (replacement.id!=128 || replacement.bytes!="new value" || table.size()!=10) { return 4; }
+    value.bytes="o\0"+"k";
+    i=0; while (i<10) { key.id=cast<int64>(i); if (!table.remove(key)) { return 1; } i=i+2; }
+    Map<GroupRow,GroupRow> copy=table; table.clear(); key.id=7;
+    GroupRow held=copy.transfer(key); if (held.id!=8 || held.bytes!=value.bytes || copy.size()!=4) { return 2; }
+    held.bytes[0]='x'; key.id=3; GroupRow other=copy.get(key);
+    if (other.bytes!="o\0k" || value.bytes!="o\0k") { return 3; }
+    Map<int64,GroupRow> byId=new Map<int64,GroupRow>();
+    byId.putCopy(11,value); value.bytes="fresh"+"\0bytes"; byId.putCopy(11,value);
+    byId.reserve(128); value.bytes[0]='x';
+    GroupRow saved=byId.get(11);
+    if (saved.bytes!="fresh\0bytes" || byId.size()!=1) { return 5; }
+    return 0;
+}

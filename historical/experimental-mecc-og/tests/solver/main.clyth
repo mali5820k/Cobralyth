@@ -1,0 +1,2 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/core/og_ownership_test.clyth"
+int32 main(){return og_ownership_self_test()}

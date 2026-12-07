@@ -1,0 +1,32 @@
+{
+  "source_archive_sha256": "dc208ec8cb9fcccdd361893e31898a74becc21392cbcdb05eb7d7b27db4b5c4a",
+  "baseline": ".build/kite-rewrite/amendment1-native/inputs/compiler-before.tar.gz",
+  "modified_from_input": [
+    "compiler/clyth/bootstrap-v1/internal/compiler/semantic/semantic_types.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/semantic/semantic_analyzer.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/llvm.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/types.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/resolve.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/tests.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/destructors.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/native_lifetimes.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/source_tests.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/verify.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/value_bindings.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/ir.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/null_facts.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/prepare.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/normalize.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/kite/specialize.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/driver/build.clyth",
+    "compiler/clyth/bootstrap-v1/internal/frontend/token/token.clyth",
+    "compiler/clyth/bootstrap-v1/internal/frontend/lexer/lexer.clyth",
+    "compiler/clyth/bootstrap-v1/internal/frontend/parser/parser.clyth",
+    "compiler/clyth/bootstrap-v1/internal/buffer.clyth"
+  ],
+  "added_compiler_sources": [
+    "compiler/clyth/bootstrap-v1/internal/value_buffer.clyth",
+    "compiler/clyth/bootstrap-v1/internal/frontend/token/classification.clyth",
+    "compiler/clyth/bootstrap-v1/internal/compiler/semantic/native_contracts.clyth"
+  ]
+}

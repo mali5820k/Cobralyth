@@ -1,0 +1,22 @@
+{
+  "name": "cdb",
+  "version": "0.1.0",
+  "license": "MIT",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [],
+  "resources": [
+    "README.md",
+    "branch.sh",
+    "native-debug.sh",
+    "dwarf/README.md",
+    "dwarf/build.py",
+    "dwarf/record.py",
+    "dwarf/example.clyth",
+    "examples/ledger.clyth",
+    "examples/tape.clyth",
+    "examples/workers.clyth",
+    "examples/live.clyth"
+  ]
+}

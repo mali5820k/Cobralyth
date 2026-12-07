@@ -1,0 +1,10 @@
+import collections
+struct Index {Map<void*,bool> seen}
+struct Result {Index* index}
+struct Holder {Result result}
+Holder* first
+Holder* second
+Result make_result(){Result result;result.index=new Index();return result}
+void initialize_first(){first=new Holder();first.result=make_result()}
+void initialize_second(){second=new Holder();second.result=first.result;first.result.index.seen.put(cast<void*>(second),true)}
+int32 main(){initialize_first();initialize_second();if second.result.index.seen.length!=1{return 1};first=null;second=null;return 0}

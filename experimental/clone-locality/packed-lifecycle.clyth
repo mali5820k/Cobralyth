@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Entry : Protocols(Copyable<Entry>) {
+    int64 id; string text;
+    Entry deepCopy() { Entry duplicate=new Entry(); duplicate.id=this.id; duplicate.text=this.text; return duplicate; }
+}
+int32 exercise(bool outlier) {
+    int32 n=4096;
+    Map<int64,Entry> source=new Map<int64,Entry>();
+    source.reserve(n);
+    Entry value=new Entry(); value.text="ab\0cd".repeat(8);
+    int32 i=0;
+    while (i<n) {
+        int64 k=cast<int64>(i)*256+17;
+        if (outlier && i==3891) { k= -19; }
+        value.id=cast<int64>(i); source.putCopy(k,value); i=i+1;
+    }
+    Map<int64,Entry> clone=source;
+    int64 k=996113; if (outlier) { k= -19; }
+    Entry held=clone.transfer(k); view<Entry> surviving=held;
+    held.text[2]='!';
+    Entry original=source.get(k);
+    if (surviving.text[2]!='!' || original.text[2]!=0 || original.id!=3891) { return 1; }
+    Map<int64,Entry> smaller=clone;
+    if (smaller.size()!=4095 || smaller.contains_key(k)) { return 2; }
+    value.id=9000; smaller.putCopy(k,value); smaller.putCopy(-15,value);
+    Map<int64,Entry> edited=smaller;
+    clone.clear(); source.clear(); smaller.clear(); edited.reserve(n*8);
+    i=0;
+    while (i<n) {
+        int64 check=cast<int64>(i)*256+17; if (outlier && i==3891) { check= -19; }
+        Entry v=edited.get(check);
+        int64 id=cast<int64>(i); if (i==3891) { id=9000; }
+        if (v.id!=id || v.text[2]!=0) { return 3; } i=i+1;
+    }
+    edited.clear(); value.id=432; edited.putCopy(-888,value); Entry last=edited.get(-888);
+    if (last.id!=432 || surviving.id!=3891) { return 4; }
+    return 0;
+}
+int32 main() { int32 first=exercise(false); if (first!=0) { return first; } return exercise(true); }

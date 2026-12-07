@@ -1,0 +1,93 @@
+// Prior-knowledge HTTP/2 listener. The application is the frozen 13-byte
+// plaintext handler; HPACK, streams, the scheduler and flow control live in h2wire.
+import h2wire
+struct Peer {
+    TcpSocket socket; H2Session http; uint64 token; uint64 timer; int32 interest; int32 nextFree;
+}
+int32 serveRequest(view<Peer> peer,int32 at) {
+    peer.http.respond(at,200,"text/plain","Hello, World!","h2o/2.3.0-DEV@8c95f06");
+    return 0;
+}
+int32 pump(view<Peer> peer,int32 events) {
+    if (bit_and(events,1)!=0 && !peer.http.closing) {
+        int32 result=h2SocketReadCore(peer.socket,peer.http.input);
+        if (result!=0) { return -1; }
+        while (peer.http.input.size!=0) {
+            int32 state=peer.http.receive();
+            if (state<=0) { break; }
+            if (state>1) { serveRequest(peer,state-1); }
+        }
+    }
+    while (true) {
+        peer.http.emitData(); if (peer.http.output.size==0) { break; }
+        int32 wrote=peer.socket.write(peer.http.output.data(),peer.http.output.start,peer.http.output.size);
+        if (wrote==-4) { continue; } if (wrote==-11) { return 4; } if (wrote<=0) { return -1; }
+        peer.http.output.consume(wrote); if (peer.http.output.size==0) { peer.http.written(); }
+    }
+    if (peer.http.closing || (peer.http.draining && peer.http.opened==0) || bit_and(events,24)!=0) { return -1; }
+    return 1;
+}
+struct PlaintextLoop {
+    TcpSocket listener; PosixPoller poll; Vector<Peer> peers;
+    int32 vacant; uint64 sequence; Map<uint64,int32> live;
+    int32 start(int32 port) {
+        this.sequence=1;
+        if (this.listener.listenLoopback(port)!=0 || this.poll.open()!=0 || this.poll.watch(this.listener,1,1)!=0) { return 1; }
+        this.peers.growTo(1); return 0;
+    }
+    int32 acceptPeers(view<H2TimerWheel> timers,uint64 now) {
+        while (true) {
+            int32 at=this.vacant;
+            if (at==0) { at=this.peers.size(); this.peers.growTo(at+1); this.vacant=at; }
+            view<Peer> p=this.peers[at]; int32 code=this.listener.acceptInto(p.socket);
+            if (code==-4) { continue; } if (code==-11) { return 0; } if (code!=0) { return 1; }
+            this.vacant=p.nextFree; p.nextFree=0; p.interest=1; this.sequence=this.sequence+1;
+            if (this.sequence<=1) { return 1; }
+            p.token=this.sequence; if (this.poll.watch(p.socket,p.token,1)!=0) { return 1; }
+            this.live.put(p.token,at); p.timer=timers.create(p.token); timers.arm(p.timer,now+10000);
+        }
+        return 0;
+    }
+    void closePeer(int32 at,view<H2TimerWheel> timers) {
+        view<Peer> p=this.peers[at]; this.poll.remove(p.socket); p.socket.close();
+        this.live.remove(p.token); timers.dispose(p.timer); p.token=0; p.timer=0;
+        p.http.disconnect(); p.nextFree=this.vacant; this.vacant=at;
+    }
+    int32 run(view<ProcessControl> process) {
+        Vector<uint64> ids=new Vector<uint64>(); Vector<int32> masks=new Vector<int32>();
+        ids.resize(256); masks.resize(256); uint64 now=monotonicNanos()/1000000;
+        H2TimerWheel timers=new H2TimerWheel(3,now);
+        while (!process.stopping()) {
+            int32 n=this.poll.wait(ids,masks,10); if (n<0 && n!=-4) { return 1; }
+            now=monotonicNanos()/1000000; timers.advance(now);
+            uint64 expired=timers.popExpired(); while (expired!=0) {
+                int32 at=this.live.get(expired); if (at!=0) { this.closePeer(at,timers); } expired=timers.popExpired();
+            }
+            int32 i=0; while (i<n) {
+                uint64 token=ids[i]; int32 events=masks[i]; i=i+1;
+                if (token==1) { if (this.acceptPeers(timers,now)!=0) { return 1; } continue; }
+                int32 at=this.live.get(token); if (at==0) { continue; }
+                view<Peer> p=this.peers[at]; int32 interest=pump(p,events);
+                if (interest<0) { this.closePeer(at,timers); continue; }
+                timers.cancel(p.timer); uint64 timeout=10000; if (interest==4) { timeout=60000; }
+                timers.arm(p.timer,now+timeout);
+                if (interest!=p.interest) {
+                    if (this.poll.modify(p.socket,token,interest)!=0) { this.closePeer(at,timers); }
+                    else { p.interest=interest; }
+                }
+            }
+        }
+        return 0;
+    }
+}
+int32 main() {
+    ProcessControl process=new ProcessControl(); int32 port=0; int32 i=0;
+    int32 byte=process.argumentByte(1,i);
+    while (byte>=48 && byte<=57 && port<=65535) {
+        port=port*10+byte-48; i=i+1; byte=process.argumentByte(1,i);
+    }
+    if (byte!=-1 || port<=0 || port>65535) { return 2; }
+    PlaintextLoop loop=new PlaintextLoop();
+    if (process.watchTermination()!=0 || loop.start(port)!=0) { return 3; }
+    return loop.run(process);
+}

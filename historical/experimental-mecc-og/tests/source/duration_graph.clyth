@@ -1,0 +1,24 @@
+// Synthetic semantic-effect fixtures cover native scalar and pointer reads
+// alongside AST forms whose implicit calls must remain uncertified.
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/core/og_source.clyth"
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/driver/profile.clyth"
+void duration_fixture(AnalysisResult* result,int64 mode){
+ result.rtti=new RTTIPlan();FunctionDecl* f=new FunctionDecl();f.Name="duration";f.ReturnType=new TypeRef();f.ReturnType.Name="int64";f.Body=new BlockStmt()
+ SemanticType* scalar=new SemanticType();scalar.kind="integer";scalar.name="int64"
+ LiteralExpr* literal=new LiteralExpr();literal.Kind="integer";literal.Raw="1";Expr value=wrap_literal_expr(literal);result.expression_types[value.identity()]=scalar
+ if mode==1||mode==2{Parameter* parameter=new Parameter();parameter.Name="value";parameter.Type=new TypeRef();parameter.Type.Name="int64";if mode==1{parameter.Type.Name="Managed"}else{parameter.DefaultValue=value};f.Parameters=[parameter]}
+ if mode==3{BinaryExpr* binary=new BinaryExpr();binary.Operator="in";binary.Left=value;binary.Right=value;value=wrap_binary_expr(binary);result.expression_types[value.identity()]=scalar}
+ if mode==4{IdentifierExpr* object=new IdentifierExpr();object.Name="indexed";Expr base=wrap_identifier_expr(object);SemanticType* type_info=new SemanticType();type_info.kind="struct";type_info.name="Indexed";type_info.pointer_depth=1;type_info.structure=new StructInfo();result.expression_types[base.identity()]=type_info;IndexExpr* index=new IndexExpr();index.Object=base;index.Index=value;value=wrap_index_expr(index);result.expression_types[value.identity()]=scalar}
+ if mode==5{UnaryExpr* dereference=new UnaryExpr();dereference.Operator="*";dereference.Operand=value;value=wrap_unary_expr(dereference);SemanticType* managed=new SemanticType();managed.kind="struct";managed.name="Managed";managed.structure=new StructInfo();result.expression_types[value.identity()]=managed}
+ ReturnStmt* ret=new ReturnStmt();ret.Value=value;Stmt statement;statement.kind=STMT_RETURN;statement.payload=cast<void*>(ret);f.Body.Statements=[statement];result.function_estates[f]=new EstatePlan();result.rtti.enclosing[value.identity()]=f
+}
+int32 main(){
+ for int64 mode=0;mode<6;mode+=1{
+  AnalysisResult* result=new AnalysisResult();duration_fixture(result,mode)
+  OGSourceProgram* p=og_source_program(result);FunctionDecl*[] functions=result.function_estates.keys()
+  // Duration21 admits effect-free scalar defaults and native pointer indexing.
+  bool expected=mode==0||mode==2||mode==4
+  if og_source_duration_only(p,functions[0])!=expected{return cast<int32>(mode+1)}
+ }
+ return 0
+}

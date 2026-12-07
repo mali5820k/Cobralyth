@@ -1,0 +1,55 @@
+int32 copies=0;
+struct Row : Protocols(Copyable<Row>) {
+    int32 value;
+    string label;
+    int32 byteOffset(int32 ignored) { this.label="changed"; return 0; }
+    void bump(int32 delta) { this.value=this.value+delta; }
+    Row deepCopy() {
+        copies=copies+1;
+        Row r=new Row(); r.value=this.value; r.label=this.label; return r;
+    }
+}
+struct Handle { view<Row> referent; }
+struct Table {
+    array<Row> rows;
+    constructor(array<Row> initial) { this.rows=initial.transfer(); }
+}
+int32 indexCalls=0;
+int32 nextIndex() { indexCalls=indexCalls+1; return 0; }
+int32 byteOffset(int32 i) { return i-i; }
+int32 fieldByte(view<Table> t,int32 i) { return cast<int32>(t.rows[i].label[byteOffset(i)]); }
+int32 vectorByte(view<Vector<string>> v,int32 i) { return cast<int32>(v[i][byteOffset(i)]); }
+int32 arrayByte(view<array<string>> a,int32 i) { return cast<int32>(a[i][byteOffset(i)]); }
+int32 replaceElement(view<Vector<string>> v) { v[0]="replacement"; return 0; }
+int32 stableBeforeReplace(view<Vector<string>> v) { return cast<int32>(v[0][replaceElement(v)]); }
+int32 replaceLabel(view<Row> r) { r.label="different"; return 0; }
+int32 fieldBeforeReplace(view<Row> r) { return cast<int32>(r.label[replaceLabel(r)]); }
+int32 firstByte(string value,int32 ignored) { return cast<int32>(value[0]); }
+int32 fieldArgument(view<Row> r,int32 i) { return firstByte(r.label,byteOffset(i)); }
+int32 fieldArgumentWithWriter(view<Row> r) { return firstByte(r.label,replaceLabel(r)); }
+int32 writeThenRead(view<Row> r,string value) { r.label="later"; return cast<int32>(value[0]); }
+int32 fieldArgumentToWriter(view<Row> r) { return writeThenRead(r,r.label); }
+int32 methodIndex(view<Row> r) { return cast<int32>(r.label[r.byteOffset(0)]); }
+int32 main() {
+    array<Row> a=new array<Row>(2); Table t=new Table(a);
+    t.rows[nextIndex()].value=7;
+    t.rows[nextIndex()].bump(4);
+    t.rows[0].label="ab"+"cd";
+    if (copies!=0 || indexCalls!=2 || t.rows[0].value!=11 || fieldByte(t,0)!=97) { return 1; }
+    Row fresh=t.rows[nextIndex()]; fresh.label[0]='z'; fresh.bump(8);
+    if (copies!=1 || indexCalls!=3 || t.rows[0].value!=11 || fieldByte(t,0)!=97) { return 2; }
+    Vector<Row> v=new Vector<Row>(); v.push(fresh); v[0].bump(2); v[0].label[1]='q';
+    if (copies!=1 || v[0].value!=21 || v[0].label!="zqcd") { return 3; }
+    Row dup=v[0]; if (copies!=2 || fieldBeforeReplace(dup)!=122 || v[0].label!="zqcd") { return 4; }
+    Vector<string> texts=["ab"+"cd"]; array<string> fixed=["ab"+"cd"];
+    string snap=texts[0]; texts[0][0]='x'; fixed[0][0]='y';
+    if (snap!="abcd" || vectorByte(texts,0)!=120 || arrayByte(fixed,0)!=121) { return 5; }
+    if (stableBeforeReplace(texts)!=120 || texts[0]!="replacement") { return 6; }
+    if (fieldArgument(v[0],2)!=122 || fieldArgumentWithWriter(v[0])!=122) { return 7; }
+    if (fieldArgumentToWriter(v[0])!=100 || v[0].label!="later") { return 8; }
+    Handle h=new Handle(); h.referent=v[0];
+    h.referent.value=31; h.referent.label[0]='L'; h.referent.bump(1);
+    if (v[0].value!=32 || v[0].label!="Later" || copies!=2) { return 9; }
+    if (methodIndex(v[0])!=76 || v[0].label!="changed") { return 10; }
+    return 0;
+}

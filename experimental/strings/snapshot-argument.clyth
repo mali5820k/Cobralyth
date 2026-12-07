@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Argument evaluation may replace an already evaluated projected receiver,
+// even when no explicit operand names the directory at the call site.
+array<string> shared=["init"];
+string replaceShared() { shared[0]="other"; return "v"; }
+string indirectReplacement() { return replaceShared(); }
+int32 main() {
+    shared[0]="owned"+" value";
+    int64 position=shared[0].find_from(indirectReplacement(),0);
+    if (position!=6 || shared[0]!="other") { return 1; }
+    return 0;
+}

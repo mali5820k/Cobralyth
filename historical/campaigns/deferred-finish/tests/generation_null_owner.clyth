@@ -1,0 +1,5 @@
+struct Batch {int64 id}
+struct Socket {Batch* pending}
+void install(Socket* socket){Batch* batch=new Batch();batch.id=42;socket.pending=batch}
+void clear(Socket* socket){socket.pending=null}
+int32 main(){Socket* socket=null;try{clear(socket);return 1}catch(NullPointerException error){return 0};return 2}

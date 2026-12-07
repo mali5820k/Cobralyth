@@ -1,0 +1,33 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Original Clyth compiler regression. Both loop arms can fail or mutate state.
+int32 walk(view<array<int32>> a,int32 limit,bool invert) {
+    int32 i=0; int32 sum=0;
+    while (i<limit) {
+        if (invert) { sum=sum-a[i]; } else { sum=sum+a[i]; }
+        invert=!invert;
+        i=i+1;
+    }
+    return sum;
+}
+int32 choose(bool dynamic) {
+    array<int32> a=new array<int32>(3);
+    a[0]=8; a[1]=3; a[2]=4;
+    int32 result=0; int32 i=0;
+    while (i<2) {
+        int32 positive=walk(a,3,false);
+        int32 negative=walk(a,3,true);
+        if (positive!=9 || negative!= -9) { return 1; }
+        result=walk(a,3,dynamic);
+        try { walk(a,4,false); return 2; }
+        catch (Exception.RuntimeException err) {
+            if (err.message!="index out of range") { return 3; }
+        }
+        i=i+1;
+    }
+    return result;
+}
+int32 main() {
+    if (choose(false)!=9 || choose(true)!= -9) { return 4; }
+    return 0;
+}

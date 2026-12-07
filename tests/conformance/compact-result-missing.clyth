@@ -1,0 +1,10 @@
+struct Entry : Protocols(Copyable<Entry>) {
+    int64 id; string text;
+    Entry deepCopy() { Entry out=new Entry(); out.id=this.id; out.text=this.text; return out; }
+}
+Entry find(view<Map<int64,Entry>> map,int64 index) { return map.get(index); }
+int32 main() {
+    NativeCell cell=new NativeCell(); Map<int64,Entry> map=new Map<int64,Entry>();
+    Entry row=new Entry(); row.text="preserved"; map.putCopy(1,row);
+    Entry existing=find(map,1); Entry absent=find(map,2); return 2;
+}

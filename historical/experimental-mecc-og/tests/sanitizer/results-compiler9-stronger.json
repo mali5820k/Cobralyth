@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "iterationsPerCase": 10000,
+  "generatedLLVM": "ASAN/O0, same emitted code; target GNU for sanitizer availability",
+  "nativeRuntime": "ASAN+UBSan/O0",
+  "leakSanitizer": false,
+  "productionSettingsChanged": false,
+  "cases": [
+    {
+      "case": "unique_pending_exception",
+      "status": "PASS",
+      "llvmSha256": {
+        "unit-0.ll": "db64135d26c16a57a735b45051f3129588f1d970869419934f890558df5221b2",
+        "unit-1.ll": "963d626cb37a9e17d5d369783303d75200e71a54759213e13245c486e64e0ef3",
+        "unit-2.ll": "02ff9b51fd70e0effb09ece869e44450c120a569e8ccd8bb5705c4b5281afa8a"
+      },
+      "llvmInstrumentationVerified": true,
+      "iterations": 10000,
+      "elapsedSeconds": 0.652
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+int32 rowCalls=0;
+int32 chooseRow(int32 i) { rowCalls=rowCalls+1; return i; }
+int64 startAfterIndex() { if (rowCalls!=1) { return 1; } return 0; }
+void replaceRow(view<array<string>> rows) { rows[0]="changed"; }
+int64 locate(int32 i,string needle,int64 start) {
+    array<string> pair=["a\0ba","b\0aa"];
+    return pair[i].find_from(needle,start);
+}
+uint32 wordAt(uint64 i) {
+    return "\x01\0\0\0\x02\0\0\0".readLE32(cast<int64>(bit_and(i,1))*4);
+}
+int32 main() {
+    array<string> rows=["\x61\0x","b\x00y","\xff\0z"];
+    if (rows[chooseRow(2)].find_from("\xff\0",startAfterIndex())!=0) { return 1; }
+    if (rowCalls!=1 || rows[0].slice(1,2)!="\0x") { return 2; }
+    if (rows[1].find_from("x",0)!= -1 || rows[1].length!=3) { return 3; }
+    array<string> empty=["",""]; if (empty[1].find_from("",0)!=0) { return 4; }
+    array<string> mixed=["","aa"]; if (mixed[1].find_from("a",0)!=0) { return 5; }
+    array<string> mutated=["a","b"]; mutated[1][0]='c';
+    if (mutated[1].find_from("c",0)!=0) { return 6; }
+    array<string> exposed=["x","y"]; replaceRow(exposed);
+    if (exposed[0].find_from("changed",0)!=0) { return 7; }
+    array<string> overlaps=["aaaa","baaa","bcaa","bcda"];
+    int32 i=0;
+    while (i<4) {
+        int64 expected=cast<int64>(i); if (i==3) { expected= -1; }
+        if (overlaps[i].find_from("aa",0)!=expected) { return 8; }
+        i=i+1;
+    }
+    if (overlaps[0].find_from("aa",1)!=1 || overlaps[3].find_from("",4)!=4) { return 9; }
+    if (locate(0,"ba",0)!=2 || locate(1,"a",1)!=2 || locate(0,"a",1)!=3) { return 10; }
+    if (locate(1,"",4)!=4 || locate(1,"a",5)!= -1) { return 11; }
+    if (wordAt(0)!=1 || wordAt(255)!=2) { return 12; }
+    return 0;
+}

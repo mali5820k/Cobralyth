@@ -1,0 +1,12 @@
+array<string> table=["", "hello", "a\0b", "\xff"];
+array<int16> flags=[0,-32768,32767];
+array<char> symbols=['(','\0',')'];
+array<bool> enabled=[true,false];
+array<uint8> empty=[];
+int32 main() {
+    array<string> names=table; names[2]="changed";
+    if (table[2].length!=3 || names[0]!="" || table[3][0]!='\xff') { return 1; }
+    view<array<int16>> seen=flags; int64 first=0; seen[first]=7;
+    if (flags[0]!=7 || flags[1]!=-32768 || symbols[2]!=')' || empty.size()!=0 || enabled[1]) { return 2; }
+    return 0;
+}

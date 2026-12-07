@@ -1,0 +1,17 @@
+import string
+bool byte_digit(char c){return c>='0'&&c<='9'}
+bool byte_space(char c){return c==' '||c=='\n'||c=='\r'||c=='\t'}
+bool byte_escape(char c){return c=='"'||c=='\\'||c=='\0'||c=='\''}
+bool byte_high(char c){return c>='z'}
+int64 scan_spaces(string value){int64 n=0;for int64 i=0;i<value.length;i+=1{if byte_space(value[i]){n+=1}};return n}
+int32 main(){
+ for int64 i=0;i<256;i+=1{
+  char c=cast<char>(i)
+  if byte_digit(c)!=(i>=48&&i<=57){return 1}
+  if byte_space(c)!=(i==32||i==10||i==13||i==9){return 2}
+  if byte_escape(c)!=(i==34||i==92||i==0||i==39){return 3}
+  if byte_high(c)!=(i>=122){return 4}
+ }
+ if scan_spaces("a b\tc\nd\r")!=4{return 5}
+ return 0
+}

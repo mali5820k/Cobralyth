@@ -1,0 +1,47 @@
+// Callee buffer snapshot must preserve the original type backing.
+import "../../../compiler/clyth/bootstrap-v1/internal/buffer.clyth"
+
+struct TypeInfo { int64 value; TypeInfo* nested }
+struct Value { TypeInfo* type_info }
+struct Function { TypeInfo* return_type; ValueBuffer<Value*> values }
+TypeInfo* make_type() {
+    TypeInfo* result = new TypeInfo()
+    result.value = 42
+    result.nested = new TypeInfo()
+    result.nested.value = 7
+    return result
+}
+void publish_type(Function* function) {
+    function.return_type = make_type()
+}
+void append_value(Function* function, TypeInfo* type_info) {
+    Value* value = new Value()
+    value.type_info = type_info
+    function.values.append(value)
+}
+void seed(Function* function) {
+    publish_type(function)
+    append_value(function, function.return_type)
+}
+void inline_value(Function* caller, Function* callee) {
+    ValueBuffer<Value*> snapshot = callee.values
+    Value* original = snapshot.storage[0]
+    Value* copied = new Value()
+    copied.type_info = original.type_info
+    caller.values.append(copied)
+    append_value(caller, copied.type_info)
+}
+
+int32 main() {
+    Function* callee = new Function()
+    seed(callee)
+    {
+        Function* caller = new Function()
+        inline_value(caller, callee)
+        if caller.values.storage[0] == callee.values.storage[0] { return 1 }
+        if caller.values.storage[0].type_info != callee.return_type { return 2 }
+        if caller.values.storage[1].type_info.nested.value != 7 { return 3 }
+    }
+    if callee.return_type.value != 42 { return 4 }
+    return 0
+}

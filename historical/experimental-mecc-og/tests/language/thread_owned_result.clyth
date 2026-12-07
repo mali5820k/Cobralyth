@@ -1,0 +1,6 @@
+import concurrency
+int64 destroyed=0
+struct Parcel {string text;int64 id;on_free(){destroyed+=1}}
+Parcel* produce(){Parcel* parcel=new Parcel();parcel.text="runtime-"+"owned";parcel.id=71;return parcel}
+int32 work(){Thread<Parcel*>* thread=new Thread<Parcel*>(produce);if !thread.launch(){return 1};Parcel* result=thread.join();if result==null||result.id!=71||result.text!="runtime-owned"{return 2};return 0}
+int32 main(){if work()!=0{return 1};if destroyed!=1{return 2};return 0}

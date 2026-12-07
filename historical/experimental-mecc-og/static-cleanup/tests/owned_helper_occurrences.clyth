@@ -1,0 +1,26 @@
+// One helper body, different actual identities and opposite branch outcomes.
+struct Queue {int64[] values}
+struct Node {Queue* queue;Node* child;int64 marker}
+struct Roots {Node* first;Node* second;Node* savedFirst;Node* savedSecond}
+void take_if_children(Node* destination,Node* source){
+ destination.marker=source.marker
+ if source.child!=null{destination.queue=source.queue}
+ source.queue=null
+}
+int64 work(){
+ Roots* roots=new Roots()
+ Node* first=new Node();Node* second=new Node()
+ Node* savedFirst=new Node();Node* savedSecond=new Node()
+ Node* child=new Node();Queue* a=new Queue();Queue* b=new Queue()
+ roots.first=first;roots.second=second;roots.savedFirst=savedFirst;roots.savedSecond=savedSecond
+ first.child=child;first.queue=a;second.queue=b
+ first.marker=11;second.marker=31
+ a.values=array<int64>(1);a.values[0]=41;b.values=array<int64>(2)
+ take_if_children(savedFirst,first)
+ take_if_children(savedSecond,second)
+ roots.first=null;roots.second=null
+ if savedFirst.queue!=a||savedSecond.queue!=null{return -1}
+ if savedFirst.marker!=11||savedSecond.marker!=31{return -2}
+ return savedFirst.queue.values[0]
+}
+int32 main(){if work()!=41{return 1};return 0}

@@ -1,0 +1,215 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A counted append can commit its length once if all intervening work is
+// total integer computation and cannot observe the vector. A capacity miss
+// runs the original body and retains the exact allocation/failure order.
+int32 appendCounter=0;
+int32 appendLimit=0;
+int32 appendReceiver=0;
+int32 appendPiece=0;
+int32 batchVector=0;
+int32 batchBase=0;
+int32 batchFirst=0;
+int32 batchSize=0;
+
+bool appendScalarName(int32 tok) {
+    int32 local=findLocal(tok);
+    if (local>=0) { return integerBits(localType[local])!=0; }
+    int32 decl=top(tok); if (decl<0) { return false; }
+    if (declKind[decl]!=2) { return false; } return integerBits(declType[decl])!=0;
+}
+bool totalAppendOperand(int32 tok) {
+    int32 k=kinds[tok];
+    if (k!=1) {
+        if (k==2) { return true; } if (k==4) { return true; } if (k==40) { return true; } if (k==41) { return true; } if (k==44) { return true; }
+        if (k==43) { return true; } if (k==45) { return true; } if (k==42) { return true; } if (k==60) { return true; } return k==62;
+    }
+    if (integerBits(simpleType(tok))!=0) { return true; } if (named(tok,"cast")) { return true; }
+    if (kinds[tok+1]!=40) { return appendScalarName(tok); }
+    if (findLocal(tok)>=0) { return false; }
+    if (named(tok,"bit_and")) { return true; } if (named(tok,"bit_or")) { return true; } if (named(tok,"bit_xor")) { return true; }
+    if (observingCall(tok)) { return true; }
+    int32 fn=top(tok); if (fn<0) { return false; } return rangeReaders[fn]!=0;
+}
+// Recognize a unit-stride induction and one intrinsic append. This proof
+// rejects other statements, indirection, callbacks and mutable receivers.
+int32 countedHeader(int32 start) {
+    int32 i=start; bool parens=kinds[i]==40; if (parens) { i=i+1; }
+    int32 counter=i;
+    if (kinds[i]!=1) { return 0; } if (kinds[i+1]!=60) { return 0; }
+    int32 local=findLocal(i); if (local<0) { return 0; } if (localType[local]!=scalar) { return 0; }
+    int32 limit=i+2;
+    if (kinds[limit]==2) { if (!fitsNumber(limit,scalar,false)) { return 0; } }
+    else {
+        if (kinds[limit]!=1) { return 0; }
+        int32 limitLocal=findLocal(limit);
+        if (limitLocal>=0) { if (localType[limitLocal]!=scalar) { return 0; } }
+        else {
+            int32 decl=top(limit); if (decl<0) { return 0; }
+            if (declKind[decl]!=2) { return 0; } if (declType[decl]!=scalar) { return 0; } if (imported(declName[decl])) { return 0; }
+            if (buildingModule) { return 0; }
+        }
+    }
+    i=limit+1; if (parens) { if (kinds[i]!=41) { return 0; } i=i+1; }
+    if (kinds[i]!=123) { return 0; } appendCounter=counter; appendLimit=limit; return i;
+}
+
+bool endsWithUnitStep(int32 i,int32 counter) {
+    if (!sameName(i,counter)) { return false; } if (kinds[i+1]!=61) { return false; } if (!sameName(i+2,counter)) { return false; } if (kinds[i+3]!=43) { return false; }
+    if (kinds[i+4]!=2) { return false; } if (!fitsNumber(i+4,scalar,false)) { return false; } if (checkedNumber(i+4)!=1) { return false; }
+    i=i+5; if (kinds[i]==59) { i=i+1; } if (kinds[i]!=125) { return false; }
+    return true;
+}
+bool countedAppend(int32 start) {
+    int32 header=countedHeader(start); if (header==0) { return false; } int32 i=header+1;
+    int32 receiver=i;
+    if (kinds[i]!=1) { return false; }
+    int32 local=findLocal(receiver); if (local<0) { return false; }
+    int32 kind=localType[local]; int32 piece=0;
+    if (kind==textType) {
+        // Only an independent, local destination and an invariant suffix.
+        // Keep observable intermediate values, self-concatenation and calls
+        // on the scalar path.
+        if (binding(receiver)<=bodyBegin[activeFunction]) { return false; }
+        if (kinds[i+1]!=61) { return false; } if (!sameName(i,i+2)) { return false; }
+        if (kinds[i+3]!=43) { return false; } piece=i+4;
+        if (kinds[piece]!=1) { return false; } int32 source=findLocal(piece); if (source<0) { return false; }
+        if (localType[source]!=textType) { return false; } if (sameName(piece,receiver)) { return false; }
+        i=piece+1; if (kinds[i]!=59) { return false; }
+    } else {
+        if (kinds[i]!=1) { return false; } if (kinds[i+1]!=46) { return false; } if (!named(i+2,"push")) { return false; } if (kinds[i+3]!=40) { return false; }
+        if (!denseVector(kind)) { return false; } if (fixedArray(kind)) { return false; }
+        if (integerBits(denseItem(kind))==0) { return false; }
+        int32 depth=1; i=i+4;
+        while (depth!=0) {
+            if (i>=bodyEnd[activeFunction]) { return false; }
+            if (!totalAppendOperand(i)) { return false; }
+            if (kinds[i]==40) { depth=depth+1; } if (kinds[i]==41) { depth=depth-1; } i=i+1;
+        }
+    }
+    if (kinds[i]==59) { i=i+1; }
+    if (!endsWithUnitStep(i,appendCounter)) { return false; }
+    appendPiece=piece; appendReceiver=receiver; return true;
+}
+int32 batchScalar(int32 token) {
+    if (kinds[token]==2) { return kiteInteger(fresh(),checkedNumber(token)); }
+    int32 n=binding(token); return kiteLoadPlace(scalar,placeBinding,n);
+}
+int32 emitBatchElement(int32 item,int32 value) {
+    int32 ix=batchScalar(appendCounter);
+    int32 distance=fresh(); result(distance); emitText("sub i32 "); reg(ix); emitText(","); reg(batchFirst); emitText("\n");
+    int32 next=fresh(); result(next); emitText("add i32 "); reg(batchSize); emitText(","); reg(distance); emitText("\n");
+    int32 slot=fresh(); result(slot); emitText("getelementptr "); llvmType(item); emitText(",ptr "); reg(batchBase);
+    emitText(",i32 "); reg(next); emitText("\n  store "); llvmType(item); emitText(" "); reg(value); emitText(",ptr "); reg(slot);
+    return emitText("\n");
+}
+int32 emitTextAppendLoop(int32 start,int32 slow,int32 end) {
+    int32 probe=fresh(); int32 bulk=fresh();
+    cursor=start; emitWhileTest(probe,end); label(probe);
+    int32 dest=binding(appendReceiver); cursor=appendPiece; int32 piece=loadTextArgument();
+    int32 old=fresh(); result(old); emitText("load ptr,ptr "); address(dest); emitText("\n");
+    int32 alias=fresh(); result(alias); emitText("icmp eq ptr "); reg(old); emitText(","); reg(piece); emitText("\n");
+    conditional(alias,slow,bulk); label(bulk);
+    int32 first=batchScalar(appendCounter); int32 limit=batchScalar(appendLimit);
+    int32 trip=fresh(); result(trip); emitText("sub i32 "); reg(limit); emitText(","); reg(first); emitText("\n");
+    int32 owner=textAddress(makeTextSlot(0-dest-1)); int32 done=fresh();
+    result(done); emitText("call i32 @text.append.run(ptr "); address(dest); emitText(",ptr "); reg(owner);
+    emitText(",ptr %text.cap."); emitNumber(dest); emitText(",ptr "); reg(piece);
+    emitText(",i32 "); reg(trip); emitText(")\n");
+    int32 last=fresh(); result(last); emitText("add i32 "); reg(first); emitText(","); reg(done);
+    emitText("\n  store i32 "); reg(last); emitText(",ptr "); address(binding(appendCounter)); emitText("\n");
+    int32 ok=fresh(); result(ok); emitText("icmp eq i32 "); reg(done); emitText(","); reg(trip); emitText("\n");
+    kiteRequire(ok,""); return branch(end);
+}
+int32 emitBatchLoop(int32 start,int32 bodyToken,int32 slow,int32 restart,int32 end) {
+    if (appendPiece!=0) { return emitTextAppendLoop(start,slow,end); }
+    int32 probe=fresh(); int32 fast=fresh(); int32 next=fresh(); int32 commit=fresh();
+    cursor=start; emitWhileTest(probe,end); label(probe);
+    int32 site=binding(appendReceiver); int32 length=denseHeaderField(site,1);
+    // On normal completion every original push has committed. Name this
+    // postcondition once so later consumers retain the exact final extent.
+    // An empty loop and every exceptional exit bypass the publication.
+    int32 initialSize=nativeLoad(scalar,length); int32 first=batchScalar(appendCounter);
+    int32 target=batchScalar(appendLimit); int32 span=fresh(); result(span);
+    emitText("sub i32 "); reg(target); emitText(","); reg(first); emitText("\n");
+    int32 expected=fresh(); result(expected); emitText("add i32 "); reg(initialSize); emitText(","); reg(span); emitText("\n");
+    branch(restart); label(restart); int32 current=batchScalar(appendCounter);
+    int32 remains=fresh(); result(remains); emitText("icmp ne i32 "); reg(current); emitText(","); reg(target); emitText("\n");
+    int32 fill=fresh(); int32 finished=fresh(); conditional(remains,fill,finished);
+    label(finished); emitText("  store i32 "); reg(expected); emitText(",ptr "); reg(length); emitText("\n"); branch(end);
+    label(fill);
+    batchSize=nativeLoad(scalar,length); int32 cap=nativeLoad(scalar,denseHeaderField(site,2));
+    batchFirst=current; int32 limit=target;
+    // Positive signed end-start fits exactly in an unsigned i32.
+    int32 trip=fresh(); result(trip); emitText("sub i32 "); reg(limit); emitText(","); reg(batchFirst); emitText("\n");
+    int32 room=fresh(); result(room); emitText("sub i32 "); reg(cap); emitText(","); reg(batchSize); emitText("\n");
+    // Fill only the initialized allocation's spare capacity. At its boundary
+    // evaluate the original push, including its allocation and unwind path.
+    int32 count=fresh(); result(count); emitText("call i32 @llvm.umin.i32(i32 "); reg(room); emitText(",i32 "); reg(trip); emitText(")\n");
+    int32 upper=fresh(); result(upper); emitText("add i32 "); reg(batchFirst); emitText(","); reg(count); emitText("\n");
+    int32 available=fresh(); result(available); emitText("icmp ne i32 "); reg(count); emitText(",0\n");
+    batchBase=fresh(); result(batchBase); emitText("load ptr,ptr "); managedAddress(site); emitText("\n");
+    conditional(available,fast,slow); label(fast);
+    cursor=bodyToken; batchVector=site+1; block(); batchVector=0; branch(next);
+    label(next); int32 index=batchScalar(appendCounter); int32 more=fresh(); result(more);
+    emitText("icmp ne i32 "); reg(index); emitText(","); reg(upper); emitText("\n");
+    conditional(more,fast,commit); label(commit);
+    int32 finalSize=fresh(); result(finalSize); emitText("add i32 "); reg(batchSize); emitText(","); reg(count);
+    emitText("\n  store i32 "); reg(finalSize); emitText(",ptr "); reg(length); emitText("\n");
+    return branch(restart);
+}
+
+// An indexed copy into a growable dense vector may commit one contiguous
+// run at a time. Keep the original scalar operation at every capacity miss
+// or unproven input index. This preserves its exception and committed prefix.
+int32 spanAppendHeader(int32 start) {
+    int32 header=countedHeader(start); if (header==0) { return 0; }
+    int32 p=header+1; if (p+9>=bodyEnd[activeFunction]) { return 0; }
+    if (kinds[p]!=1) { return 0; } if (kinds[p+1]!=46) { return 0; }
+    if (!named(p+2,"push")) { return 0; } if (kinds[p+3]!=40) { return 0; }
+    if (kinds[p+4]!=1) { return 0; } if (kinds[p+5]!=91) { return 0; }
+    if (!sameName(p+6,appendCounter)) { return 0; } if (kinds[p+7]!=93) { return 0; }
+    if (kinds[p+8]!=41) { return 0; }
+    int32 dest=findLocal(p); int32 src=findLocal(p+4); if (dest<0) { return 0; } if (src<0) { return 0; }
+    int32 dt=backingType(localType[dest]); int32 st=backingType(localType[src]);
+    if (!denseVector(dt)) { return 0; } if (!denseVector(st)) { return 0; }
+    if (fixedArray(dt)) { return 0; } if (denseItem(dt)!=denseItem(st)) { return 0; }
+    if (integerBits(denseItem(dt))==0) { return 0; }
+    int32 step=p+9; if (kinds[step]==59) { step=step+1; }
+    if (!endsWithUnitStep(step,appendCounter)) { return 0; } return header;
+}
+int32 emitSpanAppendLoop(int32 start,int32 header) {
+    int32 test=fresh(); int32 body=fresh(); int32 end=fresh(); int32 scalarBody=fresh(); int32 commit=fresh();
+    int32 counter=appendCounter; int32 limitToken=appendLimit;
+    branch(test); label(test); cursor=start; emitWhileTest(body,end); label(body);
+    int32 dest=binding(header+1); int32 width=denseWidth(denseItem(backingType(bindingType))); int32 src=binding(header+5);
+    int32 first=batchScalar(counter); int32 limit=batchScalar(limitToken); int32 count=fresh();
+    result(count); emitText("call i32 @dense.append.window(ptr "); managedAddress(dest); emitText(",ptr "); managedAddress(src);
+    emitText(",i32 "); reg(first); emitText(",i32 "); reg(limit); emitText(",i64 "); emitNumber(width); emitText(")\n");
+    int32 progress=fresh(); result(progress); emitText("icmp ne i32 "); reg(count); emitText(",0\n");
+    conditional(progress,commit,scalarBody); label(commit);
+    int32 next=fresh(); result(next); emitText("add i32 "); reg(first); emitText(","); reg(count);
+    emitText("\n  store i32 "); reg(next); emitText(",ptr "); address(binding(counter)); emitText("\n");
+    branch(test); label(scalarBody); cursor=header; block(); branch(test); label(end); return 0;
+}
+int32 appendWindowDefinition() {
+    emitText("declare i32 @llvm.umin.i32(i32,i32)\n");
+    emitText("define internal i32 @dense.append.window(ptr %dst,ptr %src,i32 %first,i32 %end,i64 %width) {\n");
+    emitText("  %lenp = getelementptr {ptr,i32,i32},ptr %dst,i32 0,i32 1\n  %n = load i32,ptr %lenp\n");
+    emitText("  %capp = getelementptr {ptr,i32,i32},ptr %dst,i32 0,i32 2\n  %cap = load i32,ptr %capp\n");
+    emitText("  %room = sub i32 %cap,%n\n  %available = icmp sgt i32 %room,0\n");
+    emitText("  %len = call i32 @dir.size(ptr %src)\n  %inside = icmp ult i32 %first,%len\n");
+    emitText("  %valid = and i1 %inside,%available\n  br i1 %valid,label %window,label %scalar\nwindow:\n");
+    emitText("  %limit = call i32 @llvm.umin.i32(i32 %end,i32 %len)\n  %remaining = sub i32 %limit,%first\n");
+    emitText("  %count = call i32 @llvm.umin.i32(i32 %remaining,i32 %room)\n  %bytes = zext i32 %count to i64\n");
+    emitText("  %bytesn = mul i64 %bytes,%width\n  %a = load ptr,ptr %src\n  %b = load ptr,ptr %dst\n");
+    emitText("  %i = zext i32 %first to i64\n  %j = zext i32 %n to i64\n  %off = mul i64 %i,%width\n");
+    emitText("  %tail = mul i64 %j,%width\n  %from = getelementptr i8,ptr %a,i64 %off\n  %to = getelementptr i8,ptr %b,i64 %tail\n");
+    // Distinct native views may describe overlapping storage. Retain ordered
+    // scalar reads if a write could change a subsequently read byte.
+    emitText("  %f = ptrtoint ptr %from to i64\n  %t = ptrtoint ptr %to to i64\n  %distance = sub i64 %t,%f\n");
+    emitText("  %overlap = icmp ult i64 %distance,%bytesn\n  br i1 %overlap,label %scalar,label %copy\ncopy:\n");
+    emitText("  call void @llvm.memmove.p0.p0.i64(ptr %to,ptr %from,i64 %bytesn,i1 false)\n");
+    emitText("  %size = add i32 %n,%count\n  store i32 %size,ptr %lenp\n  ret i32 %count\nscalar:\n  ret i32 0\n}\n");
+    return 0;
+}

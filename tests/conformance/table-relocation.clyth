@@ -1,0 +1,27 @@
+// Dynamic keys and values have different lengths and embedded zero bytes.
+// Every snapshot must retain an independent value after an index relocation.
+struct CollidingKey : Protocols(Hashable,Equalable,Copyable<CollidingKey>) {
+    int32 ordinal;
+    uintptr hash() { return hash_value(this.ordinal%7); }
+    bool equals(auto other) { return this.ordinal==other.ordinal; }
+    CollidingKey deepCopy() {
+        CollidingKey result=new CollidingKey(); result.ordinal=this.ordinal; return result;
+    }
+}
+int32 main() {
+    Map<string,string> table=new Map<string,string>(); Set<string> keys=new Set<string>();
+    Map<CollidingKey,string> records=new Map<CollidingKey,string>(); CollidingKey key=new CollidingKey();
+    string k="k".repeat(13); string v="v".repeat(33); int32 i=0;
+    while (i<96) {
+        k[6]=cast<char>(i); v[4]=cast<char>(95-i); key.ordinal=i;
+        table.put(k,v); keys.add(k); records.put(key,v); i=i+1;
+    }
+    Set<string> copied=keys;
+    keys.reserve(2048); table.reserve(2048); records.reserve(2048);
+    i=0; while (i<96) {
+        k[6]=cast<char>(i); v[4]=cast<char>(95-i); key.ordinal=i;
+        if (table.get(k)!=v || records.get(key)!=v || !keys.remove(k) || !copied.contains(k)) { return 1; }
+        i=i+1;
+    }
+    if (!keys.empty() || copied.size()!=96) { return 2; } return 0;
+}

@@ -1,0 +1,19 @@
+// The ancestor variant stops BEFORE the null edge and leaves cursor at the
+// root; treating that condition as cursor != null would add an invalid access.
+struct Payload {int64[] values}
+struct Node {Node* parent;Payload* payload;int64 value}
+struct Roots {Node* leaf;Node* ancestor}
+void climb(Node* start){
+ Node* cursor=start
+ while cursor.parent!=null{cursor.value+=1;cursor=cursor.parent}
+}
+int64 work(){
+ Roots* roots=new Roots();Node* leaf=new Node();Node* ancestor=new Node();Payload* payload=new Payload()
+ roots.leaf=leaf;roots.ancestor=ancestor;leaf.parent=ancestor;leaf.payload=payload
+ payload.values=array<int64>(1);payload.values[0]=41
+ leaf.value=3;ancestor.value=5
+ climb(leaf);climb(ancestor)
+ if leaf.parent!=ancestor||ancestor.parent!=null||leaf.payload!=payload{return -1}
+ return leaf.value+ancestor.value+payload.values[0]
+}
+int32 main(){if work()!=50{return 1};return 0}

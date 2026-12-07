@@ -1,0 +1,6 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+struct Owner {Item* child}
+Item* borrow(Owner* owner){return owner.child}
+int32 use(Owner* owner){Item* alias=borrow(owner);if alias.id!=7{return 1};return 0}
+int32 main(){Owner* owner=new Owner();owner.child=new Item();owner.child.id=7;if use(owner)!=0||drops!=0{return 1};owner.child=null;if drops!=1{return 2};return 0}

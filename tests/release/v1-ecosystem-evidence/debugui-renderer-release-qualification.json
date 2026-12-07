@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "archive": "clyth-cdb-renderer-1.0.0-2-x86_64-linux-musl.tar.gz",
+  "sha256": "13ff04b9bd6f9f8838aa1722c0adc72fbfb693182a4a2b0eaba4f9cf599139ce",
+  "bytes": 2644804,
+  "archiveRecoveredRegenerationSha256": "13ff04b9bd6f9f8838aa1722c0adc72fbfb693182a4a2b0eaba4f9cf599139ce",
+  "noticeSha256": "16a3e9289785f74aeb64ab338455a063339b5f06f6a76bd704b5b023401ee6d0",
+  "rendererSha256": "7c427175da229021917589b70a6fbcce96450fd5d6640419f522bba6a321bec3",
+  "installedCdbGuiSha256": "2c9c0e9466b2a1c04afcfb4060572df2a3565765db08c6a5b616b69e4e6f81fc",
+  "candidateSdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "dependencies": [
+    "libSDL2-2.0.so.0",
+    "libc.so"
+  ],
+  "noticeComponents": [
+    "mimalloc",
+    "zig",
+    "musl",
+    "raylib",
+    "raygui",
+    "gui-sdl2",
+    "gui-msf-gif",
+    "gui-sdefl",
+    "gui-stb",
+    "gui-qoi",
+    "gui-glad",
+    "gui-rprand",
+    "gui-rl-gputex"
+  ],
+  "inputsAndNoticesValidated": 187,
+  "compiledTranslationUnits": [
+    "graphics",
+    "mimalloc",
+    "rcore",
+    "rshapes",
+    "rtext",
+    "rtextures",
+    "utils"
+  ],
+  "verified": {
+    "archiveInstallPathWithSpaces": true,
+    "installedCdbGui": true,
+    "workingX11Window": true,
+    "realInput": "breakpoint and Locals buttons; Escape and native child return 0",
+    "dependencyErrors": [
+      "absent musl on host",
+      "missing CDB client",
+      "missing X11 display"
+    ],
+    "guest": "Alpine 3.22.8 x86-64 musl, SDL2 2.32.8; Mesa llvmpipe / Xvfb"
+  },
+  "unverified": [
+    "physical GPU",
+    "native Wayland",
+    "ARM64 graphical support"
+  ],
+  "gateLogs": {
+    "verification-env.log": "9d6d94b4eb1c9ff640db65778f3f0a3c5da87cf0a651a06fa667dc693f25bc5e",
+    "alpine-check.log": "c800af56144357e600b5a331f759746b366213a75ab4282220e5177b489502c2",
+    "installed-gate.log": "a331b28d0e7ec9107dcd0ba9aacf1ee60be087836283166035c91493f0bea231",
+    "glibc-check.log": "4acc3784612628ed3a625ae0b9f0ef2d81f7989fa18829834f0e74c68af53c92"
+  }
+}

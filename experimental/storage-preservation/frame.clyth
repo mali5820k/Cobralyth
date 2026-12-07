@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Counter {
+    int32 n;
+    int32 add(int32 x) { this.n=this.n+x; return this.n; }
+}
+struct Box {
+    Counter c;
+    int32 add(int32 x) { return this.c.add(x); }
+}
+int32 privateUse() {
+    Box a=new Box(); return a.add(2)+a.add(3);
+}
+int32 inspect(view<Box> a) { return a.c.n; }
+int32 opaqueUse() {
+    Box a=new Box(); a.add(6); return inspect(a);
+}
+int32 replaced() {
+    Box a=new Box(); a.add(31); Counter c=new Counter(); c.n=9;
+    a.c=c.transfer(); return a.add(1);
+}
+int32 main() { if (privateUse()!=7 || opaqueUse()!=6 || replaced()!=10) { return 1; } return 0; }

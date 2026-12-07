@@ -1,0 +1,7 @@
+int64 drops=0
+int64 at_read=0
+struct Node {int64 value}
+struct Box {Node* node;on_free(){drops+=1}}
+Box make(Node* node){Box box;box.node=node;return box}
+int64 read(Node* node){at_read=drops;return node.value}
+int32 main(){Node* node=new Node();node.value=7;int64 before=drops;int64 result=read(make(node).node);if result!=7||at_read!=before+1||drops!=before+2{return 1};return 0}

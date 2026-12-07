@@ -1,0 +1,14 @@
+protocol Hashable { uintptr hash(); }
+protocol Equalable { bool equals(auto other); }
+struct Key : Protocols(Copyable<Key>,Equalable,Hashable) {
+    int32 code; string spelling;
+    uintptr hash() { return hash_value(this.code); }
+    bool equals(auto other) { return this.code==other.code && this.spelling==other.spelling; }
+    Key deepCopy() { Key k=new Key(); k.code=this.code; k.spelling=this.spelling; return k; }
+}
+int32 main() {
+    Key k=new Key(); k.code=7; k.spelling="a"+"b"; Key copy=k; view<Key> alias=k;
+    if (k!=copy || alias!=k || hash_value(alias)!=hash_value(7)) { return 1; }
+    copy.spelling="cd"; if (copy==k || hash_value(copy)!=hash_value(k)) { return 2; }
+    return 0;
+}

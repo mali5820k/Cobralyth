@@ -1,0 +1,6 @@
+// A pure record-returning function can transport its result natively.
+// Calling it must preserve the returned value, not substitute default fields.
+struct Leaf {string text;int64 value}
+Leaf fabricate(){Leaf result;result.value=41;result.text="value";return result}
+int64 work(){Leaf* leaf=new fabricate();return leaf.value}
+int32 main(){if work()!=41{return 1};return 0}

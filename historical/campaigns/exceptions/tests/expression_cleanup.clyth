@@ -1,0 +1,9 @@
+string made(){return "allocated"+" first"}
+string failure(){raise IOException("right operand");return ""}
+int64 fail_index(){raise IOException("index");return 0}
+string[] values(){return ["owned"+" element"]}
+int32 main(){int64 caught=0
+ try{string s=made()+failure()}catch(IOException e){caught+=1}
+ try{string s=values()[fail_index()]}catch(IOException e){caught+=1}
+ try{string[] a=[made(),failure()]}catch(IOException e){caught+=1}
+ if caught!=3{return 1};return 0}

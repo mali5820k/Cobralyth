@@ -1,0 +1,6 @@
+int64 destroyed=0
+struct Node {int64 value;Node* child;on_free(){destroyed+=1}}
+Node* project(Node* owner){return owner.child}
+Node* choose(Node* left,Node* right,bool first){if first{return left};return right}
+int32 work(){Node* a=new Node();Node* b=new Node();b.value=37;a.child=b;Node* result=choose(project(a),a,true);if result.value!=37{return 1};return 0}
+int32 main(){if work()!=0{return 1};if destroyed!=2{return 2};return 0}

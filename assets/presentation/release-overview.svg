@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="365" viewBox="0 0 1080 365" role="img"><title>Clyth release benchmark comparison</title><rect width="1080" height="365" rx="8" fill="#0D192B"/>
+<text x="28" y="40" fill="#AEC0D4" font-family="Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start">CLYTH 1.0.0 / PRODUCTION BENCHMARKS</text>
+<rect x="28" y="68" width="294" height="1" fill="#354C64"/>
+<text x="28" y="122" fill="#72D2B3" font-family="Arial, sans-serif" font-size="43" font-weight="700" text-anchor="start">430,106</text>
+<text x="28" y="151" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start">Matched HTTP/2 req/s</text>
+<rect x="393" y="68" width="294" height="1" fill="#354C64"/>
+<text x="393" y="122" fill="#72D2B3" font-family="Arial, sans-serif" font-size="43" font-weight="700" text-anchor="start">158,662</text>
+<text x="393" y="151" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start">Vector lifecycles/sec</text>
+<rect x="758" y="68" width="294" height="1" fill="#354C64"/>
+<text x="758" y="122" fill="#72D2B3" font-family="Arial, sans-serif" font-size="43" font-weight="700" text-anchor="start">11.87×</text>
+<text x="758" y="151" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start">Integer sort vs. C++</text>
+<text x="28" y="207" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="700" text-anchor="start">Matched native H2O / requests per second</text>
+<text x="28" y="241" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="17" font-weight="400" text-anchor="start">Clyth</text>
+<rect x="110" y="225" width="738" height="17" fill="#354C64"/>
+<rect x="110" y="225" width="738.0" height="17" fill="#72D2B3"/>
+<text x="1051" y="241" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="end">430,106</text>
+<text x="28" y="279" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="17" font-weight="400" text-anchor="start">C</text>
+<rect x="110" y="263" width="738" height="17" fill="#354C64"/>
+<rect x="110" y="263" width="736.2471851250866" height="17" fill="#6482A3"/>
+<text x="1051" y="279" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="end">429,085</text>
+<text x="28" y="321" fill="#AEC0D4" font-family="Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start">HTTP/2: six blocks; overlapping throughput intervals. Vector: one four-second observation.</text>
+<text x="28" y="344" fill="#AEC0D4" font-family="Arial, sans-serif" font-size="14" font-weight="400" text-anchor="start">Warm sorting at 16,384 elements. Intel i5-13600K / Nobara Linux. SDK revision 7.</text>
+</svg>

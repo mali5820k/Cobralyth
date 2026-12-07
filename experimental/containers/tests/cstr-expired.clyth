@@ -1,0 +1,8 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 main() {
+    StcString s=new StcString("123");
+    StcView borrow=new StcView(s,0,1);
+    s=null;
+    return cast<int32>(borrow.at(0));
+}

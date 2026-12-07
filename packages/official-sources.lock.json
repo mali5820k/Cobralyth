@@ -1,0 +1,372 @@
+{
+  "packages": {
+    "aesgcm": {
+      "executables": [],
+      "files": {
+        "aes.clyth": [
+          "d215ad38cc2161618946651cc9bcb1c6f5110fa878dc4a37f3236838adcf1bc0",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "gcm.clyth": [
+          "6d3a0a38a62bec8d7b1b13c143f1a1d971531030dda33363ad90b70be769ebcd",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "notices/BearSSL-LICENSE.txt": "771bf18c8633ea69ec9b07d2e604c4b99b7bef41b0f5ce6385d24df4448f61ca",
+        "notices/cifra-COPYING": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "sources.txt": "64a1454a403a615ca7b500194b41f74a92ead0840093169c6b761ae71b07e114"
+      },
+      "path": "experimental/native-tls/record",
+      "sha256": "b87b63771bdcdf1e491c665ea2e8984261f34d25447820baa832e15283809e8b",
+      "url": "https://github.com/mali5820k/clyth-aesgcm/releases/download/v0.1.0/aesgcm-0.1.0.zip"
+    },
+    "cdb": {
+      "executables": [],
+      "files": {
+        "dwarf/README.md": "1ddf76b642cb5f459ce0eb77ac7516ae66cfb684db6b76f5858d80e008735bfb",
+        "engine/events.clyth": [
+          "4a44889c375db2c16e1884a3fdd27866b20a7765cd51e3809870f5e70fe48b28",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "engine/inspect.clyth": [
+          "c6da8f871ec9305578f9e055df8376b73b3d8e968bbd0b75f94b889f92838097",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "engine/session.clyth": [
+          "f2cdbb432cb4c516dd4778aaf033333e6244527cd700bb248c374d7b2320617c",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "engine/trace.clyth": [
+          "1c0320622f1703b14d978bf8d2490e0c4b13f6325b3b935e45ec5b7a2169741b",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "e6ed1f192289b1aa51f345381a00fd6e9a912234b1281265b2ebee5a222424a3"
+      },
+      "path": "ecosystem/cdb",
+      "sha256": "ae10e2d5219769927124c90b313b2639f1ed7ef1c6d3322d8341bf917ee65cf4",
+      "url": "https://github.com/mali5820k/clyth-cdb/releases/download/v0.1.0/cdb-0.1.0.zip"
+    },
+    "cdb_cli": {
+      "executables": [],
+      "files": {
+        "main.clyth": [
+          "90c4106fe6577069e7e4a5155252a2fe9099ced939e131b53c1bffdb523a6048",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "72dfafca8b7b4bf69cfd9d1ba9ad828926aa75a6122bf3089418410a43f9395a"
+      },
+      "path": "ecosystem/cdb/cli",
+      "sha256": "bf17ca4075988969aa8e584b8a70a431d2830a3498e83368ac62d7bb959c51ca",
+      "url": "https://github.com/mali5820k/clyth-cdb-cli/releases/download/v0.1.0/cdb_cli-0.1.0.zip"
+    },
+    "cdb_fingerprint": {
+      "executables": [],
+      "files": {
+        "main.clyth": [
+          "e6051cfd0bea743a93a8fa8ea069b955171d46e50ea5e6c4c2c93c1afc7d7be6",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "72dfafca8b7b4bf69cfd9d1ba9ad828926aa75a6122bf3089418410a43f9395a"
+      },
+      "path": "ecosystem/cdb/examples/fingerprint",
+      "sha256": "dbfa95adec71c1fbed2b77bf485ad344f67d5171273732ac1980c4a961b51ff2",
+      "url": "https://github.com/mali5820k/clyth-cdb-fingerprint/releases/download/v0.1.0/cdb_fingerprint-0.1.0.zip"
+    },
+    "cdb_gui": {
+      "executables": [],
+      "files": {
+        "main.clyth": "b7462b28d8fa801906c2edc2479802a0bf40eed99bd98b133735ac04d690908f",
+        "panes.clyth": "d03264c1655099e2052420fb1106a591ee4c4905fd7af31b84af52f2c0abe10b",
+        "project.clyth": "51e33765816bed43eaa644d401292334304630a4bf623acd158579896b6c6a10",
+        "sources.txt": "be9456601b283e82e91c274c288491298cefc19fe97dfca7ef467f0313c4c336",
+        "state.clyth": "3533d2547071ede70f9c7ba1b6c8d29ab6959b9304bb495bedbab53974cc18ae"
+      },
+      "path": "ecosystem/cdb/gui",
+      "sha256": "892fda684632b12d9077390914e9ec059935adac355705effa7ef5a018301ae8",
+      "url": "https://github.com/mali5820k/clyth-cdb-gui/releases/download/v0.2.0/cdb_gui-0.2.0.zip"
+    },
+    "digest": {
+      "executables": [],
+      "files": {
+        "digest.clyth": [
+          "a84cc7d173f74be00d40d3f5ab2ea8c0a208c0fefa1d0a3390c0a613ddecf48c",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "60d96ac397b9a4876313e678dda2c0f9fccd585633d6e14f94a4f7f8d528ef82"
+      },
+      "path": "packages/incubator/digest",
+      "sha256": "349a38a67923927619aa69e37173981abf5c3afbb901529a66c638a8205e01da",
+      "url": "https://github.com/mali5820k/clyth-digest/releases/download/v0.1.0/digest-0.1.0.zip"
+    },
+    "gui": {
+      "executables": [],
+      "files": {
+        "design.clyth": "978fb6aeb13f7f5b5dca19eaac8af250900c5cc69c2b66c16a7ad198a181b187",
+        "examples/studio.clyth": "7ca24d241a20ecacea26d9b74f05f7c5ded99de2c54f129f409f9a273ad5a7b1",
+        "gui.clyth": [
+          "379e7883223572d7e850a0c637b3c0ab1ef85ffccf51c7365d8af7f425c241d5",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "495be34df1a148d5644946097e2cdc3992a80c67474963449ff63da0c238e2a8"
+      },
+      "path": "packages/incubator/gui",
+      "sha256": "4db031bbbb1e9717353a78ba138c4208acdab60204543c93d5cfac9049dcbe56",
+      "url": "https://github.com/mali5820k/clyth-gui/releases/download/v0.2.0/gui-0.2.0.zip"
+    },
+    "h2wire": {
+      "executables": [],
+      "files": {
+        "block.clyth": "a79a64fe9ca0c38492724be596358719f091f2bc908d9e9d69e3435dc21ad395",
+        "buffer.clyth": "c63caa09237910599125f3c3d248bbe2767e29d8bb480cefe9ad3307051fbb87",
+        "connection.clyth": "f4695811c3edc6e344bee96553d9604b8f9602d22ac022038c22d5311476d2f8",
+        "dynamic.clyth": "a65d4a81d464ca624ec72d2cae7bdbce3c5185e110973c5aa89d16b1dd0f9fe0",
+        "encode.clyth": "a93ff9b9990b415b4f2127da3e88a0e4a379b8c33ab2c27f13ffd8370e9e06fa",
+        "flatten.clyth": "7a3ecc739d5150037ba66e5980836d948f0e4e5a3fbb020302dfdf2711552fc2",
+        "frame.clyth": "4e8027c055c4b38137240fb44803bf6cc2e575558f0e3ab72f57f2d44f1b2c2c",
+        "hpack.clyth": "3cba1fedc4147ae541ae2db665ac0e3321f0faca22158635232a86e52c4e343e",
+        "licenses/config-NOTICE": "398dbdf510b03f9992801d1d1483c901fca4473f637660e9f4b7b569ebd55bb9",
+        "licenses/h2o-LICENSE": "b45f7144e4aa85d6157799934e9b425295b376431f74b8fab00adf0967053a7b",
+        "licenses/hpack-NOTICE": "5faeed151d7c1008c64f701872e50b6cd36943d5d2dd68a20a53e19ec84ec238",
+        "licenses/hpack-huffman-NOTICE": "4072d078020397ddb644860145588bb49a0f2855a664cf9e85d594c684cdccd3",
+        "licenses/http1-NOTICE": "89108cf3532355397356bb77ed2217a2b4bb73d2e773670b0ed2ae0e0d519254",
+        "licenses/http2-common-NOTICE": "8539482d7dbada63266099c501670496759ab6b6cd9a95c036ed242e5ede3d62",
+        "licenses/memory-NOTICE": "d8dfe352797b03549a5a84b894c21f1240a41431a5146388846460b5bda39a35",
+        "licenses/picohttpparser-LICENSE": "38a1881166cfd8b7e727bb1ad96996f7e96ce726ae4cea1dddf5d531503341d0",
+        "licenses/request-NOTICE": "e3aba0e6fa4679c538c05d96e2474101ec3288417ef13ad5babc04a173233203",
+        "licenses/scheduler-NOTICE": "a413dca9b194cd8093a1dd2b8f9cf8d03871ee5d79405a540bd62b0b036d4ee9",
+        "licenses/socket-NOTICE": "5faeed151d7c1008c64f701872e50b6cd36943d5d2dd68a20a53e19ec84ec238",
+        "licenses/timerwheel-NOTICE": "f34123f6b37e653aaeb74d820af8c982c24158e7a4b2b400c715851f25cdf197",
+        "licenses/token-NOTICE": "d8dfe352797b03549a5a84b894c21f1240a41431a5146388846460b5bda39a35",
+        "licenses/url-NOTICE": "af03a01355d17057239671adb63f4572da178c81a1833dbcb9c1c331f16ab9b9",
+        "priority.clyth": "08dec64707f4a0ab2712abe39ab5eb50f4165ea755c48408d4fd3caaa95a2d12",
+        "scheduler.clyth": "2812a4078628733ff2a64b0f2ff2f267b33ae1b2ea1fa1453029dbd101da99ad",
+        "socket.clyth": "191f6c012a4ff4499e2947ac0e8fbdf88c991e8d9062dd4220094528c39b0e38",
+        "sources.txt": "fb763961727e2cf93fda4a71713ac15d3e370bcb1e6d9a52d0407e2e31117fdf",
+        "streams.clyth": "c86a6d038a566f97f65792c2fa860f5741704b2bc036bdd78198e9d27f514b54",
+        "tables.clyth": "bb02f511adfde2b9de6064b561ec55c5757296053dab183542873ae546052cab",
+        "timerwheel.clyth": "7e74289baf1c73a884b3281506a0c2869e4d9224033e7ae2b8fc731d97fe3c19"
+      },
+      "path": "packages/native/h2o",
+      "sha256": "82e791a08ee1ef011358383e0b5fae1de72fb847866438e99f1ee881e98e1c27",
+      "url": "https://github.com/mali5820k/clyth-h2o/releases/download/v0.1.0/h2wire-0.1.0.zip"
+    },
+    "p256": {
+      "executables": [],
+      "files": {
+        "LICENSE.BearSSL": "771bf18c8633ea69ec9b07d2e604c4b99b7bef41b0f5ce6385d24df4448f61ca",
+        "constants.clyth": "34d8f3475e4fb3cb8dd59b201871f381fe67a7d78096b565ef34c52858fd8f0b",
+        "ecdh.clyth": "7060c3a06dee705d9818f3880e2dcfd9bc994a6644cedd997cf97daba9895fc4",
+        "field.clyth": "1166fd2e7e65ee6f8d07a9fa10fca18ac60bef42974b79b01e8a9df9412b06d2",
+        "jacobian.clyth": "d8d1a312ed0cca03f3254a7b0655cab1ab34375057a7e1cc5aeded9ad50fd233",
+        "sources.txt": "0125e47b6a60461f25b18ef363f93baa63c958aef448ec63a556ad9afb1c7c1f"
+      },
+      "path": "experimental/native-tls/p256",
+      "sha256": "3ec3c69d204fdf35f186d2fd164946beaba8fc3a5cae53ee819ce6d1024fc36f",
+      "url": "https://github.com/mali5820k/clyth-p256/releases/download/v0.1.0/p256-0.1.0.zip"
+    },
+    "raycore": {
+      "executables": [],
+      "files": {
+        "PROVENANCE.md": "25b5eac65a3a521897fcc7831e8350af059ca87583081c9a8b0c0217182e487c",
+        "canvas.clyth": "3f966e1801de4887bfcb4f192cf450ae12709833b8ab4967b277c5937de799be",
+        "controls.clyth": "f36c102dc4833b790b716a906820eebccb1176801cc0d1a23d12610ca785f901",
+        "examples/specimen.clyth": "71816411be3b0f5c0c916df6fdfd027bd11c5e38b57e44780f584b71587b4280",
+        "font.clyth": "08940483a72e26121cc3ad4f6a8306c9f587e854f0fad281554baa86744313b0",
+        "geometry.clyth": "5c9e166e6aa30d82fcea81ec7ee3d0cb63ec7fe4098dd5e1a328115959eced9d",
+        "licenses/raygui-LICENSE": "9a867c521e2b955846f74384712cb8588c60db135f45eb6a39cc147441b0de4f",
+        "licenses/raylib-LICENSE": "355bdd50936805f62f091da289f7ba467ea0711586a464ad755dcc73dcfb52a8",
+        "sources.txt": "c5522b1ad51444f1de6c0beb0118f976c0bd6f0877b599f50fa61d3ad298d50e",
+        "tests/driver.clyth": "998e4b7b758ddad551429dec4c95cd4f97d60ce95edd32a798ffa9ea2324654c",
+        "tests/glyph-data.py": "d6568eec11bb57a3e452b34b0b2c9afab5191146d554fd02db8c16b4bd528e62",
+        "tests/oracle-main.c": "c4bcd07c03a3b897530b5f8969a837de32c4886118cf2f1095a1490e0b7606db",
+        "tests/oracle-prefix.c": "f0c6b71b3a60ead55b9b33a833551c8f06bcc2495b117815dfea98b7714fdd3c",
+        "tests/qualify.py": "d2d8bae781cc71c1c150b1d5d698dd80a4b5829ef5e9699f37a63fd67ac55eeb",
+        "text.clyth": "386d55fb39461f4fae00f8398221913213e016b81f75934bc7bf49285d1b0b88"
+      },
+      "path": "packages/incubator/raycore",
+      "sha256": "3f698d493e23b0bcc9d837b56f4d77bf433ddc5560ac2acde07e1b4939d689d2",
+      "url": "https://github.com/mali5820k/clyth-raycore/releases/download/v0.1.0/raycore-0.1.0.zip"
+    },
+    "serial": {
+      "executables": [],
+      "files": {
+        "serial.clyth": [
+          "644b38ba501e8ad95de19e9b5706e4f1d493f28a4923df2931949a3583aa454a",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "9de6a33ca8faee3ff592b1cf45564f0d14cfd07e4b8d8664afc240ffa921b920"
+      },
+      "path": "packages/incubator/serial",
+      "sha256": "8b8517392325b39f23f6380afb32443b80bdf3b8a634e87973a75692d2a574ea",
+      "url": "https://github.com/mali5820k/clyth-serial/releases/download/v0.1.2/serial-0.1.2.zip"
+    },
+    "sha256": {
+      "executables": [],
+      "files": {
+        "sha256.clyth": [
+          "707bc56be0a5596a580ae08d67911b52214e2dbf25b7700aa5af7fa81752e77e",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "61e41425ea065b9e4b43a9a04a6c0d0c01533d02d16b6469739539617f12266e"
+      },
+      "path": "packages/incubator/sha256",
+      "sha256": "0aa668c847e2ce4d5f711917eef14b80410c344248be9fac4ac77add5c787e13",
+      "url": "https://github.com/mali5820k/clyth-sha256/releases/download/v0.1.0/sha256-0.1.0.zip"
+    },
+    "tlsclient": {
+      "executables": [],
+      "files": {
+        "client.clyth": [
+          "7017f5602a346e365fd20657e07a105b1b15ede57e2875540a02a545a12c1cb0",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "0bdb0a2f8aa5bbfd885a2d81f5db9459b758170b59f978d4f79f18dba3e9b85c",
+        "transport.clyth": [
+          "a0766dec7bfc0990b87c01a0fca84cc3962b118d0dc0236c781dc2286614e3cb",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "wire.clyth": [
+          "2495b29791e31fc1bf12fa6b259b55976d8734a514eaa661bdca05a7ea490de8",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ]
+      },
+      "path": "packages/incubator/tlsclient",
+      "sha256": "6694c363124d78c80f76b9e6473189c25e5331046510496181042a389da23216",
+      "url": "https://github.com/mali5820k/clyth-tlsclient/releases/download/v0.3.0/tlsclient-0.3.0.zip"
+    },
+    "tlsio": {
+      "executables": [],
+      "files": {
+        "sources.txt": "76b004cfad1c4c51277e8da65c1a8958acd2d9f8df3cd1bdabfdbf21598ac526",
+        "stream.clyth": [
+          "a1be3aa2267e4feb582d16caae6e76fd610c9e62f91860f3c38ce403e7cbc6ca",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ]
+      },
+      "path": "packages/incubator/tlsio",
+      "sha256": "b41e18fd47c6a071c0b2b4bc7ba5f9d083400ba1d6afb2b8f0f3c55cddd4f5f6",
+      "url": "https://github.com/mali5820k/clyth-tlsio/releases/download/v0.2.1/tlsio-0.2.1.zip"
+    },
+    "tlskeys": {
+      "executables": [],
+      "files": {
+        "keys.clyth": [
+          "3bf8f82ede2e83fb77c780f7296d305f0c13013f17c98996402a28c5308ceb35",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "secret_sha.clyth": [
+          "a1a56d2bf385653dff1926daa2a75ab7ee28a49eca9e554138998986ad9d9819",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "36d6bdf25948f59093e0ce227ef70c9dcbfa1788ff1a56035f34aaa474e5e931"
+      },
+      "path": "packages/incubator/tlskeys",
+      "sha256": "9a33386c7b8858b73069db58cc25d61869f74fbe6e8063c11552ce15c50f39a2",
+      "url": "https://github.com/mali5820k/clyth-tlskeys/releases/download/v0.1.0/tlskeys-0.1.0.zip"
+    },
+    "tlsrecords": {
+      "executables": [],
+      "files": {
+        "cipher.clyth": [
+          "2054fcbcbdeee317c4f3480dc6b957450d2fdf7e05973cf9ecd444aa34c71b43",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "record.clyth": [
+          "f4a3eb55870cee420ff928aa51e01afaac782a2322a7f9063d7df4611d8ed7e9",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "396f8dd7e4d679fae8d95b3b130a49878f98aa4f039a5c8403843caf7628a6e5"
+      },
+      "path": "packages/incubator/tlsrecords",
+      "sha256": "7235e906d04fcf07975bed825cafe9ce35b2433f4c1f3212c53540964b23e94a",
+      "url": "https://github.com/mali5820k/clyth-tlsrecords/releases/download/v0.2.0/tlsrecords-0.2.0.zip"
+    },
+    "tlsserver": {
+      "executables": [],
+      "files": {
+        "handshake.clyth": [
+          "442df035819d9bf256caa171b4acf12491ae3615a7e18545666c29ca4304e53a",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "hello.clyth": [
+          "8eb82f98b12d43f214e70ce3a8e1329a8d69b6c1735fbdd242c0f33571193559",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "identity.clyth": [
+          "b87ec4a2c4bb7338f3cdcd0b2a18e8b4c5b2e9c3318c8b3a952019c752cf7bd4",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "signer.clyth": [
+          "6efab5baa6af00fee80e3997c43b57c3d1154b7e58ef3a7796fe3ed1b67f733a",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "f71111c175f0c053a9e294ec03f300a3c6a8230138273eb469d485803bb52722"
+      },
+      "path": "packages/incubator/tlsserver",
+      "sha256": "c4d58c818ab67cd34e02d5b4e87949d2758f950763d6ad2b785f20f73b3b7af9",
+      "url": "https://github.com/mali5820k/clyth-tlsserver/releases/download/v0.1.0/tlsserver-0.1.0.zip"
+    },
+    "web": {
+      "executables": [],
+      "files": {
+        "application.clyth": [
+          "6edd4fcb8fa2b82374d6434eb9e1fa66ac39b6f825033a559f9f17aa520be19f",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "http1.clyth": [
+          "d6644056b9f7d4c18964db8f95625f4f96550880f09b4414bc2e3e497d195e82",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "listener.clyth": [
+          "8a4a00c6a5b5c2f33db1372dada7cb7777b20a3cccc523c066d6bbdeb1069edc",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "b70615db4a9611f68dc120234e359b0866c504aeb8ea6989a1745671c68c128d"
+      },
+      "path": "packages/incubator/http",
+      "sha256": "d9e381585696eb059793ab89437f0005b75baee03c19ecc4006ef71dad5b26b8",
+      "url": "https://github.com/mali5820k/clyth-http/releases/download/v0.1.1/web-0.1.1.zip"
+    },
+    "x25519": {
+      "executables": [],
+      "files": {
+        "UPSTREAM_AUTHORS.md": "75a4d04559754a1016006f2c0e194cc7b459583cf9b1e2ce4ec10c74cb3de578",
+        "sources.txt": "7f97e133fd51e8a4433b6e6f36a2d5ee04635468c1fbaf576d6f3a2d137334a9",
+        "x25519.clyth": [
+          "cb03e4c94965764d0feda0ad43c141a91b0fda8d83b073281c5ccbf84340d77d",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ]
+      },
+      "path": "packages/incubator/x25519",
+      "sha256": "7af653ee8658d9ddfdaee2c02375bc99a7675b93d42ef8323f3b597c5ca2a09f",
+      "url": "https://github.com/mali5820k/clyth-x25519/releases/download/v0.1.0/x25519-0.1.0.zip"
+    },
+    "x509": {
+      "executables": [],
+      "files": {
+        "certificate.clyth": [
+          "658aaf95f0bdb1f43e778f318caf7ed23d95c84489ea44ff25dbb24ea21668b1",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "rsa.clyth": [
+          "1d811b8359a3840c36a280583acf83db87fb9b8765cea476a8a08e9217dbe093",
+          "// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)"
+        ],
+        "sources.txt": "329dff213af9236f6b6df8b4a57bca9b8b1a9cf3b701968ac46183e5872cf2bb"
+      },
+      "path": "packages/incubator/x509",
+      "sha256": "0ca54972645a1cf1f8c86e642b9c1c0aeea6fb726c5ae960f4d43edc589adca3",
+      "url": "https://github.com/mali5820k/clyth-x509/releases/download/v0.2.0/x509-0.2.0.zip"
+    }
+  },
+  "sdkSource": {
+    "roots": [
+      "packages/incubator",
+      "packages/native/h2o",
+      "experimental/native-tls",
+      "module-src/runtime",
+      "ecosystem/upstream"
+    ],
+    "sha256": "9d446642fb1fc3e042f9968cacf2c230f4e2f41733a826fee38948ccc95a98e1",
+    "url": "https://github.com/mali5820k/Cobralyth/releases/download/v1.0.0/clyth-1.0.0-integration-sources.tar.gz"
+  }
+}

@@ -1,0 +1,746 @@
+# CLYTH V1.0.0 — EXCEPTION CODEGEN / BUILD THROUGHPUT RECOVERY — ASTRA HIGH
+
+Start from:
+
+`Clyth_V1_Exceptions_Verified_LSP_Segmentation_2026-10-23.tar.gz`
+
+This archive supersedes the earlier exception-only checkpoint for continued work.
+
+It contains:
+
+- the verified V1 exception implementation
+- the existing Core optimizer
+- the current runtime / stdlib / ecosystem source
+- the updated Clyth LSP
+- GUI-only camelCase identifier segmentation support
+
+Time limit:
+
+- maximum 3 hours
+- checkpoint every accepted optimization milestone
+- stop early if the regression is substantially recovered and all correctness gates remain green
+
+Production remains:
+
+- Zig 0.16.0
+- Core IR ON
+- LLVM O2
+- LTO OFF
+- MECC ON
+- -j4
+
+Do NOT redesign the exception language model.
+
+Do NOT reopen unrelated language features.
+
+Do NOT weaken exception semantics to recover compile speed.
+
+Do NOT replace compiler-generated exceptional CFG with a generic libunwind-style runtime mechanism.
+
+The verified exception checkpoint is the semantic oracle.
+
+---
+
+# 1. Current verified exception state
+
+The current implementation has already passed the major correctness requirements.
+
+Known verified state includes:
+
+- `try`
+- `catch`
+- `raise`
+- typed catch dispatch
+- nested propagation
+- unmatched propagation
+- re-raise
+- deterministic MECC cleanup
+- exactly-once destructor behavior
+- implicit NullPointerException through compiler-generated guards
+- explicit programmer null handling remains ordinary control flow
+- arbitrary invalid pointer/native faults remain distinct
+- Thread exception transport
+- Promise exception transport
+- `join()` / `get()` re-raise behavior
+- managed exception payload ownership/lifetime
+- FFI propagation boundaries
+- uncaught exception diagnostics
+- partial construction cleanup
+- temporary cleanup
+- abandoned return cleanup
+- managed catch-object lifetime
+
+The previous verification reported approximately:
+
+- 28 focused exception tests PASS
+- 26 allocation-interception cases PASS
+- zero outstanding allocations in those cases
+- 17 release gates PASS
+- sanitizer stress PASS
+- approximately 40,001 managed exception payload stress cases
+- 68 LLVM units
+- exact self-host convergence
+- exact deterministic build validation
+- fresh extraction / restore PASS
+
+Treat these behaviors as frozen correctness requirements.
+
+---
+
+# 2. Problem to solve
+
+The exception implementation introduced a severe compiler/build-throughput regression.
+
+Historical pre-exception state was approximately:
+
+    LLVM input:       ~56.98 MB
+    clean self-build: ~38.78 s median
+
+Current verified exception state was approximately:
+
+    LLVM input:       ~317.34 MB
+    clean self-build: ~219.60 s
+
+That is roughly:
+
+    5.57x LLVM input growth
+
+Additional observations from the exception checkpoint included approximately:
+
+    5.29 million LLVM instruction lines
+    129,953 pending-status loads
+    33,773 exceptional-cleanup labels
+
+This strongly suggests structural IR/codegen expansion rather than exception semantics themselves being inherently expensive.
+
+The goal of this pass is:
+
+> Preserve the exact verified exception semantics while dramatically reducing redundant exception-related Core/LLVM structure and recovering compiler throughput.
+
+---
+
+# 3. Primary optimization principle
+
+The normal path should pay essentially nothing for exception behavior that cannot occur.
+
+Desired model:
+
+    ordinary proven-nothrow code
+        ->
+    ordinary Core / LLVM
+
+    potentially-raising operation
+        ->
+    normal successor
+    exceptional successor
+
+    exceptional path
+        ->
+    cold cleanup / dispatch path
+
+Do not impose pending-exception polling on code where Core can prove that no exception can arise.
+
+The compiler already has semantic/effect/ownership information.
+
+Use it.
+
+---
+
+# 4. First priority — exact nothrow effect propagation
+
+Investigate whether exception lowering currently treats too many calls as potentially raising.
+
+Add or strengthen reusable Core effect summaries capable of distinguishing at minimum:
+
+    nothrow
+    mayRaise
+    unknown
+
+If practical and already compatible with the type/effect infrastructure, more precise internal summaries such as:
+
+    mayRaise<known exception set>
+
+may be useful, but do not overengineer this pass.
+
+The critical rule is:
+
+> A call proven `nothrow` must not receive exception-status polling, exceptional cleanup scaffolding, or exceptional successors solely because the general exception system exists.
+
+Example desired transformation:
+
+Current pathological shape:
+
+    call foo
+    load pendingException
+    compare pendingException
+    branch normal / exceptional
+
+When `foo` is proven nothrow:
+
+    call foo
+
+No redundant exception machinery should remain.
+
+Propagate nothrow facts:
+
+- across functions
+- across visible Core bodies
+- across instantiated generics where valid
+- across native/compiler-owned operations where their behavior is known
+- through simple wrappers when exact effects are visible
+
+Unknown / foreign behavior must remain conservative.
+
+---
+
+# 5. Eliminate redundant pending-exception state traffic
+
+Profile the approximately 129,953 pending-status loads.
+
+Determine why they exist.
+
+Look for:
+
+- repeated loads without intervening exceptional writes
+- repeated status checks within the same basic region
+- status stored to memory when SSA/control-flow state would suffice
+- checks after nothrow operations
+- checks duplicated across wrapper layers
+- checks repeated at cleanup boundaries
+- exception status materialized where an explicit Core exceptional edge already carries the fact
+
+Prefer explicit CFG / SSA propagation when legal.
+
+Conceptually:
+
+    potentiallyRaisingOperation
+        ├── normal -> normalBlock
+        └── exception -> cleanupBlock
+
+should not additionally require every downstream instruction to reload global/thread-local pending status merely to rediscover which edge was taken.
+
+Preserve runtime state only where it is genuinely required for:
+
+- propagation across ABI/runtime boundaries
+- Thread / Promise transport
+- top-level uncaught handling
+- other cases where Core control flow alone cannot carry the exception
+
+---
+
+# 6. Merge equivalent exceptional CFG tails
+
+Investigate the approximately 33,773 exceptional-cleanup labels.
+
+Find structurally equivalent cleanup suffixes.
+
+Example:
+
+    path A -> destroy c -> destroy b -> destroy a -> propagate
+    path B -> destroy c -> destroy b -> destroy a -> propagate
+
+should ideally share an equivalent cleanup suffix if ownership state and semantics are identical.
+
+Use Core’s existing ownership / MECC / estate information to prove equivalence.
+
+Candidates:
+
+- identical destructor tails
+- identical MECC release tails
+- identical unmatched-handler propagation tails
+- identical catch dispatch blocks
+- identical parent exceptional propagation
+- repeated cleanup generated per call site
+- repeated cleanup generated per branch successor
+
+Do not merge blocks whose live ownership state differs.
+
+Exactly-once destruction is non-negotiable.
+
+---
+
+# 7. Avoid naive cleanup outlining
+
+Do NOT blindly turn cleanup paths into opaque helper calls.
+
+Previous Clyth optimization work established that outlining can hide information from LLVM and prevent:
+
+- allocation elimination
+- store elimination
+- return-storage forwarding
+- alias reasoning
+- scalarization
+
+Sharing exceptional paths is good only when semantic and optimization visibility remain sufficient.
+
+Prefer:
+
+- Core CFG tail merging
+- reusable internal continuations
+- visible/inlinable helpers only where profitable
+- canonicalized cleanup state
+
+over opaque runtime cleanup functions.
+
+---
+
+# 8. Exception dispatch sharing
+
+Investigate typed catch dispatch duplication.
+
+Where a scope has one stable catch table / dispatch structure, avoid reproducing equivalent dispatch code at every raising operation.
+
+Conceptually prefer:
+
+    raise site A ─┐
+    raise site B ─┼─> scope.exceptionalCleanup
+    raise site C ─┘
+                       ->
+                   scope.catchDispatch
+
+rather than cloning the same cleanup and typed-dispatch tree for each raise site.
+
+Preserve the exception object and exact source/diagnostic information required by the language.
+
+---
+
+# 9. Cold-path layout
+
+Exceptional control flow should remain cold where appropriate.
+
+Mark or arrange exceptional paths so that normal code remains compact and optimization-friendly.
+
+Candidates:
+
+- exceptional cleanup
+- unmatched propagation
+- catch dispatch
+- uncaught diagnostic construction
+- NullPointerException slow path
+
+But:
+
+- do not hide semantic information from LLVM merely for outlining
+- do not require expensive runtime calls on the normal path
+- do not alter observable behavior
+
+The goal is compact hot code plus explicit cold failure paths.
+
+---
+
+# 10. NullPointerException optimization
+
+Preserve the current V1 rule:
+
+    uncertain dereference
+        -> explicit compiler null guard
+
+    proven non-null dereference
+        -> no guard
+
+Continue using existing Core proof machinery.
+
+Audit whether exception implementation caused null checks to proliferate or lose existing non-null facts.
+
+Example:
+
+    User* user = getUser();
+
+    if (user != null) {
+        print(user.name);
+    }
+
+The dereference inside the proven branch should not contain an exception guard.
+
+Likewise, if a constructor/result is proven non-null, downstream guards should disappear.
+
+Do not convert null semantics to SIGSEGV/fault-map behavior in this pass.
+
+---
+
+# 11. Thread / Promise handling must remain unchanged semantically
+
+Do not optimize exception propagation by crossing native thread stacks.
+
+Required model remains:
+
+    worker raises
+        ->
+    worker cleanup
+        ->
+    failed Thread/Promise state
+        ->
+    worker exits
+
+Then:
+
+    join() / get()
+        ->
+    consumer thread re-raises
+
+Optimize representation if possible, but preserve:
+
+- worker-side cleanup
+- exception payload lifetime
+- exactly-once destruction
+- managed payload transport
+- consumer-side typed catch behavior
+
+---
+
+# 12. FFI boundaries remain conservative
+
+Ordinary `extern C` remains an exception propagation barrier.
+
+Do not allow Clyth exceptional CFG to silently unwind through arbitrary C frames.
+
+Foreign calls with unknown behavior must remain conservative.
+
+If effect information proves a particular foreign wrapper cannot raise a Clyth exception, use that fact only where the ABI/runtime model makes it valid.
+
+---
+
+# 13. Measure IR growth continuously
+
+For each accepted optimization milestone, record at least:
+
+- total LLVM input bytes
+- LLVM instruction-line count or equivalent structural metric
+- pending-exception load/check count
+- exceptional-cleanup label/block count
+- total Core optimization time
+- LLVM O2/backend time
+- clean self-build wall time
+- peak memory if practical
+
+Compare against both:
+
+    pre-exception baseline
+    exception correctness oracle
+
+Do not claim performance recovery from a single noisy wall-clock run.
+
+IR-size reductions and structural counts are particularly important on the hosted environment.
+
+---
+
+# 14. Desired outcome
+
+Ideal target:
+
+    LLVM input substantially back toward ~57 MB
+    clean self-build substantially back toward ~39 s
+
+Those exact numbers are not mandatory on this host because environment variance exists.
+
+However, the current approximately:
+
+    317 MB
+    219.6 s
+
+state is not acceptable as the final V1 release state.
+
+Prioritize eliminating structural explosion first.
+
+A successful pass should demonstrate that exception support does not infect ordinary proven-nothrow code with large amounts of redundant IR.
+
+---
+
+# 15. Do not sacrifice runtime performance
+
+Compiler throughput is the immediate problem, but generated-program runtime performance must not materially regress.
+
+Specifically protect:
+
+- primitive containers
+- strings
+- native yyjson port
+- Core return-storage forwarding
+- copy/alias proofs
+- temporal snapshot elimination
+- character-literal optimization
+- concurrency
+- web workload
+- previous Phase 1 performance wins
+
+Do not recover compiler speed by disabling useful Core optimization globally.
+
+---
+
+# 16. Public naming/style decision
+
+Clyth’s public source/API naming convention is now:
+
+    camelCase
+        functions
+        methods
+        variables
+        parameters
+        fields
+
+    PascalCase
+        structs
+        types
+        enums
+        exceptions
+        other named types
+
+    UPPER_SNAKE_CASE
+        true constants where appropriate
+
+Examples:
+
+    string userName;
+    int64 retryCount;
+
+    getUserName();
+    processUser();
+    thread.isActive();
+    thread.asyncJoin();
+    mutex.withLock(...);
+    container.safeGet(index);
+
+Types remain:
+
+    Thread
+    Promise
+    JsonValue
+    NullPointerException
+    IndexOutOfBoundsException
+
+Do NOT perform a giant internal compiler naming refactor as part of this optimization pass.
+
+Internal compiler implementation identifiers may remain snake_case.
+
+The style change applies primarily to:
+
+- public runtime APIs
+- standard library APIs
+- official modules
+- language examples
+- LSP-visible public interfaces
+- future documentation/examples
+
+If touching a public runtime API during this pass, prefer the new camelCase spelling.
+
+Do not spend optimization time mechanically renaming unrelated internals.
+
+---
+
+# 17. LSP identifier segmentation is already implemented
+
+The starting archive includes the new GUI-only identifier segmentation feature.
+
+Actual source:
+
+    parseHTTP2Response
+
+may be displayed by the editor as:
+
+    parse-HTTP2-Response
+
+The separators are presentation-only.
+
+They are NOT part of source syntax.
+
+Current intended behavior:
+
+- implemented through LSP/editor inlay-hint presentation
+- subtle hyphen is the recommended/default visual separator
+- acronym-aware splitting
+- `HTTP2`, `UTF8`, `GPU`, etc. should remain grouped sensibly
+- comments/strings should not be rewritten
+- existing source identifiers remain unchanged
+- copying should copy actual source spelling
+- rename operates on actual source identifier
+- diagnostics/source columns use actual source
+- compiler sees only the real identifier
+
+Examples:
+
+    parseHTTP2Response
+        -> parse-HTTP2-Response
+
+    loadUTF8File
+        -> load-UTF8-File
+
+    getGPUAdapter
+        -> get-GPU-Adapter
+
+    NullPointerException
+        -> Null-Pointer-Exception
+
+This is tooling ergonomics only.
+
+Do NOT add hyphens to Clyth identifiers or grammar.
+
+Do NOT make compiler semantics depend on the visual segmentation feature.
+
+Preserve the merged LSP changes while optimizing the compiler.
+
+---
+
+# 18. Bounds exception policy
+
+For awareness, the current design direction is intentionally conservative.
+
+`IndexOutOfBoundsException` may exist as a standard exception type, but ordinary indexing should NOT automatically gain mandatory exception checks everywhere.
+
+Desired direction:
+
+    container[i]
+        -> ordinary existing access semantics / fast path
+
+    container.safeGet(i)
+        -> explicit bounds-checked access
+        -> invalid index raises IndexOutOfBoundsException
+
+This keeps checked exception behavior opt-in and self-documenting.
+
+Core may eliminate a `safeGet()` check when bounds are proven.
+
+Do NOT implement or redesign this feature during the current throughput pass unless it is already required by existing source.
+
+This note exists so new exception optimization work does not accidentally assume all indexing must become checked.
+
+---
+
+# 19. Standard exception philosophy
+
+Keep the built-in exception hierarchy small.
+
+Clyth exceptions should represent genuine language/runtime exceptional failures, not routine API result conditions.
+
+Current direction:
+
+    Exception
+    ├── NullPointerException
+    ├── ArithmeticException
+    │   └── DivideByZeroException
+    └── IndexOutOfBoundsException
+
+`IndexOutOfBoundsException` is intended for explicit checked access such as `safeGet()` rather than mandatory checking of all indexing.
+
+Do NOT automatically add:
+
+- OverflowException
+- FileNotFoundException
+- PermissionException
+- EndOfFileException
+- InvalidArgumentException
+- InvalidStateException
+- ParseException
+
+Routine file/IO outcomes should generally be explicit API results/status where appropriate.
+
+Compiler source parsing errors are diagnostics, not runtime exceptions.
+
+Programmers can define custom exceptions using ordinary Clyth exception inheritance.
+
+Do NOT broaden the standard hierarchy during this pass.
+
+---
+
+# 20. Validation after every accepted optimization
+
+At minimum preserve:
+
+- all exception-focused tests
+- explicit raise
+- basic try/catch
+- typed catches
+- nested propagation
+- unmatched propagation
+- re-raise
+- branch/loop propagation
+- partial construction cleanup
+- temporary cleanup
+- abandoned return cleanup
+- reverse destructor order
+- exactly-once destruction
+- MECC cleanup
+- managed exception payloads
+- catch-object borrows
+- NullPointerException
+- proven-non-null guard elimination
+- arbitrary invalid-pointer distinction
+- uncaught diagnostics
+- Thread exception propagation
+- Promise exception propagation
+- join/get re-raise
+- FFI barrier
+- sanitizer stress
+- allocation interception
+- zero outstanding allocations where previously verified
+- Core self-tests
+- foundation suite
+- focused suite
+- broad acceptance groups
+- concurrency/runtime tests
+- exact self-host convergence
+- exact `-j1` / `-j4` deterministic equivalence
+- stripped executable convergence
+- fresh-extraction restore
+
+Also re-run:
+
+    go test ./...
+
+for the LSP and ensure the LSP still builds.
+
+Validate the VS Code extension metadata/script syntax as before.
+
+---
+
+# 21. Optimization order
+
+Recommended order:
+
+1. profile and classify exception-generated IR growth
+2. add/strengthen nothrow effect propagation
+3. remove exception checks after proven-nothrow operations
+4. eliminate redundant pending-status loads/stores
+5. canonicalize/share equivalent exceptional cleanup tails
+6. share typed dispatch where ownership state permits
+7. improve cold-path layout
+8. remeasure LLVM input and self-build
+9. repeat only where evidence shows remaining structural duplication
+10. run complete release validation
+
+Do not begin with broad rewrites.
+
+Use measured evidence from the current compiler.
+
+---
+
+# 22. Checkpoints
+
+Create a small checkpoint after each accepted milestone, especially:
+
+1. baseline profile of exception IR growth
+2. first verified nothrow/check-elimination improvement
+3. pending-status traffic reduction
+4. cleanup-tail / dispatch deduplication
+5. substantial LLVM-input reduction
+6. recovered compiler-build throughput
+7. complete release validation
+
+Each checkpoint should contain only:
+
+- source
+- tests
+- scripts
+- concise measurements/results
+- report/handoff
+
+Do not preserve giant build trees or enormous raw logs.
+
+---
+
+# 23. Final deliverable
+
+Produce a restore-tested source archive representing the optimized exception-enabled V1 compiler.
+
+Final report should state:
+
+- starting LLVM

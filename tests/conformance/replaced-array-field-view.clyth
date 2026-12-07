@@ -1,0 +1,10 @@
+struct Row { int32 value; }
+struct Table {
+    array<Row> rows;
+    constructor(array<Row> rows) { this.rows=rows.transfer(); }
+}
+int32 main() {
+    array<Row> initial=new array<Row>(3); view<Row> old=initial[1];
+    Table table=new Table(initial); table.rows=new array<Row>(2);
+    return old.value;
+}

@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// These operations require contiguous storage and an alias of the same extent.
+int32 main() {
+    Vector<string> words=["one","two"]; view<Vector<string>> src=words;
+    Vector<string> original=words;
+    words.resize(4); words.copyRange(3,src,1,1); words.copyRange(1,original,0,2);
+    if (words[0]!="one" || words[1]!="one" || words[2]!="two" || words[3]!="two") { return 1; }
+    words.copyRange(0,src,2,2); words.resize(2);
+    if (words[0]!="two" || src.size()!=2) { return 2; }
+    words.resize(12); if (src.size()!=12 || words[11]!="") { return 3; }
+    words.resize(0); if (src.length!=0 || original.size()!=2) { return 4; }
+    return 0;
+}

@@ -1,0 +1,7 @@
+struct Child {string text;int64 value}
+struct Parent {Child* child;string text}
+Parent* published
+int64 destination
+int64* address(Parent* p){published=p;return &destination}
+int64 work(){Parent* p=new Parent();Child* c=new Child();p.child=c;c.value=43;*address(p)=1;return c.value}
+int32 main(){if work()!=43||published.child.value!=43||destination!=1{return 1};published=null;return 0}

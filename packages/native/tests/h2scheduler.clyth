@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+uint64 draws(view<H2Scheduler> scheduler,int32 count,bool active,uint64 a,uint64 b,uint64 c,uint64 d,bool relocated,uint64 digest) {
+    int32 i=0; while (i<count) {
+        uint64 token=scheduler.nextStream(); uint64 id=0;
+        if (token==a) { id=1; } if (token==b) { id=2; if (relocated) { id=6; } }
+        if (token==c) { id=3; } if (token==d) { id=4; }
+        if (token==0 || id==0 || !scheduler.complete(token,active)) { failAt(0,"unexpected scheduler visit"); return 0; }
+        digest=digest*131+id; i=i+1;
+    } return digest;
+}
+int32 main() {
+    H2Scheduler s=new H2Scheduler();
+    uint64 a=s.open(1,16,false); uint64 b=s.open(1,128,false); uint64 c=s.open(a,32,false); uint64 d=s.open(1,257,false);
+    s.activate(a); s.activate(b); s.activate(c); s.activate(d);
+    uint64 hash=draws(s,1,false,a,b,c,d,false,0); if (hash!=4) { return 1; }
+    hash=draws(s,256,true,a,b,c,d,false,hash); s.deactivate(a); hash=draws(s,144,true,a,b,c,d,false,hash);
+    if (!s.rebind(a,c,32,false) || s.parentOf(a)!=c || s.parentOf(c)!=1) { return 2; }
+    uint64 branch=s.open(1,128,true); if (s.parentOf(c)!=branch || s.parentOf(b)!=branch) { return 3; }
+    hash=draws(s,89,true,a,b,c,d,false,hash); s.close(branch);
+    uint64 old=b; b=s.relocate(old); if (s.activate(old) || s.parentOf(old)!=0) { return 4; }
+    hash=draws(s,80,true,a,b,c,d,true,hash); s.close(a); s.close(c); s.close(d); s.close(b);
+    if (s.nextStream()!=0 || s.parentOf(branch)!=0 || s.findParent(1)!=1) { return 5; }
+    uint64 newStream=s.open(1,16,false); if (newStream==b || s.close(b) || !s.close(newStream)) { return 6; }
+    emitUnsigned(hash); emitByte(10);
+    if (hash!=14594597320633683710) { return 7; } return 0;
+}

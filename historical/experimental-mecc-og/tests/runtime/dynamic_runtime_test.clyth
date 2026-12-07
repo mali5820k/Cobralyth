@@ -1,0 +1,290 @@
+import "../../runtime/dynamic_runtime.clyth"
+
+int64 drops
+void* published
+void drop_backing(void* backing) { drops += 1 }
+void publish_backing(void* backing) {
+    drops += 1
+    published = og_borrow_begin(backing, false)
+}
+void raise_from_destructor(void* backing) {
+    drops += 1
+    raise IOException("dynamic destructor failure")
+}
+void* callback_retirement_target
+void retire_from_destructor(void* backing) {
+    drops += 1
+    published = og_borrow_begin(backing, false)
+    og_entity_retire(callback_retirement_target)
+}
+int64* dynamic_backing(OGRuntimeRegion* region, int64 value) {
+    int64* backing = cast<int64*>(calloc(1, sizeof(int64)))
+    backing[0] = value
+    og_entity_create(region, cast<void*>(backing), drop_backing)
+    return backing
+}
+bool dynamic_clean() {
+    OGRuntimeState* state = og_dynamic_runtime()
+    if state.guards_created != state.guards_ended || state.reusable_slot_count != 0 { return false }
+    if state.regions.reusable_count+state.entities.reusable_count+state.slots.reusable_count+state.guards.reusable_count != 0 { return false }
+    return state.regions.count == 0 && state.entities.count == 0 && state.guards.count == 0 && state.slots.count == 0
+}
+
+int32 dynamic_last_use() {
+    OGRuntimeRegion* sources = og_region_create(null)
+    OGRuntimeRegion* backing = og_region_create(null)
+    int64* held = dynamic_backing(sources, 1)
+    int64* borrower = dynamic_backing(sources, 2)
+    int64* target = dynamic_backing(backing, 73)
+    void* field = null
+    void* pin = og_borrow_begin(cast<void*>(held), false)
+    void* last_use = og_borrow_begin(cast<void*>(target), false)
+    og_bind_borrow(cast<void*>(borrower), cast<void*>(&field), cast<void*>(target))
+    OGRuntimeState* state = og_dynamic_runtime()
+    if state.guards.count != 2 || state.guards_created - state.guards_ended != 3 { return 5 }
+    int64 before = drops
+    og_region_close(backing)
+    og_region_close(sources)
+    if target[0] != 73 || drops != before + 1 { return 1 }
+    og_clear_slot(cast<void*>(&field))
+    if target[0] != 73 || drops != before + 1 { return 2 }
+    og_borrow_end(last_use)
+    if drops != before + 2 || og_dynamic_runtime().regions.count != 1 { return 3 }
+    og_borrow_end(pin)
+    if drops != before + 3 || !dynamic_clean() { return 4 }
+    return 0
+}
+
+int64 dynamic_visit_count(int64 unrelated_count) {
+    OGRuntimeRegion*[] unrelated = array<OGRuntimeRegion*>(unrelated_count)
+    for int64 i=0; i<unrelated.length; i+=1 {
+        unrelated[i] = og_region_create(null)
+        dynamic_backing(unrelated[i], i)
+    }
+    OGRuntimeRegion* region = og_region_create(null)
+    void* first = cast<void*>(dynamic_backing(region, 1))
+    void* second = cast<void*>(dynamic_backing(region, 2))
+    void* slot = null
+    void* address = cast<void*>(&slot)
+    og_bind_borrow(null, address, first)
+    uint64 before = og_dynamic_runtime().cleanup_regions_visited
+    for int64 i=0; i<128; i+=1 {
+        if i%2 == 0 { og_bind_borrow(null, address, second) }
+        else { og_bind_borrow(null, address, first) }
+    }
+    if og_dynamic_runtime().cleanup_regions_visited != before { return -1 }
+    og_region_close(region)
+    if og_target(address) != first { return -2 }
+    og_clear_slot(address)
+    int64 visits = cast<int64>(og_dynamic_runtime().cleanup_regions_visited - before)
+    for int64 i=0; i<unrelated.length; i+=1 { og_region_close(unrelated[i]) }
+    return visits
+}
+
+int32 dynamic_move_and_reentrant_cleanup() {
+    OGRuntimeRegion* root = og_region_create(null)
+    OGRuntimeRegion* region = og_region_create(root)
+    void* owner = cast<void*>(dynamic_backing(region, 1))
+    void* old = cast<void*>(dynamic_backing(region, 2))
+    void* current = cast<void*>(dynamic_backing(region, 3))
+    void* slot = null
+    void* address = cast<void*>(&slot)
+    og_move_to_slot(owner, address, old)
+    void* old_use = og_borrow_begin(old, false)
+    int64 before = drops
+    og_move_to_slot(owner, address, current)
+    if drops != before || cast<int64*>(old)[0] != 2 { return 1 }
+    og_borrow_end(old_use)
+    if drops != before+1 { return 2 }
+    void* backing = calloc(1, sizeof(int64))
+    og_entity_create(region, backing, publish_backing)
+    og_region_close(root)
+    if drops != before+4 || published == null { return 3 }
+    if og_dynamic_runtime().regions.count != 2 { return 5 }
+    og_borrow_end(published)
+    if drops != before+4 || !dynamic_clean() { return 4 }
+    return 0
+}
+
+int32 dynamic_construction_after_close() {
+    OGRuntimeRegion* region = og_region_create(null)
+    void* first = cast<void*>(dynamic_backing(region, 1))
+    void* hold = og_borrow_begin(first, false)
+    og_region_close(region)
+    int64* later = dynamic_backing(region, 79)
+    void* slot = null
+    og_bind_borrow(null, cast<void*>(&slot), first)
+    og_clear_slot(cast<void*>(&slot))
+    if later[0] != 79 { return 1 }
+    void* last_use = og_borrow_begin(cast<void*>(later), false)
+    og_borrow_end(hold)
+    if later[0] != 79 { return 2 }
+    og_borrow_end(last_use)
+    if !dynamic_clean() { return 3 }
+    return 0
+}
+
+int32 dynamic_callback_wakeup() {
+    OGRuntimeRegion* region = og_region_create(null)
+    void* first = calloc(1, sizeof(int64))
+    og_entity_create(region, first, retire_from_destructor)
+    callback_retirement_target = cast<void*>(dynamic_backing(region, 1))
+    int64 before = drops
+    og_entity_retire(first)
+    if drops != before + 2 { return 1 }
+    og_borrow_end(published)
+    og_region_close(region)
+    if !dynamic_clean() { return 2 }
+    return 0
+}
+
+int32 dynamic_move_unblocks_owner() {
+    OGRuntimeRegion* region = og_region_create(null)
+    void* owner = cast<void*>(dynamic_backing(region, 1))
+    void* child = cast<void*>(dynamic_backing(region, 2))
+    void* slot = null
+    og_move_to_slot(owner, cast<void*>(&slot), child)
+    void* guard = og_borrow_begin(child, false)
+    int64 before = drops
+    og_entity_retire(owner)
+    if drops != before { return 1 }
+    if !og_entity_move(child, region) || drops != before + 1 { return 2 }
+    og_borrow_end(guard)
+    og_region_close(region)
+    if drops != before + 2 || !dynamic_clean() { return 3 }
+    return 0
+}
+
+int32 dynamic_redundant_guards(bool close_region) {
+    OGRuntimeRegion* region = og_region_create(null)
+    int64* target = dynamic_backing(region, 97)
+    void* last = og_borrow_begin(cast<void*>(target), false)
+    void*[] guards = array<void*>(128)
+    for int64 i=0; i<guards.length; i+=1 {
+        guards[i] = og_borrow_begin(cast<void*>(target), false)
+    }
+    int64 before_drops = drops
+    if close_region { og_region_close(region) }
+    else { og_entity_retire(cast<void*>(target)) }
+    uint64 before_visits = og_dynamic_runtime().cleanup_regions_visited
+    for int64 i=guards.length-1; i>=0; i-=1 {
+        og_borrow_end(guards[i])
+        if target[0] != 97 || drops != before_drops { return 1 }
+    }
+    if og_dynamic_runtime().cleanup_regions_visited != before_visits { return 2 }
+    og_borrow_end(last)
+    if drops != before_drops+1 { return 3 }
+    if !close_region { og_region_close(region) }
+    if !dynamic_clean() { return 4 }
+    return 0
+}
+
+bool dynamic_index_growth() {
+    OGRuntimeIndex index
+    for int64 i = 1; i <= 17000; i += 1 {
+        uintptr key = cast<uintptr>(i * 4096)
+        og_dynamic_insert(&index, key, cast<void*>(key))
+    }
+    if index.capacity < index.count { return false }
+    for int64 i = 17000; i > 0; i -= 1 {
+        uintptr key = cast<uintptr>(i * 4096)
+        if og_dynamic_lookup(&index, key) != cast<void*>(key) { return false }
+        og_dynamic_remove(&index, key)
+        if og_dynamic_lookup(&index, key) != null { return false }
+    }
+    og_dynamic_dispose_index(&index)
+    return index.capacity == 0 && index.buckets == null && index.count == 0
+}
+
+// Recycling is storage reuse only. Tokens, owns flags and graph links must
+// describe the new generation, and final teardown releases the bounded cache.
+int32 dynamic_metadata_reuse() {
+    OGRuntimeRegion* region = og_region_create(null)
+    void* backing = cast<void*>(dynamic_backing(region, 19))
+    OGRuntimeState* state = og_dynamic_runtime()
+    uint64 allocated = state.allocated_slots
+    uint64 reused = state.reused_slots
+    uint64 guards = state.guards_created
+    void* slot = null
+    for int64 i=0; i<1000; i+=1 {
+        og_bind_borrow(null, cast<void*>(&slot), backing)
+        if og_target(cast<void*>(&slot)) != backing { return 1 }
+        og_clear_slot(cast<void*>(&slot))
+        if og_target(cast<void*>(&slot)) != null { return 2 }
+    }
+    if state.allocated_slots > allocated+1 || state.reused_slots < reused+999 { return 3 }
+    if state.guards_created != guards+1000 || state.slots.count != 0 { return 4 }
+    void* last = og_borrow_begin(backing, false)
+    int64 before = drops
+    og_region_close(region)
+    if drops != before || cast<int64*>(backing)[0] != 19 { return 5 }
+    og_borrow_end(last)
+    if drops != before+1 || !dynamic_clean() { return 6 }
+    return 0
+}
+
+int64 batch_order
+int64 batch_remaining
+void batch_destroy(void* backing) {
+    batch_order=batch_order*10+cast<int64*>(backing)[0]
+    batch_remaining=batch_remaining*10+og_dynamic_runtime().slots.count
+    drops+=1
+}
+int32 dynamic_ordered_root_batch() {
+    void* a=null;void* b=null;void* c=null
+    void*[] roots=array<void*>(3)
+    roots[0]=cast<void*>(&c);roots[1]=cast<void*>(&a);roots[2]=cast<void*>(&b)
+    OGRuntimeRegion* ra=og_region_create(null)
+    OGRuntimeRegion* rb=og_region_create(null)
+    OGRuntimeRegion* rc=og_region_create(null)
+    int64* pa=cast<int64*>(calloc(1,sizeof(int64)));pa[0]=1
+    int64* pb=cast<int64*>(calloc(1,sizeof(int64)));pb[0]=2
+    int64* pc=cast<int64*>(calloc(1,sizeof(int64)));pc[0]=3
+    og_entity_create(ra,cast<void*>(pa),batch_destroy)
+    og_entity_create(rb,cast<void*>(pb),batch_destroy)
+    og_entity_create(rc,cast<void*>(pc),batch_destroy)
+    og_bind_borrow(null,cast<void*>(&a),cast<void*>(pa))
+    og_bind_borrow(null,cast<void*>(&b),cast<void*>(pb))
+    og_bind_borrow(null,cast<void*>(&c),cast<void*>(pc))
+    og_region_close(ra);og_region_close(rb);og_region_close(rc)
+    if batch_order!=0{return 1}
+    og_clear_roots(&roots[0],3)
+    if batch_order!=312||batch_remaining!=210||!dynamic_clean(){return 2}
+    og_clear_roots(&roots[0],3)
+    if batch_order!=312||!dynamic_clean(){return 3}
+    return 0
+}
+
+int32 main() {
+    int32 batched=dynamic_ordered_root_batch();if batched!=0{return 180+batched}
+    int32 recycled = dynamic_metadata_reuse()
+    if recycled != 0 { return 110+recycled }
+    if !dynamic_index_growth() { return 100 }
+    int32 closing = dynamic_redundant_guards(true)
+    if closing != 0 { return 80 + closing }
+    int32 retired = dynamic_redundant_guards(false)
+    if retired != 0 { return 90 + retired }
+    int32 lifetime = dynamic_last_use()
+    if lifetime != 0 { return 10 + lifetime }
+    int64 visits = dynamic_visit_count(0)
+    if visits <= 0 || dynamic_visit_count(512) != visits || !dynamic_clean() { return 20 }
+    int32 move = dynamic_move_and_reentrant_cleanup()
+    if move != 0 { return 30 + move }
+    int32 construction = dynamic_construction_after_close()
+    if construction != 0 { return 50 + construction }
+    int32 wakeup = dynamic_callback_wakeup()
+    if wakeup != 0 { return 60 + wakeup }
+    int32 transfer = dynamic_move_unblocks_owner()
+    if transfer != 0 { return 70 + transfer }
+    OGRuntimeRegion* region = og_region_create(null)
+    og_entity_create(region, calloc(1, sizeof(int64)), raise_from_destructor)
+    dynamic_backing(region, 1)
+    int64 before = drops
+    try {
+        og_region_close(region)
+    } catch(IOException error) {
+        if error.message != "dynamic destructor failure" || drops != before + 2 || !dynamic_clean() { return 41 }
+        return 0
+    }
+    return 42
+}

@@ -1,0 +1,12 @@
+void work(char* destination,char* source,int64 length){
+ for int64 i=0;i<length;i+=1{destination[i]=source[i]}
+}
+int32 main(){
+ char[] bytes=array<char>(5);bytes[0]='a';bytes[1]='b';bytes[2]='c';bytes[3]='d';bytes[4]='e'
+ // Deliberately overlapping: a native borrow must not acquire a false noalias
+ // or memcpy contract. The forward loop propagates the first byte.
+ work(&bytes[1],&bytes[0],4)
+ for int64 i=0;i<5;i+=1{if bytes[i]!='a'{return 1}}
+ char[] other=array<char>(5);work(&other[0],&bytes[0],5)
+ if other[4]!='a'{return 2};work(null,null,0);return 0
+}

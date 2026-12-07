@@ -1,0 +1,38 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+// Bind an ephemeral loopback port. Fill the send buffer until a retry makes
+// zero progress, then alternate draining the receiver and resuming the sender.
+int32 main() {
+    TcpSocket listener=new TcpSocket(); TcpSocket tx=new TcpSocket(); TcpSocket rx=new TcpSocket();
+    if (listener.listenLoopback(0)!=0 || tx.connectLoopback(listener.port())!=0 || listener.acceptInto(rx)!=0) { return 1; }
+    Vector<Vector<uint8>> chunks=new Vector<Vector<uint8>>(); Vector<int32> starts=new Vector<int32>();
+    Vector<int32> counts=new Vector<int32>(); int32 i=0;
+    while (i<2048) {
+        Vector<uint8> part=new Vector<uint8>(); part.resize(8194); int32 j=0;
+        while (j<8192) { part[j+1]=cast<uint8>(i+j); j=j+1; }
+        chunks.push(part); starts.push(1); counts.push(8192); i=i+1;
+    }
+    H2WriteBatch batch=new H2WriteBatch(chunks,starts,counts);
+    int64 previous=-1; int32 status=0;
+    while (status==0 && previous!=batch.bytesSent()) { previous=batch.bytesSent(); status=batch.flush(tx); }
+    if (status!=0 || batch.bytesSent()==0 || batch.done()) { return 2; }
+    H2Buffer incoming=new H2Buffer();
+    PosixPoller poll=new PosixPoller(); if (poll.open()!=0 || poll.watch(rx,7,1)!=0 || poll.watch(tx,9,4)!=0) { return 3; }
+    Vector<uint64> ids=[0,0]; Vector<int32> masks=[0,0]; int32 received=0;
+    while (received<16777216) {
+        if (poll.wait(ids,masks,3000)<=0) { return 4; }
+        if (!batch.done()) { if (batch.flush(tx)<0) { return 5; } }
+        if (h2SocketReadCore(rx,incoming)!=0) { return 6; }
+        view<Vector<uint8>> bytes=incoming.data(); int32 at=0;
+        while (at<incoming.size) {
+            int32 abs=received+at;
+            if (bytes[incoming.start+at]!=cast<uint8>(abs/8192+abs%8192)) { return 7; }
+            at=at+1;
+        }
+        received=received+incoming.size; incoming.consume(incoming.size);
+    }
+    if (!batch.done() || batch.bytesSent()!=16777216 || batch.flush(tx)!=1) { return 8; }
+    tx.close(); if (h2SocketReadCore(rx,incoming)!=2) { return 9; }
+    emitText("verified bytes after backpressure: "); emitNumber(received); emitText("\n"); return 0;
+}

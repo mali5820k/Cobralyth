@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Every projected receiver observes its original value until the call returns.
+string replaceDirectory(view<array<string>> values) {
+    values[0]="swapped"; return "z";
+}
+int32 pair(int32 index) {
+    array<string> labels=["a\x00bc","d\0ef"];
+    return cast<int32>(labels[index].find_from("\0",0));
+}
+int32 readFive(int32 index) {
+    array<string> labels=["00000","1\0bbb","22\0cc","333\0d","4444\0"];
+    return cast<int32>(labels[index].find_from("\0",0));
+}
+int32 afterAlias(view<array<string>> values) { values[1]="x".repeat(41); return 1; }
+int32 main() {
+    if (pair(0)!=1 || pair(1)!=1) { return 1; }
+    if (readFive(0)!= -1) { return 7; }
+    int32 at=1; while (at<5) { if (readFive(at)!=at) { return 8; } at=at+1; }
+    array<string> replaced=["short","equal"]; view<array<string>> alias=replaced;
+    if (replaced[afterAlias(alias)].length!=41) { return 9; }
+    array<string> values=["az","zz"]; values[0]="z".repeat(2);
+    if (values[0].find_from(replaceDirectory(values),0)!=0) { return 2; }
+    if (values[0]!="swapped") { return 3; }
+    values[1][1]='x'; if (values[1].find_from("x",0)!=1) { return 4; }
+    array<string> unequal=["a","long"]; if (unequal[1].length!=4) { return 5; }
+    string copy=values[0]; copy[1]='X'; if (values[0]!="swapped") { return 6; }
+    return 0;
+}

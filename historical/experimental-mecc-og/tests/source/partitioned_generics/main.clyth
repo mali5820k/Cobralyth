@@ -1,0 +1,11 @@
+import "cell.clyth"
+int32 main() {
+    Cell<int32> small = Cell<int32>(7)
+    Cell<int64> large = Cell<int64>(42)
+    Cell<string> text = Cell<string>("original")
+    string copy = text.get()
+    copy[0] = 'O'
+    if small.get() != 7 || large.get() != 42 { return 1 }
+    if text.get() != "original" || copy != "Original" { return 2 }
+    return 0
+}

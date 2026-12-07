@@ -1,0 +1,33 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A profitability filter for the independently verified frame projection. Walk
+// only trusted direct receiver calls. Read paths keep their short-lived base.
+vector<int32> tagWriteReach=new vector<int32>();
+int32 prepareWritePaths() {
+    vector<int32> heads=new vector<int32>(); vector<int32> callers=new vector<int32>();
+    vector<int32> next=new vector<int32>(); vector<int32> work=new vector<int32>();
+    int32 i=0;
+    while (i<declName.size()) { heads.push(-1); tagWriteReach.push(0); i=i+1; }
+    i=0;
+    while (i<declName.size()) {
+        int32 t=methodOwner[i];
+        if (ordinary(t) && starts[declName[i]]<trustedLength() && !modulePrototype(i)) {
+            int32 p=bodyBegin[i]+1;
+            while (p<bodyEnd[i]-1) {
+                if (named(p,"intrinsic_TagWrite")) { if (tagWriteReach[i]==0) { tagWriteReach[i]=1; work.push(i); } }
+                if (p+3<bodyEnd[i] && named(p,"this") && kinds[p+1]==46 && kinds[p+3]==40) {
+                    int32 f=methodLookup(t,p+2);
+                    if (f>=0) { next.push(heads[f]); callers.push(i); heads[f]=callers.size()-1; }
+                }
+                p=p+1;
+            }
+        } i=i+1;
+    }
+    i=0; while (i<work.size()) {
+        int32 e=heads[work[i]];
+        while (e>=0) {
+            int32 f=callers[e]; if (tagWriteReach[f]==0) { tagWriteReach[f]=1; work.push(f); }
+            e=next[e];
+        } i=i+1;
+    } return 0;
+}

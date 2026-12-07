@@ -1,0 +1,6 @@
+clythroutine work(int32 x) -> int32 { return x; }
+int32 main() {
+    Vector<Routine<int32>> tasks=new Vector<Routine<int32>>();
+    tasks.push(run work(42)); int32 x=tasks[0].join();
+    return tasks[x-42].join();
+}

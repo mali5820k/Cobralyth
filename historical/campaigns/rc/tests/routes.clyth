@@ -1,0 +1,8 @@
+import web
+int32 main(){
+ Router* router=new Router();router.add("GET","/same",(Request* r)=>{return Response.text("old")});router.add("GET","/same",(Request* r)=>{return Response.text("get")});router.add("POST","/same",(Request* r)=>{return Response.text("post")});router.add("CUSTOM","/same",(Request* r)=>{return Response.text("custom")});router.add("GET","/user/:id",(Request* r)=>{return Response.text(r.params.get("id"))})
+ Request* request=new Request();request.method="GET";request.path="/same";if router.dispatch(request).body!="get"{return 1};router.frozen=true;if router.add("GET","/later",(Request* r)=>{return Response.text("bad")}){return 4}
+ if router.dispatch(request).body!="get"{return 5};request.method="POST";if router.dispatch(request).body!="post"{return 6};request.method="CUSTOM";if router.dispatch(request).body!="custom"{return 7};request.method="OTHER";if router.dispatch(request).status!=404{return 8};request.method="GET";request.path="/user/a%20b";if router.dispatch(request).body!="a b"{return 9}
+ Router* filtered=new Router();filtered.use((Request* r,Response* out)=>{out.status=403;out.body="denied";return false});filtered.add("GET","/same",(Request* r)=>{return Response.text("never")});filtered.frozen=true;request.path="/same";Response result=filtered.dispatch(request);if result.status!=403||result.body!="denied"{return 10}
+ return 0
+}

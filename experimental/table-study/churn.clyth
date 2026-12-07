@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Relocations, repeated occupied-group erasure, negative 32-bit and maximal
+// unsigned 64-bit keys, embedded NULs, public hash consistency and copies.
+int32 main() {
+    Map<int32,int32> m=new Map<int32,int32>(); Set<int32> s=new Set<int32>();
+    int32 pass=0;
+    while(pass<12) {
+        int32 i=0; while(i<1536) {
+            int32 k=(pass*5000+i)*65536+17;
+            if(!s.add(k)) { return 1; } m.put(k,i+1); i=i+1;
+        }
+        Map<int32,int32> copy=m;
+        i=0; while(i<1536) {
+            int32 k=(pass*5000+i)*65536+17;
+            if(!s.remove(k) || !m.remove(k) || copy.get(k)!=i+1) { return 2; } i=i+1;
+        }
+        if(m.size()!=0 || s.size()!=0 || copy.size()!=1536) { return 3; } pass=pass+1;
+    }
+    Map<uint64,int32> wide=new Map<uint64,int32>();
+    uint64 end=cast<uint64>(18446744073709551615);
+    wide.put(end,1);wide.put(0,3);wide.put(end-1,2);wide.reserve(128);
+    if(wide.get(end)!=1 || wide.get(end-1)!=2 || wide.get(0)!=3) { return 4; }
+    Map<string,int32> words=new Map<string,int32>(); words.put("a\0b",1);words.put("a",2);words.put("a\0c",3);words.reserve(128);
+    if(words.size()!=3 || words.get("a\0b")!=1 || words.get("a")!=2 || words.get("a\0c")!=3) { return 5; }
+    if(hash_value(end)!=hash_native_rapidhash_u64(end,0)) { return 6; }
+    return 0;
+}

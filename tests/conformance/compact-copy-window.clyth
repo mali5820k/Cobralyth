@@ -1,0 +1,35 @@
+struct Entry : Protocols(Copyable<Entry>) {
+    string bytes;
+    int64 number;
+    Entry deepCopy() { Entry out=new Entry(); out.bytes=this.bytes; out.number=this.number; return out; }
+}
+Entry readEntry(view<Map<int32,Entry>> table) { return table.get(0); }
+struct Ticket : Protocols(Copyable<Ticket>) {
+    string payload; int32 serial;
+    Ticket deepCopy() {
+        Ticket out=new Ticket(); out.payload=this.payload; out.serial=this.serial+1; return out;
+    }
+    Ticket shallowCopy() {
+        Ticket out=new Ticket(); out.payload=this.payload; out.serial=this.serial+10; return out;
+    }
+}
+Ticket readTicket(view<Map<int32,Ticket>> table) { return table.get(1); }
+int32 main() {
+    Map<int32,Entry> table=new Map<int32,Entry>(); Entry source=new Entry();
+    source.bytes=""; table.putCopy(0,source); Entry empty=readEntry(table);
+    if (empty.bytes!="") { return 1; }
+    int32 n=1;
+    while (n<=80) {
+        source.number=cast<int64>(n); source.bytes="z".repeat(n); source.bytes[n/2]='\0';
+        table.putCopy(0,source); Entry copy=readEntry(table); table.clear();
+        if (copy.number!=source.number || copy.bytes!=source.bytes) { return 2; }
+        copy.bytes[n-1]='a'; if (copy.bytes==source.bytes) { return 3; }
+        n=n+1;
+    }
+    Ticket original=new Ticket(); original.payload="A\0Z"; original.serial=3;
+    Map<int32,Ticket> tickets=new Map<int32,Ticket>(); tickets.putCopy(1,original);
+    Ticket deep=readTicket(tickets); Ticket shallow=deep.shallowCopy(); tickets.clear();
+    if (original.serial!=3 || deep.serial!=5 || shallow.serial!=15) { return 4; }
+    shallow.payload[2]='x'; if (deep.payload!="A\0Z" || original.payload!="A\0Z") { return 5; }
+    return 0;
+}

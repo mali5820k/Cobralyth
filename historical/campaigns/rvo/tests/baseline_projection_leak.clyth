@@ -1,0 +1,5 @@
+import string
+struct TextPair {string text;int64 count}
+TextPair make_text(){TextPair result;return result}
+string make_string(){return string_storage(32)}
+int32 main(){if make_text().text!=""{return 1};if make_string()[0]!=' '{return 2};return 0}

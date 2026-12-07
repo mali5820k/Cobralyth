@@ -1,0 +1,11 @@
+error[CLY1003]: Closing delimiter has no matching opener.
+  → main.clyth:1:16
+    1 │ int32 main() { ] ] return 0; }
+      │                ^
+
+error[CLY1003]: Closing delimiter has no matching opener.
+  → main.clyth:1:18
+    1 │ int32 main() { ] ] return 0; }
+      │                  ^
+
+Compilation failed: 2 errors.

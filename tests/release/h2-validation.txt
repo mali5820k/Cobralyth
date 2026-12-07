@@ -1,0 +1,11 @@
+PASS: plaintext, HPACK eviction, pipeline, continuation, simultaneous connections, flow control, reset and shutdown
+{'malloc': 1.0, 'calloc': 0.0, 'realloc': 1.1253662109375, 'free': 2.1253662109375, 'failureRead': 0.1253662109375}
+k.result.h2wire.h2SetPseudo {'malloc': 1.0, 'calloc': 0.0, 'realloc': 0.0, 'free': 0.0, 'failureRead': 0.0}
+k.result.h2wire.h2HpackDecodeString {'malloc': 0.0, 'calloc': 0.0, 'realloc': 1.0, 'free': 0.0, 'failureRead': 0.0}
+k.status.h2wire.H2HpackBlock.clear {'malloc': 0.0, 'calloc': 0.0, 'realloc': 0.0, 'free': 1.0, 'failureRead': 0.0}
+k.result.h2wire.h2HpackParseRequest {'malloc': 0.0, 'calloc': 0.0, 'realloc': 0.0, 'free': 1.0, 'failureRead': 0.0}
+k.status.h2wire.H2Buffer.reserve {'malloc': 0.0, 'calloc': 0.0, 'realloc': 0.12537, 'free': 0.0, 'failureRead': 0.0}
+k.result.PlaintextLoop.run {'malloc': 0.0, 'calloc': 0.0, 'realloc': 0.0, 'free': 0.0, 'failureRead': 0.06287}
+k.result.h2wire.H2Session.receive {'malloc': 0.0, 'calloc': 0.0, 'realloc': 0.0, 'free': 0.06287, 'failureRead': 0.0}
+k.status.h2wire.H2Buffer.consume {'malloc': 0.0, 'calloc': 0.0, 'realloc': 0.0, 'free': 0.0625, 'failureRead': 0.0}
+k.result.pump {'malloc': 0.0, 'calloc': 0.0, 'realloc': 0.0, 'free': 0.0, 'failureRead': 0.0625}

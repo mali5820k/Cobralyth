@@ -1,0 +1,5 @@
+struct Batch {int64 value}
+struct Owner {Batch* pending}
+void replace(Owner* owner){owner.pending=new Batch();owner.pending.value=19}
+int64 work(){Owner* owner=new Owner();owner.pending=new Batch();owner.pending.value=7;Batch* old=owner.pending;replace(owner);int64 result=old.value+owner.pending.value;owner.pending=null;return result}
+int32 main(){if work()!=26{return 1};return 0}

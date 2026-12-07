@@ -1,0 +1,9 @@
+exception Loader { Bad }
+clythroutine failJob() -> int32 { raise Loader.Bad("worker failed"); }
+Vector<int32> load() {
+    Vector<int32> outer=[40];
+    try { Routine<int32> child=run failJob(); return outer; }
+    catch (Loader.Bad problem) { if (problem.message=="worker failed") { outer.push(2); } }
+    return outer;
+}
+int32 main() { Vector<int32> result=load(); return result[0]+result[1]-42; }

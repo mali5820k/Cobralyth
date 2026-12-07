@@ -1,0 +1,135 @@
+{
+  "ecosystem": {
+    "cdb": {
+      "cdb": "5fc5e7680a4630477e9ad4867619aa1838824f01477f5d1fb7ca82549d0daed7",
+      "cdb-gui": "60340826e41bda44d7b4aa533ec376da5d5bc995139d2aef81642202824285fe",
+      "cdb-gui.licenses.json": "8b531bf0ff5c242c778fe8ece0637503818fef4fb7a043fd1ead63d986a667d6",
+      "cdb.cmod": "fd81d25680f0f828683f11ef911de07a2cf8ca6ba77258973b09ccc14c424051",
+      "cdb.cmod.licenses.json": "f0934424ec53e8a3437f0cb628fd847ff65bd2bbb826386f683d6ff048d1199a",
+      "cdb.licenses.json": "0398d0c9a1ff67ca3340bf8b43efb606669280d0cd23474c98fee9817a272c88",
+      "gui.cmod": "6fc36640dbc31535d0bc7516afe24b017bd98b315bf42e565b4b4c94bb75fc88",
+      "gui.cmod.licenses.json": "1334f15d581e848ac15b225a40f5d0b90c5bddd04a57810f73a907659c7b5619"
+    },
+    "clythp": {
+      "LICENSE": "5a70de71ec2ec82a2a16789b5814fe8d35897d2129a5ad659bf3c2c0d6b525bf",
+      "bin/clythp": "fa99267878dec8eafdd8499024a18543ca192a3b9fcfce7eb7fc9b7564b20a31",
+      "bin/clythp.licenses.json": "5185ad050ca278efa7917bee8dd9d4ef7077f897119ad18fff1c9103585b6a0b",
+      "libexec/clythp-core": "b520482f162b937b90f7035babea448d10ef6b77388dbdc4aeb9f40e0a189cbc",
+      "libexec/clythp-core.licenses.json": "5120a5ee82cba093de03fcf2c6c0b318a05fb7b960ccdc16fc7f5d1d2e262c50",
+      "share/licenses/clythp/SHA256SUMS": "b1ba908c49b219e86903eb0cec5522b08d23de88082581abb452a3925b8df8a8",
+      "share/licenses/clythp/openssl-original-notices.tar.gz": "870d88f5af404d79106efd070b5f931684a5f7e8ac7b7e516d371a0e903da8f8",
+      "share/licenses/clythp/openssl.json": "fd8994cf106733a02b5be78c094d9003ff235b5da968672eda39aff21e46075c"
+    },
+    "http": {
+      "h2wire.cmod": "fdaca9cbad08357de34b1d21c2a9d8bb6dc935150ad9bb8935c064c345ede4b8",
+      "h2wire.cmod.licenses.json": "74a1cb7b2da99d0d857e2960b65a5d596e1ca08c139c144c5046c420105f7655",
+      "http-workers": "f4ea662fff70428d6c138c6e40d372148622afd6f205a1634703cf2cb194a73d",
+      "http-workers.licenses.json": "9734ef601072b84d6bee721c6d71b914026b14cdbdb6300823f1d4530626dcac",
+      "web.cmod": "8ff784a7a1abb810dd2717ba23acc93d99cde31af0f0d5a206bb707ae9a45cae",
+      "web.cmod.licenses.json": "74a1cb7b2da99d0d857e2960b65a5d596e1ca08c139c144c5046c420105f7655"
+    },
+    "release": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+    "serial": {
+      "serial-session": "500b3ebcfbeee86d4791c01e9d63862853dbe4aa77f8c49c0911a5dc4d277ae2",
+      "serial-session.licenses.json": "ee6de7b2111ca7d430bd78ffade4998a4682350dfcf74171d641b883cb80b99f",
+      "serial.cmod": "be8080a54710ebd4fd8e4201bc7b6c4bd81328e9635ad31675b6acd1c04cb992",
+      "serial.cmod.licenses.json": "ee6de7b2111ca7d430bd78ffade4998a4682350dfcf74171d641b883cb80b99f"
+    }
+  },
+  "packagingRevision": 3,
+  "sourcePackagesSha256": "d0a95d103f10cca052a8bb92185ea2059d32732b05ebcd7d49d5e4c14828010b",
+  "tlsPayload": {
+    "lib/clyth/tlsserver/https-service": {
+      "sha256": "6b04c7080967d4d143062f3dac62729724314e63bea74cc877bf0f29b6d28846"
+    },
+    "lib/clyth/tlsserver/https-service.licenses.json": {
+      "sha256": "8841b555cbc229a9afa2ef6ef479eb37013771c9a5acf1b2d828af9ce49c41a4"
+    },
+    "lib/clyth/tlsserver/notices": {
+      "link": "../clythp/share/licenses/clythp"
+    },
+    "lib/clyth/tlsserver/run-signed.sh": {
+      "sha256": "5da2bac3fefb9d803ac1fc7130328a6bffdeb870c6e855927d3d79ab66ee32a7"
+    },
+    "lib/clyth/tlsserver/run-workers.sh": {
+      "sha256": "9bd5f1a5ac6ff6a4cdb429686bcd79ea1d3584e708bf91bd650c7d83a4458a30"
+    },
+    "lib/clyth/tlsserver/tls-signer": {
+      "sha256": "b49895a24a95d24e93f286b8d998e298b6b4afce32797da39b461583f423da84"
+    },
+    "lib/clyth/tlsserver/tls-signer.licenses.json": {
+      "sha256": "67cf360dc6c7884a59d03e90c825018d1a8e6721f037c05382643902fcd4bea2"
+    },
+    "share/clyth/modules/sha256.cmod": {
+      "sha256": "ea868c2228ecccd9db60ef5053b03c96989b3eca512fadf76323bfbc8a4cd0bc"
+    },
+    "share/clyth/modules/sha256.cmod.licenses.json": {
+      "sha256": "3bca9480ece1980250e44663ef387dfe8fb9803d445b267acfc35f4d5c389d9d"
+    },
+    "share/clyth/modules/tlsclient.cmod": {
+      "sha256": "853810fa92f16d31c6a4f4c6841cbe914a2a67597f010ed9520cc43004514c48"
+    },
+    "share/clyth/modules/tlsclient.cmod.licenses.json": {
+      "sha256": "9e50e3b01c4bced0277cdf3dfc0300e6475bf61079b801adc4ea4d4513c7ca21"
+    },
+    "share/clyth/modules/tlsio.cmod": {
+      "sha256": "644d908b01a05b72393ce45e003903cfee2e4eaa877ae39c155aef5ffa093211"
+    },
+    "share/clyth/modules/tlsio.cmod.licenses.json": {
+      "sha256": "2d3dd8c7f6448ed6160b0e449c9347b45d07e3e82c5a00a7092a29273e28ba2c"
+    },
+    "share/clyth/modules/tlskeys.cmod": {
+      "sha256": "68e9d0107fe699ebb8afda09c7ca339e0204f7d28bb43e02e04980dc0e258982"
+    },
+    "share/clyth/modules/tlskeys.cmod.licenses.json": {
+      "sha256": "afc2710a2f77602e9960b76298bf17bd06cf5d218710284965d583efd3347c8a"
+    },
+    "share/clyth/modules/tlsrecords.cmod": {
+      "sha256": "a50fda545ff7038fecbd00e00166e5d6df6cae0b469189f46cd7c8d78cb77d88"
+    },
+    "share/clyth/modules/tlsrecords.cmod.licenses.json": {
+      "sha256": "83c8a3f8128938306a022566da3cf1d20943c71fb42f07272c7863387fc88dba"
+    },
+    "share/clyth/modules/tlsserver.cmod": {
+      "sha256": "b1436bcc9388e28a2840b4cd84ce35a54ccb92ddfd6ade521c112e0c342749c0"
+    },
+    "share/clyth/modules/tlsserver.cmod.licenses.json": {
+      "sha256": "ac0634e0e31b925151f2808b7ca4e4251df3915eabe1d56cf754655254b43a56"
+    },
+    "share/clyth/modules/x25519.cmod": {
+      "sha256": "46808b09592aaaecee3015b40d04cbdc138156f5ef955e6d6aedaaa824b2aa49"
+    },
+    "share/clyth/modules/x25519.cmod.licenses.json": {
+      "sha256": "ac3fb87c93c23ca5c3453eb62a46481adb95b716111fe1fbd5efcd9c203d8cdd"
+    },
+    "share/clyth/modules/x509.cmod": {
+      "sha256": "47360850330180f925eb5c35aa04cf3a52672221597f0780aad5587e6127c3c4"
+    },
+    "share/clyth/modules/x509.cmod.licenses.json": {
+      "sha256": "997e7537adf7117e8b08b87f7097afbf6b5d373b505e3d55ab03f9ebb141a29d"
+    }
+  },
+  "tools": {
+    "cdb-branch": {
+      "qualifiedFile": "ecosystem/cdb/branch.sh",
+      "sha256": "3d8832f6065444efa8f9e11f25266b974413939d29fd2ef75e82f3781e593587"
+    },
+    "cdb-build-debug": {
+      "qualifiedFile": "ecosystem/cdb/dwarf/build.py",
+      "sha256": "91146d7a1e01036603847dfdfbb7927919ff1884d52f8ee94f3bc7a496958548"
+    },
+    "cdb-debug": {
+      "qualifiedFile": "ecosystem/cdb/native-debug.sh",
+      "sha256": "da7f211f288b2eafa8184e556aed8940e09724e9dadad53d931d8730b7e7c144"
+    },
+    "cdb-record": {
+      "qualifiedFile": "ecosystem/cdb/dwarf/record.py",
+      "sha256": "c8dbce648ef0499b9e004de13f6a91e1d6e8bd30091c6316369970c40a26fb07"
+    },
+    "clyth-lsp": {
+      "editorBundle": "nvim-clyth-lsp.tar.gz",
+      "member": "nvim-clyth-lsp/bin/linux-x64/clyth-lsp",
+      "sha256": "f5513363ff623b374505fb1d16f5f4187746ad3c4ae0638846cd4708026a170f"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Anchor {int64 marker;Anchor* child}
+void attach(Anchor* owner){Anchor* child=new Anchor();child.marker=42;owner.child=child;child.child=owner}
+int32 main(){Anchor* owner=new Anchor();owner.marker=7;void(Anchor*) call=attach;for int64 i=0;i<100;i+=1{call(owner);if owner.marker!=7||owner.child==null||owner.child.marker!=42{return 1}};return 0}

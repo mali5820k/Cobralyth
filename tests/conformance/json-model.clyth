@@ -1,0 +1,31 @@
+int32 main() {
+    JSONModel m=JSON.parse("{\"k\\u0000\":[-0,{\"v\":true}],\"x\":null}");
+    if (!m.valid()) { return 1; }
+    JSONValue root=m.root();
+    JSONValue data=root["k\0"]; JSONValue child=data.at(1);
+    JSONValue absent=child["missing"]; if (absent.valid()) { return 2; }
+    JSONModel replacement=JSON.parse("1.00e+01"); JSONValue number=replacement.root();
+    JSONValue copy=root;
+    if (!child.replaceField("v",number)) { return 3; }
+    if (!data.replaceElement(1,child)) { return 4; }
+    if (!root.replaceField("k\0",data)) { return 5; }
+    if (root.replaceField("missing",number)) { return 6; }
+    if (JSON.stringify(m)!=copy.write()) { return 7; } m.setRoot(root);
+    if (JSON.stringify(m)!="{\"k\\u0000\":[-0,{\"v\":1.00e+01}],\"x\":null}") { return 8; }
+    root["new"]=number;
+    Vector<string> keys=root.keys(); if (keys.size()!=3 || keys[2]!="new") { return 10; }
+    JSONValue stored=root["new"]; if (stored.write()!=number.write() || root.size()!=3) { return 11; }
+    if (JSON.stringify(m)==root.write()) { return 12; }
+    JSONModel broken=JSON.parse("[1,]"); if (broken.valid()) { return 9; }
+    JSONModel duplicates=JSON.parse("{\"k\":1,\"k\":[null,\"a\\u0000b\"]}");
+    JSONValue object=duplicates.root(); Vector<JSONEntry> entries=object.entries();
+    if (entries.size()!=2) { return 13; }
+    view<JSONEntry> first=entries[0]; view<JSONEntry> second=entries[1];
+    if (first.key!="k" || second.key!="k" || first.value.write()!="1") { return 14; }
+    Vector<JSONValue> elements=second.value.values();
+    if (elements.size()!=2) { return 15; }
+    view<JSONValue> text=elements[1]; if (text.write()!="\"a\\u0000b\"") { return 16; }
+    second.value.replaceElement(1,number);
+    if (text.write()!= "\"a\\u0000b\"" || duplicates.write()!=object.write()) { return 17; }
+    return 0;
+}

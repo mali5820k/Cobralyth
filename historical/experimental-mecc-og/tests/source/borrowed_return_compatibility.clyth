@@ -1,0 +1,26 @@
+// Assignment into an outer slot deliberately bypasses the native result-local
+// certificate. The result's view must survive the source block's cleanup.
+struct CompatibilityLeaf { int64 value }
+struct CompatibilityResult { CompatibilityLeaf* view }
+extern C void* clyth_estate_of(void* object)
+
+CompatibilityResult* compatibility_make(CompatibilityLeaf* source) {
+    CompatibilityResult* result = new CompatibilityResult()
+    result.view = source
+    return result
+}
+
+int32 main() {
+    CompatibilityResult* result = null
+    {
+        CompatibilityLeaf* source = new CompatibilityLeaf()
+        source.value = 73
+        result = compatibility_make(source)
+    }
+    if result == null || result.view == null { return 1 }
+    // Check the backing is still live before dereferencing it. Reading a
+    // dangling field can appear to work if the allocator has not reused it.
+    if clyth_estate_of(cast<void*>(result.view)) == null { return 3 }
+    if result.view.value != 73 { return 2 }
+    return 0
+}

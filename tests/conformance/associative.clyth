@@ -1,0 +1,38 @@
+int32 main() {
+    Map<int32,int64> numbers=new Map<int32,int64>();
+    int32 i=0;
+    while (i<512) { numbers.put(i-256,cast<int64>(i)*11); i=i+1; }
+    if (numbers.size()!=512 || numbers.get(0)!=2816) { return 1; }
+    Map<int32,int64> snapshot=numbers;
+    i=0;
+    while (i<512) { if (!numbers.remove(i-256)) { return 2; } i=i+2; }
+    i=0;
+    while (i<512) {
+        int32 k=i-256;
+        if (numbers.contains_key(k)!=(i%2==1)) { return 3; }
+        if (i%2==1 && numbers.get(k)!=cast<int64>(i)*11) { return 4; }
+        if (snapshot.get(k)!=cast<int64>(i)*11) { return 5; }
+        i=i+1;
+    }
+    numbers.clear();
+    if (!numbers.empty() || snapshot.size()!=512 || numbers.remove(99)) { return 6; }
+    Map<string,string> headers=new Map<string,string>();
+    headers.put("a\0b","first"); headers.put("a","different"); headers.put("a\x00b","second");
+    if (headers.size()!=2 || headers.get("a\0b")!="second" || headers.get("absent")!="") { return 7; }
+    Set<string> names=new Set<string>();
+    if (!names.add("a\xff") || names.add("a\xff") || !names.add("a\0")) { return 8; }
+    Set<string> other=names;
+    if (!names.remove("a\0") || !other.contains("a\0") || names.size()!=1) { return 9; }
+    // Capacity zero, empty buckets and displaced misses all expose the
+    // same immutable default. Copies can be mutated without publishing it.
+    Map<int64,string> labels=new Map<int64,string>();
+    string missing=labels.get(99); missing=missing+"x";
+    if (missing!="x" || labels.get(99)!="" || labels.size()!=0) { return 10; }
+    labels.put(0,"a\0b"); string hit=labels.get(0); hit[0]='x';
+    if (labels.get(0)!="a\0b" || labels.get(99)!="") { return 11; }
+    Map<int64,bool> states=new Map<int64,bool>(); states.put(0,true);
+    if (states.get(1) || !states.get(0)) { return 12; }
+    Map<string,uint8> bytes=new Map<string,uint8>(); bytes.put("zero",0);
+    if (bytes.get("absent")!=0 || bytes.contains_key("absent") || !bytes.contains_key("zero")) { return 13; }
+    return 0;
+}

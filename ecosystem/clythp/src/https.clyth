@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Counted HTTP/1.x client for the two read-only registry object classes.
+// TLS authenticates each new origin before the GET bytes are written.
+int32 pkgNumber(string text,int32 base,int32 max) {
+    if(text.length==0){raise PackageError("missing HTTP number");}
+    int32 value=0;int32 i=0;
+    while(cast<int64>(i)<text.length) {
+        int32 c=textByte(text,i);int32 d=-1;
+        if(c>=48 && c<=57){d=c-48;}
+        if(base==16 && c>=65 && c<=70){d=c-55;}if(base==16 && c>=97 && c<=102){d=c-87;}
+        if(d<0 || d>=base || value>(max-d)/base){raise PackageError("invalid or excessive HTTP number");}
+        value=value*base+d;i=i+1;
+    }
+    return value;
+}
+string pkgTrimSpace(string text) {
+    int32 start=0;int32 end=cast<int32>(text.length);
+    while(start<end && (text[start]==' ' || text[start]=='\t')){start=start+1;}
+    while(end>start && (text[end-1]==' ' || text[end-1]=='\t')){end=end-1;}
+    return text.slice(start,end-start);
+}
+struct PkgUrl {
+    string origin;
+    string authority;
+    string host;
+    string port;
+    string path;
+    void parse(string url) {
+        if(url.length>4095 || string_starts_with(url,"https://")==0 || core_string_find_from(url,"#",0)>=0) {raise PackageError("registry requires an HTTPS URL");}
+        int32 i=8;while(cast<int64>(i)<url.length) {
+            int32 c=textByte(url,i);if(c<=32 || c>=127 || c==92){raise PackageError("invalid registry URL character");}
+            i=i+1;
+        }
+        int32 at=cast<int32>(core_string_find_from(url,"/",8));if(at<0){at=cast<int32>(url.length);}
+        this.authority=url.slice(8,at-8);this.origin=url.slice(0,at);this.path=url.slice(at,cast<int32>(url.length)-at);
+        if(this.path==""){this.path="/";}
+        string authority=this.authority;
+        if(authority.length==0 || core_string_find_from(authority,"@",0)>=0){raise PackageError("registry requires a hostname without credentials");}
+        this.port="443";int32 portAt=-1;
+        if(authority[0]=='[') {
+            int32 end=cast<int32>(core_string_find_from(authority,"]",1));
+            if(end<2){raise PackageError("invalid IPv6 registry address");}
+            this.host=authority.slice(1,end-1);if(cast<int64>(end+1)<authority.length){portAt=end+1;}
+        } else {
+            portAt=cast<int32>(core_string_find_from(authority,":",0));int32 end=portAt;
+            if(end<0){end=cast<int32>(authority.length);}this.host=authority.slice(0,end);
+            i=0;while(i<end){int32 c=textByte(authority,i);
+                if(!((c>=48 && c<=57)||(c>=65 && c<=90)||(c>=97 && c<=122)||c==45||c==46)){raise PackageError("invalid registry DNS host");}i=i+1;}
+        }
+        if(this.host==""){raise PackageError("missing registry host");}
+        if(portAt>=0){if(authority[portAt]!=':'){raise PackageError("invalid registry authority");}
+            this.port=authority.slice(portAt+1,cast<int32>(authority.length)-portAt-1);if(pkgNumber(this.port,10,65535)<1){raise PackageError("invalid registry port");}}
+    }
+}
+struct PkgHttpInput {
+    string buffer;
+    int32 cursor;
+    int32 overhead;
+    bool fill(view<PkgOS> os) {
+        if(cast<int64>(this.cursor)<this.buffer.length){return true;}
+        string fresh=os.call(17,"","","");this.buffer=fresh;this.cursor=0;return fresh.length>0;
+    }
+    string line(view<PkgOS> os) {
+        Vector<uint8> bytes=new Vector<uint8>();
+        while(bytes.size()<8192 && this.fill(os)){
+            int32 c=textByte(this.buffer,this.cursor);this.cursor=this.cursor+1;this.overhead=this.overhead+1;
+            if(this.overhead>1048576){raise PackageError("HTTP framing overhead exceeds limit");}
+            if(c==13){if(!this.fill(os) || textByte(this.buffer,this.cursor)!=10){raise PackageError("invalid HTTP line terminator");}this.cursor=this.cursor+1;return string_from_bytes(bytes);}
+            if((c<32 && c!=9)|| c==127){raise PackageError("invalid HTTP header character");}
+            bytes.push(cast<uint8>(c));
+        }
+        raise PackageError("incomplete or excessive HTTP line");
+    }
+    void append(view<PkgOS> os,view<Vector<uint8>> out,int32 length) {
+        if(length<0 || length>33554432-out.size()){raise PackageError("registry response exceeds byte limit");}
+        int32 left=length;
+        while(left>0) {
+            if(!this.fill(os)){raise PackageError("truncated HTTP response body");}
+            int32 take=cast<int32>(this.buffer.length)-this.cursor;if(take>left){take=left;}
+            pkgAppend(out,this.buffer.slice(this.cursor,take));this.cursor=this.cursor+take;left=left-take;
+        }
+    }
+}
+bool pkgHeaderName(string bytes,int32 length) {
+    int32 i=0;while(i<length){int32 c=textByte(bytes,i);
+        if(!((c>=48 && c<=57)||(c>=65 && c<=90)||(c>=97 && c<=122)||
+             core_string_find_from("!#$%&'*+-.^_`|~",bytes.slice(i,1),0)>=0)){return false;}
+        i=i+1;
+    }return length>0;
+}
+string pkgGet(string url,view<PkgOS> os) {
+    string current=url;int32 redirects=0;
+    while(redirects<=5) {
+        PkgUrl dest=new PkgUrl();dest.parse(current);
+        os.call(15,dest.host,dest.port,"");if(os.status==3){raise PackageError("this clythp build supports local registries; HTTPS requires its authenticated TLS provider");}
+        os.call(16,"","","GET "+dest.path+" HTTP/1.1\r\nHost: "+dest.authority+"\r\nConnection: close\r\nAccept-Encoding: identity\r\n\r\n");
+        PkgHttpInput input=new PkgHttpInput();string status=input.line(os);
+        if(status.length<12 || (status.slice(0,9)!="HTTP/1.1 " && status.slice(0,9)!="HTTP/1.0 ") ||
+            (status.length>12 && status[12]!=' ')){raise PackageError("invalid HTTP registry status");}
+        int32 code=pkgNumber(status.slice(9,3),10,599);string location="";int32 len=-1;bool chunked=false;
+        string header=input.line(os);int32 count=0;
+        while(header!="") {
+            int32 colon=cast<int32>(core_string_find_from(header,":",0));if(!pkgHeaderName(header,colon) || count>=128){raise PackageError("invalid HTTP registry headers");}
+            string key=core_string_lowercase(header.slice(0,colon));string value=pkgTrimSpace(header.slice(colon+1,cast<int32>(header.length)-colon-1));
+            if(key=="content-length"){if(len>=0){raise PackageError("duplicate HTTP length");}len=pkgNumber(value,10,33554432);}
+            if(key=="transfer-encoding"){if(chunked || core_string_lowercase(value)!="chunked"){raise PackageError("unsupported HTTP transfer coding");}chunked=true;}
+            if(key=="content-encoding" && core_string_lowercase(value)!="identity"){raise PackageError("unexpected encoded registry representation");}
+            if(key=="location"){if(location!=""){raise PackageError("ambiguous registry redirect");}location=value;}
+            count=count+1;header=input.line(os);
+        }
+        if(chunked && len>=0){raise PackageError("ambiguous HTTP response length");}
+        if(code==301 || code==302 || code==303 || code==307 || code==308) {
+            os.call(18,"","","");redirects=redirects+1;
+            if(string_starts_with(location,"https://")!=0){current=location;}
+            else {if(string_starts_with(location,"/")!=0 && string_starts_with(location,"//")==0){current=dest.origin+location;}else{raise PackageError("unsupported registry redirect");}}
+        } else {
+            if(code!=200){raise PackageError("registry did not return a complete object: "+status);}
+            Vector<uint8> body=new Vector<uint8>();
+            if(chunked) {
+                bool done=false;while(!done) {
+                    string size=input.line(os);int32 semicolon=cast<int32>(core_string_find_from(size,";",0));if(semicolon>=0){size=size.slice(0,semicolon);}
+                    int32 n=pkgNumber(size,16,33554432);if(n==0){done=true;}
+                    else {input.append(os,body,n);if(input.line(os)!=""){raise PackageError("invalid HTTP chunk terminator");}}
+                }
+                string trailer=input.line(os);while(trailer!=""){if(core_string_find_from(trailer,":",0)<=0){raise PackageError("invalid HTTP trailer");}trailer=input.line(os);}
+            } else {if(len>=0){body.reserve(len);input.append(os,body,len);}
+            else {while(input.fill(os)){input.append(os,body,cast<int32>(input.buffer.length)-input.cursor);}}}
+            os.call(18,"","","");return string_from_bytes(body);
+        }
+    }
+    raise PackageError("excessive HTTPS redirects");
+}

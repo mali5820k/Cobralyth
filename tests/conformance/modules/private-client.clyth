@@ -1,0 +1,2 @@
+import boxes
+int32 main() { Vault v = new Vault(); return v.number; }

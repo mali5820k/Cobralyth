@@ -1,0 +1,26 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    H2TimerWheel w=new H2TimerWheel(3,37); Vector<uint64> tokens=new Vector<uint64>();
+    uint64 digest=0; int32 i=0;
+    while (i<256) {
+        uint64 id=w.create(cast<uint64>(i+1)); tokens.push(id);
+        if (!w.arm(id,cast<uint64>((i*73)%29)*2301) || w.arm(id,123)) { return 1; }
+        i=i+1;
+    }
+    i=0; while (i<256) { if (!w.cancel(tokens[i]) || !w.arm(tokens[i],71)) { return 2; } i=i+11; }
+    uint64 now=37;
+    while (now<=68500) {
+        digest=digest*131+w.wakeAt(); w.advance(now);
+        uint64 fired=w.popExpired(); while (fired!=0) {
+            digest=digest*131+fired; fired=w.popExpired();
+        }
+        now=now+67;
+    }
+    if (w.wakeAt()!=18446744073709551615) { return 3; }
+    uint64 stale=tokens[1]; if (!w.dispose(stale)) { return 4; }
+    uint64 fresh=w.create(999); if (w.arm(stale,1) || !w.arm(fresh,1)) { return 5; }
+    w.advance(now); if (w.popExpired()!=999 || w.popExpired()!=0) { return 6; }
+    emitUnsigned(digest); emitByte(10); return 0;
+}

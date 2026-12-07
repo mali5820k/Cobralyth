@@ -1,0 +1,78 @@
+{
+  "release": "amendment1-2cdbf94906af356de3e30b9138d620695d1ab08fb7aa69c56cd5d7c946fb8ac8",
+  "previous": "releases/amendment1-a1c00d0e9b913ec08add77f2ac0c952c4af979fe2c7a4da51f71ef6a1d11da67/bin/clythc",
+  "cli": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/dist/clythc",
+  "assets": {
+    "bin/clythc": "be7ef358fa8d0341524d6f6dca42ee27ac79d35dd26d138a4a9151cd53bf8d44",
+    "libexec/frontend": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+    "lib/platform.o": "a06f27643cf688af7fc4da451620f438a634d3dac61a178efd5c620dae543c2e",
+    "lib/standard.o": "411181476cd091808a2c1c5a04417c3c15c0322c1889ce2aedb727849901ffb5",
+    "libexec/zig-c.sh": "c03777a37e4116eda24fab86fb924118c185dd65e5654d92c17a4752075a0516",
+    "libexec/zig-c++.sh": "063d0c62a85e393bec452af92864d373efa0b61e3bbb141618aa2f8911c2fb80",
+    "libexec/resolve-zig.sh": "aca5d90a60bc7346b40453e53254591e258de856e71dafa51bd546342781c520",
+    "libexec/audit_no_gnu_abi.sh": "1dcabe1a9b45c71ae60619890d485a70dcec483899f215fda4720579b4a7d21e"
+  },
+  "canonical_files": 36,
+  "prelude_sha256": "c2829dcab972921b0c4d1f66a67dd8eeb764463fb4f1cc0c5c7219aca36b260c",
+  "generations": {
+    "stage2": {
+      "binary": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+      "ir": "1afd058c6afeb75b7a52b20207aeb69e73613ff7ca2544364662184bc0b68730"
+    },
+    "stage3": {
+      "binary": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+      "ir": "1afd058c6afeb75b7a52b20207aeb69e73613ff7ca2544364662184bc0b68730"
+    }
+  },
+  "bootstrap_receipt": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/chain-hm_4nypv/receipt.json",
+  "bootstrap_receipt_sha256": "20dc7ddb735cb7566e8b16801dca7f93cc89db68507427efea46165bc1fc936c",
+  "historical_map": "45eb2e76daa8e9b0d3702dd285b3f1a56b4ec66747b18997eb2a0635336e7a56",
+  "rejected_experiments": "f52695063f9ee11752572db9052905fc1ce490124b80b65336c50dc3b8bd170e",
+  "h2_receipt": "c316654431f07e0ef531e255aa89c090c03116cbc27d9ca5b4b3265aa8a0a9d3",
+  "h2": {
+    "Clyth H2O": {
+      "requests_per_second": 427571.0235018772,
+      "p50_us": 31.0355,
+      "p95_us": 35.991,
+      "p99_us": 37.8455,
+      "server_cpu_ns_per_request": 521.8434053308823
+    },
+    "C H2O": {
+      "requests_per_second": 354573.34118956944,
+      "p50_us": 38.5935,
+      "p95_us": 43.570499999999996,
+      "p99_us": 46.454,
+      "server_cpu_ns_per_request": 1046.0061465992646
+    },
+    "C H2O inline": {
+      "requests_per_second": 424797.677716652,
+      "p50_us": 31.2765,
+      "p95_us": 36.213,
+      "p99_us": 38.318,
+      "server_cpu_ns_per_request": 555.8435776654412
+    },
+    "Clyth H2O baseline": {
+      "requests_per_second": 427290.771903232,
+      "p50_us": 31.0365,
+      "p95_us": 35.997,
+      "p99_us": 38.0365,
+      "server_cpu_ns_per_request": 519.9477251838235
+    }
+  },
+  "go_seed_changed": false,
+  "checkpoint_files": {
+    "source.tar.zst": "5804d8b3a0660edc49b82e09e22bc1daee5f747c29f9b25b62739fd6ea643e44",
+    "wire.log": "a3d42c7951815dcd9d9b2c8e20f0fc5d0989abac0fa3369f8b9d6bc62263400d",
+    "h2-matched/h2o-pair.json": "c316654431f07e0ef531e255aa89c090c03116cbc27d9ca5b4b3265aa8a0a9d3",
+    "matrix/results.json": "8cefd185cde0dec357f05696a35f215e3c2fc12706ef3bd16a5bf74b960c55de",
+    "matrix/interleaved.json": "114258cc019100741cbb9aa636ec1cd3168159d372d36fc5a6a54f72df4a6615",
+    "records/results.json": "1474acb43820bfdfae79303ea0f2ed9a75767f633b774e0c82c4cbcbe5f40c4e",
+    "lookup/results.json": "2fc91134e58a43ed4722d21edd79852d6f864b58f9b762d54475b45509a440f2",
+    "full-suite/suite.json": "8ca6671b1cdd39bb71175cf995a53aabd3dc455187ab73dd151fb313f2cd6d20",
+    "full-suite/kernels/results.json": "f6b92d76c6176745a8a032d001defc7cc7913074b6b28670d502d9c8d61609d9",
+    "published-workload/hashes.txt": "c9bd6a3385a2c6fb34a842b7cc4189308e8a353b45b11fb8fdb544cacc099dbb",
+    "RESULTS.md": "98f53b9e6f2faa4a66804fcdd4159eea6f1e31bab623673532fcb3d7e1d16118",
+    "release-kernels/results.json": "ea9c0c64216b1e72705a2ed5a053cd0e2d20cc74c183f3e0eb78c8c9de3766d9",
+    "conformance-evidence.tar.zst": "32145efcecbb025112db18759e02875746df192389493aa349399edebe5934c2"
+  }
+}

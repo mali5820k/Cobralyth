@@ -1,0 +1,12 @@
+struct User {int64 id}
+int64 read(User* user){return user.id}
+int64 safe(User* user){if user==null{return 4};return user.id}
+int32 main(){
+ User* p=null
+ if safe(p)!=4{return 1}
+ try {int64 x=read(p);return 2}
+ catch(NullPointerException e){if e.message==""{return 3}}
+ User* valid=new User();valid.id=7
+ if safe(valid)!=7{return 4}
+ return 0
+}

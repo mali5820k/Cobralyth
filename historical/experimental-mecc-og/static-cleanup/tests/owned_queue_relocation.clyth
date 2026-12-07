@@ -1,0 +1,100 @@
+struct Queue {int64[] entries}
+struct Node {Queue* queue;Node* child;Node* parent}
+struct Connection {Node* active;Node* recent}
+
+void relink(Node* destination,Node* source,Node* child){
+ destination.child=source.child
+ source.child=null
+ child.parent=destination
+ destination.queue=source.queue
+ source.queue=null
+}
+
+void dispose_or_relink(Node* destination,Node* source){
+ if source.child!=null{
+  destination.queue=source.queue
+ }
+ source.queue=null
+}
+
+int64 relocate(){
+ Connection* connection=new Connection()
+ Node* source=new Node()
+ Node* destination=new Node()
+ Node* child=new Node()
+ Queue* queue=new Queue()
+ connection.active=source
+ connection.recent=destination
+ source.queue=queue
+ queue.entries=array<int64>(2)
+ queue.entries[1]=41
+ source.child=child
+ child.parent=source
+
+ relink(destination,source,child)
+ connection.active=null
+
+ if connection.recent.queue!=queue||connection.recent.child!=child||child.parent!=destination{return -1}
+ return connection.recent.queue.entries[1]
+}
+
+int64 retire_leaf(){
+ Connection* connection=new Connection()
+ Node* source=new Node()
+ Node* destination=new Node()
+ Queue* queue=new Queue()
+ queue.entries=array<int64>(4)
+ connection.active=source
+ source.queue=queue
+ dispose_or_relink(destination,source)
+ connection.active=null
+ if destination.queue!=null{return -1}
+ return 17
+}
+
+int64 relocate_queue(){
+ Connection* connection=new Connection()
+ Node* source=new Node()
+ Node* destination=new Node()
+ Node* child=new Node()
+ Queue* queue=new Queue()
+ queue.entries=array<int64>(1)
+ queue.entries[0]=29
+ connection.active=source
+ source.child=child
+ source.queue=queue
+ dispose_or_relink(destination,source)
+ connection.active=null
+ if destination.queue!=queue{return -1}
+ return destination.queue.entries[0]
+}
+
+int64 checked_read(Queue* queue){return queue.entries.length}
+
+void fail_after_transfer(){
+ Connection* connection=new Connection()
+ Node* source=new Node()
+ Node* destination=new Node()
+ Node* child=new Node()
+ Queue* queue=new Queue()
+ queue.entries=array<int64>(1)
+ connection.active=source
+ source.child=child
+ source.queue=queue
+ dispose_or_relink(destination,source)
+ connection.active=null
+ checked_read(null)
+}
+
+// An ordinary caller with no closed ownership plan must keep the guarded
+// entry. Both calling conventions coexist in the same linked program.
+void generic_relink(Node* destination,Node* source,Node* child){
+ relink(destination,source,child)
+}
+
+int32 main(){
+ if relocate()!=41{return 1}
+ if retire_leaf()!=17{return 2}
+ if relocate_queue()!=29{return 3}
+ try{fail_after_transfer();return 4}catch(Exception e){return 0}
+}

@@ -1,0 +1,14 @@
+{
+  "before": {
+    "assembly.txt": "ef30cf34b049b40b7c0d6d20f26c33de978919b0ae0e91eb20c5bb7e8f4efb95",
+    "application.o": "af4cb89b204791df8e2a54ecdfc28ad40b8530e729a1f6580e2c9ccf9bd3dfd2",
+    "h2o": "c1841a484d689a9e1da7490cfd5261b05155104e3836f7bf76cb3a2068a8a08e"
+  },
+  "after": {
+    "assembly.txt": "ef30cf34b049b40b7c0d6d20f26c33de978919b0ae0e91eb20c5bb7e8f4efb95",
+    "application.o": "af4cb89b204791df8e2a54ecdfc28ad40b8530e729a1f6580e2c9ccf9bd3dfd2",
+    "h2o": "ed02e068af2c919a0417805818a2e7ea9539f836e55abfb1bc0e06c9e4d4634d"
+  },
+  "sameApplicationObject": true,
+  "sameInstructionsAndRelocations": true
+}

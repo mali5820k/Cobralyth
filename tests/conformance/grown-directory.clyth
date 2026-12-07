@@ -1,0 +1,16 @@
+int32 main() {
+    vector<vector<int32>> values = new vector<vector<int32>>();
+    int32 i = 0;
+    while (i < 80) {
+        vector<int32> next = new vector<int32>();
+        next.push(i);
+        values.push(next);
+        i = i + 1;
+    }
+    vector<int32> selected = values.transfer(i / 2);
+    if (selected[0] != 40) { return 1; }
+    view<vector<int32>> shifted = values[i / 2];
+    if (shifted[0] != 41) { return 2; }
+    if (values.size() != 79) { return 3; }
+    return 0;
+}

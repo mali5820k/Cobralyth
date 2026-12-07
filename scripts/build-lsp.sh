@@ -1,7 +1,9 @@
 #!/usr/bin/env sh
+# SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+# SPDX-License-Identifier: MIT
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-BUILD="$ROOT/lsp/.build/bin"
+BUILD="${CLYTH_LSP_BUILD:-$ROOT/.build/lsp}/bin"
 mkdir -p "$BUILD"
 cd "$ROOT/lsp/server"
 
@@ -10,7 +12,7 @@ build() {
     goarch=$2
     out=$3
     printf 'Building clyth-lsp for %s/%s...\n' "$goos" "$goarch"
-    CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags='-s -w' -o "$BUILD/$out" ./cmd/clyth-lsp
+    CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -buildvcs=false -trimpath -ldflags='-s -w' -o "$BUILD/$out" ./cmd/clyth-lsp
 }
 
 build linux amd64 linux-x64/clyth-lsp

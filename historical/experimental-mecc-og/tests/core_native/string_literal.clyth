@@ -1,0 +1,2 @@
+string work(){return "native"}
+int32 main(){string first=work();first[0]=cast<char>(78);if first!="Native"{return 1};string second=work();if second!="native"{return 2};return 0}

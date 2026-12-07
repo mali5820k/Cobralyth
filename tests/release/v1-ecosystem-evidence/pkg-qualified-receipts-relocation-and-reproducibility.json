@@ -1,0 +1,25 @@
+{
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "twoIndependentBuildsByteIdentical": true,
+  "packageFiles": {
+    "LICENSE": "5a70de71ec2ec82a2a16789b5814fe8d35897d2129a5ad659bf3c2c0d6b525bf",
+    "bin/clythp": "bb65fc2305ba7f0458cef8b28237d4215b262d299a1d224992c76bba2d19ff60",
+    "bin/clythp.licenses.json": "5185ad050ca278efa7917bee8dd9d4ef7077f897119ad18fff1c9103585b6a0b",
+    "libexec/clythp-core": "24253ebfc3a0392f11073fbcadc3a810f05a27c055887a9817be8508b15a802d",
+    "libexec/clythp-core.licenses.json": "5120a5ee82cba093de03fcf2c6c0b318a05fb7b960ccdc16fc7f5d1d2e262c50",
+    "share/licenses/clythp/SHA256SUMS": "b1ba908c49b219e86903eb0cec5522b08d23de88082581abb452a3925b8df8a8",
+    "share/licenses/clythp/openssl-original-notices.tar.gz": "870d88f5af404d79106efd070b5f931684a5f7e8ac7b7e516d371a0e903da8f8",
+    "share/licenses/clythp/openssl.json": "fd8994cf106733a02b5be78c094d9003ff235b5da968672eda39aff21e46075c"
+  },
+  "relocatedPrefixWithSpaces": true,
+  "usrBinRelativeSymlink": true,
+  "verifiedNativeOperationWithEmptyPath": [
+    "publish",
+    "install",
+    "offline sync after registry removal"
+  ],
+  "previousSerialRegistryIndexCompatible": true,
+  "sourceRecovery": ".build/release-checkpoints/ecosystem-prep/ecosystem-source.tar.gz",
+  "originalCommandRunnerRemovedFromProduction": true,
+  "opensslSourceSha256": "796831ec533bf41998eaaee9d632d921b8a69f57394fa4086ff01a941113d26d"
+}

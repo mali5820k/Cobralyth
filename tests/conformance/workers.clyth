@@ -1,0 +1,11 @@
+int32 plusOne(int32 x) { return x + 1; }
+int32 apply(int32 x) { return plusOne(x * 2); }
+int32 main() {
+    vector<int32> items = new vector<int32>();
+    int32 i = 0;
+    while (i < 8192) { items.push(i); i = i + 1; }
+    if (parallelMap(items, apply, 4) != 8192) { return 1; }
+    i = 0;
+    while (i < 8192) { if (items[i] != i * 2 + 1) { return 2; } i = i + 1; }
+    return 0;
+}

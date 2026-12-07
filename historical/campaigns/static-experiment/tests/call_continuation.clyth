@@ -1,0 +1,5 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+struct Owner {Item* child}
+void close(Owner* owner,Item* borrowed){owner.child=null;if borrowed.id!=19{raise(bounds_error,"lost borrowed generation")}}
+int32 main(){Owner* owner=new Owner();owner.child=new Item();owner.child.id=19;close(owner,owner.child);if drops!=1||owner.child!=null{return 1};return 0}

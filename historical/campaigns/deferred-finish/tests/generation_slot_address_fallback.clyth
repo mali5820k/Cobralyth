@@ -1,0 +1,4 @@
+struct Batch {int64 id}
+struct Socket {Batch* pending}
+void install(Socket* socket){Batch* batch=new Batch();batch.id=42;socket.pending=batch}
+int32 main(){Socket* socket=new Socket();install(socket);Batch** address=&socket.pending;Batch* held=*address;*address=null;if held.id!=42{return 1};return 0}

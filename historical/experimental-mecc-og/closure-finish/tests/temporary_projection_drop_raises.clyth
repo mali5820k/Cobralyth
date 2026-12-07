@@ -1,0 +1,5 @@
+int64 drops=0
+struct Node {int64 value}
+struct Box {Node* node;on_free(){drops+=1;if drops==2{raise NullPointerException()}}}
+Box make(Node* node){Box box;box.node=node;return box}
+int32 main(){Node* node=new Node();node.value=7;bool caught=false;try{int64 value=make(node).node.value}catch(NullPointerException e){caught=true};if !caught||drops!=2{return 1};return 0}

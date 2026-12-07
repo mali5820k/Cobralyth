@@ -1,0 +1,2 @@
+extern C int32* clyth_acquire_cell();
+int32 main() { return 0; }

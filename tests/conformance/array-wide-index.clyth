@@ -1,0 +1,4 @@
+int32 main() {
+    array<uint8> values=[5]; uint64 index=4294967296;
+    return cast<int32>(values[index]);
+}

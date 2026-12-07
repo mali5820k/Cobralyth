@@ -1,0 +1,3078 @@
+{
+  "json-model/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 106\ndescriptor-attempts 172\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "8"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "9"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "10"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "11"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "12"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "13"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "14"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "15"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "16"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "17"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "18"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "19"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "20"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "21"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "22"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "23"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "24"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "25"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "26"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "27"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "28"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "29"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "30"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "31"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "32"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "33"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "34"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "35"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "36"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "37"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "38"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "39"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "40"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "41"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "42"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "43"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "44"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "45"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "46"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "47"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "48"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "49"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "50"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "51"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "52"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "53"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "54"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "55"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "56"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "57"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "58"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "59"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "60"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "61"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "62"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "63"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "64"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "65"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "66"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "67"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "68"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "69"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "70"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "71"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "72"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "73"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "74"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "75"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "76"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "77"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "78"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "79"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "80"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "81"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "82"
+      },
+      "exit": 1,
+      "stderr": "directory allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "83"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "84"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "85"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "86"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "87"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "88"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "89"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "90"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "91"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "92"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "93"
+      },
+      "exit": 1,
+      "stderr": "directory allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "94"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "95"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "96"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "97"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "98"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "99"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "100"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "101"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "102"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "103"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "104"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "105"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "106"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "8"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "9"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "10"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "11"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "12"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "13"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "14"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "15"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "16"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "17"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "18"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "19"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "20"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "21"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "22"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "23"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "24"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "25"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "26"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "27"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "28"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "29"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "30"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "31"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "32"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "33"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "34"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "35"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "36"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "37"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "38"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "39"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "40"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "41"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "42"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "43"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "44"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "45"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "46"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "47"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "48"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "49"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "50"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "51"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "52"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "53"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "54"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "55"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "56"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "57"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "58"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "59"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "60"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "61"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "62"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "63"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "64"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "65"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "66"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "67"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "68"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "69"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "70"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "71"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "72"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "73"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "74"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "75"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "76"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "77"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "78"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "79"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "80"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "81"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "82"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "83"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "84"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "85"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "86"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "87"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "88"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "89"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "90"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "91"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "92"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "93"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "94"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "95"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "96"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "97"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "98"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "99"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "100"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "101"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "102"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "103"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "104"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "105"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "106"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "107"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "108"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "109"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "110"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "111"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "112"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "113"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "114"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "115"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "116"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "117"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "118"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "119"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "120"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "121"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "122"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "123"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "124"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "125"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "126"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "127"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "128"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "129"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "130"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "131"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "132"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "133"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "134"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "135"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "136"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "137"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "138"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "139"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "140"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "141"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "142"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "143"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "144"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "145"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "146"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "147"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "148"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "149"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "150"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "151"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "152"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "153"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "154"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "155"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "156"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "157"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "158"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "159"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "160"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "161"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "162"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "163"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "164"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "165"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "166"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "167"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "168"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "169"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "170"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "171"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "172"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-loan-scope/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 1\ndescriptor-attempts 1\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-loan-scope-failure/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 1,
+      "stderr": "index out of range\nCLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 1\ndescriptor-attempts 1\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-arguments-view/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 2\ndescriptor-attempts 1\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-void/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 1\ndescriptor-attempts 2\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-directory/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 3\ndescriptor-attempts 7\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "directory allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "directory allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-directory-repeat/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 1,
+      "stderr": "routine completion already consumed\nCLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 1\ndescriptor-attempts 2\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "directory allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-arguments/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 2\ndescriptor-attempts 8\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "8"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-arguments-failure/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 1,
+      "stderr": "division by zero\nCLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 2\ndescriptor-attempts 8\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "8"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-owned/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 2\ndescriptor-attempts 7\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "vector copy allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-owned-discard/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 1\ndescriptor-attempts 1\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "routine-scope-failure/run": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 1,
+      "stderr": "division by zero\nCLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 1\ndescriptor-attempts 1\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "thread allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_FAIL_THREAD_START": "1"
+      },
+      "exit": 1,
+      "stderr": "worker creation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "json/parse": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 19\ndescriptor-attempts 5\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "file buffer allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "8"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "9"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "10"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "11"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "12"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "13"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "14"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "15"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "16"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "17"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "18"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "19"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "path allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "json/write": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 20\ndescriptor-attempts 7\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "file buffer allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "8"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "9"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "10"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "11"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "12"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "13"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "14"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "15"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "16"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "17"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "18"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "19"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "20"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "path allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ],
+  "json/check": [
+    {
+      "injection": {
+        "CLYTH_AUDIT_REPORT_REALLOCS": "1",
+        "CLYTH_AUDIT_REPORT_DESCRIPTORS": "1"
+      },
+      "exit": 0,
+      "stderr": "CLEANUP live=0 acquired=0 released=0 attempts=0\ngrowth-attempts 16\ndescriptor-attempts 6\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "file buffer allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "7"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "8"
+      },
+      "exit": 1,
+      "stderr": "vector allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "9"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "10"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "11"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "12"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "13"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "14"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "15"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_REALLOC_AT": "16"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "1"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "2"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "3"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "4"
+      },
+      "exit": 1,
+      "stderr": "path allocation failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "5"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    },
+    {
+      "injection": {
+        "CLYTH_AUDIT_FAIL_DESCRIPTOR_AT": "6"
+      },
+      "exit": 1,
+      "stderr": "native resource acquisition failed\nCLEANUP live=0 acquired=0 released=0 attempts=0\nrelease-order\n"
+    }
+  ]
+}

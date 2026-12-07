@@ -1,40 +1,25 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+# SPDX-License-Identifier: MIT
 set -Eeuo pipefail
 
-# Canonical Clyth C++ compiler wrapper.
-# Zig supplies the compiler driver and libc++; C headers and libc come only from
-# the Clyth-managed musl sysroot. Host GNU include directories are forbidden.
-: "${CLYTH_ZIG:=zig}"
+# Canonical C++ compiler/linker wrapper for Clyth implementation dependencies.
+# The pinned Zig payload supplies its matching LLVM libc++/ABI/unwind sources
+# and the target musl libc. C++ remains behind explicit native/C ABI boundaries.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${CLYTH_ZIG_TARGET:=x86_64-linux-musl}"
 : "${CLYTH_ZIG_STATIC:=1}"
 : "${CLYTH_ZIG_CXX_STDLIB:=libc++}"
-: "${CLYTH_MUSL_SYSROOT:?CLYTH_MUSL_SYSROOT must point at the Clyth-managed musl sysroot}"
 
-if [[ ! -d "$CLYTH_MUSL_SYSROOT/include" || ! -f "$CLYTH_MUSL_SYSROOT/lib/libc.a" ]]; then
-  printf 'error: invalid Clyth musl sysroot: %s\n' "$CLYTH_MUSL_SYSROOT" >&2
+if [[ -x "$SCRIPT_DIR/resolve-zig.sh" ]]; then
+  CLYTH_ZIG="$("$SCRIPT_DIR/resolve-zig.sh")"
+else
+  printf 'error: resolve-zig.sh is missing beside zig-c++.sh\n' >&2
   exit 2
 fi
+export CLYTH_ZIG
 
-# CMake dependency probes may surface host include paths. Remove them at the
-# wrapper boundary so glibc headers cannot mix with the managed musl headers.
-raw=("$@")
-args=()
-for ((i=0; i<${#raw[@]}; i++)); do
-  arg="${raw[i]}"
-  case "$arg" in
-    -I/usr/include|-I/usr/include/*|-I/usr/local/include|-I/usr/local/include/*) continue ;;
-    -isystem)
-      if ((i+1 < ${#raw[@]})); then
-        case "${raw[i+1]}" in
-          /usr/include|/usr/include/*|/usr/local/include|/usr/local/include/*) i=$((i+1)); continue ;;
-        esac
-      fi
-      ;;
-    -isystem/usr/include|-isystem/usr/include/*|-isystem/usr/local/include|-isystem/usr/local/include/*) continue ;;
-  esac
-  args+=("$arg")
-done
-
+args=("$@")
 has_target=0
 has_stdlib=0
 link_mode=1
@@ -46,19 +31,29 @@ for arg in "${args[@]}"; do
   esac
 done
 
-cmd=("$CLYTH_ZIG" c++ -fno-sanitize=all -nostdinc -isystem "$CLYTH_MUSL_SYSROOT/include")
-if [[ "$has_target" -eq 0 && -n "$CLYTH_ZIG_TARGET" ]]; then
+cmd=("$CLYTH_ZIG" c++ -fno-sanitize=all)
+if [[ "$has_target" -eq 0 ]]; then
   cmd+=(-target "$CLYTH_ZIG_TARGET")
 fi
-if [[ "$has_stdlib" -eq 0 && -n "$CLYTH_ZIG_CXX_STDLIB" ]]; then
+if [[ "$has_stdlib" -eq 0 ]]; then
   cmd+=(-stdlib="$CLYTH_ZIG_CXX_STDLIB")
-fi
-if [[ "$link_mode" -eq 1 ]]; then
-  # Prefer the Clyth-built musl lib-root for link-time libc/crt resolution.
-  cmd+=(-L"$CLYTH_MUSL_SYSROOT/lib")
 fi
 if [[ "$CLYTH_ZIG_STATIC" == "1" && "$link_mode" -eq 1 ]]; then
   cmd+=(-static)
 fi
 cmd+=("${args[@]}")
-exec "${cmd[@]}"
+# Production-policy comparison: all generated and native inputs use O2.
+cmd+=(-O2)
+if [[ "${CLYTH_PRODUCTION_LTO:-off}" == "thin" ]]; then cmd+=(-flto=thin); fi
+if [[ "${CLYTH_PRODUCTION_LTO:-off}" == "full" ]]; then cmd+=(-flto=full); fi
+if [[ -n "${CLYTH_POLICY_COMMAND_LOG:-}" ]]; then
+  printf '%q ' "${cmd[@]}" >> "$CLYTH_POLICY_COMMAND_LOG"
+  printf '\n' >> "$CLYTH_POLICY_COMMAND_LOG"
+fi
+if [[ "$link_mode" == "1" && -n "${CLYTH_POLICY_COMMAND_LOG:-}" ]]; then
+  started="$EPOCHREALTIME"
+  "${cmd[@]}"
+  printf '%s %s\n' "$started" "$EPOCHREALTIME" >> "${CLYTH_POLICY_COMMAND_LOG}.links"
+else
+  exec "${cmd[@]}"
+fi

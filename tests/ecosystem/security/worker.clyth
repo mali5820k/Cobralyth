@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+clythroutine failWithKey() -> int32 {
+    SecretBytes key=new SecretBytes(2);
+    key.set(0,45);
+    key=new SecretBytes(3);
+    key.set(2,91);
+    return cast<int32>(key.get(key.size()));
+}
+int32 main() {
+    try {
+        Routine<int32> failure=run failWithKey();
+        return failure.join();
+    }
+    catch (SecretBytesError.OutOfBounds error) { return 0; }
+}

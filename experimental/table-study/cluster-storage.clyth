@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Each pair starts with 32 aligned control bytes, then two groups of payloads.
+    private uint64 pairBytes() { return tableAlign(32+30*this.width(),16); }
+    private uint64 controls(uint64 tags,uint64 group) {
+        return tags+(group/2)*this.pairBytes()+bit_and(group,1)*16;
+    }
+    private uint64 payloadGroup(uint64 data,uint64 group) {
+        return data+(group/2)*this.pairBytes()+32+bit_and(group,1)*15*this.width();
+    }
+    private uint64 storageBytes(int32 capacity) { return cast<uint64>(capacity/32)*this.pairBytes(); }
+    private void allocateLayout(int32 capacity) {
+        uint64 data=intrinsic_SpanAllocate(this.storageBytes(capacity));
+        int32 pairs=capacity/32; int32 i=0;
+        while (i<pairs) { intrinsic_SpanZero(data+cast<uint64>(i)*this.pairBytes(),32); i=i+1; }
+        this.data=data; this.tags=data;
+    }
+    private void freeLayout(uint64 data,uint64 tags) { intrinsic_SpanFree(data); }
+    private void stageLayout(view<intrinsic_Buckets<K,Q,V,S>> out) {
+        uint64 bytes=this.storageBytes(this.cap); uint64 data=intrinsic_SpanAllocate(bytes);
+        intrinsic_SpanClone(data,this.data,bytes); out.data=data; out.tags=data;
+    }

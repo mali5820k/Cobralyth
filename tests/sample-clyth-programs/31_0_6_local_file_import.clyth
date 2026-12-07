@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import "support/legacy_math.clyth" as math
+extern C int32 printf(string formatted_string, ...)
+
+int32 main(string[] args) {
+    int32 value = math.add_two(40)
+    printf("imported result=%d\n", value)
+    return value - 42
+}

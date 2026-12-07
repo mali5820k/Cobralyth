@@ -1,0 +1,8 @@
+import boxes
+int32 main() {
+    DMABuffer deviceOwner = device();
+    view<DMABuffer> seen = deviceOwner;
+    DMABuffer moved = deviceOwner.transfer();
+    view<DMABuffer> stillLive = seen;
+    return 0;
+}

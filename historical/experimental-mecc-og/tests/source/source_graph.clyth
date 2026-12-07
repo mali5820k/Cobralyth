@@ -1,0 +1,27 @@
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/core/og_source.clyth"
+import "../../../compiler/clyth/bootstrap-v1/internal/compiler/driver/profile.clyth"
+void fixture(AnalysisResult* result,bool escaped){
+ result.rtti=new RTTIPlan()
+ FunctionDecl* f=new FunctionDecl();f.Name="fixture";f.Body=new BlockStmt()
+ NewExpr* allocation=new NewExpr();Expr value=wrap_new_expr(allocation)
+ VarDeclStmt* local=new VarDeclStmt();local.Name="local";local.Initializer=value
+ Stmt variable;variable.kind=STMT_VAR;variable.payload=cast<void*>(local)
+ f.Body.Statements=[variable]
+ SemanticType* scalar=new SemanticType();scalar.kind="int64";scalar.name="int64";scalar.pointer_depth=1
+ AllocationInfo* info=new AllocationInfo();info.id=1;info.new_expr=allocation;info.type_info=scalar
+ result.allocations[1]=info;result.allocation_by_new[allocation]=1
+ result.rtti.enclosing[cast<void*>(allocation)]=f;result.function_estates[f]=new EstatePlan()
+ IdentifierExpr* reference=new IdentifierExpr();reference.Name="local";Expr use=wrap_identifier_expr(reference)
+ result.rtti.symbols[use.identity()]=cast<void*>(local);rtti_add_source(result.rtti,cast<void*>(local),value)
+ if escaped{ReturnStmt* ret=new ReturnStmt();ret.Value=use;Stmt statement;statement.kind=STMT_RETURN;statement.payload=cast<void*>(ret);f.Body.Statements=[variable,statement]}
+ return
+}
+int32 main(){
+ AnalysisResult* initial=new AnalysisResult();fixture(initial,false);OGSourceProgram* local=og_source_program(initial);if !og_source_native_lexical(local,1){return 1}
+ AnalysisResult* returned=new AnalysisResult();fixture(returned,true);OGSourceProgram* escaped=og_source_program(returned);if og_source_static_allocation(escaped,1)||og_source_solution(escaped,1).transport!=OGTransport.DynamicGuard{return 2}
+ AnalysisResult* unknown=new AnalysisResult();fixture(unknown,false);unknown.allocations[1].explicitly_freed=true
+ if og_source_static_allocation(og_source_program(unknown),1){return 3}
+ AnalysisResult* nested=new AnalysisResult();fixture(nested,false);FunctionDecl*[] functions=nested.function_estates.keys();FunctionDecl* function=functions[0];BlockStmt* block=new BlockStmt();block.Statements=function.Body.Statements;Stmt statement;statement.kind=STMT_BLOCK;statement.payload=cast<void*>(block);function.Body.Statements=[statement]
+ if og_source_static_allocation(og_source_program(nested),1){return 4}
+ return 0
+}

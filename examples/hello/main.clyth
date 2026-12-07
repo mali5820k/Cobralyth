@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+int32 main() {
+    FileStream console = new FileStream("/dev/stdout", "wb");
+    Vector<uint8> message = string_to_bytes("Hello, world!\n");
+    int32 written = console.write(message, 0, message.size());
+    console.close();
+    if (written != message.size()) { return 1; }
+    return 0;
+}

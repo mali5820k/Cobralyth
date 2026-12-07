@@ -1,0 +1,10 @@
+int32 mask=1;
+int32 lane(int32 i) { return bit_and(i,mask); }
+int32 advance(int32 i) { if (i==2) { mask=7; } return 0; }
+int32 main() {
+    string bytes="ab"; int32 i=0; int32 total=0;
+    while (i<4) {
+        total=total+advance(i); total=total+cast<int32>(bytes[lane(i)]); i=i+1;
+    }
+    emitText("unreachable"); return total;
+}

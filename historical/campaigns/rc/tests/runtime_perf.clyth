@@ -1,0 +1,18 @@
+import collections
+import string
+import concurrency
+extern C int32 clock_gettime(int32 clock,Stamp* stamp)
+extern C int32 printf(string format,...)
+struct Stamp {int64 seconds;int64 nanos}
+int64 stamp(){Stamp s;clock_gettime(1,&s);return s.seconds*1000000000+s.nanos}
+int64 pureStep(int64 value){return (value*13+7)%65521}
+int64 listRead(List<int64>* items,int64 index){return items.get(index)}
+int32 main(string[] args){
+ if args.length<2{return 2};string mode=args[1];int64 sum=0;int64 count=0;int64 start=0
+ if mode=="list"{List<int64> items;for int64 i=0;i<128;i+=1{items.append(i*3+1)};count=4000000;start=stamp();for int64 i=0;i<count;i+=1{sum+=listRead(&items,i%128)}}
+ else if mode=="scalar"{count=4000000;int64 value=123;start=stamp();for int64 i=0;i<count;i+=1{value=pureStep(value)};sum=value}
+ else if mode=="string"{string input="abcdefghijklmnopqrstuvwxyz0123456789".repeat(128);count=10000;start=stamp();for int64 i=0;i<count;i+=1{string part=string_slice(input,i%16,4096);sum+=part.length+string_find(part,"789abc")}}
+ else if mode=="thread"{count=100;start=stamp();for int64 i=0;i<count;i+=1{Thread<string>* worker=new Thread<string>(()=>{return "managed "+"result"});if !worker.launch(){return 3};string value=worker.join();if value!="managed result"{return 4};sum+=value.length}}
+ else{return 2}
+ int64 elapsed=stamp()-start;printf("%lld,%lld,%lld\n",elapsed,count,sum);return 0
+}

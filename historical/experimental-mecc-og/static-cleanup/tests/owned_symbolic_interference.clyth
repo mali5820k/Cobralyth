@@ -1,0 +1,23 @@
+// A callback can replace a traversal edge. The shape schema must not elide its
+// lifetime protection. This callback terminates the walk, so the fixture runs.
+struct Payload {int64[] values}
+struct Node {Node* next;Node* parent;Payload* payload}
+struct Roots {Node* first;Node* second;Node* destination}
+void cut(Node* node){node.next=null}
+void reparent(Node* first,Node* destination,void(Node*) callback){
+ Node* cursor=first
+ while cursor!=null{
+  cursor.parent=destination
+  callback(cursor)
+  cursor=cursor.next
+ }
+}
+int64 work(){
+ Roots* roots=new Roots();Node* first=new Node();Node* second=new Node();Node* destination=new Node();Payload* payload=new Payload()
+ roots.first=first;roots.second=second;roots.destination=destination;first.next=second;second.payload=payload
+ payload.values=array<int64>(1);payload.values[0]=31
+ reparent(first,destination,cut)
+ if first.next!=null||first.parent!=destination{return -1}
+ return second.payload.values[0]
+}
+int32 main(){if work()!=31{return 1};return 0}

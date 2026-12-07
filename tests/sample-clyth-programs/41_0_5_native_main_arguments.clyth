@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import file-io
+
+int32 main(string[] args) {
+    println(`argc=${args.length}`)
+
+    if (args.length > 0) {
+        println(args[0])
+    }
+
+    if (args.length > 1) {
+        println(args[1])
+    }
+
+    if (args.length > 2) {
+        println(args[2])
+    }
+
+    return 0
+}

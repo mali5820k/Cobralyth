@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import config
+
+int32 main() {
+    string encoded = projectName("{\"name\":\"Clyth\"}");
+    if (encoded != "\"Clyth\"") { return 1; }
+    try {
+        projectName("{}");
+    } catch (ConfigurationError.MissingName error) {
+        if (error.message == "A project needs a name.") { return 0; }
+    }
+    return 2;
+}

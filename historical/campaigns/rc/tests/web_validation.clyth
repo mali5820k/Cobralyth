@@ -1,0 +1,14 @@
+import web
+struct SavedWebFields {string body;string header;string parameter;Mutex* lock;constructor(){this.lock=new Mutex()}}
+int32 main(string[] args){
+ Server* app=new Server();app.workers=cast<int32>(web_decimal(args[2]));SavedWebFields* saved=new SavedWebFields();app.router.context=cast<void*>(saved)
+ app.get("/plain",(Request* request)=>{return Response.text("Hello, World!")})
+ app.get("/json",(Request* request)=>{Response out=Response.text("Hello, World!");out.content_type="application/json";return out})
+ app.get("/status",(Request* request)=>{return Response.error(404,"Hello, World!")})
+ app.get("/custom",(Request* request)=>{Response out=Response.text("Hello, World!");out.header("X-Custom","value");out.header("Content-Length","999");out.header("Connection","evil");out.header("Bad\r\nHeader","no");return out})
+ app.get("/unsafe-type",(Request* request)=>{Response out=Response.text("Hello, World!");out.content_type="text/plain\r\nInjected: bad";return out})
+ app.get("/raise",(Request* request)=>{raise Exception("web handler failure");return Response.text("")})
+ app.post("/remember/:id",(Request* request)=>{SavedWebFields* state=cast<SavedWebFields*>(request.context);state.lock.acquire();state.body=request.body;state.header=request.header("x-test");state.parameter=request.params.get("id");state.lock.release();return Response.text("ok")})
+ app.get("/recall",(Request* request)=>{SavedWebFields* state=cast<SavedWebFields*>(request.context);state.lock.acquire();string result=state.parameter+":"+state.header+":"+state.body;state.lock.release();return Response.text(result)})
+ return app.listen(cast<int32>(web_decimal(args[1])))
+}

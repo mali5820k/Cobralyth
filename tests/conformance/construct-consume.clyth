@@ -1,0 +1,17 @@
+struct Owner<T> {
+    T value;
+    constructor(T input) { this.value = input.transfer(); }
+}
+struct Window {
+    view<vector<uint8>> bytes;
+    constructor(view<vector<uint8>> src) { this.bytes = src; }
+}
+int32 main() {
+    vector<uint8> bytes = [0,255,4];
+    Window window = new Window(bytes);
+    Owner<vector<uint8>> packet = new Owner<vector<uint8>>(bytes);
+    packet.value[2] = 19;
+    if (window.bytes[2] != 19) { return 1; }
+    Owner<NativeCell> cell = new Owner<NativeCell>(new NativeCell());
+    return 0;
+}

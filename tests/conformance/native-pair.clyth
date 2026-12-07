@@ -1,0 +1,8 @@
+// A failed second acquisition must unwind only the initialized prefix.
+// Replacing a live value must first finish constructing its replacement.
+int32 main() {
+    NativeCell existing = new NativeCell();
+    NativeCellPair pair = new NativeCellPair();
+    existing = new NativeCell();
+    return 0;
+}

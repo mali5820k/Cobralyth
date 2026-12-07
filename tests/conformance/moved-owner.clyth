@@ -1,0 +1,5 @@
+int32 main() {
+    vector<int32> owner = new vector<int32>();
+    vector<int32> other = owner.transfer();
+    return owner.size();
+}

@@ -1,0 +1,41 @@
+{
+  "release": "clyth-v1.0.0-0f6b75190ba661dc361b75e2a8860187504d4b517628dad118687c4e83a2f055",
+  "previous": "clyth-v1.0.0-17f2d7083b92adeea83a6dc70b9b05814f61dacdee30f2e535778f53447bb258",
+  "source_sha256": "c2159c9bbe6f31d2903b0826a566bfd2c0b0ec6c767e71bf241d4a94646041ac",
+  "frontend_sha256": "5f0b00af0ac84cb79f66f91c3533545903101e1b78f15dc4ff84e7d081d48a4e",
+  "llvm_sha256": "9d4f31cd6bfaa8f93a4f64bb0c76aaf10bea5376e5b2120d9e88cc5e8836cd32",
+  "prelude_sha256": "09980c4f39fdaa3f15d8f47eb64a05a435bb34f1fdbec9d5ddecc7bfbc31a616",
+  "bootstrap_receipt": "vector-lifecycle-bootstrap.json.gz",
+  "bootstrap_sha256": "99f7901d669b16f1b6479068f48e2ad74709a3c744dc804e9e08ee5c8ccc460b",
+  "assets": {
+    "LICENSE": "5a70de71ec2ec82a2a16789b5814fe8d35897d2129a5ad659bf3c2c0d6b525bf",
+    "THIRD_PARTY_PROVENANCE.md": "00eb00e3f847f4ab9af7b869f529db0180f8e817e84f004acc1257c56bb1a959",
+    "ExternalLicenses.json": "ee1cd21f905146f919840dc0684a0edaac88508e81aef3fd582d609505f441e8",
+    "bin/clythc": "5c7b4ae2bf74d55610dab0655459877060d14381f5744febae375316b0a43141",
+    "libexec/zig-c++.sh": "063d0c62a85e393bec452af92864d373efa0b61e3bbb141618aa2f8911c2fb80",
+    "libexec/frontend": "5f0b00af0ac84cb79f66f91c3533545903101e1b78f15dc4ff84e7d081d48a4e",
+    "libexec/resolve-zig.sh": "aca5d90a60bc7346b40453e53254591e258de856e71dafa51bd546342781c520",
+    "libexec/zig-c.sh": "c03777a37e4116eda24fab86fb924118c185dd65e5654d92c17a4752075a0516",
+    "libexec/notices.py": "852510ee197728742219484fc550c4446c0f78dc3b85960a31a2f1aace921620",
+    "libexec/audit_no_gnu_abi.sh": "1dcabe1a9b45c71ae60619890d485a70dcec483899f215fda4720579b4a7d21e",
+    "lib/platform.o": "8774ab182a288a0b95e75760858542717cdee54858bddffad857c5d59cd0b88d",
+    "lib/standard.o": "411181476cd091808a2c1c5a04417c3c15c0322c1889ce2aedb727849901ffb5",
+    "licenses/CC-LICENSE": "f2770af6d82d2edf52f94855f84468ca5effc3d48e546a076d78e76c29aa6b16",
+    "licenses/rapidhash-LICENSE": "66bd64605a9dd4830c15ecdbef51ad0af49e467958e543fcd712c330646e7bfd",
+    "licenses/zig-embedded/zstd-LICENSE.txt": "2c1a7fa704df8f3a606f6fc010b8b5aaebf403f3aeec339a12048f1ba7331a0b",
+    "licenses/zig-embedded/sources.json": "f7e4ced6e199fbf79ab8d39f9b6b74ee977d4a6d7f50c612dfd2e3203cfd74aa",
+    "licenses/zig-embedded/LLD-LICENSE.txt": "f7891568956e34643eb6a0db1462db30820d40d7266e2a78063f2fe233ece5a0",
+    "licenses/zig-embedded/zlib-LICENSE.txt": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243",
+    "licenses/zig-embedded/Clang-LICENSE.txt": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+    "licenses/zig-embedded/LLVM-LICENSE.txt": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee"
+  },
+  "measurement_sha256": {
+    "benchmarks/results/releases/vector-lifecycle-qualification/allocator-comparison.json.gz": "d9fbee0a203769f1fc11e33fd562c80f78c593d22a923774ae32b8c5e5ce781c",
+    "benchmarks/results/releases/vector-lifecycle-qualification/confirmation-final.json.gz": "782d7787f6a50372b00e1ed1141e461c44fa53121f0d84eb0e3a7d87c5f8e871",
+    "benchmarks/results/releases/vector-lifecycle-qualification/confirmation.json.gz": "a6d9ee94691132a6023466a642a8217ae8267b0e8657c7efd00aca7a75e1ac64",
+    "benchmarks/results/releases/vector-lifecycle-qualification/phase-timings.json.gz": "aa5fc7b75d83f9a25bad648c23cd64a4d16c38bea3968bb179713f3e52f4aa4e",
+    "benchmarks/results/releases/vector-lifecycle-qualification/portfolio.json.gz": "e011dc8d92110cc97f6d7b6e9d0f4577d99f69d62339d28fc67d54078573be28",
+    "benchmarks/results/releases/vector-lifecycle-qualification/portfolio2.json.gz": "01b8b3b23a166e3343ad5b90319891dfa1cefc6f19d6ac3c30ecf3b596a9b1d6",
+    "benchmarks/results/releases/vector-lifecycle-qualification/screen.json.gz": "49f409c5e278a426d1c463e731480912d8e070f89b442a7ca0f369c600ae3298"
+  }
+}

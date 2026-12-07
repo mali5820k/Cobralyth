@@ -1,0 +1,3165 @@
+{
+  "repositories": {
+    "Cobralyth": [
+      {
+        "commit": "2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "credits": [
+          "Jackson L. Allan, copyright (c) 2022\u20132025 (LICENSE); 2022\u20132024 (cc.h)"
+        ],
+        "evidence": "https://github.com/JacksonAllan/CC/tree/2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "id": "cc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "sources": [
+          {
+            "input": "third-party/cc/cc.h",
+            "sha256": "1d0c52723e4be80c1e0a53cb531ade2d6a8fa06d1549b4b3ccd52dda89059e49"
+          }
+        ]
+      },
+      {
+        "commit": "516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "credits": [
+          "Nicolas De Carli, copyright 2025 (LICENSE) and 2026 (header)",
+          "Wang Yi, wyhash predecessor credited in the header"
+        ],
+        "evidence": "https://github.com/Nicoshev/rapidhash/tree/516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "id": "rapidhash",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "sources": [
+          {
+            "input": "third-party/rapidhash/rapidhash.h",
+            "sha256": "67e497d9ef2aa784d3df22f70e63d7c3a45868d7e1914fc6fe95d84cb3255b0c"
+          }
+        ]
+      },
+      {
+        "commit": "7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "credits": [
+          "Tyge L\u00f8vset, copyright (c) 2026"
+        ],
+        "evidence": "https://github.com/stclib/STC/tree/7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "id": "stc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "sources": [
+          {
+            "input": "third-party/experimental/stc/include/stc/common.h",
+            "sha256": "90bad85594b0f0e2d484fce866a7b8441c23191f52ff9b53c4cb74d4f9a5d5fb"
+          },
+          {
+            "input": "third-party/experimental/stc/include/stc/cstr.h",
+            "sha256": "39c889ee4cbd6fa4da14464f7b93d1be288ebbb07d6eed3c4ddd6348df8c0a6a"
+          }
+        ]
+      },
+      {
+        "commit": "93cddfb56c32976d8aeefd45ef9094167f64b285",
+        "credits": [
+          "Patrick Pelissier, copyright (c) 2017\u20132026; see each header for original years"
+        ],
+        "evidence": "https://github.com/P-p-H-d/mlib/tree/93cddfb56c32976d8aeefd45ef9094167f64b285",
+        "id": "mlib",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "93cddfb56c32976d8aeefd45ef9094167f64b285",
+        "sources": [
+          {
+            "input": "third-party/experimental/mlib/m-array.h",
+            "sha256": "46e93d162347c64e79fee20d28ed3b4dda1f71afb373d35129442bb306e02e05"
+          },
+          {
+            "input": "third-party/experimental/mlib/m-core.h",
+            "sha256": "ef4f3a85a7ee79eea8ac376bce7a61c68ca03de8daedba8392ddbecc39164c36"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Unicode, Inc."
+        ],
+        "evidence": "https://www.unicode.org/Public/zipped/15.0.0/UCD.zip",
+        "id": "unicode-ucd",
+        "license": "Unicode-DFS-2016",
+        "method": "Versioned Unicode data release and derived STC source file. Independent Unicode Git commit unspecified.",
+        "revision": "Unicode 15.0.0",
+        "sources": [
+          {
+            "input": "Unicode 15.0.0 official UCD.zip",
+            "sha256": "5fbde400f3e687d25cc9b0a8d30d7619e76cb2f4c3e85ba9df8ec1312cb6718c"
+          },
+          {
+            "input": "third-party/experimental/stc/include/stc/priv/utf8_tab.c",
+            "sha256": "33f7280f52923a949701946e82f775b272af33b29dfe8b6e91a9183ae68e444f"
+          }
+        ]
+      },
+      {
+        "commit": "7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "credits": [
+          "Bjoern Hoehrmann"
+        ],
+        "evidence": "https://github.com/stclib/STC/tree/7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "id": "utf8-dfa",
+        "license": "MIT",
+        "method": "The commit is the STC containing revision. Its decoder credits Bj\u00f6rn H\u00f6hrmann; a separate original decoder Git revision is unspecified.",
+        "revision": "2008\u20132010 decoder as cited in pinned STC",
+        "sources": [
+          {
+            "input": "third-party/experimental/stc/include/stc/priv/utf8_decode.h",
+            "sha256": "bf4902df54e10d8a260847ba547a1343014d754b54dfaceaf5b8de5a18908c1a"
+          }
+        ]
+      },
+      {
+        "commit": "1c842769cd1ef35f044f659804806505b58f0b48",
+        "credits": [
+          "Microsoft Corporation, Microsoft Research and Daan Leijen. Original per-file notices retained."
+        ],
+        "evidence": "https://github.com/microsoft/mimalloc/tree/1c842769cd1ef35f044f659804806505b58f0b48",
+        "id": "mimalloc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v3.7.1 (1c842769cd1ef35f044f659804806505b58f0b48)",
+        "sources": [
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/alloc.h",
+            "sha256": "d8b79f1a609190b2a4725d005099e097a7b2943084c21005161fe25b1eb17635"
+          },
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/free.h",
+            "sha256": "702b4f12ecd54c52d7213ee42df83fe0baab3549b4fefa704e5f37b3a636e0e2"
+          }
+        ]
+      },
+      {
+        "commit": "a9bac7f27179d7d2d97ab6fdebbd42dd6477de3d",
+        "credits": [
+          "Orson Peters, author of Glidesort 0.1.2; Apache-2.0 chosen for the experimental adaptation."
+        ],
+        "evidence": "https://github.com/orlp/glidesort/tree/a9bac7f27179d7d2d97ab6fdebbd42dd6477de3d",
+        "id": "sort-glidesort",
+        "license": "MIT OR Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "a9bac7f27179d7d2d97ab6fdebbd42dd6477de3d",
+        "sources": [
+          {
+            "input": "src/lib.rs",
+            "sha256": "7d5c1dc5f832c0aebdfd96f1301fdad50b4992dd9529d46b23841d95fe577ed8"
+          }
+        ]
+      },
+      {
+        "commit": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+        "credits": [
+          "Copyright (c) The Rust Project Contributors",
+          "Driftsort: Orson Peters and Lukas Bergdoll; ipnsort: Lukas Bergdoll and Orson Peters."
+        ],
+        "evidence": "https://github.com/rust-lang/rust/tree/58cf8f9c35b355199727627d07ae34a4e2846d67",
+        "id": "sort-rust-core",
+        "license": "MIT OR Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "58cf8f9c35b355199727627d07ae34a4e2846d67",
+        "sources": [
+          {
+            "input": "library/core/src/slice/sort/stable/mod.rs",
+            "sha256": "3f2b2d8543a1cb91c9352e041bed49949a31cbd4b1030ec1a82cca1304cb22d3"
+          }
+        ]
+      },
+      {
+        "commit": "4c357224cd9b53382248affc64e295726697bd35",
+        "credits": [
+          "Igor van den Hoven (scandum), quadsort 1.2.1.3"
+        ],
+        "evidence": "https://github.com/scandum/quadsort/tree/4c357224cd9b53382248affc64e295726697bd35",
+        "id": "sort-quadsort",
+        "license": "Unlicense",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "4c357224cd9b53382248affc64e295726697bd35",
+        "sources": [
+          {
+            "input": "src/quadsort.h",
+            "sha256": "cbf5c7a81b8b72a9029887a4f6a9c7d2de72c1b0da0c9dc2b51f216957fcd933"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Free Software Foundation, Inc.",
+          "Hewlett-Packard Company (1994) and Silicon Graphics Computer Systems, Inc. (1996), permissions in the original header."
+        ],
+        "id": "sort-libstdcxx",
+        "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+        "method": "Distribution-packaged GCC control. The package version and the exact installed header bytes are the recorded source identity.",
+        "revision": "Installed GCC 16.2.1 20260819 (Red Hat 16.2.1-2); bits/stl_algo.h sha256 b1b7526cce2cbc6e734eaec98efbe30daaa8029f489bffbd9f0b5adb266b2241",
+        "sources": [
+          {
+            "input": "Installed bits/stl_algo.h",
+            "sha256": "b1b7526cce2cbc6e734eaec98efbe30daaa8029f489bffbd9f0b5adb266b2241"
+          }
+        ]
+      },
+      {
+        "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "credits": [
+          "Copyright (c) 2022 Martin Leitner-Ankerl <martin.ankerl@gmail.com>"
+        ],
+        "evidence": "https://github.com/martinus/unordered_dense/tree/3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "id": "tables-unordered-dense",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v4.8.1 3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "sources": [
+          {
+            "input": "include/ankerl/unordered_dense.h",
+            "sha256": "bc1174255ec5052ec6b82d69fb8e58b4d29615306996241df33f2c4cc47465a1"
+          }
+        ]
+      },
+      {
+        "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "credits": [
+          "Wang Yi and wyhash contributors"
+        ],
+        "evidence": "https://github.com/martinus/unordered_dense/blob/3234af2c03549bc85656bfd3a86993bf1cd8aef1/include/ankerl/unordered_dense.h",
+        "id": "tables-wyhash-lineage",
+        "license": "Unlicense",
+        "method": "Commit identifies the containing unordered_dense header. Its original wyhash implementation revision was not recorded; the separately recorded Unlicense reference establishes the license text only.",
+        "revision": "Indirect through unordered_dense 3234af2c03549bc85656bfd3a86993bf1cd8aef1; upstream did not specify its original wyhash commit. Unlicense text verified at e4764a0b637d34d3421a7760affada9288b625a8.",
+        "sources": [
+          {
+            "input": "include/ankerl/unordered_dense.h",
+            "sha256": "bc1174255ec5052ec6b82d69fb8e58b4d29615306996241df33f2c4cc47465a1"
+          }
+        ]
+      },
+      {
+        "commit": "11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "credits": [
+          "Copyright 2022-2025 Joaquin M Lopez Munoz.",
+          "Copyright 2023 Christian Mazakas.",
+          "Copyright 2024 Braden Ganetsky."
+        ],
+        "evidence": "https://github.com/boostorg/unordered/tree/11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "id": "tables-boost-unordered",
+        "license": "BSL-1.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "boost-1.90.0 11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "sources": [
+          {
+            "input": "include/boost/unordered/detail/foa/core.hpp",
+            "sha256": "b7cbe1da71b8879658945233faaca48935d45d07be5925f77aefe19d297b76da"
+          }
+        ]
+      },
+      {
+        "commit": "e7c21567a8b28130c9ba290829f4220a50337877",
+        "credits": [
+          "Huang Yuanbing and contributors; full upstream header and project notices attached."
+        ],
+        "evidence": "https://github.com/ktprime/emhash/tree/e7c21567a8b28130c9ba290829f4220a50337877",
+        "id": "tables-emilib2",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "e7c21567a8b28130c9ba290829f4220a50337877",
+        "sources": [
+          {
+            "input": "ktprime/emhash archive",
+            "sha256": "d6e1248da35e3c59932859482ac617b70a4f5c0068e4bcfe4da94282fdbb7c21"
+          }
+        ]
+      },
+      {
+        "commit": "838464314d0fac9e797c9dc1da99e5a4c07c54ae",
+        "credits": [
+          "Copyright (c) 2016 Amanieu d'Antras and hashbrown contributors."
+        ],
+        "evidence": "https://github.com/rust-lang/hashbrown/tree/838464314d0fac9e797c9dc1da99e5a4c07c54ae",
+        "id": "tables-hashbrown",
+        "license": "MIT OR Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0.17.2 838464314d0fac9e797c9dc1da99e5a4c07c54ae",
+        "sources": [
+          {
+            "input": "src/lib.rs",
+            "sha256": "66a61c94dff44a0dcb2db327029ad425beee1b6c9e689c0427024f7854ec04ee"
+          }
+        ]
+      },
+      {
+        "commit": "7e85c6d11a0289d5eead7c1404de8203c52f8cf8",
+        "credits": [
+          "Copyright (c) 2021 The fast_float authors",
+          "Daniel Lemire (Original)",
+          "Jo\u00e3o Paulo Magalhaes (Original)",
+          "Koleman Nix (C Port)",
+          "Contributors listed by the upstream header: Eugene Golushkov, Maksim Kita, Marcin Wojdyr, Neal Richardson, Tim Paine, Fabio Pellacini, L\u00e9n\u00e1rd Szolnoki, Jan Pharago, Maya Warrier, Taha Khokhar, Anders Dalvander, Koleman Nix, Michael Grunder"
+        ],
+        "evidence": "https://github.com/kolemannix/ffc.h/tree/7e85c6d11a0289d5eead7c1404de8203c52f8cf8",
+        "id": "ffc-h",
+        "license": "MIT OR Apache-2.0 OR BSL-1.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "7e85c6d11a0289d5eead7c1404de8203c52f8cf8",
+        "sources": [
+          {
+            "input": "third-party/experimental/ffc/ffc.h",
+            "sha256": "f2607a2f14ed4ea770cbb54ce43b395dabeed9185b8f98075023bdbf7ebce7ec"
+          },
+          {
+            "input": "third-party/experimental/ffc/CONTRIBUTORS",
+            "sha256": "bd7d29b265f68e38d80a7e0f978ce71ca5a38671b1bfe2ff50588858ca22c404"
+          }
+        ]
+      },
+      {
+        "commit": "3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "credits": [
+          "Ash Vardanian and StringZilla contributors. See the original CITATION.cff, DOI 10.5281/zenodo.21472333."
+        ],
+        "evidence": "https://github.com/ashvardanian/StringZilla/tree/3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "id": "stringzilla",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v5.3.2 3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "sources": [
+          {
+            "input": "experimental/byte-kernels/licenses/StringZilla-CITATION.cff",
+            "sha256": "8f4b758e984f94a505667d6ae701ee65da196eec944ec05948c612815dcab254"
+          }
+        ]
+      },
+      {
+        "commit": "24fdd5b7a4c1c8b5deb5b56756b9dbc8e08c86a8",
+        "credits": [
+          "Zig contributors"
+        ],
+        "evidence": "https://codeberg.org/api/v1/repos/ziglang/zig/git/tags/44d9672fed001115e674fd5ddb32747ef43a7af4",
+        "id": "zig",
+        "license": "MIT",
+        "method": "Verified upstream Zig release tag. The installation artifact is a separately hashed deterministic local SDK repack.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Rich Felker et al.; see COPYRIGHT for the per-file exceptions and additional holders."
+        ],
+        "id": "musl",
+        "license": "LicenseRef-musl-distribution",
+        "method": "SDK-packaged musl with a local bounded strnlen repair. The exact enclosing Zig SDK archive and libc source member pin the input; an independent musl commit was not recorded.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          },
+          {
+            "input": "zig-x86_64-linux-0.16.0/lib/libc/musl/arch/aarch64/atomic_arch.h",
+            "sha256": "68121d17f5d852fff33945d8bd70aef2d7c25f35d6932cd7d4ab4a9270881ca1"
+          }
+        ]
+      },
+      {
+        "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "credits": [
+          "DeNA Co., Ltd.; Kazuho Oku; Fastly, Inc.; Tatsuhiro Tsujikawa and nghttp2 contributors; individual holders and years in the component notices."
+        ],
+        "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "id": "h2o",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+            "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+          }
+        ]
+      },
+      {
+        "commit": "8b4a38dc994a110abaec8a400615567bd996105f",
+        "credits": [
+          "Copyright (c) 2020 YaoYuan <ibireme@gmail.com>"
+        ],
+        "evidence": "https://github.com/ibireme/yyjson/tree/8b4a38dc994a110abaec8a400615567bd996105f",
+        "id": "yyjson",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "8b4a38dc994a110abaec8a400615567bd996105f",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/yyjson/src/yyjson.c",
+            "sha256": "ac2e9bbb2e2d9149d90878d40506a1d624fa0b33c979a11b61075c54782c6d6a"
+          },
+          {
+            "input": "ecosystem/upstream/yyjson/src/yyjson.h",
+            "sha256": "175867c5493a5df648cec566717fa1c29aa2f6096f5f0cf1efad0b65e1f6d7b3"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2013-2024 Ramon Santamaria (@raysan5)"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "id": "raylib",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/raylib/src/rcore.c",
+            "sha256": "cb8d42cb286e9c5fa1666296b3e82d28d4e39469bd588c9b3643ad3564a98d9e"
+          },
+          {
+            "input": "ecosystem/upstream/raylib/src/rtextures.c",
+            "sha256": "300f788ffb01e39463a4fca05ecc5970ba1f60420bac9f92e9cc9029cc304c81"
+          }
+        ]
+      },
+      {
+        "commit": "45e844fa2a14ec92d146bd8f5778ac130b6625fb",
+        "credits": [
+          "The OpenSSL Project authors and contributors"
+        ],
+        "evidence": "https://api.github.com/repos/openssl/openssl/commits/openssl-3.5.9",
+        "id": "openssl",
+        "license": "Apache-2.0",
+        "method": "Upstream release tag resolved to this commit.",
+        "revision": "openssl-openssl-3.5.9",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/openssl-3.5.9.tar.gz",
+            "sha256": "796831ec533bf41998eaaee9d632d921b8a69f57394fa4086ff01a941113d26d"
+          }
+        ]
+      },
+      {
+        "commit": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf",
+        "credits": [
+          "Jean-loup Gailly and Mark Adler"
+        ],
+        "evidence": "https://api.github.com/repos/madler/zlib/commits/v1.3.1",
+        "id": "zlib-benchmark",
+        "license": "Zlib",
+        "method": "Upstream release tag resolved to this commit.",
+        "revision": "zlib-1.3.1",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/zlib-1.3.1.tar.gz",
+            "sha256": "17e88863f3600672ab49182f217281b6fc4d3c762bde361935e436a95214d05c"
+          }
+        ]
+      },
+      {
+        "commit": "e7c21567a8b28130c9ba290829f4220a50337877",
+        "credits": [
+          "Copyright (c) 2021-2026 Huang Yuanbing & bailuzhou AT 163.com",
+          "Copyright (c) 2019-2026 Huang Yuanbing & bailuzhou AT 163.com (config.hpp)"
+        ],
+        "evidence": "https://github.com/ktprime/emhash/tree/e7c21567a8b28130c9ba290829f4220a50337877",
+        "id": "tables-emhash8",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "e7c21567a8b28130c9ba290829f4220a50337877",
+        "sources": [
+          {
+            "input": "ktprime/emhash archive",
+            "sha256": "d6e1248da35e3c59932859482ac617b70a4f5c0068e4bcfe4da94282fdbb7c21"
+          }
+        ]
+      },
+      {
+        "commit": "255c84dadd029fd8ad25c5efb5933e47beaa00c7",
+        "credits": [
+          "The Abseil Authors (AUTHORS lists Google Inc.)"
+        ],
+        "evidence": "https://github.com/abseil/abseil-cpp/tree/255c84dadd029fd8ad25c5efb5933e47beaa00c7",
+        "id": "tables-abseil",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "255c84dadd029fd8ad25c5efb5933e47beaa00c7",
+        "sources": [
+          {
+            "input": "absl/container/internal/raw_hash_set.h",
+            "sha256": "d713db869b3e9e5739f541e187f134ec5df4c82b4f6a68ae816a47a540fc3f53"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-blake2b",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "25c8c65a6e5f0f4d4b564a0343861898c6f2778b",
+        "credits": [
+          "Copyright (c) 2014-2023 Ramon Santamaria (@raysan5)"
+        ],
+        "evidence": "https://github.com/raysan5/raygui/tree/25c8c65a6e5f0f4d4b564a0343861898c6f2778b",
+        "id": "raygui",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "25c8c65a6e5f0f4d4b564a0343861898c6f2778b",
+        "sources": [
+          {
+            "input": "sources/raygui/src/raygui.h",
+            "sha256": "36491f2067a5ff18e366f950dde2945bbcf9f75c1ab560ff9c8ca3ab6c7d0145"
+          }
+        ]
+      },
+      {
+        "commit": "98d1f3a45aae568ccd6ed5fec179330f47d4d356",
+        "credits": [
+          "Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>"
+        ],
+        "evidence": "https://github.com/libsdl-org/SDL/tree/98d1f3a45aae568ccd6ed5fec179330f47d4d356",
+        "id": "gui-sdl2",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "98d1f3a45aae568ccd6ed5fec179330f47d4d356",
+        "sources": [
+          {
+            "input": "sources/sdl2/SDL.h",
+            "sha256": "952e89e1dc4e0dd1a7bea6a153df632b8cdb6e433a9b3b0702c5ffe15b9b9360"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2021 Miles Fogle"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-msf-gif",
+        "license": "MIT OR Unlicense",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/msf_gif.h",
+            "sha256": "bcf1fe3591fb9ea0e375c448dcc02fa4471fe3b143f7bab9ac0847afcf6807d0"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2020-2023 Micha Mettke"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-sdefl",
+        "license": "MIT OR Unlicense",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/sdefl.h",
+            "sha256": "089a9a9e119e54ec02a6e87d904cb0c707fbfb2a6ecca3506ce80bc9e755c241"
+          },
+          {
+            "input": "sources/raylib/src/external/sinfl.h",
+            "sha256": "eb884c9e7188f05c5003a3add47c0b014647135310a7ae1fec4705ef2d203185"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2017 Sean Barrett"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-stb",
+        "license": "MIT OR Unlicense",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/stb_image.h",
+            "sha256": "594c2fe35d49488b4382dbfaec8f98366defca819d916ac95becf3e75f4200b3"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_image_resize2.h",
+            "sha256": "75eaf304de3b578f66023bd9182cfd33fb57bf2f74c86263219de0b0e02fe6b4"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_image_write.h",
+            "sha256": "cbd5f0ad7a9cf4468affb36354a1d2338034f2c12473cf1a8e32053cb6914a05"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_perlin.h",
+            "sha256": "17e688447a02776fe667e0b6a5d1155bf85c827a83f787ae2d44f57699274960"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_rect_pack.h",
+            "sha256": "6388366a30de57c1b4c29b6eed4ed1c7d758fc1443d2dd95cfce943370bb3aa1"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_truetype.h",
+            "sha256": "ecd30b05e0dd4fea3a13c26810dd9e1992dc379049482c393d5a19e6b5090aab"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2021 Dominic Szablewski"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-qoi",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/qoi.h",
+            "sha256": "be17cb4ea880327f430107169d2df09e3ce82124a194f35358cef74bcc5a9ed7"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2013-2022 David Herberth",
+          "Copyright (c) 2008-2018 The Khronos Group Inc.",
+          "Copyright (c) 2013-2020 The Khronos Group Inc."
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-glad",
+        "license": "MIT AND Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/glad.h",
+            "sha256": "220b47282d4aee2c9cd2cba21943c29c0684f1bd489ff66d36d7ea1d2e9418c3"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2023 Ramon Santamaria (@raysan5)",
+          "David Blackman and Sebastiano Vigna, xoshiro128**",
+          "Sebastiano Vigna, SplitMix64"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-rprand",
+        "license": "Zlib AND CC0-1.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/rprand.h",
+            "sha256": "52449d9a7fd1f2810470ed7db6528d12472f77e685a53105277e3ed24dd5f2d7"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2013-2022 Ramon Santamaria (@raysan5)"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-rl-gputex",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/rl_gputex.h",
+            "sha256": "47eb4b4d0e12cacdb3f48296ef799107ef7d43c88cd8e963302e73ac9479d2f3"
+          }
+        ]
+      },
+      {
+        "commit": "c293dd49cbe25e1fe8d97d94a5cb618e7b6d831e",
+        "credits": [
+          "Copyright 2009 The Go Authors. All rights reserved."
+        ],
+        "evidence": "https://go.googlesource.com/go/+/refs/tags/go1.26.8?format=JSON",
+        "id": "go-editor-runtime",
+        "license": "BSD-3-Clause",
+        "method": "Official Go tag verified; representative source file read at the peeled revision.",
+        "revision": "go1.26.8",
+        "sources": [
+          {
+            "input": "src/runtime/malloc.go",
+            "sha256": "67e74184452cc6cb5bedee04fbbd6f395822e1cffbb4f91ad4a484796d7f021f"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/blob/068ff080b369adfac81509f9b57b2afabaf82dc5/library/hkdf.c",
+        "id": "mbedtls-hkdf",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/hkdf.c",
+            "sha256": "c23ddf951e5037cf279a8974a6b228711ecdc0e7ada33b0eb3937f540079391c"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-ietf-aead",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant",
+          "Daniel J. Bernstein (SUPERCOP ref10 X25519 implementation)"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-x25519",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-x509-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/asn1parse.c",
+            "sha256": "d7d4ab84977626f3cb741ec6d606591f1665defad6d8c17e1c957022803d3ded"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/x509_crt.c",
+            "sha256": "3b484debf0811babaa87450f689e38d7ed60257193c67bbe78f2c89d4226b027"
+          }
+        ]
+      },
+      {
+        "commit": "e3a3d4c57d5ecc01453a575621882a384c1995a3",
+        "credits": [
+          "Copyright (c) 2016 The Inter Project Authors"
+        ],
+        "evidence": "https://api.github.com/repos/rsms/inter/commits/v4.1",
+        "id": "gui-inter-fonts",
+        "license": "OFL-1.1",
+        "method": "Upstream release tag resolved to this commit. The separately hashed TTF files are the actual distributed font builds.",
+        "revision": "v4.1",
+        "sources": [
+          {
+            "input": "packages/incubator/gui/fonts/Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82"
+          },
+          {
+            "input": "packages/incubator/gui/fonts/Inter-SemiBold.ttf",
+            "sha256": "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3"
+          }
+        ]
+      },
+      {
+        "commit": "4b0192046158094654e865245832c66d2104219e",
+        "credits": [
+          "Digitized data copyright (c) 2010 Google Corporation, reserved font names Arimo, Tinos and Cousine",
+          "Copyright (c) 2012 Red Hat, Inc., reserved font name Liberation"
+        ],
+        "evidence": "https://api.github.com/repos/liberationfonts/liberation-fonts/commits/2.1.5",
+        "id": "gui-liberation-mono",
+        "license": "OFL-1.1",
+        "method": "Upstream release tag resolved to this commit. The separately hashed TTF files are the actual distributed font builds.",
+        "revision": "2.1.5",
+        "sources": [
+          {
+            "input": "packages/incubator/gui/fonts/LiberationMono-Regular.ttf",
+            "sha256": "f2b83c763e8afd21709333370bed4774337fae82267937e2b5aea7e2fbd922c1"
+          }
+        ]
+      }
+    ],
+    "clyth-aesgcm": [
+      {
+        "commit": "8ef7680081c61b486622f2d983c0d3d21e83caad",
+        "credits": [
+          "2016 Thomas Pornin <pornin@bolet.org>"
+        ],
+        "evidence": "https://www.bearssl.org/gitweb/?p=BearSSL;a=commit;h=v0.6",
+        "id": "bearssl-ct-aes-sbox",
+        "license": "MIT",
+        "method": "Upstream annotated v0.6 resolves to this commit. Source and original license were checked against the official distribution.",
+        "revision": "0.6",
+        "sources": [
+          {
+            "input": "Official bearssl-0.6.tar.gz",
+            "sha256": "6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14"
+          },
+          {
+            "input": "src/symcipher/aes_ct.c",
+            "sha256": "673c1c82e9a62ba349b806674249b62ed3116482f06f433f6ce71decd9413f0c"
+          }
+        ]
+      },
+      {
+        "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "credits": [
+          "2014 Joseph Birr-Pixton <jpixton@gmail.com>"
+        ],
+        "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d/deps/picotls/deps/cifra",
+        "id": "cifra-gf128",
+        "license": "CC0-1.0",
+        "method": "Exact Cifra code from the pinned H2O/picotls distribution. The recorded commit identifies the enclosing H2O tree.",
+        "revision": "H2O source snapshot 8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "sources": [
+          {
+            "input": "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d/deps/picotls/deps/cifra/src/gf128.c",
+            "sha256": "5c118ca34b0e609de431ec902fdbf45e6f73a2041b6e1cf91eb6f85d37cb4adb"
+          },
+          {
+            "input": "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+            "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+          }
+        ]
+      }
+    ],
+    "clyth-cdb": [],
+    "clyth-cdb-cli": [],
+    "clyth-cdb-fingerprint": [
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      }
+    ],
+    "clyth-cdb-gui": [],
+    "clyth-digest": [
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-blake2b",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      }
+    ],
+    "clyth-docs": [
+      {
+        "commit": "5c6ef4044610a2a325780261f41730a33a919f98",
+        "credits": [
+          "Copyright (c) 2013-present, Facebook, Inc.",
+          "Meta Platforms, Inc. and affiliates (existing redistribution notice)"
+        ],
+        "evidence": "https://api.github.com/repos/facebook/react/commits/v16.0.0",
+        "id": "react",
+        "license": "MIT",
+        "method": "npm omits gitHead. The release tag v16.0.0 resolves to this commit. The vendored UMD runtime is byte-identical to the npm member.",
+        "revision": "16.0.0",
+        "sources": [
+          {
+            "input": "Official npm react-16.0.0.tgz",
+            "sha256": "fcfad5a503535de0206f65eae14c34715d211e912744e26860934a746347a069"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Copyright (c) 2013-present, Facebook, Inc.",
+          "Meta Platforms, Inc. and affiliates (existing redistribution notice)"
+        ],
+        "evidence": "https://registry.npmjs.org/react-dom/16.0.1",
+        "id": "react-dom",
+        "license": "MIT",
+        "method": "Source archive verified against npm dist integrity and SHA-1; SHA-256 shown here. The vendored UMD runtime equals the official npm member. npm omits gitHead and upstream exposes no v16.0.1 tag; the npm archive is the exact publication pin.",
+        "revision": "16.0.1",
+        "sources": [
+          {
+            "input": "Official npm react-dom-16.0.1.tgz",
+            "sha256": "c7badc809dd426e9afd83aedcc1ad9900033f949a93f2d080c420b5dba130d06"
+          }
+        ]
+      },
+      {
+        "commit": "a89774b252c91612203876984bbd6addbe3b5a0e",
+        "credits": [
+          "Sindre Sorhus"
+        ],
+        "evidence": "https://registry.npmjs.org/object-assign/4.1.1",
+        "id": "object-assign",
+        "license": "MIT",
+        "method": "Source archive verified against npm dist integrity and SHA-1; SHA-256 shown here. The commit is npm\u2019s published gitHead.",
+        "revision": "4.1.1",
+        "sources": [
+          {
+            "input": "Official npm object-assign-4.1.1.tgz",
+            "sha256": "782d726a263ba7b26cced612af97b80035516df4b0cd788524e7b2cebc4e29ed"
+          }
+        ]
+      },
+      {
+        "commit": "0a02fac537bf5e55fd8cd908af650454523d6b8c",
+        "credits": [
+          "Facebook, Inc. and contributors"
+        ],
+        "evidence": "https://registry.npmjs.org/fbjs/0.8.16",
+        "id": "fbjs",
+        "license": "MIT",
+        "method": "Source archive verified against npm dist integrity and SHA-1; SHA-256 shown here. The commit is npm\u2019s published gitHead.",
+        "revision": "0.8.16",
+        "sources": [
+          {
+            "input": "Official npm fbjs-0.8.16.tgz",
+            "sha256": "97df09234acf6c5e55efa2c3094c919b5249e685a44a378b818e2cf836378b7d"
+          }
+        ]
+      },
+      {
+        "commit": "155f4cc27ae7e566bb2825edb9f4467ed1d0d2b2",
+        "credits": [
+          "Facebook, Inc. and contributors"
+        ],
+        "evidence": "https://registry.npmjs.org/prop-types/15.6.0",
+        "id": "prop-types",
+        "license": "MIT",
+        "method": "Source archive verified against npm dist integrity and SHA-1; SHA-256 shown here. The commit is npm\u2019s published gitHead.",
+        "revision": "15.6.0",
+        "sources": [
+          {
+            "input": "Official npm prop-types-15.6.0.tgz",
+            "sha256": "06fafd4c008d5766056e8daea70b19277204b60fed4c07194c2155eedf1207c1"
+          }
+        ]
+      },
+      {
+        "commit": "7ac2ea3977fcac3d4c5be8d2a037812820c65f28",
+        "credits": [
+          "TJ Holowaychuk",
+          "Andreas Lubbe",
+          "Tiancheng \u201cTimothy\u201d Gu"
+        ],
+        "evidence": "https://registry.npmjs.org/escape-html/1.0.3",
+        "id": "escape-html",
+        "license": "MIT",
+        "method": "Source archive verified against npm dist integrity and SHA-1; SHA-256 shown here. The commit is npm\u2019s published gitHead. This identifies the independently checked escape-html source/license; the precise adaptation in React DOM is pinned by its own npm archive.",
+        "revision": "Adaptation pinned by react-dom@16.0.1; license verified against escape-html@1.0.3",
+        "sources": [
+          {
+            "input": "Official npm escape-html-1.0.3.tgz",
+            "sha256": "a101155c3cbdfb1e4f98f2f83c8b5e392db6accfa606df0eba8b87a5762b0366"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Modernizr contributors; original embedded attribution identifies the custom build"
+        ],
+        "evidence": "https://registry.npmjs.org/react-dom/-/react-dom-16.0.1.tgz",
+        "id": "modernizr-custom",
+        "license": "MIT",
+        "method": "The shipped React DOM vendor header calls this 3.0.0pre (Custom Build). The separate 3.0.0 npm package reports a9a90192ea11dc0ff916431b40227734af9074b6 for checking its abbreviated notice. No exact Git commit for the incorporated custom code was established.",
+        "revision": "3.0.0pre custom feature detection pinned inside react-dom@16.0.1",
+        "sources": [
+          {
+            "input": "Containing react-dom-16.0.1.tgz",
+            "sha256": "c7badc809dd426e9afd83aedcc1ad9900033f949a93f2d080c420b5dba130d06"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Bogus\u0142aw Jackowski and Janusz M. Nowacki on behalf of TeX Users Groups.",
+          "The embedded Type 1 programs retain Copyright 2003\u20132009; the family distribution identifies 2003\u20132021."
+        ],
+        "evidence": "https://mirrors.mit.edu/CTAN/fonts/lm.zip",
+        "id": "latin-modern",
+        "license": "LicenseRef-GUST-Font-License",
+        "method": "The embedded PDF programs identify 2.004. The 2.005 CTAN package contains this byte-identical TeX Live Type 1 font. GUST and CTAN provide a versioned distribution; a corresponding Git commit was not established.",
+        "revision": "Embedded Type 1 programs 2.004; Latin Modern family distribution 2.005",
+        "sources": [
+          {
+            "input": "CTAN Latin Modern family archive lm.zip",
+            "sha256": "71c48809cb50fbfe09c8eddaa251398957c7b243acdf69f7f807268f0d42c939"
+          },
+          {
+            "input": "lm/fonts/type1/public/lm/lmr10.pfb",
+            "sha256": "84eb01245abb17c0530ca3909427256d73df8bed2d7243b9f2717ca08c010ac8"
+          }
+        ]
+      }
+    ],
+    "clyth-graphics": [
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2013-2022 David Herberth",
+          "Copyright (c) 2008-2018 The Khronos Group Inc.",
+          "Copyright (c) 2013-2020 The Khronos Group Inc."
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-glad",
+        "license": "MIT AND Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/glad.h",
+            "sha256": "220b47282d4aee2c9cd2cba21943c29c0684f1bd489ff66d36d7ea1d2e9418c3"
+          }
+        ]
+      },
+      {
+        "commit": "e3a3d4c57d5ecc01453a575621882a384c1995a3",
+        "credits": [
+          "Copyright (c) 2016 The Inter Project Authors"
+        ],
+        "evidence": "https://api.github.com/repos/rsms/inter/commits/v4.1",
+        "id": "gui-inter-fonts",
+        "license": "OFL-1.1",
+        "method": "Upstream release tag resolved to this commit. The separately hashed TTF files are the actual distributed font builds.",
+        "revision": "v4.1",
+        "sources": [
+          {
+            "input": "packages/incubator/gui/fonts/Inter-Regular.ttf",
+            "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82"
+          },
+          {
+            "input": "packages/incubator/gui/fonts/Inter-SemiBold.ttf",
+            "sha256": "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3"
+          }
+        ]
+      },
+      {
+        "commit": "4b0192046158094654e865245832c66d2104219e",
+        "credits": [
+          "Digitized data copyright (c) 2010 Google Corporation, reserved font names Arimo, Tinos and Cousine",
+          "Copyright (c) 2012 Red Hat, Inc., reserved font name Liberation"
+        ],
+        "evidence": "https://api.github.com/repos/liberationfonts/liberation-fonts/commits/2.1.5",
+        "id": "gui-liberation-mono",
+        "license": "OFL-1.1",
+        "method": "Upstream release tag resolved to this commit. The separately hashed TTF files are the actual distributed font builds.",
+        "revision": "2.1.5",
+        "sources": [
+          {
+            "input": "packages/incubator/gui/fonts/LiberationMono-Regular.ttf",
+            "sha256": "f2b83c763e8afd21709333370bed4774337fae82267937e2b5aea7e2fbd922c1"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2021 Miles Fogle"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-msf-gif",
+        "license": "MIT OR Unlicense",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/msf_gif.h",
+            "sha256": "bcf1fe3591fb9ea0e375c448dcc02fa4471fe3b143f7bab9ac0847afcf6807d0"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2021 Dominic Szablewski"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-qoi",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/qoi.h",
+            "sha256": "be17cb4ea880327f430107169d2df09e3ce82124a194f35358cef74bcc5a9ed7"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2013-2022 Ramon Santamaria (@raysan5)"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-rl-gputex",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/rl_gputex.h",
+            "sha256": "47eb4b4d0e12cacdb3f48296ef799107ef7d43c88cd8e963302e73ac9479d2f3"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2023 Ramon Santamaria (@raysan5)",
+          "David Blackman and Sebastiano Vigna, xoshiro128**",
+          "Sebastiano Vigna, SplitMix64"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-rprand",
+        "license": "Zlib AND CC0-1.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/rprand.h",
+            "sha256": "52449d9a7fd1f2810470ed7db6528d12472f77e685a53105277e3ed24dd5f2d7"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2020-2023 Micha Mettke"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-sdefl",
+        "license": "MIT OR Unlicense",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/sdefl.h",
+            "sha256": "089a9a9e119e54ec02a6e87d904cb0c707fbfb2a6ecca3506ce80bc9e755c241"
+          },
+          {
+            "input": "sources/raylib/src/external/sinfl.h",
+            "sha256": "eb884c9e7188f05c5003a3add47c0b014647135310a7ae1fec4705ef2d203185"
+          }
+        ]
+      },
+      {
+        "commit": "98d1f3a45aae568ccd6ed5fec179330f47d4d356",
+        "credits": [
+          "Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>"
+        ],
+        "evidence": "https://github.com/libsdl-org/SDL/tree/98d1f3a45aae568ccd6ed5fec179330f47d4d356",
+        "id": "gui-sdl2",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "98d1f3a45aae568ccd6ed5fec179330f47d4d356",
+        "sources": [
+          {
+            "input": "sources/sdl2/SDL.h",
+            "sha256": "952e89e1dc4e0dd1a7bea6a153df632b8cdb6e433a9b3b0702c5ffe15b9b9360"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2017 Sean Barrett"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external",
+        "id": "gui-stb",
+        "license": "MIT OR Unlicense",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "raylib copy at c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "sources/raylib/src/external/stb_image.h",
+            "sha256": "594c2fe35d49488b4382dbfaec8f98366defca819d916ac95becf3e75f4200b3"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_image_resize2.h",
+            "sha256": "75eaf304de3b578f66023bd9182cfd33fb57bf2f74c86263219de0b0e02fe6b4"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_image_write.h",
+            "sha256": "cbd5f0ad7a9cf4468affb36354a1d2338034f2c12473cf1a8e32053cb6914a05"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_perlin.h",
+            "sha256": "17e688447a02776fe667e0b6a5d1155bf85c827a83f787ae2d44f57699274960"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_rect_pack.h",
+            "sha256": "6388366a30de57c1b4c29b6eed4ed1c7d758fc1443d2dd95cfce943370bb3aa1"
+          },
+          {
+            "input": "sources/raylib/src/external/stb_truetype.h",
+            "sha256": "ecd30b05e0dd4fea3a13c26810dd9e1992dc379049482c393d5a19e6b5090aab"
+          }
+        ]
+      },
+      {
+        "commit": "1c842769cd1ef35f044f659804806505b58f0b48",
+        "credits": [
+          "Microsoft Corporation, Microsoft Research and Daan Leijen. Original per-file notices retained."
+        ],
+        "evidence": "https://github.com/microsoft/mimalloc/tree/1c842769cd1ef35f044f659804806505b58f0b48",
+        "id": "mimalloc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v3.7.1 (1c842769cd1ef35f044f659804806505b58f0b48)",
+        "sources": [
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/alloc.h",
+            "sha256": "d8b79f1a609190b2a4725d005099e097a7b2943084c21005161fe25b1eb17635"
+          },
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/free.h",
+            "sha256": "702b4f12ecd54c52d7213ee42df83fe0baab3549b4fefa704e5f37b3a636e0e2"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Rich Felker et al.; see COPYRIGHT for the per-file exceptions and additional holders."
+        ],
+        "id": "musl",
+        "license": "LicenseRef-musl-distribution",
+        "method": "SDK-packaged musl with a local bounded strnlen repair. The exact enclosing Zig SDK archive and libc source member pin the input; an independent musl commit was not recorded.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          },
+          {
+            "input": "zig-x86_64-linux-0.16.0/lib/libc/musl/arch/aarch64/atomic_arch.h",
+            "sha256": "68121d17f5d852fff33945d8bd70aef2d7c25f35d6932cd7d4ab4a9270881ca1"
+          }
+        ]
+      },
+      {
+        "commit": "25c8c65a6e5f0f4d4b564a0343861898c6f2778b",
+        "credits": [
+          "Copyright (c) 2014-2023 Ramon Santamaria (@raysan5)"
+        ],
+        "evidence": "https://github.com/raysan5/raygui/tree/25c8c65a6e5f0f4d4b564a0343861898c6f2778b",
+        "id": "raygui",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "25c8c65a6e5f0f4d4b564a0343861898c6f2778b",
+        "sources": [
+          {
+            "input": "sources/raygui/src/raygui.h",
+            "sha256": "36491f2067a5ff18e366f950dde2945bbcf9f75c1ab560ff9c8ca3ab6c7d0145"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2013-2024 Ramon Santamaria (@raysan5)"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "id": "raylib",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/raylib/src/rcore.c",
+            "sha256": "cb8d42cb286e9c5fa1666296b3e82d28d4e39469bd588c9b3643ad3564a98d9e"
+          },
+          {
+            "input": "ecosystem/upstream/raylib/src/rtextures.c",
+            "sha256": "300f788ffb01e39463a4fca05ecc5970ba1f60420bac9f92e9cc9029cc304c81"
+          }
+        ]
+      },
+      {
+        "commit": "24fdd5b7a4c1c8b5deb5b56756b9dbc8e08c86a8",
+        "credits": [
+          "Zig contributors"
+        ],
+        "evidence": "https://codeberg.org/api/v1/repos/ziglang/zig/git/tags/44d9672fed001115e674fd5ddb32747ef43a7af4",
+        "id": "zig",
+        "license": "MIT",
+        "method": "Verified upstream Zig release tag. The installation artifact is a separately hashed deterministic local SDK repack.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          }
+        ]
+      }
+    ],
+    "clyth-gui": [],
+    "clyth-h2o": [
+      {
+        "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "credits": [
+          "DeNA Co., Ltd.; Kazuho Oku; Fastly, Inc.; Tatsuhiro Tsujikawa and nghttp2 contributors; individual holders and years in the component notices."
+        ],
+        "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "id": "h2o",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+            "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+          }
+        ]
+      }
+    ],
+    "clyth-http": [
+      {
+        "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "credits": [
+          "DeNA Co., Ltd.; Kazuho Oku; Fastly, Inc.; Tatsuhiro Tsujikawa and nghttp2 contributors; individual holders and years in the component notices."
+        ],
+        "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "id": "h2o",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+            "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+          }
+        ]
+      }
+    ],
+    "clyth-native-service-tools": [
+      {
+        "commit": "2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "credits": [
+          "Jackson L. Allan, copyright (c) 2022\u20132025 (LICENSE); 2022\u20132024 (cc.h)"
+        ],
+        "evidence": "https://github.com/JacksonAllan/CC/tree/2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "id": "cc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "sources": [
+          {
+            "input": "third-party/cc/cc.h",
+            "sha256": "1d0c52723e4be80c1e0a53cb531ade2d6a8fa06d1549b4b3ccd52dda89059e49"
+          }
+        ]
+      },
+      {
+        "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "credits": [
+          "DeNA Co., Ltd.; Kazuho Oku; Fastly, Inc.; Tatsuhiro Tsujikawa and nghttp2 contributors; individual holders and years in the component notices."
+        ],
+        "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "id": "h2o",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+            "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/blob/068ff080b369adfac81509f9b57b2afabaf82dc5/library/hkdf.c",
+        "id": "mbedtls-hkdf",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/hkdf.c",
+            "sha256": "c23ddf951e5037cf279a8974a6b228711ecdc0e7ada33b0eb3937f540079391c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-x509-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/asn1parse.c",
+            "sha256": "d7d4ab84977626f3cb741ec6d606591f1665defad6d8c17e1c957022803d3ded"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/x509_crt.c",
+            "sha256": "3b484debf0811babaa87450f689e38d7ed60257193c67bbe78f2c89d4226b027"
+          }
+        ]
+      },
+      {
+        "commit": "1c842769cd1ef35f044f659804806505b58f0b48",
+        "credits": [
+          "Microsoft Corporation, Microsoft Research and Daan Leijen. Original per-file notices retained."
+        ],
+        "evidence": "https://github.com/microsoft/mimalloc/tree/1c842769cd1ef35f044f659804806505b58f0b48",
+        "id": "mimalloc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v3.7.1 (1c842769cd1ef35f044f659804806505b58f0b48)",
+        "sources": [
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/alloc.h",
+            "sha256": "d8b79f1a609190b2a4725d005099e097a7b2943084c21005161fe25b1eb17635"
+          },
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/free.h",
+            "sha256": "702b4f12ecd54c52d7213ee42df83fe0baab3549b4fefa704e5f37b3a636e0e2"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-ietf-aead",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant",
+          "Daniel J. Bernstein (SUPERCOP ref10 X25519 implementation)"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-x25519",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Rich Felker et al.; see COPYRIGHT for the per-file exceptions and additional holders."
+        ],
+        "id": "musl",
+        "license": "LicenseRef-musl-distribution",
+        "method": "SDK-packaged musl with a local bounded strnlen repair. The exact enclosing Zig SDK archive and libc source member pin the input; an independent musl commit was not recorded.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          },
+          {
+            "input": "zig-x86_64-linux-0.16.0/lib/libc/musl/arch/aarch64/atomic_arch.h",
+            "sha256": "68121d17f5d852fff33945d8bd70aef2d7c25f35d6932cd7d4ab4a9270881ca1"
+          }
+        ]
+      },
+      {
+        "commit": "45e844fa2a14ec92d146bd8f5778ac130b6625fb",
+        "credits": [
+          "The OpenSSL Project authors and contributors"
+        ],
+        "evidence": "https://api.github.com/repos/openssl/openssl/commits/openssl-3.5.9",
+        "id": "openssl",
+        "license": "Apache-2.0",
+        "method": "Upstream release tag resolved to this commit.",
+        "revision": "openssl-openssl-3.5.9",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/openssl-3.5.9.tar.gz",
+            "sha256": "796831ec533bf41998eaaee9d632d921b8a69f57394fa4086ff01a941113d26d"
+          }
+        ]
+      },
+      {
+        "commit": "516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "credits": [
+          "Nicolas De Carli, copyright 2025 (LICENSE) and 2026 (header)",
+          "Wang Yi, wyhash predecessor credited in the header"
+        ],
+        "evidence": "https://github.com/Nicoshev/rapidhash/tree/516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "id": "rapidhash",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "sources": [
+          {
+            "input": "third-party/rapidhash/rapidhash.h",
+            "sha256": "67e497d9ef2aa784d3df22f70e63d7c3a45868d7e1914fc6fe95d84cb3255b0c"
+          }
+        ]
+      },
+      {
+        "commit": "7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "credits": [
+          "Tyge L\u00f8vset, copyright (c) 2026"
+        ],
+        "evidence": "https://github.com/stclib/STC/tree/7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "id": "stc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "sources": [
+          {
+            "input": "third-party/experimental/stc/include/stc/common.h",
+            "sha256": "90bad85594b0f0e2d484fce866a7b8441c23191f52ff9b53c4cb74d4f9a5d5fb"
+          },
+          {
+            "input": "third-party/experimental/stc/include/stc/cstr.h",
+            "sha256": "39c889ee4cbd6fa4da14464f7b93d1be288ebbb07d6eed3c4ddd6348df8c0a6a"
+          }
+        ]
+      },
+      {
+        "commit": "3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "credits": [
+          "Ash Vardanian and StringZilla contributors. See the original CITATION.cff, DOI 10.5281/zenodo.21472333."
+        ],
+        "evidence": "https://github.com/ashvardanian/StringZilla/tree/3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "id": "stringzilla",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v5.3.2 3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "sources": [
+          {
+            "input": "experimental/byte-kernels/licenses/StringZilla-CITATION.cff",
+            "sha256": "8f4b758e984f94a505667d6ae701ee65da196eec944ec05948c612815dcab254"
+          }
+        ]
+      },
+      {
+        "commit": "11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "credits": [
+          "Copyright 2022-2025 Joaquin M Lopez Munoz.",
+          "Copyright 2023 Christian Mazakas.",
+          "Copyright 2024 Braden Ganetsky."
+        ],
+        "evidence": "https://github.com/boostorg/unordered/tree/11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "id": "tables-boost-unordered",
+        "license": "BSL-1.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "boost-1.90.0 11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "sources": [
+          {
+            "input": "include/boost/unordered/detail/foa/core.hpp",
+            "sha256": "b7cbe1da71b8879658945233faaca48935d45d07be5925f77aefe19d297b76da"
+          }
+        ]
+      },
+      {
+        "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "credits": [
+          "Copyright (c) 2022 Martin Leitner-Ankerl <martin.ankerl@gmail.com>"
+        ],
+        "evidence": "https://github.com/martinus/unordered_dense/tree/3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "id": "tables-unordered-dense",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v4.8.1 3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "sources": [
+          {
+            "input": "include/ankerl/unordered_dense.h",
+            "sha256": "bc1174255ec5052ec6b82d69fb8e58b4d29615306996241df33f2c4cc47465a1"
+          }
+        ]
+      },
+      {
+        "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "credits": [
+          "Wang Yi and wyhash contributors"
+        ],
+        "evidence": "https://github.com/martinus/unordered_dense/blob/3234af2c03549bc85656bfd3a86993bf1cd8aef1/include/ankerl/unordered_dense.h",
+        "id": "tables-wyhash-lineage",
+        "license": "Unlicense",
+        "method": "Commit identifies the containing unordered_dense header. Its original wyhash implementation revision was not recorded; the separately recorded Unlicense reference establishes the license text only.",
+        "revision": "Indirect through unordered_dense 3234af2c03549bc85656bfd3a86993bf1cd8aef1; upstream did not specify its original wyhash commit. Unlicense text verified at e4764a0b637d34d3421a7760affada9288b625a8.",
+        "sources": [
+          {
+            "input": "include/ankerl/unordered_dense.h",
+            "sha256": "bc1174255ec5052ec6b82d69fb8e58b4d29615306996241df33f2c4cc47465a1"
+          }
+        ]
+      },
+      {
+        "commit": "24fdd5b7a4c1c8b5deb5b56756b9dbc8e08c86a8",
+        "credits": [
+          "Zig contributors"
+        ],
+        "evidence": "https://codeberg.org/api/v1/repos/ziglang/zig/git/tags/44d9672fed001115e674fd5ddb32747ef43a7af4",
+        "id": "zig",
+        "license": "MIT",
+        "method": "Verified upstream Zig release tag. The installation artifact is a separately hashed deterministic local SDK repack.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          }
+        ]
+      }
+    ],
+    "clyth-native-tls-preview": [
+      {
+        "commit": "8ef7680081c61b486622f2d983c0d3d21e83caad",
+        "credits": [
+          "2016 Thomas Pornin <pornin@bolet.org>"
+        ],
+        "evidence": "https://www.bearssl.org/gitweb/?p=BearSSL;a=commit;h=v0.6",
+        "id": "bearssl-ct-aes-sbox",
+        "license": "MIT",
+        "method": "Upstream annotated v0.6 resolves to this commit. Source and original license were checked against the official distribution.",
+        "revision": "0.6",
+        "sources": [
+          {
+            "input": "Official bearssl-0.6.tar.gz",
+            "sha256": "6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14"
+          },
+          {
+            "input": "src/symcipher/aes_ct.c",
+            "sha256": "673c1c82e9a62ba349b806674249b62ed3116482f06f433f6ce71decd9413f0c"
+          }
+        ]
+      },
+      {
+        "commit": "8ef7680081c61b486622f2d983c0d3d21e83caad",
+        "credits": [
+          "2016 Thomas Pornin <pornin@bolet.org>"
+        ],
+        "evidence": "https://www.bearssl.org/gitweb/?p=BearSSL;a=commit;h=v0.6",
+        "id": "bearssl-i31-p256-ecdh",
+        "license": "MIT",
+        "method": "Upstream annotated v0.6 resolves to this commit. Source and original license were checked against the official distribution.",
+        "revision": "0.6",
+        "sources": [
+          {
+            "input": "Official bearssl-0.6.tar.gz",
+            "sha256": "6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14"
+          },
+          {
+            "input": "src/int/i31_montmul.c",
+            "sha256": "c2a8a366679fc13ce77e207f11f627d3f1e6cae2b57610215774eb5c5058064e"
+          },
+          {
+            "input": "src/ec/ec_prime_i31.c",
+            "sha256": "2fbdc4b6c97efee814e22e35e881b84ebc7b43f91f06d08425072b69f1f38032"
+          }
+        ]
+      },
+      {
+        "commit": "2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "credits": [
+          "Jackson L. Allan, copyright (c) 2022\u20132025 (LICENSE); 2022\u20132024 (cc.h)"
+        ],
+        "evidence": "https://github.com/JacksonAllan/CC/tree/2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "id": "cc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "sources": [
+          {
+            "input": "third-party/cc/cc.h",
+            "sha256": "1d0c52723e4be80c1e0a53cb531ade2d6a8fa06d1549b4b3ccd52dda89059e49"
+          }
+        ]
+      },
+      {
+        "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "credits": [
+          "2014 Joseph Birr-Pixton <jpixton@gmail.com>"
+        ],
+        "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d/deps/picotls/deps/cifra",
+        "id": "cifra-gf128",
+        "license": "CC0-1.0",
+        "method": "Exact Cifra code from the pinned H2O/picotls distribution. The recorded commit identifies the enclosing H2O tree.",
+        "revision": "H2O source snapshot 8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "sources": [
+          {
+            "input": "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d/deps/picotls/deps/cifra/src/gf128.c",
+            "sha256": "5c118ca34b0e609de431ec902fdbf45e6f73a2041b6e1cf91eb6f85d37cb4adb"
+          },
+          {
+            "input": "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+            "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+          }
+        ]
+      },
+      {
+        "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "credits": [
+          "DeNA Co., Ltd.; Kazuho Oku; Fastly, Inc.; Tatsuhiro Tsujikawa and nghttp2 contributors; individual holders and years in the component notices."
+        ],
+        "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "id": "h2o",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+            "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/blob/068ff080b369adfac81509f9b57b2afabaf82dc5/library/hkdf.c",
+        "id": "mbedtls-hkdf",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/hkdf.c",
+            "sha256": "c23ddf951e5037cf279a8974a6b228711ecdc0e7ada33b0eb3937f540079391c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-pkix-public-sha2-ec",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "experimental/native-tls/x509/upstream/ecdsa.c",
+            "sha256": "9c02115727714c0d6fff5cc47ca01c5f375b0e8eda54f935b0c16d23e45b0325"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-rsa-private-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/bignum_core.c",
+            "sha256": "0881aacce52499184aa33641c24ca6075bf533b31f61c5358923a655490bcfa6"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-x509-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/asn1parse.c",
+            "sha256": "d7d4ab84977626f3cb741ec6d606591f1665defad6d8c17e1c957022803d3ded"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/x509_crt.c",
+            "sha256": "3b484debf0811babaa87450f689e38d7ed60257193c67bbe78f2c89d4226b027"
+          }
+        ]
+      },
+      {
+        "commit": "1c842769cd1ef35f044f659804806505b58f0b48",
+        "credits": [
+          "Microsoft Corporation, Microsoft Research and Daan Leijen. Original per-file notices retained."
+        ],
+        "evidence": "https://github.com/microsoft/mimalloc/tree/1c842769cd1ef35f044f659804806505b58f0b48",
+        "id": "mimalloc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v3.7.1 (1c842769cd1ef35f044f659804806505b58f0b48)",
+        "sources": [
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/alloc.h",
+            "sha256": "d8b79f1a609190b2a4725d005099e097a7b2943084c21005161fe25b1eb17635"
+          },
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/free.h",
+            "sha256": "702b4f12ecd54c52d7213ee42df83fe0baab3549b4fefa704e5f37b3a636e0e2"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-blake2b",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-ietf-aead",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant",
+          "Daniel J. Bernstein (SUPERCOP ref10 X25519 implementation)"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-x25519",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Rich Felker et al.; see COPYRIGHT for the per-file exceptions and additional holders."
+        ],
+        "id": "musl",
+        "license": "LicenseRef-musl-distribution",
+        "method": "SDK-packaged musl with a local bounded strnlen repair. The exact enclosing Zig SDK archive and libc source member pin the input; an independent musl commit was not recorded.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          },
+          {
+            "input": "zig-x86_64-linux-0.16.0/lib/libc/musl/arch/aarch64/atomic_arch.h",
+            "sha256": "68121d17f5d852fff33945d8bd70aef2d7c25f35d6932cd7d4ab4a9270881ca1"
+          }
+        ]
+      },
+      {
+        "commit": "516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "credits": [
+          "Nicolas De Carli, copyright 2025 (LICENSE) and 2026 (header)",
+          "Wang Yi, wyhash predecessor credited in the header"
+        ],
+        "evidence": "https://github.com/Nicoshev/rapidhash/tree/516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "id": "rapidhash",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "sources": [
+          {
+            "input": "third-party/rapidhash/rapidhash.h",
+            "sha256": "67e497d9ef2aa784d3df22f70e63d7c3a45868d7e1914fc6fe95d84cb3255b0c"
+          }
+        ]
+      },
+      {
+        "commit": "7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "credits": [
+          "Tyge L\u00f8vset, copyright (c) 2026"
+        ],
+        "evidence": "https://github.com/stclib/STC/tree/7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "id": "stc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "sources": [
+          {
+            "input": "third-party/experimental/stc/include/stc/common.h",
+            "sha256": "90bad85594b0f0e2d484fce866a7b8441c23191f52ff9b53c4cb74d4f9a5d5fb"
+          },
+          {
+            "input": "third-party/experimental/stc/include/stc/cstr.h",
+            "sha256": "39c889ee4cbd6fa4da14464f7b93d1be288ebbb07d6eed3c4ddd6348df8c0a6a"
+          }
+        ]
+      },
+      {
+        "commit": "3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "credits": [
+          "Ash Vardanian and StringZilla contributors. See the original CITATION.cff, DOI 10.5281/zenodo.21472333."
+        ],
+        "evidence": "https://github.com/ashvardanian/StringZilla/tree/3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "id": "stringzilla",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v5.3.2 3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "sources": [
+          {
+            "input": "experimental/byte-kernels/licenses/StringZilla-CITATION.cff",
+            "sha256": "8f4b758e984f94a505667d6ae701ee65da196eec944ec05948c612815dcab254"
+          }
+        ]
+      },
+      {
+        "commit": "11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "credits": [
+          "Copyright 2022-2025 Joaquin M Lopez Munoz.",
+          "Copyright 2023 Christian Mazakas.",
+          "Copyright 2024 Braden Ganetsky."
+        ],
+        "evidence": "https://github.com/boostorg/unordered/tree/11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "id": "tables-boost-unordered",
+        "license": "BSL-1.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "boost-1.90.0 11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "sources": [
+          {
+            "input": "include/boost/unordered/detail/foa/core.hpp",
+            "sha256": "b7cbe1da71b8879658945233faaca48935d45d07be5925f77aefe19d297b76da"
+          }
+        ]
+      },
+      {
+        "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "credits": [
+          "Copyright (c) 2022 Martin Leitner-Ankerl <martin.ankerl@gmail.com>"
+        ],
+        "evidence": "https://github.com/martinus/unordered_dense/tree/3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "id": "tables-unordered-dense",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v4.8.1 3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "sources": [
+          {
+            "input": "include/ankerl/unordered_dense.h",
+            "sha256": "bc1174255ec5052ec6b82d69fb8e58b4d29615306996241df33f2c4cc47465a1"
+          }
+        ]
+      },
+      {
+        "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "credits": [
+          "Wang Yi and wyhash contributors"
+        ],
+        "evidence": "https://github.com/martinus/unordered_dense/blob/3234af2c03549bc85656bfd3a86993bf1cd8aef1/include/ankerl/unordered_dense.h",
+        "id": "tables-wyhash-lineage",
+        "license": "Unlicense",
+        "method": "Commit identifies the containing unordered_dense header. Its original wyhash implementation revision was not recorded; the separately recorded Unlicense reference establishes the license text only.",
+        "revision": "Indirect through unordered_dense 3234af2c03549bc85656bfd3a86993bf1cd8aef1; upstream did not specify its original wyhash commit. Unlicense text verified at e4764a0b637d34d3421a7760affada9288b625a8.",
+        "sources": [
+          {
+            "input": "include/ankerl/unordered_dense.h",
+            "sha256": "bc1174255ec5052ec6b82d69fb8e58b4d29615306996241df33f2c4cc47465a1"
+          }
+        ]
+      },
+      {
+        "commit": "24fdd5b7a4c1c8b5deb5b56756b9dbc8e08c86a8",
+        "credits": [
+          "Zig contributors"
+        ],
+        "evidence": "https://codeberg.org/api/v1/repos/ziglang/zig/git/tags/44d9672fed001115e674fd5ddb32747ef43a7af4",
+        "id": "zig",
+        "license": "MIT",
+        "method": "Verified upstream Zig release tag. The installation artifact is a separately hashed deterministic local SDK repack.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          }
+        ]
+      }
+    ],
+    "clyth-native-tls-preview@v0.3.0": [
+      {
+        "commit": "8ef7680081c61b486622f2d983c0d3d21e83caad",
+        "credits": [
+          "2016 Thomas Pornin <pornin@bolet.org>"
+        ],
+        "evidence": "https://www.bearssl.org/gitweb/?p=BearSSL;a=commit;h=v0.6",
+        "id": "bearssl-ct-aes-sbox",
+        "license": "MIT",
+        "method": "Upstream annotated v0.6 resolves to this commit. Source and original license were checked against the official distribution.",
+        "revision": "0.6",
+        "sources": [
+          {
+            "input": "Official bearssl-0.6.tar.gz",
+            "sha256": "6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14"
+          },
+          {
+            "input": "src/symcipher/aes_ct.c",
+            "sha256": "673c1c82e9a62ba349b806674249b62ed3116482f06f433f6ce71decd9413f0c"
+          }
+        ]
+      },
+      {
+        "commit": "8ef7680081c61b486622f2d983c0d3d21e83caad",
+        "credits": [
+          "2016 Thomas Pornin <pornin@bolet.org>"
+        ],
+        "evidence": "https://www.bearssl.org/gitweb/?p=BearSSL;a=commit;h=v0.6",
+        "id": "bearssl-i31-p256-ecdh",
+        "license": "MIT",
+        "method": "Upstream annotated v0.6 resolves to this commit. Source and original license were checked against the official distribution.",
+        "revision": "0.6",
+        "sources": [
+          {
+            "input": "Official bearssl-0.6.tar.gz",
+            "sha256": "6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14"
+          },
+          {
+            "input": "src/int/i31_montmul.c",
+            "sha256": "c2a8a366679fc13ce77e207f11f627d3f1e6cae2b57610215774eb5c5058064e"
+          },
+          {
+            "input": "src/ec/ec_prime_i31.c",
+            "sha256": "2fbdc4b6c97efee814e22e35e881b84ebc7b43f91f06d08425072b69f1f38032"
+          }
+        ]
+      },
+      {
+        "commit": "2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "credits": [
+          "Jackson L. Allan, copyright (c) 2022\u20132025 (LICENSE); 2022\u20132024 (cc.h)"
+        ],
+        "evidence": "https://github.com/JacksonAllan/CC/tree/2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "id": "cc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "2d62942eb2369b5387e0c4f2aa06f052004d16e0",
+        "sources": [
+          {
+            "input": "third-party/cc/cc.h",
+            "sha256": "1d0c52723e4be80c1e0a53cb531ade2d6a8fa06d1549b4b3ccd52dda89059e49"
+          }
+        ]
+      },
+      {
+        "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "credits": [
+          "2014 Joseph Birr-Pixton <jpixton@gmail.com>"
+        ],
+        "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d/deps/picotls/deps/cifra",
+        "id": "cifra-gf128",
+        "license": "CC0-1.0",
+        "method": "Exact Cifra code from the pinned H2O/picotls distribution. The recorded commit identifies the enclosing H2O tree.",
+        "revision": "H2O source snapshot 8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "sources": [
+          {
+            "input": "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d/deps/picotls/deps/cifra/src/gf128.c",
+            "sha256": "5c118ca34b0e609de431ec902fdbf45e6f73a2041b6e1cf91eb6f85d37cb4adb"
+          },
+          {
+            "input": "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+            "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+          }
+        ]
+      },
+      {
+        "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "credits": [
+          "DeNA Co., Ltd.; Kazuho Oku; Fastly, Inc.; Tatsuhiro Tsujikawa and nghttp2 contributors; individual holders and years in the component notices."
+        ],
+        "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "id": "h2o",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+            "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/blob/068ff080b369adfac81509f9b57b2afabaf82dc5/library/hkdf.c",
+        "id": "mbedtls-hkdf",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/hkdf.c",
+            "sha256": "c23ddf951e5037cf279a8974a6b228711ecdc0e7ada33b0eb3937f540079391c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-pkix-public-sha2-ec",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "experimental/native-tls/x509/upstream/ecdsa.c",
+            "sha256": "9c02115727714c0d6fff5cc47ca01c5f375b0e8eda54f935b0c16d23e45b0325"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-rsa-private-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/bignum_core.c",
+            "sha256": "0881aacce52499184aa33641c24ca6075bf533b31f61c5358923a655490bcfa6"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-x509-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/asn1parse.c",
+            "sha256": "d7d4ab84977626f3cb741ec6d606591f1665defad6d8c17e1c957022803d3ded"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/x509_crt.c",
+            "sha256": "3b484debf0811babaa87450f689e38d7ed60257193c67bbe78f2c89d4226b027"
+          }
+        ]
+      },
+      {
+        "commit": "1c842769cd1ef35f044f659804806505b58f0b48",
+        "credits": [
+          "Microsoft Corporation, Microsoft Research and Daan Leijen. Original per-file notices retained."
+        ],
+        "evidence": "https://github.com/microsoft/mimalloc/tree/1c842769cd1ef35f044f659804806505b58f0b48",
+        "id": "mimalloc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v3.7.1 (1c842769cd1ef35f044f659804806505b58f0b48)",
+        "sources": [
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/alloc.h",
+            "sha256": "d8b79f1a609190b2a4725d005099e097a7b2943084c21005161fe25b1eb17635"
+          },
+          {
+            "input": "third-party/mimalloc/include/mimalloc/alloc/free.h",
+            "sha256": "702b4f12ecd54c52d7213ee42df83fe0baab3549b4fefa704e5f37b3a636e0e2"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-blake2b",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-ietf-aead",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant",
+          "Daniel J. Bernstein (SUPERCOP ref10 X25519 implementation)"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-x25519",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "credits": [
+          "Rich Felker et al.; see COPYRIGHT for the per-file exceptions and additional holders."
+        ],
+        "id": "musl",
+        "license": "LicenseRef-musl-distribution",
+        "method": "SDK-packaged musl with a local bounded strnlen repair. The exact enclosing Zig SDK archive and libc source member pin the input; an independent musl commit was not recorded.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          },
+          {
+            "input": "zig-x86_64-linux-0.16.0/lib/libc/musl/arch/aarch64/atomic_arch.h",
+            "sha256": "68121d17f5d852fff33945d8bd70aef2d7c25f35d6932cd7d4ab4a9270881ca1"
+          }
+        ]
+      },
+      {
+        "commit": "516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "credits": [
+          "Nicolas De Carli, copyright 2025 (LICENSE) and 2026 (header)",
+          "Wang Yi, wyhash predecessor credited in the header"
+        ],
+        "evidence": "https://github.com/Nicoshev/rapidhash/tree/516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "id": "rapidhash",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "516ba6f041dd6cde632f163988b5938f6f8dc2f9",
+        "sources": [
+          {
+            "input": "third-party/rapidhash/rapidhash.h",
+            "sha256": "67e497d9ef2aa784d3df22f70e63d7c3a45868d7e1914fc6fe95d84cb3255b0c"
+          }
+        ]
+      },
+      {
+        "commit": "7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "credits": [
+          "Tyge L\u00f8vset, copyright (c) 2026"
+        ],
+        "evidence": "https://github.com/stclib/STC/tree/7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "id": "stc",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "7928d53440aa2df51d434d5fed8d314df1fb371f",
+        "sources": [
+          {
+            "input": "third-party/experimental/stc/include/stc/common.h",
+            "sha256": "90bad85594b0f0e2d484fce866a7b8441c23191f52ff9b53c4cb74d4f9a5d5fb"
+          },
+          {
+            "input": "third-party/experimental/stc/include/stc/cstr.h",
+            "sha256": "39c889ee4cbd6fa4da14464f7b93d1be288ebbb07d6eed3c4ddd6348df8c0a6a"
+          }
+        ]
+      },
+      {
+        "commit": "3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "credits": [
+          "Ash Vardanian and StringZilla contributors. See the original CITATION.cff, DOI 10.5281/zenodo.21472333."
+        ],
+        "evidence": "https://github.com/ashvardanian/StringZilla/tree/3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "id": "stringzilla",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v5.3.2 3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e",
+        "sources": [
+          {
+            "input": "experimental/byte-kernels/licenses/StringZilla-CITATION.cff",
+            "sha256": "8f4b758e984f94a505667d6ae701ee65da196eec944ec05948c612815dcab254"
+          }
+        ]
+      },
+      {
+        "commit": "11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "credits": [
+          "Copyright 2022-2025 Joaquin M Lopez Munoz.",
+          "Copyright 2023 Christian Mazakas.",
+          "Copyright 2024 Braden Ganetsky."
+        ],
+        "evidence": "https://github.com/boostorg/unordered/tree/11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "id": "tables-boost-unordered",
+        "license": "BSL-1.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "boost-1.90.0 11e05a3c4c449a46819f0030e7d105fbc154d476",
+        "sources": [
+          {
+            "input": "include/boost/unordered/detail/foa/core.hpp",
+            "sha256": "b7cbe1da71b8879658945233faaca48935d45d07be5925f77aefe19d297b76da"
+          }
+        ]
+      },
+      {
+        "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "credits": [
+          "Copyright (c) 2022 Martin Leitner-Ankerl <martin.ankerl@gmail.com>"
+        ],
+        "evidence": "https://github.com/martinus/unordered_dense/tree/3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "id": "tables-unordered-dense",
+        "license": "MIT",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "v4.8.1 3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "sources": [
+          {
+            "input": "include/ankerl/unordered_dense.h",
+            "sha256": "bc1174255ec5052ec6b82d69fb8e58b4d29615306996241df33f2c4cc47465a1"
+          }
+        ]
+      },
+      {
+        "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+        "credits": [
+          "Wang Yi and wyhash contributors"
+        ],
+        "evidence": "https://github.com/martinus/unordered_dense/blob/3234af2c03549bc85656bfd3a86993bf1cd8aef1/include/ankerl/unordered_dense.h",
+        "id": "tables-wyhash-lineage",
+        "license": "Unlicense",
+        "method": "Commit identifies the containing unordered_dense header. Its original wyhash implementation revision was not recorded; the separately recorded Unlicense reference establishes the license text only.",
+        "revision": "Indirect through unordered_dense 3234af2c03549bc85656bfd3a86993bf1cd8aef1; upstream did not specify its original wyhash commit. Unlicense text verified at e4764a0b637d34d3421a7760affada9288b625a8.",
+        "sources": [
+          {
+            "input": "include/ankerl/unordered_dense.h",
+            "sha256": "bc1174255ec5052ec6b82d69fb8e58b4d29615306996241df33f2c4cc47465a1"
+          }
+        ]
+      },
+      {
+        "commit": "24fdd5b7a4c1c8b5deb5b56756b9dbc8e08c86a8",
+        "credits": [
+          "Zig contributors"
+        ],
+        "evidence": "https://codeberg.org/api/v1/repos/ziglang/zig/git/tags/44d9672fed001115e674fd5ddb32747ef43a7af4",
+        "id": "zig",
+        "license": "MIT",
+        "method": "Verified upstream Zig release tag. The installation artifact is a separately hashed deterministic local SDK repack.",
+        "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+        "sources": [
+          {
+            "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+            "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+          }
+        ]
+      }
+    ],
+    "clyth-p256": [
+      {
+        "commit": "8ef7680081c61b486622f2d983c0d3d21e83caad",
+        "credits": [
+          "2016 Thomas Pornin <pornin@bolet.org>"
+        ],
+        "evidence": "https://www.bearssl.org/gitweb/?p=BearSSL;a=commit;h=v0.6",
+        "id": "bearssl-i31-p256-ecdh",
+        "license": "MIT",
+        "method": "Upstream annotated v0.6 resolves to this commit. Source and original license were checked against the official distribution.",
+        "revision": "0.6",
+        "sources": [
+          {
+            "input": "Official bearssl-0.6.tar.gz",
+            "sha256": "6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14"
+          },
+          {
+            "input": "src/int/i31_montmul.c",
+            "sha256": "c2a8a366679fc13ce77e207f11f627d3f1e6cae2b57610215774eb5c5058064e"
+          },
+          {
+            "input": "src/ec/ec_prime_i31.c",
+            "sha256": "2fbdc4b6c97efee814e22e35e881b84ebc7b43f91f06d08425072b69f1f38032"
+          }
+        ]
+      }
+    ],
+    "clyth-raycore": [
+      {
+        "commit": "25c8c65a6e5f0f4d4b564a0343861898c6f2778b",
+        "credits": [
+          "Copyright (c) 2014-2023 Ramon Santamaria (@raysan5)"
+        ],
+        "evidence": "https://github.com/raysan5/raygui/tree/25c8c65a6e5f0f4d4b564a0343861898c6f2778b",
+        "id": "raygui",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "25c8c65a6e5f0f4d4b564a0343861898c6f2778b",
+        "sources": [
+          {
+            "input": "sources/raygui/src/raygui.h",
+            "sha256": "36491f2067a5ff18e366f950dde2945bbcf9f75c1ab560ff9c8ca3ab6c7d0145"
+          }
+        ]
+      },
+      {
+        "commit": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "credits": [
+          "Copyright (c) 2013-2024 Ramon Santamaria (@raysan5)"
+        ],
+        "evidence": "https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "id": "raylib",
+        "license": "Zlib",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "c1ab645ca298a2801097931d1079b10ff7eb9df8",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/raylib/src/rcore.c",
+            "sha256": "cb8d42cb286e9c5fa1666296b3e82d28d4e39469bd588c9b3643ad3564a98d9e"
+          },
+          {
+            "input": "ecosystem/upstream/raylib/src/rtextures.c",
+            "sha256": "300f788ffb01e39463a4fca05ecc5970ba1f60420bac9f92e9cc9029cc304c81"
+          }
+        ]
+      }
+    ],
+    "clyth-serial": [],
+    "clyth-sha256": [
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      }
+    ],
+    "clyth-tlsclient": [
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/blob/068ff080b369adfac81509f9b57b2afabaf82dc5/library/hkdf.c",
+        "id": "mbedtls-hkdf",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/hkdf.c",
+            "sha256": "c23ddf951e5037cf279a8974a6b228711ecdc0e7ada33b0eb3937f540079391c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-x509-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/asn1parse.c",
+            "sha256": "d7d4ab84977626f3cb741ec6d606591f1665defad6d8c17e1c957022803d3ded"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/x509_crt.c",
+            "sha256": "3b484debf0811babaa87450f689e38d7ed60257193c67bbe78f2c89d4226b027"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-ietf-aead",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant",
+          "Daniel J. Bernstein (SUPERCOP ref10 X25519 implementation)"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-x25519",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      }
+    ],
+    "clyth-tlsio": [
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/blob/068ff080b369adfac81509f9b57b2afabaf82dc5/library/hkdf.c",
+        "id": "mbedtls-hkdf",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/hkdf.c",
+            "sha256": "c23ddf951e5037cf279a8974a6b228711ecdc0e7ada33b0eb3937f540079391c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-x509-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/asn1parse.c",
+            "sha256": "d7d4ab84977626f3cb741ec6d606591f1665defad6d8c17e1c957022803d3ded"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/x509_crt.c",
+            "sha256": "3b484debf0811babaa87450f689e38d7ed60257193c67bbe78f2c89d4226b027"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-ietf-aead",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant",
+          "Daniel J. Bernstein (SUPERCOP ref10 X25519 implementation)"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-x25519",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      }
+    ],
+    "clyth-tlskeys": [
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/blob/068ff080b369adfac81509f9b57b2afabaf82dc5/library/hkdf.c",
+        "id": "mbedtls-hkdf",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/hkdf.c",
+            "sha256": "c23ddf951e5037cf279a8974a6b228711ecdc0e7ada33b0eb3937f540079391c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      }
+    ],
+    "clyth-tlsrecords": [
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-ietf-aead",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      }
+    ],
+    "clyth-tlsserver": [
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/blob/068ff080b369adfac81509f9b57b2afabaf82dc5/library/hkdf.c",
+        "id": "mbedtls-hkdf",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/hkdf.c",
+            "sha256": "c23ddf951e5037cf279a8974a6b228711ecdc0e7ada33b0eb3937f540079391c"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-x509-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/asn1parse.c",
+            "sha256": "d7d4ab84977626f3cb741ec6d606591f1665defad6d8c17e1c957022803d3ded"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/x509_crt.c",
+            "sha256": "3b484debf0811babaa87450f689e38d7ed60257193c67bbe78f2c89d4226b027"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-ietf-aead",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant",
+          "Daniel J. Bernstein (SUPERCOP ref10 X25519 implementation)"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-x25519",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      },
+      {
+        "commit": "45e844fa2a14ec92d146bd8f5778ac130b6625fb",
+        "credits": [
+          "The OpenSSL Project authors and contributors"
+        ],
+        "evidence": "https://api.github.com/repos/openssl/openssl/commits/openssl-3.5.9",
+        "id": "openssl",
+        "license": "Apache-2.0",
+        "method": "Upstream release tag resolved to this commit.",
+        "revision": "openssl-openssl-3.5.9",
+        "sources": [
+          {
+            "input": "third-party/h2o-bench/openssl-3.5.9.tar.gz",
+            "sha256": "796831ec533bf41998eaaee9d632d921b8a69f57394fa4086ff01a941113d26d"
+          }
+        ]
+      }
+    ],
+    "clyth-x25519": [
+      {
+        "commit": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "credits": [
+          "2017-2020 Loup Vaillant",
+          "Daniel J. Bernstein (SUPERCOP ref10 X25519 implementation)"
+        ],
+        "evidence": "https://github.com/LoupVaillant/Monocypher/tree/0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "id": "monocypher-x25519",
+        "license": "BSD-2-Clause",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "0d85f98c9d9b0227e42cf795cb527dff372b40a4",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.c",
+            "sha256": "02174117935699d418443c75a558a287deb06ef8cf7c1adced61d9047d2f323d"
+          },
+          {
+            "input": "ecosystem/upstream/monocypher/monocypher.h",
+            "sha256": "fcaf6ed771358bb4f40fba016f6518ae86ec02b1b877d2cc35ad92d3a26fd7b3"
+          }
+        ]
+      }
+    ],
+    "clyth-x509": [
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-sha256",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/alignment.h",
+            "sha256": "e97b8844abfadc4cc2fecce5b040d58cd53f549c42712205a267e00e372efd3d"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/common.h",
+            "sha256": "adfd493f8ecb11f87f7e75f270a97cbd05d1902345ef32db51d39c076e4f8fde"
+          }
+        ]
+      },
+      {
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "credits": [
+          "The Mbed TLS Contributors"
+        ],
+        "evidence": "https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "id": "mbedtls-x509-profile",
+        "license": "Apache-2.0",
+        "method": "Pinned upstream source revision from the qualified component registry.",
+        "revision": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "sources": [
+          {
+            "input": "ecosystem/upstream/mbedtls/library/asn1parse.c",
+            "sha256": "d7d4ab84977626f3cb741ec6d606591f1665defad6d8c17e1c957022803d3ded"
+          },
+          {
+            "input": "ecosystem/upstream/mbedtls/library/x509_crt.c",
+            "sha256": "3b484debf0811babaa87450f689e38d7ed60257193c67bbe78f2c89d4226b027"
+          }
+        ]
+      }
+    ],
+    "clythp-public-registry": []
+  },
+  "schemaVersion": 1,
+  "scope": "Source evidence for staged upstream contributions, companion snapshots and references. A Git object may name the containing parent, a checked reference, or a packaging recipe; the method states its scope."
+}

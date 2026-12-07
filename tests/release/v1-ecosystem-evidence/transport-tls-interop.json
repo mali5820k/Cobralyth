@@ -1,0 +1,35 @@
+{
+  "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+  "sdk": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "copyRejected": true,
+  "staticMuslExecutable": true,
+  "cryptoNotices": [
+    "mbedtls-hkdf",
+    "mbedtls-sha256",
+    "mbedtls-x509-profile",
+    "monocypher-ietf-aead",
+    "monocypher-x25519"
+  ],
+  "nativeSha256": "6637ae78fdebf740655a20634ad1ff98bcaff7276f9579ec5a8b164b1b855876",
+  "checks": {
+    "ordinary": "authenticated round trip and reciprocal close_notify",
+    "fragment": "authenticated round trip and reciprocal close_notify",
+    "legacy-compatibility": "authenticated round trip and reciprocal close_notify",
+    "legacy-alert-level": "authenticated round trip and reciprocal close_notify",
+    "truncation": "unexpected end of TLS transport",
+    "wrong-name": "server must match an exact DNS SAN and have serverAuth usage",
+    "wire-tag": "record authentication failed",
+    "bad-suite": "peer did not select TLS_CHACHA20_POLY1305_SHA256",
+    "signed-cv": "invalid PSS trailer or high bit",
+    "signed-finished": "server Finished authentication failed",
+    "bad-app-tag": "record authentication failed",
+    "wrong-order": "unexpected TLS handshake message",
+    "overlong": "handshake exceeds supported certificate/message size",
+    "trailing-handshake": "invalid Finished length or trailing handshake bytes",
+    "compatibility": "invalid compatibility ChangeCipherSpec"
+  },
+  "certificate": "ephemeral RSA-2048 leaf and independently supplied direct RSA-2048 root; exact DNS SAN",
+  "group": "X25519",
+  "cipher": "TLS_CHACHA20_POLY1305_SHA256",
+  "signature": "rsa_pss_rsae_sha256"
+}

@@ -2,7 +2,7 @@
   "name": "clyth-language-support",
   "displayName": "Clyth Language Support",
   "description": "Syntax highlighting and LSP support for Clyth.",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "publisher": "clyth",
   "engines": {
     "vscode": "^1.95.0"
@@ -42,6 +42,34 @@
           "type": "string",
           "default": "",
           "description": "Optional override for the bundled clyth-lsp executable."
+        },
+        "clyth.identifierSegmentation.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show subtle GUI-only separators inside camelCase/PascalCase Clyth identifiers using LSP inlay hints. Source text is unchanged."
+        },
+        "clyth.identifierSegmentation.separator": {
+          "type": "string",
+          "default": "-",
+          "enum": [
+            "-",
+            "\u00b7",
+            " "
+          ],
+          "enumDescriptions": [
+            "Subtle hyphen (recommended)",
+            "Middle dot",
+            "Space"
+          ],
+          "description": "Visual separator used for Clyth identifier segmentation hints."
+        },
+        "clyth.lsp.compilerModules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Compiler module bindings (name=/absolute/path/library.cmod). Reload the editor after changing bindings."
         }
       }
     }

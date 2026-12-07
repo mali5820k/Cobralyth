@@ -1,0 +1,3 @@
+struct Item {int64 value}
+Item* maybe(bool enabled){if !enabled{return null};Item* item=new Item();item.value=9;return item}
+int32 main(){if maybe(false)!=null{return 1};Item* item=maybe(true);if item==null||item.value!=9{return 2};return 0}

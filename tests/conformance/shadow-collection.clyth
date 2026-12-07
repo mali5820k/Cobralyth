@@ -1,0 +1,2 @@
+struct Map { int32 field; }
+int32 main() { Map m = new Map(); return m.field; }

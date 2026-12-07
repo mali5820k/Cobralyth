@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import digest
+
+string pkgArg(view<ProcessControl> process,int32 index) {
+    Vector<uint8> text = new Vector<uint8>(); int32 i = 0;
+    int32 c = process.argumentByte(index,i);
+    while (c >= 0) { text.push(cast<uint8>(c)); i=i+1; c=process.argumentByte(index,i); }
+    return string_from_bytes(text);
+}
+int32 main() {
+    ProcessControl process = new ProcessControl(); string op = pkgArg(process,1);
+    if(op=="--help" || op=="-h") {
+        emitText("clythp [--registry DIRECTORY|HTTPS-URL|INDEX.json] [--offline] COMMAND\n  publish DIRECTORY\n  export .|HTTPS-ASSET-BASE [-o INDEX.json]\n  search [PREFIX]\n  lock NAME@REQUIREMENT [-o LOCKFILE]\n  install NAME@REQUIREMENT [--dest DIRECTORY]\n  sync LOCKFILE [--dest DIRECTORY]\n  verify LOCKFILE [--dest DIRECTORY]\n");return 0;
+    }
+    if(op=="--version"){emitText("clythp 0.3.1 (Clyth SDK 1.0.0, v1/v2 catalogs, JSON registries, v3 locks)\n");return 0;}
+    if(op!="id" && op!="digest" && op!="resolve" && op!="core-search") {
+        try {return pkgClient(process);} catch(Exception err) {
+            FileStream errors=new FileStream("/proc/self/fd/2","wb");
+            Vector<uint8> msg=string_to_bytes("clythp: "+err.message+"\n");
+            errors.write(msg,0,msg.size()); errors.close();return 1;
+        }
+    }
+    string path = pkgArg(process,2);
+    if (op == "id") { if (validPackageId(path)) { return 0; } return 1; }
+    Vector<uint8> bytes = new Vector<uint8>(); readBytes(path,bytes);
+    if (op == "digest") { emitText(blake2b256(bytes)); emitByte(10); return 0; }
+    Catalog catalog = new Catalog();
+    if (!catalog.parse(string_from_bytes(bytes))) { emitText(catalog.problem); emitByte(10); return 2; }
+    string target = pkgArg(process,3);
+    if (op == "core-search") {
+        int32 i = 0;
+        while (i < catalog.records.size()) {
+            string key = catalog.records[i].key;
+            if (core_string_find_from(key,target,0) == 0) { emitText(key); emitByte(10); }
+            i = i+1;
+        }
+        return 0;
+    }
+    if (op != "resolve") { return 2; }
+    try { emitText(pkgResolve(catalog,target)); return 0; }
+    catch (PackageError reason) { emitText(reason.message); emitByte(10); return 2; }
+}

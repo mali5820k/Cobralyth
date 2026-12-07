@@ -1,0 +1,6 @@
+clythroutine decorate(string input) -> string { return input+"!"; }
+int32 main() {
+    string input="a\0b";
+    Routine<string> job=run decorate(input); input="other";
+    string result=job.join(); if (result!="a\0b!") { return 1; } return 0;
+}

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+# SPDX-License-Identifier: MIT
 # Inspect ELF files in a compiler distribution and reject GNU/Linux ABI or
 # libstdc++ dependencies. This protects the Zig + musl + libc++ boundary.
 set -Eeuo pipefail

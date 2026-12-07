@@ -1,0 +1,966 @@
+{
+  "entities": 18855,
+  "regions": 3419,
+  "crossRegionEdges": 35475,
+  "allocationSites": [
+    [
+      "clone_type",
+      3351
+    ],
+    [
+      "SemanticType__ctor",
+      2837
+    ],
+    [
+      "Symbol__ctor",
+      2157
+    ],
+    [
+      "bootstrap_make_IdentifierExpr_Name_SourceSpan",
+      1481
+    ],
+    [
+      "clone_estate_state",
+      859
+    ],
+    [
+      "bootstrap_make_TypeRef_Name_Const_SourceSpan",
+      852
+    ],
+    [
+      "clone_lifetime_flow",
+      635
+    ],
+    [
+      "SemanticCallable__ctor",
+      423
+    ],
+    [
+      "bootstrap_make_LiteralExpr_Kind_Raw_SourceSpan",
+      420
+    ],
+    [
+      "Scope__ctor",
+      411
+    ],
+    [
+      "lifetime_binding__ctor",
+      343
+    ],
+    [
+      "new_lifetime_flow",
+      333
+    ],
+    [
+      "lifetime_resolve_type",
+      310
+    ],
+    [
+      "bootstrap_make_BinaryExpr_Operator_Left_Right_SourceSpan",
+      294
+    ],
+    [
+      "bootstrap_make_BlockStmt_Statements_SourceSpan",
+      283
+    ],
+    [
+      "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+      234
+    ],
+    [
+      "lifetime_arguments",
+      234
+    ],
+    [
+      "bootstrap_make_ExprStmt_Expression_SourceSpan",
+      221
+    ],
+    [
+      "rtti_add_source",
+      219
+    ],
+    [
+      "bootstrap_make_AssignExpr_Operator_Target_Value_SourceSpan",
+      208
+    ],
+    [
+      "bootstrap_make_VarDeclStmt_Name_Type_Initializer_SourceSpan",
+      199
+    ],
+    [
+      "bootstrap_make_IndexExpr_Object_Index_SourceSpan",
+      197
+    ],
+    [
+      "bootstrap_make_Parameter_Name_Type_DefaultValue_Variadic_SourceSpan",
+      166
+    ],
+    [
+      "EstateCall__ctor",
+      162
+    ],
+    [
+      "estate_pending_call__ctor",
+      162
+    ],
+    [
+      "bootstrap_make_ReturnStmt_Value_SourceSpan",
+      131
+    ],
+    [
+      "CoreOwnerRegionFrame__ctor",
+      128
+    ],
+    [
+      "writable_binding_table",
+      123
+    ],
+    [
+      "bootstrap_make_IfStmt_Condition_Then_Else_SourceSpan",
+      115
+    ],
+    [
+      "EstatePlan__ctor",
+      111
+    ]
+  ],
+  "borrowSites": [
+    [
+      "Map__voidp__FunctionDeclp__ensure_entry_capacity",
+      4286
+    ],
+    [
+      "analyze_file_with_options",
+      3009
+    ],
+    [
+      "Map__voidp__SemanticTypep__ensure_entry_capacity",
+      2048
+    ],
+    [
+      "Map__voidp__voidp__ensure_entry_capacity",
+      2047
+    ],
+    [
+      "Map__voidp__FunctionDeclp__put",
+      1669
+    ],
+    [
+      "seed_receiver_scope",
+      1593
+    ],
+    [
+      "Map__voidp__bool__ensure_entry_capacity",
+      1344
+    ],
+    [
+      "Map__voidp__OwnershipV3Fact__ensure_entry_capacity",
+      1344
+    ],
+    [
+      "clone_lifetime_flow",
+      1087
+    ],
+    [
+      "Map__voidp__SemanticTypep__put",
+      856
+    ],
+    [
+      "clone_estate_state",
+      742
+    ],
+    [
+      "Map__voidp__voidp__put",
+      680
+    ],
+    [
+      "Map__voidp__bool__put",
+      616
+    ],
+    [
+      "Map__voidp__OwnershipV3Fact__put",
+      616
+    ],
+    [
+      "Map__string__voidp__ensure_entry_capacity",
+      608
+    ],
+    [
+      "bootstrap_make_BlockStmt_Statements_SourceSpan",
+      555
+    ],
+    [
+      "lifetime_arguments",
+      537
+    ],
+    [
+      "Map__string__SemanticTypep__ensure_entry_capacity",
+      494
+    ],
+    [
+      "ValueBuffer__Expr__append",
+      471
+    ],
+    [
+      "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+      452
+    ],
+    [
+      "bootstrap_make_BinaryExpr_Operator_Left_Right_SourceSpan",
+      446
+    ],
+    [
+      "core_owner_frame_clone",
+      424
+    ],
+    [
+      "writable_binding_table",
+      398
+    ],
+    [
+      "bootstrap_make_IndexExpr_Object_Index_SourceSpan",
+      385
+    ],
+    [
+      "declare_local",
+      343
+    ]
+  ],
+  "pairs": [
+    {
+      "source": "RTTIPlan__ctor",
+      "target": "bootstrap_make_IdentifierExpr_Name_SourceSpan",
+      "count": 2800
+    },
+    {
+      "source": "RTTIPlan__ctor",
+      "target": "bootstrap_make_MethodDecl_FunctionDecl",
+      "count": 2288
+    },
+    {
+      "source": "CoreOwnerRegionFrame__ctor",
+      "target": "bootstrap_make_IdentifierExpr_Name_SourceSpan",
+      "count": 1816
+    },
+    {
+      "source": "AnalysisResult__ctor",
+      "target": "bootstrap_make_IdentifierExpr_Name_SourceSpan",
+      "count": 1554
+    },
+    {
+      "source": "SemanticAnalyzer__ctor",
+      "target": "bootstrap_make_IdentifierExpr_Name_SourceSpan",
+      "count": 1513
+    },
+    {
+      "source": "Symbol__ctor",
+      "target": "bootstrap_make_MethodDecl_FunctionDecl",
+      "count": 1413
+    },
+    {
+      "source": "RTTIPlan__ctor",
+      "target": "bootstrap_make_FunctionDecl_Name_Receiver_ReturnType_Parameters_Body_SourceSpan",
+      "count": 1250
+    },
+    {
+      "source": "clone_lifetime_flow",
+      "target": "new_lifetime_flow",
+      "count": 784
+    },
+    {
+      "source": "RTTIPlan__ctor",
+      "target": "bootstrap_make_VarDeclStmt_Name_Type_Initializer_SourceSpan",
+      "count": 747
+    },
+    {
+      "source": "clone_estate_state",
+      "target": "clone_estate_state",
+      "count": 742
+    },
+    {
+      "source": "CoreOwnerRegionFrame__ctor",
+      "target": "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+      "count": 670
+    },
+    {
+      "source": "writable_binding_table",
+      "target": "lifetime_binding__ctor",
+      "count": 599
+    },
+    {
+      "source": "CoreOwnerRegionFrame__ctor",
+      "target": "bootstrap_make_LiteralExpr_Kind_Raw_SourceSpan",
+      "count": 584
+    },
+    {
+      "source": "CoreOwnerRegionFrame__ctor",
+      "target": "bootstrap_make_Parameter_Name_Type_DefaultValue_Variadic_SourceSpan",
+      "count": 538
+    },
+    {
+      "source": "CoreOwnerRegionFrame__ctor",
+      "target": "SemanticType__ctor",
+      "count": 538
+    },
+    {
+      "source": "RTTIPlan__ctor",
+      "target": "bootstrap_make_Parameter_Name_Type_DefaultValue_Variadic_SourceSpan",
+      "count": 515
+    },
+    {
+      "source": "RTTIPlan__ctor",
+      "target": "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+      "count": 474
+    },
+    {
+      "source": "AnalysisResult__ctor",
+      "target": "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+      "count": 465
+    },
+    {
+      "source": "clone_lifetime_flow",
+      "target": "writable_binding_table",
+      "count": 461
+    },
+    {
+      "source": "CoreOwnerRegionFrame__ctor",
+      "target": "bootstrap_make_BinaryExpr_Operator_Left_Right_SourceSpan",
+      "count": 452
+    }
+  ],
+  "components": [
+    {
+      "regions": 240,
+      "entities": 12360,
+      "edges": 1777,
+      "allocationSites": [
+        [
+          "clone_type",
+          3351
+        ],
+        [
+          "SemanticType__ctor",
+          2558
+        ],
+        [
+          "Symbol__ctor",
+          2154
+        ],
+        [
+          "clone_estate_state",
+          748
+        ],
+        [
+          "clone_lifetime_flow",
+          635
+        ],
+        [
+          "SemanticCallable__ctor",
+          422
+        ],
+        [
+          "Scope__ctor",
+          411
+        ],
+        [
+          "lifetime_binding__ctor",
+          343
+        ],
+        [
+          "lifetime_resolve_type",
+          310
+        ],
+        [
+          "lifetime_arguments",
+          234
+        ],
+        [
+          "new_lifetime_flow",
+          212
+        ],
+        [
+          "EstateCall__ctor",
+          162
+        ]
+      ]
+    },
+    {
+      "regions": 152,
+      "entities": 1062,
+      "edges": 342,
+      "allocationSites": [
+        [
+          "bootstrap_make_TypeRef_Name_Const_SourceSpan",
+          286
+        ],
+        [
+          "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+          86
+        ],
+        [
+          "bootstrap_make_BlockStmt_Statements_SourceSpan",
+          82
+        ],
+        [
+          "bootstrap_make_BinaryExpr_Operator_Left_Right_SourceSpan",
+          81
+        ],
+        [
+          "bootstrap_make_IndexExpr_Object_Index_SourceSpan",
+          81
+        ],
+        [
+          "bootstrap_make_ExprStmt_Expression_SourceSpan",
+          76
+        ],
+        [
+          "bootstrap_make_VarDeclStmt_Name_Type_Initializer_SourceSpan",
+          74
+        ],
+        [
+          "bootstrap_make_AssignExpr_Operator_Target_Value_SourceSpan",
+          69
+        ],
+        [
+          "bootstrap_make_Parameter_Name_Type_DefaultValue_Variadic_SourceSpan",
+          48
+        ],
+        [
+          "bootstrap_make_IfStmt_Condition_Then_Else_SourceSpan",
+          36
+        ],
+        [
+          "bootstrap_make_MemberExpr_Object_Name_SourceSpan",
+          23
+        ],
+        [
+          "bootstrap_make_CastExpr_Type_Value_SourceSpan",
+          22
+        ]
+      ]
+    },
+    {
+      "regions": 143,
+      "entities": 967,
+      "edges": 325,
+      "allocationSites": [
+        [
+          "bootstrap_make_TypeRef_Name_Const_SourceSpan",
+          254
+        ],
+        [
+          "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+          85
+        ],
+        [
+          "bootstrap_make_BinaryExpr_Operator_Left_Right_SourceSpan",
+          80
+        ],
+        [
+          "bootstrap_make_BlockStmt_Statements_SourceSpan",
+          79
+        ],
+        [
+          "bootstrap_make_IndexExpr_Object_Index_SourceSpan",
+          71
+        ],
+        [
+          "bootstrap_make_VarDeclStmt_Name_Type_Initializer_SourceSpan",
+          68
+        ],
+        [
+          "bootstrap_make_ExprStmt_Expression_SourceSpan",
+          67
+        ],
+        [
+          "bootstrap_make_AssignExpr_Operator_Target_Value_SourceSpan",
+          61
+        ],
+        [
+          "bootstrap_make_Parameter_Name_Type_DefaultValue_Variadic_SourceSpan",
+          45
+        ],
+        [
+          "bootstrap_make_IfStmt_Condition_Then_Else_SourceSpan",
+          36
+        ],
+        [
+          "bootstrap_make_CastExpr_Type_Value_SourceSpan",
+          23
+        ],
+        [
+          "bootstrap_make_MethodDecl_FunctionDecl",
+          15
+        ]
+      ]
+    },
+    {
+      "regions": 86,
+      "entities": 517,
+      "edges": 206,
+      "allocationSites": [
+        [
+          "bootstrap_make_TypeRef_Name_Const_SourceSpan",
+          134
+        ],
+        [
+          "bootstrap_make_BinaryExpr_Operator_Left_Right_SourceSpan",
+          66
+        ],
+        [
+          "bootstrap_make_BlockStmt_Statements_SourceSpan",
+          59
+        ],
+        [
+          "bootstrap_make_ExprStmt_Expression_SourceSpan",
+          43
+        ],
+        [
+          "bootstrap_make_AssignExpr_Operator_Target_Value_SourceSpan",
+          41
+        ],
+        [
+          "bootstrap_make_IndexExpr_Object_Index_SourceSpan",
+          25
+        ],
+        [
+          "bootstrap_make_VarDeclStmt_Name_Type_Initializer_SourceSpan",
+          24
+        ],
+        [
+          "bootstrap_make_MethodDecl_FunctionDecl",
+          24
+        ],
+        [
+          "bootstrap_make_Parameter_Name_Type_DefaultValue_Variadic_SourceSpan",
+          23
+        ],
+        [
+          "bootstrap_make_IfStmt_Condition_Then_Else_SourceSpan",
+          22
+        ],
+        [
+          "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+          18
+        ],
+        [
+          "bootstrap_make_WhileStmt_Condition_Body_SourceSpan",
+          11
+        ]
+      ]
+    },
+    {
+      "regions": 65,
+      "entities": 501,
+      "edges": 172,
+      "allocationSites": [
+        [
+          "bootstrap_make_TypeRef_Name_Const_SourceSpan",
+          105
+        ],
+        [
+          "bootstrap_make_MemberExpr_Object_Name_SourceSpan",
+          63
+        ],
+        [
+          "bootstrap_make_BinaryExpr_Operator_Left_Right_SourceSpan",
+          62
+        ],
+        [
+          "bootstrap_make_BlockStmt_Statements_SourceSpan",
+          45
+        ],
+        [
+          "bootstrap_make_AssignExpr_Operator_Target_Value_SourceSpan",
+          34
+        ],
+        [
+          "bootstrap_make_ExprStmt_Expression_SourceSpan",
+          32
+        ],
+        [
+          "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+          31
+        ],
+        [
+          "bootstrap_make_VarDeclStmt_Name_Type_Initializer_SourceSpan",
+          28
+        ],
+        [
+          "bootstrap_make_IndexExpr_Object_Index_SourceSpan",
+          20
+        ],
+        [
+          "bootstrap_make_IfStmt_Condition_Then_Else_SourceSpan",
+          15
+        ],
+        [
+          "bootstrap_make_Parameter_Name_Type_DefaultValue_Variadic_SourceSpan",
+          15
+        ],
+        [
+          "bootstrap_make_MethodDecl_FunctionDecl",
+          11
+        ]
+      ]
+    },
+    {
+      "regions": 8,
+      "entities": 126,
+      "edges": 16,
+      "allocationSites": [
+        [
+          "bootstrap_make_TypeRef_Name_Const_SourceSpan",
+          48
+        ],
+        [
+          "bootstrap_make_Parameter_Name_Type_DefaultValue_Variadic_SourceSpan",
+          27
+        ],
+        [
+          "bootstrap_make_FunctionDecl_Name_ReturnType_Parameters_Extern_ABI_SourceSpan",
+          9
+        ],
+        [
+          "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+          9
+        ],
+        [
+          "bootstrap_make_BlockStmt_Statements_SourceSpan",
+          9
+        ],
+        [
+          "bootstrap_make_FunctionDecl_Name_Receiver_ReturnType_Parameters_Body_SourceSpan",
+          7
+        ],
+        [
+          "bootstrap_make_ReturnStmt_Value_SourceSpan",
+          5
+        ],
+        [
+          "bootstrap_make_VarDeclStmt_Name_Type_Initializer_SourceSpan",
+          2
+        ],
+        [
+          "ExprStmt__ctor",
+          2
+        ],
+        [
+          "bootstrap_make_BinaryExpr_Operator_Left_Right_SourceSpan",
+          2
+        ],
+        [
+          "bootstrap_make_CastExpr_Type_Value_SourceSpan",
+          2
+        ],
+        [
+          "bootstrap_make_IfStmt_Condition_Then_Else_SourceSpan",
+          2
+        ]
+      ]
+    },
+    {
+      "regions": 2,
+      "entities": 83,
+      "edges": 45,
+      "allocationSites": [
+        [
+          "SemanticType__ctor",
+          43
+        ],
+        [
+          "CoreOwnerRegionFrame__ctor",
+          18
+        ],
+        [
+          "CoreOwnerRegionEffects__ctor",
+          11
+        ],
+        [
+          "CoreOwnershipSummary__ctor",
+          9
+        ],
+        [
+          "OwnershipV3Graph__ctor",
+          1
+        ],
+        [
+          "CoreOwnerClosure__ctor",
+          1
+        ]
+      ]
+    },
+    {
+      "regions": 2,
+      "entities": 83,
+      "edges": 45,
+      "allocationSites": [
+        [
+          "SemanticType__ctor",
+          43
+        ],
+        [
+          "CoreOwnerRegionFrame__ctor",
+          18
+        ],
+        [
+          "CoreOwnerRegionEffects__ctor",
+          11
+        ],
+        [
+          "CoreOwnershipSummary__ctor",
+          9
+        ],
+        [
+          "CoreOwnerClosure__ctor",
+          1
+        ],
+        [
+          "OwnershipV3Graph__ctor",
+          1
+        ]
+      ]
+    },
+    {
+      "regions": 2,
+      "entities": 82,
+      "edges": 74,
+      "allocationSites": [
+        [
+          "SemanticType__ctor",
+          40
+        ],
+        [
+          "CoreOwnerRegionFrame__ctor",
+          20
+        ],
+        [
+          "CoreOwnerRegionEffects__ctor",
+          13
+        ],
+        [
+          "CoreOwnershipSummary__ctor",
+          7
+        ],
+        [
+          "CoreOwnerClosure__ctor",
+          1
+        ],
+        [
+          "OwnershipV3Graph__ctor",
+          1
+        ]
+      ]
+    },
+    {
+      "regions": 2,
+      "entities": 82,
+      "edges": 74,
+      "allocationSites": [
+        [
+          "SemanticType__ctor",
+          40
+        ],
+        [
+          "CoreOwnerRegionFrame__ctor",
+          20
+        ],
+        [
+          "CoreOwnerRegionEffects__ctor",
+          13
+        ],
+        [
+          "CoreOwnershipSummary__ctor",
+          7
+        ],
+        [
+          "OwnershipV3Graph__ctor",
+          1
+        ],
+        [
+          "CoreOwnerClosure__ctor",
+          1
+        ]
+      ]
+    },
+    {
+      "regions": 11,
+      "entities": 68,
+      "edges": 23,
+      "allocationSites": [
+        [
+          "bootstrap_make_TypeRef_Name_Const_SourceSpan",
+          17
+        ],
+        [
+          "bootstrap_make_BlockStmt_Statements_SourceSpan",
+          9
+        ],
+        [
+          "bootstrap_make_CallExpr_Callee_Arguments_SourceSpan",
+          5
+        ],
+        [
+          "bootstrap_make_MemberExpr_Object_Name_SourceSpan",
+          4
+        ],
+        [
+          "bootstrap_make_FunctionDecl_Name_Receiver_ReturnType_Parameters_Body_SourceSpan",
+          4
+        ],
+        [
+          "bootstrap_make_Parameter_Name_Type_DefaultValue_Variadic_SourceSpan",
+          4
+        ],
+        [
+          "bootstrap_make_IfStmt_Condition_Then_Else_SourceSpan",
+          4
+        ],
+        [
+          "bootstrap_make_VarDeclStmt_Name_Type_Initializer_SourceSpan",
+          3
+        ],
+        [
+          "bootstrap_make_BinaryExpr_Operator_Left_Right_SourceSpan",
+          3
+        ],
+        [
+          "bootstrap_make_AssignExpr_Operator_Target_Value_SourceSpan",
+          3
+        ],
+        [
+          "bootstrap_make_ExprStmt_Expression_SourceSpan",
+          3
+        ],
+        [
+          "bootstrap_make_FieldDecl_Name_Type_Visibility_Initializer_SourceSpan",
+          2
+        ]
+      ]
+    },
+    {
+      "regions": 2,
+      "entities": 66,
+      "edges": 114,
+      "allocationSites": [
+        [
+          "SemanticType__ctor",
+          31
+        ],
+        [
+          "CoreOwnerRegionFrame__ctor",
+          16
+        ],
+        [
+          "CoreOwnerRegionEffects__ctor",
+          11
+        ],
+        [
+          "CoreOwnershipSummary__ctor",
+          6
+        ],
+        [
+          "OwnershipV3Graph__ctor",
+          1
+        ],
+        [
+          "CoreOwnerClosure__ctor",
+          1
+        ]
+      ]
+    },
+    {
+      "regions": 2,
+      "entities": 66,
+      "edges": 114,
+      "allocationSites": [
+        [
+          "SemanticType__ctor",
+          31
+        ],
+        [
+          "CoreOwnerRegionFrame__ctor",
+          16
+        ],
+        [
+          "CoreOwnerRegionEffects__ctor",
+          11
+        ],
+        [
+          "CoreOwnershipSummary__ctor",
+          6
+        ],
+        [
+          "CoreOwnerClosure__ctor",
+          1
+        ],
+        [
+          "OwnershipV3Graph__ctor",
+          1
+        ]
+      ]
+    },
+    {
+      "regions": 2,
+      "entities": 30,
+      "edges": 31,
+      "allocationSites": [
+        [
+          "SemanticType__ctor",
+          17
+        ],
+        [
+          "CoreOwnerRegionFrame__ctor",
+          5
+        ],
+        [
+          "CoreOwnershipSummary__ctor",
+          3
+        ],
+        [
+          "CoreOwnerRegionEffects__ctor",
+          3
+        ],
+        [
+          "CoreOwnerClosure__ctor",
+          1
+        ],
+        [
+          "OwnershipV3Graph__ctor",
+          1
+        ]
+      ]
+    },
+    {
+      "regions": 2,
+      "entities": 22,
+      "edges": 27,
+      "allocationSites": [
+        [
+          "SemanticType__ctor",
+          13
+        ],
+        [
+          "CoreOwnerRegionFrame__ctor",
+          5
+        ],
+        [
+          "CoreOwnershipSummary__ctor",
+          1
+        ],
+        [
+          "OwnershipV3Graph__ctor",
+          1
+        ],
+        [
+          "CoreOwnerRegionEffects__ctor",
+          1
+        ],
+        [
+          "CoreOwnerClosure__ctor",
+          1
+        ]
+      ]
+    }
+  ]
+}

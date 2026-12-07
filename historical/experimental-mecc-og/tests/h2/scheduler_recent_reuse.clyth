@@ -1,0 +1,48 @@
+import h2o_clyth
+
+int32 main(){
+ H2Http2Connection connection
+ H2Http2Stream first
+ first.connection=&connection
+ first.id=1
+ h2ScheduleOpen(&first.scheduler,&connection.scheduler,16,false)
+ h2Http2PreservePriority(&first)
+ H2ScheduleNode* oldest=connection.recent[0]
+ if oldest==null||oldest.id!=1||first.scheduler.opened{return 1}
+
+ H2Http2Stream source
+ H2Http2Stream child
+ source.connection=&connection
+ source.id=21
+ child.connection=&connection
+ h2ScheduleOpen(&source.scheduler,oldest,23,false)
+ h2ScheduleOpen(&child.scheduler,&source.scheduler,19,false)
+ h2ScheduleActivate(&child.scheduler)
+ H2ScheduleQueue* transferred=source.scheduler.queue
+ H2ScheduleList* child_list=child.scheduler.queueList
+ if transferred==null||child_list==null{return 2}
+
+ for int64 i=1;i<10;i+=1{
+  H2Http2Stream leaf
+  leaf.connection=&connection
+  leaf.id=i+1
+  h2ScheduleOpen(&leaf.scheduler,&connection.scheduler,16,false)
+  h2ScheduleGetQueue(&leaf.scheduler)
+  h2Http2PreservePriority(&leaf)
+  if leaf.scheduler.opened||leaf.scheduler.queue!=null||connection.recent[i].queue!=null{return 3}
+ }
+ if connection.recentNext!=0||source.scheduler.parent!=oldest{return 4}
+
+ // Closing the older ancestor reparents source first. Relocation then reuses
+ // that same node allocation at a different position in the tree.
+ h2Http2PreservePriority(&source)
+ if connection.recent[0]!=oldest||oldest.id!=21||oldest.parent!=&connection.scheduler{return 5}
+ if source.scheduler.opened||source.scheduler.parent!=null||source.scheduler.queue!=null{return 6}
+ if oldest.queue!=transferred||child.scheduler.parent!=oldest||child.scheduler.queueList!=child_list{return 7}
+
+ h2ScheduleDeactivate(&child.scheduler)
+ h2ScheduleClose(&child.scheduler)
+ h2ScheduleDispose(&connection.scheduler)
+ if connection.scheduler.firstChild!=null||connection.scheduler.queue!=null{return 8}
+ return 0
+}

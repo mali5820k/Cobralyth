@@ -1,0 +1,59 @@
+import "../../runtime/dynamic_runtime.clyth"
+
+extern C int32 pthread_create(uintptr* thread, void* attributes, void*(void*) entry, void* argument)
+extern C int32 pthread_join(uintptr thread, void** result)
+extern C int32 usleep(uint32 microseconds)
+
+int64 threaded_drops
+void threaded_drop(void* backing) { threaded_drops += 1 }
+void* release_foreign_guard(void* guard) {
+    while true {
+        og_dynamic_enter()
+        bool waiting = og_dynamic_runtime().blocked_closers > 0
+        og_dynamic_leave()
+        if waiting { break }
+        usleep(1000)
+    }
+    clyth_estate_foreign_release(guard)
+    return null
+}
+void* exercise_shared_backing(void* backing) {
+    void* slot = null
+    for int64 i=0; i<1000; i+=1 {
+        og_bind_borrow(null, cast<void*>(&slot), backing)
+        if og_target(cast<void*>(&slot)) != backing { abort() }
+        og_clear_slot(cast<void*>(&slot))
+    }
+    return null
+}
+
+int32 main() {
+    OGRuntimeRegion* parent = og_region_create(null)
+    OGRuntimeRegion* child = og_region_create(parent)
+    void* backing = calloc(1, sizeof(int64))
+    og_entity_create(child, backing, threaded_drop)
+    uintptr[] workers = array<uintptr>(4)
+    for int64 i=0; i<workers.length; i+=1 {
+        if pthread_create(&workers[i], null, exercise_shared_backing, backing) != 0 { return 1 }
+    }
+    void* result = null
+    for int64 i=0; i<workers.length; i+=1 {
+        if pthread_join(workers[i], &result) != 0 { return 2 }
+    }
+    void* guard = og_borrow_begin(backing, true)
+    uintptr releaser
+    if pthread_create(&releaser, null, release_foreign_guard, guard) != 0 { return 3 }
+    og_region_close(parent)
+    if pthread_join(releaser, &result) != 0 { return 4 }
+    if threaded_drops != 1 { return 5 }
+    parent = og_region_create(null)
+    backing = calloc(1, sizeof(int64))
+    og_entity_create(parent, backing, threaded_drop)
+    guard = clyth_estate_foreign_acquire(backing)
+    if pthread_create(&releaser, null, release_foreign_guard, guard) != 0 { return 7 }
+    og_region_close(parent)
+    if pthread_join(releaser, &result) != 0 || threaded_drops != 2 { return 8 }
+    OGRuntimeState* state = og_dynamic_runtime()
+    if state.regions.count != 0 || state.entities.count != 0 || state.guards.count != 0 || state.blocked_closers != 0 { return 6 }
+    return 0
+}

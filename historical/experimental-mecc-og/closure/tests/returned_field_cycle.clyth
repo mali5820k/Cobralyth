@@ -1,0 +1,7 @@
+int64 destroyed=0
+struct Child {Parent* parent;on_free(){destroyed+=1}}
+struct Parent {Child* child;on_free(){destroyed+=1}}
+Parent* create(){Parent* parent=new Parent();Child* child=new Child();parent.child=child;return parent}
+void point(Child* child,Parent* parent){child.parent=parent}
+void work(){Parent* parent=create();point(parent.child,parent)}
+int32 main(){work();if destroyed!=2{return 1};return 0}

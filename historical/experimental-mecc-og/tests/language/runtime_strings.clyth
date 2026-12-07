@@ -1,0 +1,2 @@
+string make(string prefix){return prefix+"-"+"runtime"}
+int32 main(){string source=make("native");string copy=source;if source!="native-runtime"||copy!="native-runtime"{return 1};source="changed";if copy!="native-runtime"{return 2};return 0}

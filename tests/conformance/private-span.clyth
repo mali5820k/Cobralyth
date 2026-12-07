@@ -1,0 +1,1 @@
+int32 main() { return intrinsic_SpanLoad(0,int32); }

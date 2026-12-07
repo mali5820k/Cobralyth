@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="500" viewBox="0 0 1080 500" role="img"><title>Clyth release benchmark comparison</title><rect width="1080" height="500" rx="8" fill="#0D192B"/>
+<text x="28" y="39" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="26" font-weight="700" text-anchor="start">Complete Vector lifecycle</text>
+<text x="28" y="66" fill="#AEC0D4" font-family="Arial, sans-serif" font-size="16" font-weight="400" text-anchor="start">16,384 elements · completed lifecycles/sec · one four-second observation per lane</text>
+<text x="28" y="112" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="700" text-anchor="start">Clyth</text>
+<rect x="190" y="93" width="712" height="19" fill="#354C64"/>
+<rect x="190" y="93" width="712.0" height="19" fill="#72D2B3"/>
+<text x="1050" y="112" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="700" text-anchor="end">158,662</text>
+<text x="28" y="151" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="start">C++</text>
+<rect x="190" y="132" width="712" height="19" fill="#354C64"/>
+<rect x="190" y="132" width="444.7189174109311" height="19" fill="#6482A3"/>
+<text x="1050" y="151" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="end">99,101</text>
+<text x="28" y="190" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="start">Rust</text>
+<rect x="190" y="171" width="712" height="19" fill="#354C64"/>
+<rect x="190" y="171" width="421.56086473793334" height="19" fill="#6482A3"/>
+<text x="1050" y="190" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="end">93,940</text>
+<text x="28" y="229" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="start">C# AOT</text>
+<rect x="190" y="210" width="712" height="19" fill="#354C64"/>
+<rect x="190" y="210" width="238.19849220283066" height="19" fill="#6482A3"/>
+<text x="1050" y="229" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="end">53,080</text>
+<text x="28" y="268" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="start">C# JIT</text>
+<rect x="190" y="249" width="712" height="19" fill="#354C64"/>
+<rect x="190" y="249" width="233.27366078759445" height="19" fill="#6482A3"/>
+<text x="1050" y="268" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="end">51,983</text>
+<text x="28" y="307" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="start">Go</text>
+<rect x="190" y="288" width="712" height="19" fill="#354C64"/>
+<rect x="190" y="288" width="183.1161703738726" height="19" fill="#6482A3"/>
+<text x="1050" y="307" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="end">40,806</text>
+<text x="28" y="346" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="start">C</text>
+<rect x="190" y="327" width="712" height="19" fill="#354C64"/>
+<rect x="190" y="327" width="128.61842017158912" height="19" fill="#6482A3"/>
+<text x="1050" y="346" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="end">28,661</text>
+<text x="28" y="385" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="start">Java</text>
+<rect x="190" y="366" width="712" height="19" fill="#354C64"/>
+<rect x="190" y="366" width="82.56430429991907" height="19" fill="#6482A3"/>
+<text x="1050" y="385" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="end">18,399</text>
+<text x="28" y="424" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="start">JavaScript</text>
+<rect x="190" y="405" width="712" height="19" fill="#354C64"/>
+<rect x="190" y="405" width="50.2418970045434" height="19" fill="#6482A3"/>
+<text x="1050" y="424" fill="#F2F6FA" font-family="Arial, sans-serif" font-size="18" font-weight="400" text-anchor="end">11,196</text>
+<text x="28" y="465" fill="#AEC0D4" font-family="Arial, sans-serif" font-size="16" font-weight="400" text-anchor="start">All nine lanes reported zero failures. Not a long-duration stability result.</text>
+</svg>

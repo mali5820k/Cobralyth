@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import collections
+extern C int32 printf(string fmt, ...)
+
+int32 main() {
+    printf("generic runtime templates accepted\n")
+    return 0
+}

@@ -1,0 +1,6 @@
+int64 destroyed=0
+struct Detail : Parents(Exception){int64 code constructor(){Exception.super("kept");this.code=41} on_free(){destroyed+=1}}
+Detail* escaped(){try{raise Detail()}catch(Detail e){return &e};return null}
+int64* field(){try{raise Detail()}catch(Detail e){return &e.code};return null}
+int32 exercise(){Detail* e=escaped();if destroyed!=0{return 1};if e.message!="kept"||e.code!=41{return 2};int64* code=field();if destroyed!=0{return 3};if *code!=41{return 4};return 0}
+int32 main(){int32 r=exercise();if r!=0{return r};if destroyed!=2{return 5};return 0}

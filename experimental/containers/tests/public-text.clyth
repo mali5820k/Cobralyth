@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+string retained(string source) { string local=source; return local; }
+void publish(view<Vector<string>> output,string source) {
+    string local=source; output.push(local); local[0]='X';
+}
+void exchange(view<Vector<string>> output,string source) {
+    string local=source; output.swapWith(0,local);
+}
+int32 main() {
+    string source="a\0"+"b"; string local=source;
+    local[0]='z'; if (source!="a\0b" || local!="z\0b") { return 1; }
+    int32 i=0; while (i<8) { local=local+local; i=i+1; }
+    if (local.length!=768 || local[766]!='\0' || local[767]!='b') { return 2; }
+    Vector<string> result=new Vector<string>(); publish(result,source);
+    source="new"; if (result[0]!="a\0b") { return 3; }
+    string answer=retained(local); local=""; if (answer.length!=768) { return 4; }
+    exchange(result,answer); if (result[0].length!=768) { return 5; }
+    return 0;
+}

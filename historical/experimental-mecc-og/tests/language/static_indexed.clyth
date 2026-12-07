@@ -1,0 +1,3 @@
+struct Item {int64 value}
+int64 work(){Item*[] items=array<Item*>(3);items[0]=new Item();items[0].value=7;items[0]=new Item();items[0].value=19;return items[0].value}
+int32 main(){if work()!=19{return 1};return 0}

@@ -1,0 +1,29 @@
+int64 entries_destroyed = 0
+int64 counters_destroyed = 0
+
+struct Entry { int64 value; on_free() { entries_destroyed += 1 } }
+struct Child { Entry* backing }
+struct Left { Child* child }
+struct Right { int64 value; on_free() { counters_destroyed += 1 } }
+
+void populate_nested(Left* left, Right* right) {
+    Entry* backing = new Entry()
+    backing.value = right.value
+    left.child.backing = backing
+}
+
+int32 main() {
+    {
+        Left* left = new Left()
+        left.child = new Child()
+        {
+            Right* right = new Right()
+            right.value = 7
+            populate_nested(left, right)
+        }
+        if counters_destroyed != 1 || entries_destroyed != 0 { return 1 }
+        if left.child.backing == null || left.child.backing.value != 7 { return 2 }
+    }
+    if entries_destroyed != 1 { return 3 }
+    return 0
+}

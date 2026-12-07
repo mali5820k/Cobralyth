@@ -1,0 +1,5 @@
+int64 destroyed=0
+struct Item {int64 id;on_free(){destroyed+=1}}
+struct Owner {Item* first;Item* second}
+void work(){Owner* owner=new Owner();owner.first=new Item();owner.second=new Item();raise(bounds_error,"ownership cleanup")}
+int32 main(){try{work();return 1}catch(Exception e){if destroyed!=2{return 2};return 0}}

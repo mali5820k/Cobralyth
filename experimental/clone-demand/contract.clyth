@@ -1,0 +1,70 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+struct Item : Protocols(Copyable<Item>) {
+    int64 id; string text;
+    Item deepCopy() { Item v=new Item(); v.id=this.id; v.text=this.text; return v; }
+}
+int64 probeKey(int32 i,int64 last) {
+    if(i==8191) { return last; } return cast<int64>(i);
+}
+int32 full(view<Map<int64,Item>> source,int32 n,int64 last) {
+    Map<int64,Item> copy=source;
+    int32 i=0; int32 hits=0;
+    while(i<n) {
+        Item value=copy.get(probeKey(i,last));
+        if (value.id==probeKey(i,last) && value.text[1]==0) { hits=hits+1; }
+        i=i+1;
+    }
+    Vector<int64> before=source.snapshotKeys(); Vector<int64> after=copy.snapshotKeys();
+    Vector<Item> values=copy.snapshotValues();
+    i=0; while(i<before.size()) {
+        if (after[i]!=before[i] || values[i].id!=before[i]) {return 1;} i=i+1;
+    }
+    Item moved=copy.transfer(0); view<Item> kept=moved;
+    copy.clear(); moved.text[1]='!';
+    Item original=source.get(0);
+    if(hits!=n || kept.text[1]!='!' || original.text[1]!=0) {return 2;} return 0;
+}
+int32 scalarObservation(view<Map<int64,Item>> source) {
+    Map<int64,Item> copy=source; return copy.size();
+}
+int32 singleRead(view<Map<int64,Item>> source) {
+    Map<int64,Item> copy=source; Item value=copy.get(0); return cast<int32>(value.id);
+}
+int32 tinyLoop(view<Map<int64,Item>> source) {
+    Map<int64,Item> copy=source; int32 i=0; int32 sum=0;
+    while(i<3) { Item v=copy.get(cast<int64>(i)); sum=sum+cast<int32>(v.id); i=i+1; }
+    return sum;
+}
+int32 guardedRead(view<Map<int64,Item>> source,int32 n) {
+    Map<int64,Item> copy=source; int32 i=0; int32 sum=0;
+    while(i<n) { if(i<3) {Item v=copy.get(cast<int64>(i)); sum=sum+cast<int32>(v.id);} i=i+1; }
+    return sum;
+}
+int32 earlyExit(view<Map<int64,Item>> source,int32 n) {
+    Map<int64,Item> copy=source; int32 i=0;
+    while(i<n) { Item v=copy.get(cast<int64>(i)); if(v.id==0) {return 1;} i=i+1; }
+    return 0;
+}
+int32 changedBound(view<Map<int64,Item>> source,int32 n) {
+    Map<int64,Item> copy=source; int32 i=0; n=1; int32 sum=0;
+    while(i<n) { Item v=copy.get(cast<int64>(i)); sum=sum+cast<int32>(v.id); i=i+1; }
+    return sum;
+}
+int32 sameKey(view<Map<int64,Item>> source,int32 n) {
+    Map<int64,Item> copy=source; int32 i=0; int32 sum=0;
+    while(i<n) { Item v=copy.get(0); sum=sum+cast<int32>(v.id); i=i+1; }
+    return sum;
+}
+int32 main() {
+    Map<int64,Item> m=new Map<int64,Item>(); m.reserve(8192);
+    Item v=new Item(); v.text="a\0b".repeat(16);
+    int32 i=0; while(i<8192) { v.id=cast<int64>(i); m.putCopy(v.id,v); i=i+1; }
+    if(full(m,8192,8191)!=0 || full(m,1,8191)!=0) {return 1;}
+    if(scalarObservation(m)!=8192 || singleRead(m)!=0 || tinyLoop(m)!=3) {return 2;}
+    if(guardedRead(m,8)!=3 || earlyExit(m,8)!=1 || changedBound(m,8)!=0 || sameKey(m,8)!=0) {return 3;}
+    // A hole retains the correct enumeration and a late outlier reuses both blocks.
+    m.remove(8191); if(full(m,8191,8191)!=0) {return 4;}
+    v.id=9000001; m.putCopy(v.id,v);
+    return full(m,8192,9000001);
+}

@@ -1,0 +1,7 @@
+struct Data {int64 value}
+struct View {Data* data}
+struct Root {View view}
+Root* saved
+View create(){View result;result.data=new Data();return result}
+uintptr encode(int64* values){return cast<uintptr>(values)}
+int32 main(){saved=new Root();saved.view=create();int64[] values=array<int64>(1);uintptr encoded=encode(&values[0]);saved=null;return 0}

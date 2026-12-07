@@ -1,0 +1,24 @@
+--- runtime-final/baseline/module-src/runtime/file-io/src/file-io.clyth	2026-10-19 09:00:00.000000000 +0900
++++ runtime-final/source/module-src/runtime/file-io/src/file-io.clyth	2026-10-24 19:41:17.675703466 +0900
+@@ -1,6 +1,7 @@
+ // Clyth Runtime Module: file-io
+ // License: MIT
+ // Thin POSIX/musl-backed file and filesystem operations.
++import string
+ 
+ extern C string absolute_path(string path)
+ extern C string path_dirname_copy(string path)
+@@ -73,7 +74,12 @@
+ extern C int32 write_line(string path, string content)
+ extern C int32 write_line_at(string path, int64 line_index, string content)
+ extern C int32 append_line(string path, string content)
+-extern C string read_text(string path)
++// Explicit provider ownership: extern-C string returns otherwise denote borrowed
++// NUL-terminated text. The owner releases the C allocation on every scope exit.
++extern C char* clyth_file_read_text_owned(string path,int64* logicalLength)
++extern C void clyth_file_release_text(char* data)
++struct FileTextOwner {char* data;on_free(){if data!=null{clyth_file_release_text(data)}}}
++string read_text(string path){FileTextOwner owner;int64 length=0;owner.data=clyth_file_read_text_owned(path,&length);if owner.data==null{return ""};string result=string_storage(length);for int64 i=0;i<length;i+=1{result[i]=owner.data[i]};return result}
+ extern C string read_line(string path, int64 line_index)
+ extern C int32 read_to_stdout(string path)
+ extern C int32 read_line_to_stdout(string path, int64 line_index)

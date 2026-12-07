@@ -1,0 +1,6 @@
+int64 destroyed=0
+struct Batch {int64 id;on_free(){destroyed+=1}}
+struct Socket {Batch* batch}
+void replace(Socket* socket){socket.batch=null;socket.batch=new Batch();socket.batch.id=29}
+int32 work(){Socket* socket=new Socket();socket.batch=new Batch();socket.batch.id=17;Batch* old=socket.batch;void(Socket*) callback=replace;callback(socket);if old.id!=17||socket.batch.id!=29{return 1};socket.batch=null;if old.id!=17{return 2};return 0}
+int32 main(){if work()!=0{return 1};if destroyed!=2{return 2};return 0}

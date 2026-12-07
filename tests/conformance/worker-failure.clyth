@@ -1,0 +1,7 @@
+int32 divide(int32 n) { return 128 / n; }
+int32 main() {
+    vector<int32> items = new vector<int32>();
+    items.push(1);
+    items.push(0);
+    return parallelMap(items, divide, 2);
+}

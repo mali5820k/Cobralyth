@@ -1,0 +1,5 @@
+int64 destroyed=0
+int64 incomplete=0
+struct Item {constructor(){} on_free(){destroyed+=1}}
+struct Broken {Item* item constructor(){this.item=new Item();raise IOException("construction")};on_free(){incomplete+=1}}
+int32 main(){try{Broken value=Broken();return 1}catch(IOException e){};if destroyed!=1{return 2};if incomplete!=0{return 3};return 0}

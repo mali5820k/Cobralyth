@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "seed": "0xC171",
+  "profile": "strict JSON + YYJSON_READ_NUMBER_AS_RAW",
+  "cases": 9943,
+  "accepted_by_upstream": 3780,
+  "rejected_by_upstream": 6163,
+  "failures": [],
+  "seconds": 11.807467958002235,
+  "binary_sha256": {
+    ".build/release-final/yyjson-oracle": "93d818a432a085a7cbea30f7ed2327f5e06e58c2400dc7c274c1f45c6f2425a6",
+    ".build/release-final/json-qualified": "37212c92262005527ffcb41134098c15ba12c9b806604c776e2f2578a30f5771"
+  }
+}

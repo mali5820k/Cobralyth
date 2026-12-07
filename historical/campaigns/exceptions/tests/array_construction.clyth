@@ -1,0 +1,4 @@
+int64 started=0
+int64 finished=0
+struct Item {string text constructor(){started+=1;this.text="item"+" data";if started==3{raise IOException("array construction")}} on_free(){finished+=1}}
+int32 main(){try{Item[] items=array<Item>(5);return 1}catch(IOException e){if started!=3||finished!=2{return 2};return 0};return 3}

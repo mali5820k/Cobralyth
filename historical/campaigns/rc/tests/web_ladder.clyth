@@ -1,0 +1,19 @@
+import web
+import json
+int32 main(string[] args){
+ int32 port=cast<int32>(web_decimal(args[1]));int32 workers=4;if args.length>2{workers=cast<int32>(web_decimal(args[2]))}
+ if args.length>3&&args[3]=="accept"{int32 listener=clyth_web_listen(port);while clyth_web_stopping()==0{int32 client=clyth_web_accept(listener);if client<0{break};clyth_web_close(client)};clyth_web_close(listener);return 0}
+ Server* app=new Server();app.workers=workers
+ app.get("/empty",(Request* req)=>{return Response.text("")})
+ app.get("/plaintext",(Request* req)=>{return Response.text("Hello, World!")})
+ app.get("/static-json",(Request* req)=>{Response out=Response.text("{\"message\":\"Hello, World!\"}");out.content_type="application/json";return out})
+ app.get("/json",(Request* req)=>{JSONValue model=JSON.object_value();model["message"]="Hello, World!";return Response.json(model)})
+ for int64 i=0;i<64;i+=1{app.get("/route/"+`${i}`,(Request* req)=>{return Response.text("Hello, World!")})}
+ app.get("/param/:id",(Request* req)=>{return Response.text(req.params.get("id"))})
+ app.get("/headers",(Request* req)=>{return Response.text(req.header("x-test"))})
+ app.post("/body",(Request* req)=>{return Response.text(req.body)})
+ app.post("/parse",(Request* req)=>{JSONModel model=req.json();if !model.valid{return Response.error(400,"bad")};return Response.text("ok")})
+ app.post("/roundtrip",(Request* req)=>{JSONModel model=req.json();return Response.json(model)})
+ app.post("/handler/:id",(Request* req)=>{return Response.text(req.params.get("id")+":"+req.header("x-test")+":"+req.body)})
+ return app.listen(port)
+}

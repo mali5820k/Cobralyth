@@ -1,0 +1,20 @@
+import string
+struct TextPair {string text;int64 count}
+TextPair make_text(){TextPair result;result.text=string_storage(64);result.count=64;return result}
+string make_string(){return string_storage(32)}
+string[] make_words(){string[] result=array<string>(3);result[0]="first";result[1]=string_storage(64);result[2]="last";return result}
+int64[] make_numbers(){int64[] result=array<int64>(16);result[7]=71;return result}
+struct Nested {TextPair value;int64 marker}
+Nested make_nested(){Nested result;result.value=make_text();result.marker=9;return result}
+int32 main(){
+ for int64 i=0;i<128;i+=1{
+  if make_string()[0]!=' '{return 1}
+  if make_text().count!=64{return 2}
+  string text=make_text().text;if text.length!=64{return 3};text[0]='m'
+  string word=make_words()[1];if word.length!=64{return 4};word[0]='w'
+  if make_numbers()[7]!=71||make_numbers().length!=16{return 5}
+  TextPair nested=make_nested().value;if nested.count!=64||nested.text.length!=64{return 6}
+  if make_nested().value.text.length!=64{return 7}
+ }
+ return 0
+}

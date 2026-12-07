@@ -1,0 +1,9 @@
+struct Holder { NativeCell cell; }
+int32 main() {
+    NativeCell cell = new NativeCell(); view<NativeCell> old = cell;
+    Holder holder = new Holder();
+    holder.cell = cell.transfer();
+    holder.cell = new NativeCell();
+    view<NativeCell> bad = old;
+    return 0;
+}

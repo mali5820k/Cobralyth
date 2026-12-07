@@ -1,0 +1,10 @@
+[
+  {
+    "signal": "SIGTERM",
+    "exit": 0
+  },
+  {
+    "signal": "SIGINT",
+    "exit": 0
+  }
+]

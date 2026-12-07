@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
 package lsp
 
 import (
@@ -51,19 +53,34 @@ type symbol struct {
 	URI            string
 }
 type server struct {
-	mu       sync.RWMutex
-	docs     map[string]document
-	out      io.Writer
-	shutdown bool
+	mu              sync.RWMutex
+	docs            map[string]document
+	out             io.Writer
+	shutdown        bool
+	moduleBuild     moduleBuildOptions
+	compiler        string
+	compilerModules []string
+
+	identifierSegmentationEnabled   bool
+	identifierSegmentationSeparator string
 }
 
-var declRE = regexp.MustCompile(`(?m)^\s*(?:extern\s+C\s+)?(?:(struct|protocol|enum|module)\s+([A-Za-z_]\w*)|(?:[A-Za-z_]\w*(?:\s*\[[^\]]*\])?(?:\s*\*)?\s+)+([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:\{|$))`)
-var localRE = regexp.MustCompile(`(?m)^\s*(?:const\s+)?[A-Za-z_]\w*(?:\s*<[^>]+>)?(?:\s*\[[^\]]*\])?(?:\s*\*)?\s+([A-Za-z_]\w*)\s*(?:=|$)`)
+var declRE = regexp.MustCompile(`(?m)^[ \t]*(?:extern[ \t]+C[ \t]+)?(?:(intrinsic_struct|struct|protocol|enum|module|exception|clythroutine)[ \t]+([A-Za-z_]\w*)|(?:[A-Za-z_]\w*(?:[ \t]*\[[ \t]*\])*(?:[ \t]*\*)?[ \t]+)+([A-Za-z_]\w*)(?:[ \t]*<[A-Za-z_\w, \t]+>)?[ \t]*\([^;{}\n]*\)[ \t]*(?:\{|$))`)
+var localRE = regexp.MustCompile(`(?m)^\s*(?:const\s+)?[A-Za-z_]\w*(?:\s*<[^>]+>)?(?:[ \t]*\[[ \t]*\])*(?:\s*\*)?\s+([A-Za-z_]\w*)\s*(?:=|$)`)
 
-var keywords = []string{"auto", "break", "case", "cast", "const", "continue", "default", "else", "enum", "extern", "false", "for", "if", "import", "module", "new", "private", "protocol", "public", "return", "struct", "switch", "this", "true", "while", "C"}
-var types = []string{"bool", "char", "float32", "float64", "int8", "int16", "int32", "int64", "string", "uint8", "uint16", "uint32", "uint64", "void"}
+var keywords = []string{"clythroutine", "run", "view", "intrinsic_struct", "auto", "break", "case", "cast", "const", "continue", "default", "else", "enum", "extern", "false", "for", "in", "if", "import", "module", "new", "private", "protocol", "public", "return", "exception", "try", "catch", "raise", "struct", "switch", "this", "true", "while", "C"}
+var types = []string{"Routine", "bool", "char", "float32", "float64", "int8", "int16", "int32", "int64", "string", "uint8", "uint16", "uint32", "uint64", "void"}
 var docs = map[string]string{
-	"auto": "Infers a variable type from its initializer.", "enum": "Declares a scoped nominal enumeration.", "struct": "Declares a Clyth value type.", "protocol": "Declares a compile-time conformance contract.", "new": "Creates owning heap-backed storage and returns a pointer.",
+	"exception":    "Declares a nominal exception family. A catch on a parent category also accepts its descendants.",
+	"try":          "Establishes an exceptional continuation. Exited scopes release their owners before the handler runs.",
+	"catch":        "Handles the first matching category and binds the original identity and counted message.",
+	"raise":        "Raises a declared exception leaf with a string message.",
+	"clythroutine": "Declares a typed concurrent callable. The compiler checks argument lifetimes, result ownership and transitive worker effects.",
+	"run":          "Starts a declared Clythroutine and returns a uniquely owned completion handle.",
+	"Routine":      "A completion handle. join() yields the worker result once. Scope cleanup joins an unobserved worker.",
+	"view":         "Borrows an existing allocation for its valid lifetime.",
+	"in":           "Membership (value in collection) or foreach (for (value in collection)). Map/object iteration requires explicit keys(), values(), or entries().",
+	"auto":         "Infers a variable type from its initializer.", "enum": "Declares a scoped nominal enumeration.", "struct": "Declares a Clyth value type.", "protocol": "Declares a compile-time conformance contract.", "new": "Constructs an owned managed value. Kite chooses its storage.",
 	"cast": "Explicitly converts a value to the requested destination type.", "private": "Restricts a struct member to the declaring struct.", "public": "Explicitly exposes a struct member; public is the default.", "const": "Marks a value or referenced value as immutable.", "extern": "Declares a function implemented across an ABI boundary.", "import": "Imports a Clyth module.",
 	"string": "Clyth string value type.", "int32": "Signed 32-bit integer.", "bool": "Boolean value (`true` or `false`).",
 }
@@ -73,12 +90,13 @@ var semanticTokenModifiers = []string{"declaration", "readonly"}
 
 var moduleImportRE = regexp.MustCompile(`(?m)^\s*import\s+([A-Za-z_][A-Za-z0-9_-]*(?:/[A-Za-z0-9_.-]+)*)`)
 var fileImportRE = regexp.MustCompile(`(?m)^\s*import\s+"([^"\n]+)"`)
+var externHeaderRE = regexp.MustCompile(`(?m)\bextern\s+C\s+from\s+("[^"\n]+")`)
 var callableTypeRE = regexp.MustCompile(`([A-Za-z_]\w*(?:[ \t]*<[^>\n]+>)?)[ \t]*\(([^()\n]*)\)([ \t]*\[\])?[ \t]+([A-Za-z_]\w*)`)
 var explicitLambdaRE = regexp.MustCompile(`([A-Za-z_]\w*(?:[ \t]*<[^>\n]+>)?(?:[ \t]*\*)?)[ \t]*\(([^()\n]*)\)[ \t]*=>`)
 var contextualLambdaRE = regexp.MustCompile(`\(([^()\n]*)\)[ \t]*=>`)
 
 func Serve(in io.Reader, out io.Writer) error {
-	s := &server{docs: map[string]document{}, out: out}
+	s := &server{docs: map[string]document{}, out: out, identifierSegmentationEnabled: true, identifierSegmentationSeparator: "-"}
 	r := bufio.NewReader(in)
 	for {
 		body, err := readMessage(r)
@@ -141,8 +159,44 @@ func (s *server) notify(method string, params any) error {
 func (s *server) handle(q request) error {
 	switch q.Method {
 	case "initialize":
-		return s.reply(q.ID, map[string]any{"capabilities": map[string]any{"textDocumentSync": 1, "hoverProvider": true, "definitionProvider": true, "referencesProvider": true, "documentSymbolProvider": true, "completionProvider": map[string]any{"triggerCharacters": []string{".", ":"}}, "renameProvider": true, "semanticTokensProvider": map[string]any{"legend": map[string]any{"tokenTypes": semanticTokenTypes, "tokenModifiers": semanticTokenModifiers}, "full": true}}, "serverInfo": map[string]any{"name": "clyth-lsp", "version": "0.1.0"}})
+		var p struct {
+			RootURI          string `json:"rootUri"`
+			WorkspaceFolders []struct {
+				URI string `json:"uri"`
+			} `json:"workspaceFolders"`
+			InitializationOptions struct {
+				CompilerModules        []string           `json:"compilerModules"`
+				Build                  moduleBuildOptions `json:"build"`
+				IdentifierSegmentation struct {
+					Enabled   *bool  `json:"enabled"`
+					Separator string `json:"separator"`
+				} `json:"identifierSegmentation"`
+			} `json:"initializationOptions"`
+		}
+		_ = json.Unmarshal(q.Params, &p)
+		s.moduleBuild = p.InitializationOptions.Build
+		s.configureCompiler(p.InitializationOptions.CompilerModules)
+		s.applyIdentifierSegmentationSettings(p.InitializationOptions.IdentifierSegmentation.Enabled, p.InitializationOptions.IdentifierSegmentation.Separator)
+		if p.RootURI != "" {
+			s.indexWorkspace(fileURIToPath(p.RootURI))
+		}
+		for _, folder := range p.WorkspaceFolders {
+			s.indexWorkspace(fileURIToPath(folder.URI))
+		}
+		return s.reply(q.ID, map[string]any{"capabilities": map[string]any{"textDocumentSync": 1, "hoverProvider": true, "definitionProvider": true, "codeActionProvider": true, "referencesProvider": true, "documentSymbolProvider": true, "workspaceSymbolProvider": true, "signatureHelpProvider": map[string]any{"triggerCharacters": []string{"(", ","}}, "completionProvider": map[string]any{"triggerCharacters": []string{".", ":"}}, "renameProvider": true, "inlayHintProvider": true, "semanticTokensProvider": map[string]any{"legend": map[string]any{"tokenTypes": semanticTokenTypes, "tokenModifiers": semanticTokenModifiers}, "full": true}}, "serverInfo": map[string]any{"name": "clyth-lsp", "version": "0.2.1"}})
 	case "initialized":
+		return nil
+	case "workspace/didChangeConfiguration":
+		var p struct {
+			Settings struct {
+				IdentifierSegmentation struct {
+					Enabled   *bool  `json:"enabled"`
+					Separator string `json:"separator"`
+				} `json:"identifierSegmentation"`
+			} `json:"settings"`
+		}
+		_ = json.Unmarshal(q.Params, &p)
+		s.applyIdentifierSegmentationSettings(p.Settings.IdentifierSegmentation.Enabled, p.Settings.IdentifierSegmentation.Separator)
 		return nil
 	case "shutdown":
 		s.shutdown = true
@@ -186,7 +240,22 @@ func (s *server) handle(q request) error {
 		s.mu.Lock()
 		delete(s.docs, p.TextDocument.URI)
 		s.mu.Unlock()
+		s.restoreWorkspaceDocument(p.TextDocument.URI)
+		if err := s.notify("textDocument/publishDiagnostics", map[string]any{"uri": p.TextDocument.URI, "diagnostics": []map[string]any{}}); err != nil {
+			return err
+		}
+		if s.compiler != "" {
+			_, members := projectMembers(fileURIToPath(p.TextDocument.URI))
+			for _, path := range members {
+				peer, open := s.get(pathToFileURI(path))
+				if open && peer.Version != 0 {
+					return s.publishDiagnostics(peer.URI)
+				}
+			}
+		}
 		return nil
+	case "textDocument/codeAction":
+		return s.compilerCodeActions(q)
 	case "textDocument/documentSymbol":
 		return s.documentSymbols(q)
 	case "textDocument/hover":
@@ -201,6 +270,12 @@ func (s *server) handle(q request) error {
 		return s.rename(q)
 	case "textDocument/semanticTokens/full":
 		return s.semanticTokens(q)
+	case "textDocument/signatureHelp":
+		return s.signatureHelp(q)
+	case "textDocument/inlayHint":
+		return s.inlayHints(q)
+	case "workspace/symbol":
+		return s.workspaceSymbols(q)
 	default:
 		if len(q.ID) > 0 {
 			return s.reply(q.ID, nil)
@@ -215,31 +290,41 @@ func (s *server) get(uri string) (document, bool) {
 	s.mu.RUnlock()
 	return de, ok
 }
+func utf16Width(text string) int {
+	size := 0
+	for _, r := range text {
+		size++
+		if r > 0xffff {
+			size++
+		}
+	}
+	return size
+}
 func posAt(text string, off int) position {
+	if off < 0 {
+		off = 0
+	}
 	if off > len(text) {
 		off = len(text)
 	}
-	pre := text[:off]
-	line := strings.Count(pre, "\n")
-	col := off
-	if i := strings.LastIndex(pre, "\n"); i >= 0 {
-		col = off - i - 1
-	}
-	return position{line, col}
+	prefix := text[:off]
+	return position{strings.Count(prefix, "\n"), utf16Width(prefix[strings.LastIndexByte(prefix, '\n')+1:])}
 }
 func offsetAt(text string, p position) int {
-	lines := strings.Split(text, "\n")
-	if p.Line >= len(lines) {
-		return len(text)
+	if p.Line < 0 {
+		return 0
 	}
-	off := 0
+	start := 0
 	for i := 0; i < p.Line; i++ {
-		off += len(lines[i]) + 1
+		stride := strings.IndexByte(text[start:], '\n')
+		if stride < 0 {
+			return len(text)
+		}
+		start += stride + 1
 	}
-	if p.Character > len(lines[p.Line]) {
-		p.Character = len(lines[p.Line])
-	}
-	return off + p.Character
+	line, _, _ := strings.Cut(text[start:], "\n")
+	index, _ := utf16Offset(line, p.Character)
+	return start + index
 }
 func wordAt(text string, p position) (string, rng) {
 	off := offsetAt(text, p)
@@ -267,9 +352,11 @@ func scanSymbols(d document) []symbol {
 			kw := d.Text[m[2]:m[3]]
 			name = d.Text[m[4]:m[5]]
 			start = m[4]
-			if kw == "struct" {
+			if kw == "clythroutine" {
+				detail = "clythroutine"
+			} else if kw == "struct" || kw == "intrinsic_struct" {
 				kind = 23
-				detail = "struct"
+				detail = kw
 			} else if kw == "module" {
 				kind = 2
 				detail = "module"
@@ -280,6 +367,10 @@ func scanSymbols(d document) []symbol {
 		} else if m[6] >= 0 {
 			name = d.Text[m[6]:m[7]]
 			start = m[6]
+			prefix := strings.Fields(d.Text[m[0]:start])
+			if len(prefix) != 0 && (prefix[0] == "return" || prefix[0] == "raise") {
+				continue
+			}
 		}
 		if start >= 0 {
 			r := rng{posAt(d.Text, start), posAt(d.Text, start+len(name))}
@@ -313,6 +404,14 @@ func (s *server) documentSymbols(q request) error {
 	}
 	return s.reply(q.ID, res)
 }
+func declarationLine(text string, line int) string {
+	lines := strings.Split(text, "\n")
+	if line < 0 || line >= len(lines) {
+		return ""
+	}
+	return strings.TrimSpace(lines[line])
+}
+
 func (s *server) hover(q request) error {
 	uri, p := docPos(q.Params)
 	d, ok := s.get(uri)
@@ -326,9 +425,23 @@ func (s *server) hover(q request) error {
 	if txt, ok := docs[w]; ok {
 		return s.reply(q.ID, map[string]any{"contents": map[string]any{"kind": "markdown", "value": "**`" + w + "`** — " + txt}, "range": r})
 	}
-	for _, x := range scanSymbols(d) {
-		if x.Name == w {
-			return s.reply(q.ID, map[string]any{"contents": map[string]any{"kind": "markdown", "value": "**" + x.Detail + "** `" + w + "`"}, "range": r})
+	visible, qualified := s.symbolDocuments(d, r)
+	if sym, ok := stdSymbolByName(w); !qualified && ok && (sym.Module == "" || moduleImported(d.Text, sym.Module)) {
+		value := "**`" + sym.Signature + "`**\n\n" + sym.Doc + "\n\nModule: `" + sym.Module + "`"
+		return s.reply(q.ID, map[string]any{"contents": map[string]any{"kind": "markdown", "value": value}, "range": r})
+	}
+	for _, dd := range visible {
+		for _, x := range scanSymbols(dd) {
+			if x.Name == w {
+				value := "**" + x.Detail + "** `" + w + "`"
+				if decl := declarationLine(dd.Text, x.SelectionRange.Start.Line); decl != "" {
+					value += "\n\n```clyth\n" + decl + "\n```"
+				}
+				if dd.URI != d.URI {
+					value += "\n\nDefined in imported source."
+				}
+				return s.reply(q.ID, map[string]any{"contents": map[string]any{"kind": "markdown", "value": value}, "range": r})
+			}
 		}
 	}
 	return s.reply(q.ID, nil)
@@ -349,10 +462,11 @@ func (s *server) definition(q request) error {
 	if !ok {
 		return s.reply(q.ID, nil)
 	}
-	w, _ := wordAt(d.Text, p)
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	for _, dd := range s.docs {
+	w, selection := wordAt(d.Text, p)
+	// Search the current file and its explicit imports first. This avoids a
+	// workspace-wide same-name declaration winning by map iteration order.
+	visible, _ := s.symbolDocuments(d, selection)
+	for _, dd := range visible {
 		for _, x := range scanSymbols(dd) {
 			if x.Name == w {
 				return s.reply(q.ID, location{x.URI, x.SelectionRange})
@@ -379,11 +493,31 @@ func (s *server) references(q request) error {
 	if !ok {
 		return s.reply(q.ID, []any{})
 	}
-	w, _ := wordAt(d.Text, p)
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	w, selection := wordAt(d.Text, p)
+	if w == "" {
+		return s.reply(q.ID, []location{})
+	}
+	visible, _ := s.symbolDocuments(d, selection)
+	defDoc, defSym, found := definitionSymbol(d, w, visible)
+	var candidates []document
+	if found && defSym.Detail == "variable" {
+		// Local declarations are file-scoped in this lightweight model.  Do not
+		// turn an ordinary local rename into a workspace-wide textual edit.
+		candidates = []document{defDoc}
+	} else if found {
+		candidates = s.documentsSeeing(defDoc)
+	} else {
+		// Unknown/external names may only be referenced through the current
+		// document's explicit dependency graph.
+		candidates = visible
+	}
 	var out []location
-	for _, dd := range s.docs {
+	seen := map[string]bool{}
+	for _, dd := range candidates {
+		if seen[dd.URI] {
+			continue
+		}
+		seen[dd.URI] = true
 		out = append(out, occurrences(dd, w)...)
 	}
 	return s.reply(q.ID, out)
@@ -405,8 +539,23 @@ func (s *server) completion(q request) error {
 	for _, t := range types {
 		add(t, 7, "Clyth type")
 	}
-	for _, x := range scanSymbols(d) {
-		add(x.Name, x.Kind, x.Detail)
+	s.mu.RLock()
+	for _, dd := range s.visibleDocuments(d) {
+		for _, x := range scanSymbols(dd) {
+			detail := x.Detail
+			if dd.URI != d.URI {
+				detail += " (imported)"
+			}
+			add(x.Name, x.Kind, detail)
+		}
+	}
+	s.mu.RUnlock()
+	for _, sym := range standardCompletionSymbols(d.Text) {
+		add(sym.Name, sym.Kind, sym.Detail+" ("+sym.Module+")")
+	}
+	// Module names are useful both after `import` and while exploring the standard library.
+	for _, module := range standardModules {
+		add(module, 9, "Clyth standard module")
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i]["label"].(string) < items[j]["label"].(string) })
 	return s.reply(q.ID, map[string]any{"isIncomplete": false, "items": items})
@@ -424,14 +573,32 @@ func (s *server) rename(q request) error {
 	if !ok {
 		return s.reply(q.ID, nil)
 	}
-	w, _ := wordAt(d.Text, p.Position)
-	if w == "" || p.NewName == "" {
+	w, selection := wordAt(d.Text, p.Position)
+	if w == "" || p.NewName == "" || !regexp.MustCompile(`^[A-Za-z_]\w*$`).MatchString(p.NewName) {
 		return s.reply(q.ID, nil)
 	}
+	visible, _ := s.symbolDocuments(d, selection)
+	defDoc, defSym, found := definitionSymbol(d, w, visible)
+	if !found {
+		// Do not rename standard-library/foreign/unknown symbols textually.
+		return s.reply(q.ID, nil)
+	}
+	if isInstalledModuleDocument(defDoc.URI) {
+		return s.reply(q.ID, nil)
+	}
+	var candidates []document
+	if defSym.Detail == "variable" {
+		candidates = []document{defDoc}
+	} else {
+		candidates = s.documentsSeeing(defDoc)
+	}
 	changes := map[string][]map[string]any{}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	for _, dd := range s.docs {
+	seen := map[string]bool{}
+	for _, dd := range candidates {
+		if seen[dd.URI] {
+			continue
+		}
+		seen[dd.URI] = true
 		for _, loc := range occurrences(dd, w) {
 			changes[dd.URI] = append(changes[dd.URI], map[string]any{"range": loc.Range, "newText": p.NewName})
 		}
@@ -471,7 +638,7 @@ func semanticAdd(out *[]semanticTok, text string, start, end int, typ string, mo
 	if strings.Contains(text[start:end], "\n") {
 		return
 	}
-	*out = append(*out, semanticTok{p.Line, p.Character, end - start, semanticTypeIndex(typ), mods})
+	*out = append(*out, semanticTok{p.Line, p.Character, utf16Width(text[start:end]), semanticTypeIndex(typ), mods})
 }
 func typeTokenKind(name string) string {
 	name = strings.TrimSpace(name)
@@ -501,6 +668,12 @@ func scanSemanticTokens(text string) []semanticTok {
 	for _, m := range fileImportRE.FindAllStringSubmatchIndex(text, -1) {
 		if m[2] >= 0 {
 			semanticAdd(&out, text, m[2]-1, m[3]+1, "string", 0)
+		}
+	}
+	// V1.0.1-planned header-aware C interop. Highlighting is forward-compatible tooling only.
+	for _, m := range externHeaderRE.FindAllStringSubmatchIndex(text, -1) {
+		if m[2] >= 0 {
+			semanticAdd(&out, text, m[2], m[3], "string", 0)
 		}
 	}
 	// Fully typed lambdas use ReturnType(TypedParameters...) => { ... }.
@@ -625,8 +798,49 @@ func (s *server) publishDiagnostics(uri string) error {
 	if !ok {
 		return nil
 	}
-	diags := diagnose(d.Text)
-	return s.notify("textDocument/publishDiagnostics", map[string]any{"uri": uri, "diagnostics": diags})
+	path := strings.ToLower(fileURIToPath(uri))
+	diags := []map[string]any{}
+	if strings.HasSuffix(path, "project.json") || strings.HasSuffix(path, "package.json") {
+		diags = append(diags, manifestDiagnostics(uri, d.Text)...)
+	} else {
+		checked := false
+		if s.compiler != "" {
+			entries, err := s.checkBuffer(d)
+			if err != nil {
+				if err := s.notify("window/logMessage", map[string]any{"type": 2, "message": err.Error()}); err != nil {
+					return err
+				}
+			} else {
+				checked = true
+				byURI := make(map[string][]map[string]any)
+				for _, item := range entries {
+					if target, ok := item["uri"].(string); ok {
+						byURI[target] = append(byURI[target], item)
+					}
+				}
+				_, members := projectMembers(fileURIToPath(uri))
+				for _, path := range members {
+					peer, ok := s.get(pathToFileURI(path))
+					if !ok || peer.Version == 0 || peer.URI == uri {
+						continue
+					}
+					ds := byURI[peer.URI]
+					if ds == nil {
+						ds = []map[string]any{}
+					}
+					if err := s.notify("textDocument/publishDiagnostics", map[string]any{"uri": peer.URI, "version": peer.Version, "diagnostics": ds}); err != nil {
+						return err
+					}
+				}
+				diags = append(diags, byURI[uri]...)
+			}
+		}
+		if !checked {
+			diags = append(diags, diagnose(d.Text)...)
+			diags = append(diags, s.importDiagnostics(d)...)
+		}
+	}
+	return s.notify("textDocument/publishDiagnostics", map[string]any{"uri": uri, "version": d.Version, "diagnostics": diags})
 }
 func diagnose(text string) []map[string]any {
 	type st struct {
@@ -711,6 +925,7 @@ func diagnose(text string) []map[string]any {
 	if blockComment {
 		out = append(out, diag(text, blockStart, blockStart+2, 1, "unterminated block comment"))
 	}
+
 	return out
 }
 func diag(text string, a, b, sev int, msg string) map[string]any {

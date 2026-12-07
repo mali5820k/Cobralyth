@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND BSD-2-Clause
+// SPDX-FileCopyrightText: Patrick Pelissier, copyright (c) 2017–2026; see each header for original years
+// Provenance (mlib): The upstream contiguous-array append growth policy, with checked Clyth element-count limits. Other array operations use existing Clyth lowering.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// M*LIB m-array.h / m-core.h M_INC_ALLOC_DEFAULT. BSD-2-Clause.
+// Copyright (c) 2017-2026, Patrick Pelissier.
+int32 coreCapacity(int32 current) {
+    if (current<0 || current==2147483647) { return 0; }
+    if (current<8) { return 16; }
+    if (current>=1073741824) { return 2147483647; }
+    return current*2;
+}

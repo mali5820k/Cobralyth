@@ -1,0 +1,56 @@
+{
+  "clyth-v1.0.0-7a151421904ca002d63a09e6a72623ed205b6e476a684996df889f9c3a0fd7e9": {
+    "managed-map": {
+      "source": "tests/conformance/compact-copy-window.clyth",
+      "llvm": "e691fe291d62ca18fad98453001076a43a4749b0ad6fa157c5257569a4e50cfa",
+      "elf": "b398c796c7f249812a8513f926214fcb75ad7c6d8c593e097d2a9699ee0dca98"
+    },
+    "sort": {
+      "source": "tests/conformance/native-sort.clyth",
+      "llvm": "8661ef4e095f965fd42b9cacba642005ee98c2eefc7950188be21d7d1379a4b3",
+      "elf": "078974d45f8ff2e7cb36ba2895ac0088e70cca7d765ddae94319237c787e06d0"
+    },
+    "owner": {
+      "source": "tests/conformance/value-view.clyth",
+      "llvm": "a9c514724695fb892df925c11cdb0b6cbe9c66a2f47d779bce7c042f4202b8ab",
+      "elf": "5c37ec3feba1e88383249e3f650bfeff82931ae4313ae6d49841eab33c7ca4e3"
+    },
+    "json": {
+      "source": "benchmarks/clyth/json/native.clyth",
+      "llvm": "901aa03b5c1dc858329e6f69e71cfb1aa0f5c500db959c3405a4a55294421cce",
+      "elf": "dc04824947e932e9cd5af39f65b223621df3062ec4bcae263325a46d8318d553"
+    },
+    "h2": {
+      "source": "benchmarks/clyth/h2o/plaintext.clyth",
+      "llvm": "cf91b2de6f08a857b2adef227a9f1d29d4b3b8bcf8e3a4404bfde18afc454d91",
+      "elf": "a4d823ec19adf5f47dcfedb6f4fa41a86e7cd0cfd2eb8e204c6927188da7028e"
+    }
+  },
+  "clyth-v1.0.0-7433f852809b4f802cd61a070a4b7e9cbff6ed75d391f3a03d2241109e372e47": {
+    "managed-map": {
+      "source": "tests/conformance/compact-copy-window.clyth",
+      "llvm": "e691fe291d62ca18fad98453001076a43a4749b0ad6fa157c5257569a4e50cfa",
+      "elf": "b398c796c7f249812a8513f926214fcb75ad7c6d8c593e097d2a9699ee0dca98"
+    },
+    "sort": {
+      "source": "tests/conformance/native-sort.clyth",
+      "llvm": "8661ef4e095f965fd42b9cacba642005ee98c2eefc7950188be21d7d1379a4b3",
+      "elf": "078974d45f8ff2e7cb36ba2895ac0088e70cca7d765ddae94319237c787e06d0"
+    },
+    "owner": {
+      "source": "tests/conformance/value-view.clyth",
+      "llvm": "a9c514724695fb892df925c11cdb0b6cbe9c66a2f47d779bce7c042f4202b8ab",
+      "elf": "5c37ec3feba1e88383249e3f650bfeff82931ae4313ae6d49841eab33c7ca4e3"
+    },
+    "json": {
+      "source": "benchmarks/clyth/json/native.clyth",
+      "llvm": "901aa03b5c1dc858329e6f69e71cfb1aa0f5c500db959c3405a4a55294421cce",
+      "elf": "dc04824947e932e9cd5af39f65b223621df3062ec4bcae263325a46d8318d553"
+    },
+    "h2": {
+      "source": "benchmarks/clyth/h2o/plaintext.clyth",
+      "llvm": "cf91b2de6f08a857b2adef227a9f1d29d4b3b8bcf8e3a4404bfde18afc454d91",
+      "elf": "a4d823ec19adf5f47dcfedb6f4fa41a86e7cd0cfd2eb8e204c6927188da7028e"
+    }
+  }
+}

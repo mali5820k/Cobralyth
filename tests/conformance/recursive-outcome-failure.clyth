@@ -1,0 +1,8 @@
+// A single exceptional leaf invalidates every caller in a recursive component.
+int32 first(int32 n,int32 at) { if (n==0) { string bytes="abc"; return cast<int32>(bytes[at]); } return second(n-1,at); }
+int32 second(int32 n,int32 at) { return first(n,at); }
+int32 main() {
+    NativeCell guard=new NativeCell();
+    if (second(3,1)!=98) { return 2; }
+    int32 bad=second(5,3); emitText("unreachable"); return bad;
+}

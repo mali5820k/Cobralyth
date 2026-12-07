@@ -1,0 +1,204 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A scalar array literal at module scope has static storage duration. Its
+// descriptor cannot be consumed or resized. Copying it produces independent
+// owned storage; writes through a view address its original elements.
+int32 arrayConstant(int32 item,bool write) {
+    int32 token=cursor;
+    if (item==textType) {
+        need(3);
+        if (write) { emitText("ptr @lit"); emitNumber(token); }
+        return 0;
+    }
+    if (item==truth) {
+        if (keyword("true")) { if (write) { emitText("i1 true"); } return 0; }
+        if (!keyword("false")) { return error("expected constant boolean array element"); }
+        if (write) { emitText("i1 false"); }
+        return 0;
+    }
+    if (item==charType) {
+        if (accept(4)) {
+            if (write) { emitText("i8 "); emitNumber(characterAt(starts[token])); }
+            return 0;
+        }
+    }
+    bool neg=accept(45); token=need(2);
+    if (!fitsNumber(token,item,neg)) { return error("array element outside declared range"); }
+    if (write) { llvmType(item); emitText(" "); emitMagnitude(token,neg); }
+    return 0;
+}
+int32 readStaticArray(int32 t,bool write) {
+    int32 count=0;
+    need(91);
+    if (!accept(93)) {
+        bool more=true;
+        while (more) {
+            if (count!=0) { if (write) { emitText(", "); } }
+            arrayConstant(denseItem(t),write); count=count+1;
+            if (accept(93)) { more=false; } else { need(44); }
+        }
+    }
+    return count;
+}
+int32 emitStaticArray(int32 decl) {
+    int32 t=declType[decl]; cursor=bodyBegin[decl];
+    int32 count=readStaticArray(t,false);
+    emitText("@array.data."); emitNumber(decl); emitText(" = private global [");
+    emitNumber(count); emitText(" x "); llvmType(denseItem(t)); emitText("] [");
+    cursor=bodyBegin[decl]; readStaticArray(t,true); emitText("]\n");
+    return count;
+}
+
+// A primitive fixed-size local addressed only by element or extent has no
+// observable backing address or transfer. Reuse one activation slot across
+// loop iterations, restoring zero initialization on every construction.
+// Any whole-value use retains the ordinary independently allocated path.
+int32 localArrayExtent(int32 site,int32 kind,int32 length) {
+    if (site<bodyBegin[activeFunction]+4) { return 0; }
+    if (kinds[site-1]!=61) { return 0; } if (kinds[site-3]!=62) { return 0; }
+    int32 name=site-2; if (kinds[name]!=1) { return 0; }
+    if (kinds[cursor]!=59) { return 0; }
+    if (kinds[length]!=2) { return 0; } if (length+2!=cursor) { return 0; }
+    if (!fitsNumber(length,scalar,false)) { return 0; } int32 count=checkedNumber(length);
+    if (denseItem(kind)==textType) { return 0; }
+    if (count<1) { return 0; } int32 width=denseWidth(denseItem(kind));
+    if (count>(4096-arrayFrameBytes)/width) { return 0; }
+    int32 p=cursor+1;
+    while (p<bodyEnd[activeFunction]) {
+        if (kinds[p]==1) { if (sameName(p,name)) {
+            if (kinds[p+1]!=91) {
+                if (kinds[p+1]!=46) { return 0; }
+                if (!named(p+2,"length")) {
+                    if (!named(p+2,"size")) { return 0; }
+                    if (kinds[p+3]!=40) { return 0; } if (kinds[p+4]!=41) { return 0; }
+                }
+            }
+        } }
+        p=p+1;
+    }
+    arrayFrameBytes=arrayFrameBytes+count*width; return count;
+}
+int32 stackArrayName(int32 site) { emitText("%array.local."); return emitNumber(site); }
+int32 initializeStackArray(int32 site,int32 kind,int32 count) {
+    int32 i=storageIndex(site); arrayStackCount[i]=count;
+    emitText("  call void @llvm.memset.p0.i64(ptr "); stackArrayName(site);
+    emitText(",i8 0,i64 "); emitNumber(count*denseWidth(denseItem(kind))); emitText(",i1 false)\n");
+    emitText("  store ptr "); stackArrayName(site); emitText(",ptr "); managedAddress(site); emitText("\n");
+    int32 length=denseHeaderField(site,1); int32 cap=denseHeaderField(site,2);
+    emitText("  store i32 "); emitNumber(count); emitText(",ptr "); reg(length);
+    emitText("\n  store i32 "); emitNumber(count); emitText(",ptr "); reg(cap); return emitText("\n");
+}
+
+// Element facts for a local literal directory whose only uses are string
+// property reads and value-method receivers. An ordinary mutable projection,
+// descriptor escape, second subscript, reassignment, or unknown usage loses
+// the fact for the whole activation, including every loop iteration.
+vector<int32> literalDirectoryFacts=new vector<int32>();
+vector<int32> literalTableNames=new vector<int32>();
+vector<int32> literalTableCounts=new vector<int32>();
+vector<int32> literalTableLengths=new vector<int32>();
+int32 literalFactFunction=0;
+int32 literalFactsUsed=0;
+
+// Only a direct scalar-returning observer over its by-value formals is admitted.
+// Do not trust a method spelling or an incomplete forward call graph.
+bool pureTextProjection(int32 member) {
+    if (named(member,"length")) { return kinds[member+1]!=40; }
+    if (kinds[member+1]!=40) { return false; }
+    if (named(member,"readLE32")) { return true; } if (named(member,"readLE64")) { return true; }
+    if (named(member,"slice")) { return true; } if (named(member,"repeat")) { return true; }
+    int32 fn=stringExtension(member); if (fn<0) { return false; }
+    if (modulePrototype(fn)) { return false; } if (integerBits(declType[fn])==0) { if (declType[fn]!=truth) { return false; } }
+    int32 p=bodyBegin[fn]+1; if (!named(p,"return")) { return false; }
+    p=p+1; bool reads=named(p,"intrinsic_TextFindWindow");
+    if (named(p,"intrinsic_TextFindByte")) { reads=true; }
+    if (named(p,"intrinsic_TextMatchesAt")) { reads=true; }
+    if (!reads) { return false; } if (starts[p]>=trustedLength()) { return false; }
+    p=p+1; if (kinds[p]!=40) { return false; } p=p+1;
+    int32 i=0; while (i<paramCount[fn]) {
+        if (i>0) { if (kinds[p]!=44) { return false; } p=p+1; }
+        int32 j=paramBase[fn]+i;
+        if (paramType[j]!=textType) { if (integerBits(paramType[j])==0) { return false; } }
+        if (!sameName(p,paramName[j])) { return false; } p=p+1; i=i+1;
+    }
+    if (kinds[p]!=41) { return false; }
+    return methodEnd(p+1,bodyEnd[fn]-1);
+}
+int32 readOnlyLiteralTable(int32 name) {
+    if (name<=bodyBegin[activeFunction]) { return -1; }
+    if (name>=bodyEnd[activeFunction]) { return -1; }
+    if (literalFactFunction!=activeFunction) { literalFactsUsed=0; literalFactFunction=activeFunction; }
+    int32 offset=name-bodyBegin[activeFunction];
+    while (literalFactsUsed<=offset) {
+        planPut(literalDirectoryFacts,literalFactsUsed,0); literalFactsUsed=literalFactsUsed+1;
+    }
+    int32 prior=literalDirectoryFacts[offset]; if (prior!=0) { return prior-2; }
+    literalDirectoryFacts[offset]=1;
+    if (kinds[name+1]!=61) { return -1; } if (kinds[name+2]!=91) { return -1; }
+    int32 p=name+3; int32 count=0; int32 length= -1; bool more=true;
+    while (more) {
+        if (kinds[p]!=3) { return -1; }
+        int32 n=literalByteCount(p); if (length>=0) { if (n!=length) { return -1; } }
+        length=n; count=count+1; p=p+1; if (kinds[p]==93) { more=false; }
+        else { if (kinds[p]!=44) { return -1; } p=p+1; }
+    }
+    if (length<0) { return -1; }
+    if (kinds[p]!=93) { return -1; } if (kinds[p+1]!=59) { return -1; }
+    p=p+2;
+    while (p<bodyEnd[activeFunction]) {
+        if (kinds[p]==1) { if (sameName(name,p)) {
+            if (kinds[p+1]!=91) { return -1; }
+            int32 q=p+2; int32 depth=1;
+            while (depth>0) {
+                if (q>=bodyEnd[activeFunction]) { return -1; }
+                if (kinds[q]==91) { depth=depth+1; } if (kinds[q]==93) { depth=depth-1; } q=q+1;
+            }
+            if (kinds[q]!=46) { return -1; }
+            if (!pureTextProjection(q+1)) { return -1; }
+        } }
+        p=p+1;
+    }
+    int32 table=literalTableNames.size();
+    literalTableNames.push(name); literalTableCounts.push(count); literalTableLengths.push(length);
+    literalDirectoryFacts[offset]=table+2; return table;
+}
+// Each row has the ordinary immortal counted-string ABI. LLVM lays out the
+// stride with sufficient alignment for the representation's tag bit. These
+// globals supply read addresses only; construction and failure edges stay put.
+int32 literalRowType(int32 width) {
+    emitText("{i32,["); emitNumber(width); return emitText(" x i8]}");
+}
+int32 emitLiteralDirectories() {
+    int32 t=0; while (t<literalTableNames.size()) {
+        int32 name=literalTableNames[t]; int32 count=literalTableCounts[t]; int32 width=literalTableLengths[t];
+        emitText("@text.rows."); emitNumber(name); emitText(" = private unnamed_addr constant [");
+        emitNumber(count); emitText(" x "); literalRowType(width); emitText("] [");
+        int32 i=0; while (i<count) {
+            if (i>0) { emitText(","); }
+            literalRowType(width); emitText(" {i32 "); emitNumber(width);
+            emitText(",["); emitNumber(width); emitText(" x i8] c"); emitByte(34);
+            emitLiteralBytes(name+3+i*2); emitByte(34); emitText("}"); i=i+1;
+        }
+        emitText("], align 4\n"); t=t+1;
+    } return 0;
+}
+int32 immutableTextElement(int32 ix,int32 readAt,int32 site) {
+    int32 local=findLocal(readAt-1); if (local<0) { return 0; }
+    if (localStorage[local]!=site) { return 0; }
+    int32 name=localName[local]; int32 table=readOnlyLiteralTable(name); if (table<0) { return 0; }
+    int32 length=literalTableLengths[table]; int32 value=fresh();
+    // The caller has already checked ix. Preserve the two possible constant
+    // addresses in SSA so later observers can fold loads through the select.
+    if (literalTableCounts[table]==2) {
+        int32 first=fresh(); result(first); emitText("icmp eq i32 "); reg(ix); emitText(",0\n");
+        result(value); emitText("select i1 "); reg(first); emitText(",ptr @text.rows."); emitNumber(name);
+        emitText(",ptr getelementptr ("); literalRowType(length); emitText(",ptr @text.rows.");
+        emitNumber(name); emitText(",i32 1)\n");
+    } else {
+        result(value); emitText("getelementptr "); literalRowType(length);
+        emitText(",ptr @text.rows."); emitNumber(name); emitText(",i32 "); reg(ix); emitText("\n");
+    }
+    int32 count=fresh(); result(count); emitText("call i64 @text.length(ptr "); reg(value); emitText(")\n");
+    int32 equal=fresh(); result(equal); emitText("icmp eq i64 "); reg(count); emitText(", "); emitNumber(length);
+    emitText("\n  call void @llvm.assume(i1 "); reg(equal); emitText(")\n"); currentType=textType; return value;
+}

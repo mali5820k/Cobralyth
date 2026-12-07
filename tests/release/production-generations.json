@@ -1,0 +1,70 @@
+{
+  "stage1": {
+    "stage": "stage1",
+    "launcher": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/go-work/clyth-seed",
+    "frontend": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/go-work/clyth-seed",
+    "frontend_sha256": "d8847d86cc75e9e1ea75c6af63fce55a38f87fc7390d15c5590b2de7df40ced7",
+    "link_inputs": [
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/stage1.ll",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/platform.o"
+    ],
+    "native_target": "x86_64-linux-musl",
+    "flags": [
+      "-O2",
+      "-g0",
+      "-static",
+      "-s",
+      "-Wl,--gc-sections"
+    ],
+    "source_sha256": "1e88a2fb25ee3b9bd12e45de9ec0a30304e4d870d5795e03f9012637d848f349",
+    "library_sha256": "a216d8add039dbf7d92e38c8c5d2ec9ea15db57214b319090a4e371b6dc61d85",
+    "ir": "0b55fd13b6c6619910d1a02621a6292aec7c9db70e352a48610df4b94a015bdf",
+    "binary": "050b6c99c66570d73f9ec990e04cadd2b630cd7d7f580878e774c0f57e43f5cc"
+  },
+  "stage2": {
+    "stage": "stage2",
+    "launcher": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/stage2-launcher/bin/clythc",
+    "frontend": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/stage1",
+    "frontend_sha256": "050b6c99c66570d73f9ec990e04cadd2b630cd7d7f580878e774c0f57e43f5cc",
+    "link_inputs": [
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/stage2.ll",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/platform.o",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/standard.o"
+    ],
+    "native_target": "x86_64-linux-musl",
+    "flags": [
+      "-O2",
+      "-g0",
+      "-static",
+      "-s",
+      "-Wl,--gc-sections"
+    ],
+    "source_sha256": "1e88a2fb25ee3b9bd12e45de9ec0a30304e4d870d5795e03f9012637d848f349",
+    "library_sha256": "c2829dcab972921b0c4d1f66a67dd8eeb764463fb4f1cc0c5c7219aca36b260c",
+    "ir": "1afd058c6afeb75b7a52b20207aeb69e73613ff7ca2544364662184bc0b68730",
+    "binary": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c"
+  },
+  "stage3": {
+    "stage": "stage3",
+    "launcher": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/stage3-launcher/bin/clythc",
+    "frontend": "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/stage2",
+    "frontend_sha256": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+    "link_inputs": [
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/stage3.ll",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/platform.o",
+      "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/clean-bootstrap/source-only-faygv73t/checkout/.build/clean-bootstrap/chain-zgqnrcwv/standard.o"
+    ],
+    "native_target": "x86_64-linux-musl",
+    "flags": [
+      "-O2",
+      "-g0",
+      "-static",
+      "-s",
+      "-Wl,--gc-sections"
+    ],
+    "source_sha256": "1e88a2fb25ee3b9bd12e45de9ec0a30304e4d870d5795e03f9012637d848f349",
+    "library_sha256": "c2829dcab972921b0c4d1f66a67dd8eeb764463fb4f1cc0c5c7219aca36b260c",
+    "ir": "1afd058c6afeb75b7a52b20207aeb69e73613ff7ca2544364662184bc0b68730",
+    "binary": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c"
+  }
+}

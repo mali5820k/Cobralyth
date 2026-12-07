@@ -1,0 +1,2 @@
+exception Transport { Closed, Protocol { Timeout } }
+void readService() { raise Transport.Protocol.Timeout("peer\0timeout"); }

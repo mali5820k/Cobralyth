@@ -1,0 +1,18 @@
+// Derived from Convenient Containers (CC), Jackson L. Allan, MIT.
+// Bucket indexing and metadata operations. See ExternalLicenses.json and THIRD_PARTY_PROVENANCE.md.
+// CC / Verstable (CC v1.4.3). Original translation in collections/src/map.
+// A zero metadata entry denotes a vacant bucket. Bits 15..12 hold the hash fragment, bit 11 marks a
+// home slot, and bits 10..0 link the ordered quadratic-displacement chain.
+int32 ccHome(uint64 hash,int32 capacity) { return cast<int32>(bit_and(hash,cast<uint64>(capacity-1))); }
+uint16 ccFragment(uint64 hash) { return cast<uint16>((hash/1152921504606846976)*4096); }
+int32 ccNext(uint16 flags) { return cast<int32>(bit_and(flags,2047)); }
+uint16 ccLink(uint16 flags,int32 displacement) { return bit_or(bit_and(flags,63488),cast<uint16>(displacement)); }
+int32 ccBucket(int32 home,int32 d,int32 capacity) { 
+    uint32 distance=cast<uint32>(d);
+    return bit_and(home+cast<int32>((distance*distance+distance)/2),capacity-1);
+ }
+int32 ccGrow(int32 cap) {
+    if (cap==0) { return 8; }
+    if (cap>=1073741824) { failAt(0,"collection index capacity exhausted"); return 0; }
+    return cap*2;
+}

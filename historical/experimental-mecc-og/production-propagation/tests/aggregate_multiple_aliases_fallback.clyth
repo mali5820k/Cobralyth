@@ -1,0 +1,4 @@
+struct Leaf {int64 value}
+struct View {Leaf* first;Leaf* second}
+View make_view(int64 n){Leaf* p=new Leaf();p.value=n;View v;v.first=p;v.second=p;return v}
+int32 main(){View v=make_view(37);v.first=null;if v.second.value!=37{return 1};v.second=null;return 0}

@@ -1,0 +1,156 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Provenance (stc): 22-byte short-copy cutoff follows LP64 cstr. Native lexical placement, direct range construction and cleanup are independent Kite work.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Clyth Kite lexical placement and native counted-string lowering.
+// The 22-byte inline cutoff follows STC cstr on LP64 (Tyge Løvset, MIT).
+// The counted ABI, failure edges and cleanup projection are original Clyth work.
+// See ExternalLicenses.json and THIRD_PARTY_PROVENANCE.md.
+// Original Kite placement for a bare string copy into a lexical binding.
+// The public ABI requires a four-byte count before the bytes. The scratch
+// uses that header so existing native observers can borrow the same value.
+// Ownership-consuming native placement and directory exchange publish the
+// physical value directly. Keep transferable backing throughout those bodies,
+// including any allocation failure before their container commit.
+int32 localTextScanBegin=0;
+bool localTextOwnedOnly=false;
+bool localTextBuffer(int32 n) {
+    int32 begin=bodyBegin[activeFunction];
+    if (begin!=localTextScanBegin) {
+        localTextScanBegin=begin; localTextOwnedOnly=false; int32 i=begin;
+        while (i<bodyEnd[activeFunction]) {
+            if (named(i,"intrinsic_SpanPlace")) { localTextOwnedOnly=true; }
+            if (named(i,"swapWith")) { localTextOwnedOnly=true; }
+            i=i+1;
+        }
+    }
+    if (localTextOwnedOnly) { return false; }
+    if (n<=bodyBegin[activeFunction]) { return false; }
+    if (n+3>=bodyEnd[activeFunction]) { return false; }
+    if (kinds[n+1]!=61) { return false; }
+    if (kinds[n+2]!=1) { return false; }
+    if (kinds[n+3]==59) { return true; }
+    if (kinds[n+3]!=46) { return false; }
+    if (!named(n+4,"slice")) { return false; }
+    if (kinds[n+5]!=40) { return false; }
+    int32 depth=1; int32 j=n+6;
+    while (j<bodyEnd[activeFunction]) {
+        if (kinds[j]==40) { depth=depth+1; }
+        if (kinds[j]==41) { depth=depth-1; if (depth==0) { return kinds[j+1]==59; } }
+        if (kinds[j]==59) { return false; } j=j+1;
+    }
+    return false;
+}
+int32 copyTextBinding(int32 n) {
+    bool slice=kinds[cursor+1]==46;
+    int32 source=0; int32 at=0; int32 extent=0;
+    if (slice) {
+        // Use the ordinary receiver load. An effectful argument may require
+        // an independent snapshot before evaluating either range expression.
+        source=primaryValue(); need(46); need(1); need(40);
+        at=textIndex64(); need(44); extent=textIndex64(); need(41);
+    } else { source=loadTextArgument(); }
+    addLocal(n,textType);
+    int32 owner=textAddress(makeTextSlot(0-n-1)); int32 copied=fresh(); result(copied);
+    if (slice) {
+        emitText("call ptr @text.local.slice(ptr "); reg(source);
+        emitText(",i64 "); reg(at); emitText(",i64 "); reg(extent);
+    } else { emitText("call ptr @text.local.copy(ptr "); reg(source); } emitText(",ptr %text.inline."); emitNumber(n);
+    emitText(",ptr "); reg(owner); emitText(",ptr %text.cap."); emitNumber(n); emitText(")\n");
+    kiteRequirePointer(copied);
+    emitText("  store ptr "); reg(copied); emitText(",ptr "); address(n); emitText("\n");
+    accept(59); return 0;
+}
+int32 localTextWrite(int32 name,int32 ptr,int32 owner,int32 index,int32 byte) {
+    if (!localTextBuffer(name)) { return emitTextWrite(ptr,owner,index,byte); }
+    int32 valid=fresh(); result(valid); emitText("call i1 @text.local.write(ptr "); reg(ptr);
+    emitText(",ptr "); reg(owner); emitText(",ptr %text.inline."); emitNumber(name);
+    emitText(",i64 "); reg(index); emitText(",i8 "); reg(byte); emitText(")\n"); return kiteRequire(valid,"");
+}
+
+int32 emitLexicalTextStorage() {
+    emitText("; The short owner resides in caller storage; the cleanup slot owns only a heap result.\n");
+    emitText("define internal ptr @text.local.copy(ptr %src,ptr %storage,ptr %owner,ptr %cap) {\n");
+    emitText("entry:\n");
+    emitText("  %len = call i64 @text.length(ptr %src)\n");
+    emitText("  %short = icmp ule i64 %len,22\n");
+    emitText("  br i1 %short,label %local,label %external\n");
+    emitText("local:\n");
+    emitText("  %from = call ptr @text.bytes(ptr %src)\n");
+    emitText("  %data = getelementptr i32,ptr %storage,i32 1\n");
+    emitText("  call void @llvm.memmove.p0.p0.i64(ptr %data,ptr %from,i64 %len,i1 false)\n");
+    emitText("  %n = trunc i64 %len to i32\n");
+    emitText("  store i32 %n,ptr %storage\n");
+    emitText("  call void @text.reset(ptr %owner)\n");
+    emitText("  store i64 22,ptr %cap\n");
+    emitText("  %borrowed = getelementptr inbounds i8,ptr %storage,i64 1\n");
+    emitText("  ret ptr %borrowed\n");
+    emitText("external:\n");
+    emitText("  %copy = call ptr @text.clone(ptr %src)\n");
+    emitText("  %ok = icmp ne ptr %copy,null\n");
+    emitText("  br i1 %ok,label %commit,label %error\n");
+    emitText("commit:\n");
+    emitText("  call void @text.reset(ptr %owner)\n");
+    emitText("  store ptr %copy,ptr %owner\n");
+    emitText("  store i64 0,ptr %cap\n");
+    emitText("  ret ptr %copy\n");
+    emitText("error:\n");
+    emitText("  ret ptr null\n");
+    emitText("}\n");
+    emitText("define internal i1 @text.local.write(ptr %binding,ptr %owner,ptr %storage,i64 %at,i8 %ch) {\n");
+    emitText("entry:\n");
+    emitText("  %value = load ptr,ptr %binding\n");
+    emitText("  %local = getelementptr inbounds i8,ptr %storage,i64 1\n");
+    emitText("  %same = icmp eq ptr %value,%local\n");
+    emitText("  br i1 %same,label %check,label %other\n");
+    emitText("check:\n");
+    emitText("  %n32 = load i32,ptr %storage\n");
+    emitText("  %n = zext i32 %n32 to i64\n");
+    emitText("  %ok = icmp ult i64 %at,%n\n");
+    emitText("  br i1 %ok,label %write,label %other\n");
+    emitText("write:\n");
+    emitText("  %data = getelementptr i32,ptr %storage,i32 1\n");
+    emitText("  %ptr = getelementptr i8,ptr %data,i64 %at\n");
+    emitText("  store i8 %ch,ptr %ptr\n");
+    emitText("  ret i1 true\n");
+    emitText("other:\n");
+    emitText("  %result = call i1 @text.write(ptr %binding,ptr %owner,i64 %at,i8 %ch)\n");
+    emitText("  ret i1 %result\n");
+    emitText("}\n");
+    emitText("define internal ptr @text.local.slice(ptr %src,i64 %at,i64 %limit,ptr %storage,ptr %owner,ptr %cap) {\n");
+    emitText("entry:\n");
+    emitText("  %len = call i64 @text.length(ptr %src)\n");
+    emitText("  %in = icmp ult i64 %at,%len\n");
+    emitText("  %positive = icmp sgt i64 %limit,0\n");
+    emitText("  %valid = and i1 %in,%positive\n");
+    emitText("  %tail = sub i64 %len,%at\n");
+    emitText("  %clipped = call i64 @llvm.umin.i64(i64 %tail,i64 %limit)\n");
+    emitText("  %n = select i1 %valid,i64 %clipped,i64 0\n");
+    emitText("  %small = icmp ule i64 %n,22\n");
+    emitText("  br i1 %small,label %local,label %heap\n");
+    emitText("local:\n");
+    emitText("  %from = call ptr @text.bytes(ptr %src)\n");
+    emitText("  %offset = select i1 %valid,i64 %at,i64 0\n");
+    emitText("  %start = getelementptr i8,ptr %from,i64 %offset\n");
+    emitText("  %to = getelementptr i32,ptr %storage,i32 1\n");
+    emitText("  call void @llvm.memmove.p0.p0.i64(ptr %to,ptr %start,i64 %n,i1 false)\n");
+    emitText("  %count = trunc i64 %n to i32\n");
+    emitText("  store i32 %count,ptr %storage\n");
+    emitText("  call void @text.reset(ptr %owner)\n");
+    emitText("  store i64 22,ptr %cap\n");
+    emitText("  %value = getelementptr inbounds i8,ptr %storage,i64 1\n");
+    emitText("  ret ptr %value\n");
+    emitText("heap:\n");
+    emitText("  %result = call ptr @text.slice(ptr %src,i64 %at,i64 %limit)\n");
+    emitText("  %ok = icmp ne ptr %result,null\n");
+    emitText("  br i1 %ok,label %commit,label %error\n");
+    emitText("commit:\n");
+    emitText("  call void @text.reset(ptr %owner)\n");
+    emitText("  store ptr %result,ptr %owner\n");
+    emitText("  store i64 0,ptr %cap\n");
+    emitText("  ret ptr %result\n");
+    emitText("error:\n");
+    emitText("  ret ptr null\n");
+    emitText("}\n");
+    return 0;
+}

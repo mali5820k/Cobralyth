@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+exception ConfigurationError { InvalidJSON, MissingName }
+
+string projectName(string source) {
+    JSONModel config = JSON.parse(source);
+    if (!config.valid()) {
+        raise ConfigurationError.InvalidJSON("The configuration must be valid JSON.");
+    }
+    JSONValue root = config.root();
+    if (!("name" in root)) {
+        raise ConfigurationError.MissingName("A project needs a name.");
+    }
+    JSONValue name = root["name"];
+    return name.write();
+}

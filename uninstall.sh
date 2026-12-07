@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Delegate uninstallation to the final distribution, which is the only layer
-# capable of knowing exactly which files were installed.
+# SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+# SPDX-License-Identifier: MIT
 set -Eeuo pipefail
-
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DIST="$ROOT/dist"
-if [[ -x "$DIST/uninstall.sh" ]]; then
-  exec "$DIST/uninstall.sh" "$@"
-fi
-
-printf 'The final distribution does not provide an uninstall manifest.\n' >&2
-exit 1
+prefix="$(realpath -m -- "${PREFIX:-$HOME/.local}")"
+entry="$prefix/bin/clythc"
+[[ -L "$entry" ]] || { echo 'No Clyth release link at the requested prefix.' >&2; exit 1; }
+exe="$(realpath -e -- "$entry")"
+release="$(dirname -- "$(dirname -- "$exe")")"
+[[ "$exe" == "$prefix/lib/clyth/releases/"*/bin/clythc && -f "$release/bootstrap-receipt.json" ]] || exit 1
+rm -- "$entry"
+rm -r -- "$release"

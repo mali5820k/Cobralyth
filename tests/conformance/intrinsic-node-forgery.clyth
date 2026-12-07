@@ -1,0 +1,1 @@
+int32 main() { intrinsic_NodeFree(cast<uint64>(9)); return 0; }

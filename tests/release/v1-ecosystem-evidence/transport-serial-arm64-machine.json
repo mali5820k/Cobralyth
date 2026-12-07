@@ -1,0 +1,25 @@
+{
+  "compiler": "clyth-v1.0.0-a8108d5eac395e72903ef9822e7e73f037fc5fd4537bad28ec881378b03577d7",
+  "target": "aarch64-linux-musl",
+  "libc": "musl",
+  "allocator": "mimalloc 3.7.1",
+  "staticElf": true,
+  "qemu": "qemu-aarch64 version 10.2.2 (qemu-10.2.2-1.fc44)",
+  "moduleLlvmSha256": "4b06fca92d6e77e5f5a60378e998aff9ef1094427d775b807285f5d4e9dcb6b2",
+  "clientLlvmSha256": "885f04c478eb18d770c50a8ce30ccad31753c5825074420ea2ea2d95b29218a1",
+  "qemuSystem": "QEMU emulator version 10.2.2 (qemu-10.2.2-1.fc44)",
+  "kernel": "6.12.115-0-virt aarch64",
+  "kernelImageSha256": "ebf299aa6829b15166008db24b076ac0a8b3e778c72ed66be488742aaf05d741",
+  "fullGuestCases": [
+    "binary transfers, timeout, span rejection and close",
+    "scope exit released an active worker's tty",
+    "child failure and missing executable",
+    "exclusive port, flow control, stop bits and termination",
+    "rejected invalid configurations",
+    "rejected unapplied tty format"
+  ],
+  "userspaceUid": 65534,
+  "hardwareTested": false,
+  "helperSha256": "1954bd9d3a7b627e54c04128020ef5ee784665eaf6fb673766322a296ee256c6",
+  "clientSha256": "3284c5f3b8f6be8f0a204ccd3139e7d100d6cc568ca4cbf2925fb331e8ef6b1d"
+}

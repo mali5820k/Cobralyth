@@ -1,0 +1,5 @@
+struct View {int64 value;View* expose(){return cast<View*>(this)}}
+struct Holder {View* borrowed}
+Holder* saved
+void setup(){View local;saved=new Holder();saved.borrowed=local.expose()}
+int32 main(){setup();saved.borrowed=null;saved=null;return 0}

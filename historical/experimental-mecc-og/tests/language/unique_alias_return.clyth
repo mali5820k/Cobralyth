@@ -1,0 +1,5 @@
+struct Item {int64 value}
+Item* make(int64 v){Item* item=new Item();item.value=v;return item}
+Item* identity(Item* item){return item}
+int64 work(){Item* item=make(9);Item* alias=identity(item);return alias.value}
+int32 main(){if work()!=9{return 1};return 0}

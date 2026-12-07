@@ -1,0 +1,62 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import h2wire
+int32 main() {
+    // Two streams' frames in one read buffer, including one padded priority prefix.
+    vector<uint8> bytes=[0,0,8,1,40,128,0,0,3,1,128,0,0,5,255,130,0,0,0,4,8,0,0,0,0,3,128,0,0,1];
+    H2Frame f=new H2Frame(bytes); H2FramePayload p=new H2FramePayload();
+    if (f.decode(0,7)!=-6 || f.decode(0,16384)!=17 || f.streamId!=3) { return 1; }
+    if (h2DecodeHeadersPayload(f,p)!=0 || p.offset!=6 || p.length!=1 || p.dependency!=5 || p.weight!=256 || p.exclusive!=1) { return 2; }
+    if (f.decode(17,16384)!=13 || h2DecodeWindowPayload(f,p)!=0 || p.windowIncrement!=1) { return 3; }
+    bytes[29]=0;
+    if (h2DecodeWindowPayload(f,p)!=-1 || !p.streamError || p.error!="invalid WINDOW_UPDATE frame") { return 4; }
+    if (f.decode(22,16384)!=-255) { return 5; }
+    if (!h2EncodeFrameHeader(bytes,0,8,6,1,0) || f.decode(0,16)!=17 || h2DecodePingPayload(f,p)!=0 || p.length!=8) { return 6; }
+    if (h2EncodeFrameHeader(bytes,22,1,1,1,1) || h2EncodeFrameHeader(bytes,0,16777216,0,0,0)) { return 7; }
+    H2PeerSettings settings=new H2PeerSettings();
+    vector<uint8> pairs=[0,5,0,0,128,0,0,4,128,0,0,0];
+    if (h2UpdatePeerSettings(settings,pairs,0,12,p)!=-3 || settings.maxFrameSize!=32768 || settings.initialWindowSize!=65535) { return 8; }
+    if (h2UpdatePeerSettings(settings,pairs,0,5,p)!=-6) { return 9; }
+    H2HpackCursor cur=new H2HpackCursor();
+    vector<uint8> integer=[31,154,10];
+    if (h2HpackDecodeInt(integer,3,5,cur)!=1337 || cur.at!=3) { return 10; }
+    cur.at=0;
+    if (h2HpackDecodeInt(integer,2,5,cur)!=-255 || cur.at!=2) { return 11; }
+    // RFC 7541 C.4.1 authority value, decoded through the frozen nibble DFA.
+    vector<uint8> encoded=[140,241,227,194,229,242,58,107,160,171,144,244,255];
+    vector<uint8> decoded=[33];
+    cur.at=0;
+    if (h2HpackDecodeString(decoded,encoded,13,false,cur)!=15 || cur.at!=13 || cur.softErrors!=0) { return 12; }
+    string expected="www.example.com"; int32 i=0;
+    while (i<15) { if (decoded[i+1]!=cast<uint8>(expected[i])) { return 13; } i=i+1; }
+    vector<uint8> bad=[129,255]; cur.at=0;
+    if (h2HpackDecodeString(decoded,bad,2,false,cur)!=-1) { return 14; }
+    vector<uint8> name=[1,65]; cur.at=0;
+    if (h2HpackDecodeString(decoded,name,2,true,cur)!=-1 || cur.error!="found an upper-case letter in header name") { return 15; }
+    vector<uint8> val=[3,32,0,32]; cur.at=0;
+    if (h2HpackDecodeString(decoded,val,4,false,cur)!=3 || cur.softErrors!=2) { return 16; }
+    H2AbsolutePriority priority=new H2AbsolutePriority();
+    h2ParsePriority("u=2, i, u=9, i=?0, u =  7",priority);
+    if (priority.urgency!=7 || priority.incremental || h2PriorityWeight(2)!=183 || h2PriorityWeight(0)!=256) { return 17; }
+    vector<uint8> wire=new vector<uint8>(); wire.resize(512);
+    if (h2HpackEncodeString(wire,0,decoded,1,15)!=13) { return 18; }
+    i=0; while (i<13) { if (wire[i]!=encoded[i]) { return 19; } i=i+1; }
+    vector<uint8> raw=[255,0];
+    if (h2HpackEncodeString(wire,3,raw,0,2)!=3 || wire[3]!=2 || wire[4]!=255 || wire[5]!=0) { return 20; }
+    vector<uint8> longName=new vector<uint8>();
+    i=0; while (i<300) { longName.push(97); i=i+1; }
+    int32 n=h2HpackEncodeString(wire,0,longName,0,300);
+    if (n>=300 || n<127 || wire[0]!=255) { return 21; }
+    decoded.resize(0); cur.at=0;
+    if (h2HpackDecodeString(decoded,wire,n,false,cur)!=300 || cur.at!=n) { return 22; }
+    i=0; while (i<300) { if (decoded[i]!=97) { return 23; } i=i+1; }
+    H2Buffer buffer=new H2Buffer(); buffer.initialCapacity=8;
+    buffer.append(encoded,0,8); buffer.consume(6); buffer.append(raw,0,2);
+    if (buffer.start!=0 || buffer.size!=4) { return 24; }
+    view<vector<uint8>> storage=buffer.data();
+    if (storage[0]!=encoded[6] || storage[2]!=255) { return 25; }
+    buffer.append(encoded,0,13);
+    if (storage.size()!=32 || storage[4]!=140 || storage[16]!=255) { return 26; }
+    buffer.consume(17); if (buffer.size!=0 || storage.size()!=0) { return 27; }
+    return 0;
+}

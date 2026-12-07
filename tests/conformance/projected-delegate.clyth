@@ -1,0 +1,22 @@
+int32 completed=0;
+struct Reader {
+    int32 offset;
+    int32 value(int32 argument,bool include) {
+        if (include) { return this.offset+argument; } return argument;
+    }
+    bool adjust(int32 delta) { this.offset=this.offset+delta; return false; }
+}
+struct Outer {
+    Reader child;
+    int32 observe(int32 x) { return this.child.value(x,true); }
+    int32 identity(int32 x) { return this.child.value(x,false); }
+    void update(int32 x) { this.child.adjust(x); }
+    int32 checked(int32 x) { completed=completed+1; return this.child.value(x,true); }
+}
+int32 mutate(view<Outer> o) { o.update(10); return 5; }
+int32 main() {
+    Outer o=new Outer(); o.child.offset=3;
+    if (o.observe(mutate(o))!=18 || o.identity(7)!=7) { return 1; }
+    o.update(2); if (o.checked(10)!=25 || completed!=1) { return 2; }
+    return 0;
+}

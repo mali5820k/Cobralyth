@@ -1,0 +1,2 @@
+void old(){raise(io_error,"old")}
+int32 main(){Error value=catch(()=>{old()});if !value.error||value.error_type!=io_error||value.error_message!="old"{return 1};try{old();return 2}catch(Exception e){if e.message!="old"{return 3}};return 0}

@@ -1,0 +1,121 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// First-party Clyth HTTP prototype. MIT. Native parsing, routing and JSON.
+import string
+import collections
+import concurrency
+import json
+extern C int32 clyth_web_listen(int32 port)
+extern C int32 clyth_web_accept(int32 fd)
+extern C int64 clyth_web_recv(int32 fd,char* data,int64 size)
+extern C int64 clyth_web_send(int32 fd,string data,int64 size)
+extern C int32 clyth_web_close(int32 fd)
+extern C int32 clyth_web_stopping()
+extern C int64 clyth_web_clock()
+
+string web_trim(string input){int64 first=0;int64 last=input.length;while first<last&&(input[first]==' '||input[first]=='\t'){first+=1};while last>first&&(input[last-1]==' '||input[last-1]=='\t'){last-=1};return string_slice(input,first,last-first)}
+int64 web_decimal(string input){if input.length==0||input.length>9{return -1};int64 result=0;for int64 i=0;i<input.length;i+=1{if input[i]<'0'||input[i]>'9'{return -1};result=result*10+cast<int64>(input[i]-'0')};return result}
+int32 web_hex(char ch){if ch>='0'&&ch<='9'{return cast<int32>(ch-'0')};if ch>='a'&&ch<='f'{return cast<int32>(ch-'a'+10)};if ch>='A'&&ch<='F'{return cast<int32>(ch-'A'+10)};return -1}
+string web_decode(string input){string out=string_storage(input.length);int64 count=0;for int64 i=0;i<input.length;i+=1{char ch=input[i];if ch=='+'{ch=' '};if ch=='%'&&i+2<input.length{int32 hi=web_hex(input[i+1]);int32 lo=web_hex(input[i+2]);if hi<0||lo<0{return ""};ch=cast<char>(hi*16+lo);i+=2};out[count]=ch;count+=1};return string_slice(out,0,count)}
+bool web_token(string text){if text.length==0{return false};for int64 i=0;i<text.length;i+=1{char c=text[i];bool alpha=c>='a'&&c<='z'||c>='A'&&c<='Z';bool digit=c>='0'&&c<='9';if !alpha&&!digit&&c!='!'&&c!='#'&&c!='$'&&c!='%'&&c!='&'&&c!='\''&&c!='*'&&c!='+'&&c!='-'&&c!='.'&&c!='^'&&c!='_'&&c!='`'&&c!='|'&&c!='~'{return false}};return true}
+bool web_header_value(string text){for int64 i=0;i<text.length;i+=1{int64 c=cast<uint8>(text[i]);if c==127||c<32&&c!=9{return false}};return true}
+bool web_target(string text){for int64 i=0;i<text.length;i+=1{int64 c=cast<uint8>(text[i]);if c<=32||c==127{return false};if text[i]=='%'{if i+2>=text.length||web_hex(text[i+1])<0||web_hex(text[i+2])<0{return false};i+=2}};return true}
+struct Request {
+ void* context
+ string method
+ string path
+ string raw_query
+ string body
+ Map<string,string> headers
+ Map<string,string> params
+ Map<string,string> query
+ JSONModel json(){return JSON.parse(this.body)}
+ string header(string name){return this.headers.get(name.lowercase())}
+}
+struct Response {
+ int32 status
+ string body
+ string content_type
+ Map<string,string> headers
+ constructor(){this.status=200;this.content_type="text/plain; charset=utf-8"}
+ Response text(string payload){Response response;response.body=payload;return response}
+ Response json(JSONModel model){Response response;response.body=JSON.stringify(model);response.content_type="application/json";return response}
+ Response json(JSONValue value){Response response;response.body=JSON.stringify(value);response.content_type="application/json";return response}
+ Response error(int32 code,string message){Response response;response.status=code;response.body=message;return response}
+ void header(string name,string value){if !web_token(name)||!web_header_value(value){return};this.headers.put(name,value)}
+}
+struct Route {string method;string path;Response(Request*) handler;List<string> segments}
+struct Middleware {bool(Request*,Response*) run}
+struct Router {
+ void* context
+ Map<string,Route*> exact
+ List<Route*> parameterized
+ List<Middleware*> middleware
+ bool frozen
+ bool add(string method,string path,Response(Request*) handler){
+  if this.frozen||path.length==0||path[0]!='/'{return false};Route* route=new Route();route.method=method;route.path=path;route.handler=handler;route.segments=path/"/"
+  if string_contains(path,":")!=0{this.parameterized.append(route)}else{this.exact.put(method+" "+path,route)};return true
+ }
+ bool use(bool(Request*,Response*) callback){if this.frozen{return false};Middleware* m=new Middleware();m.run=callback;this.middleware.append(m);return true}
+ Response dispatch(Request* request){
+  request.context=this.context;Response response
+  for int64 i=0;i<this.middleware.length;i+=1{Middleware* item=this.middleware.get(i);bool(Request*,Response*) run=item.run;if !run(request,&response){return response}}
+  Route* route=this.exact.get(request.method+" "+request.path)
+  if route==null{List<string> parts=request.path/"/";for int64 i=0;i<this.parameterized.length;i+=1{Route* trial=this.parameterized.get(i);if trial.method!=request.method||trial.segments.length!=parts.length{continue};bool match=true;Map<string,string> parameters;for int64 j=0;j<parts.length;j+=1{string pattern=trial.segments.get(j);string part=parts.get(j);if pattern.length>0&&pattern[0]==':'{parameters.put(string_slice(pattern,1,pattern.length-1),web_decode(part))}else if pattern!=part{match=false;break}};if match{route=trial;request.params=parameters;break}}}
+  if route==null{return Response.error(404,"Not found")};Response(Request*) handle=route.handler;return handle(request)
+ }
+}
+struct RouteGroup {Router* router;string prefix;constructor(Router* router,string prefix){this.router=router;this.prefix=prefix};bool get(string path,Response(Request*) handler){return this.router.add("GET",this.prefix+path,handler)};bool post(string path,Response(Request*) handler){return this.router.add("POST",this.prefix+path,handler)}}
+struct ConcurrentCache {
+ private Map<string,string> values
+ private Mutex* mutex
+ int64 limit
+ constructor(int64 limit){this.limit=limit;this.mutex=new Mutex()}
+ string get(string key){this.mutex.acquire();string value=this.values.get(key);this.mutex.release();return value}
+ bool put(string key,string value){this.mutex.acquire();if this.values.length>=this.limit&&!this.values.contains_key(key){this.mutex.release();return false};this.values.put(key,value);this.mutex.release();return true}
+}
+struct HTTPRead {Request* request;string rest;bool ok;bool keep_alive;int32 error}
+HTTPRead web_read_request(int32 fd,string pending){
+ HTTPRead result;result.error=400;string buffer=pending;int64 boundary=string_find(buffer,"\r\n\r\n");char[] chunk=array<char>(4096)
+ while boundary<0 {if buffer.length>=16384{return result};int64 count=clyth_web_recv(fd,&chunk[0],4096);if count<=0{return result};string part=string_storage(count);for int64 i=0;i<count;i+=1{part[i]=chunk[i]};buffer=buffer+part;boundary=string_find(buffer,"\r\n\r\n")}
+ if boundary>16384{return result};string head=string_slice(buffer,0,boundary);List<string> lines=head/"\r\n";List<string> first=lines.get(0)/" ";if first.length!=3||first.get(2)!="HTTP/1.1"{return result}
+ Request* request=new Request();request.method=first.get(0);if !web_token(request.method){return result};string target=first.get(1);if !web_target(target)||target.length==0||target[0]!='/'{return result};int64 question=string_find(target,"?");request.path=target;if question>=0{request.path=string_slice(target,0,question);request.raw_query=string_slice(target,question+1,target.length-question-1);List<string> pairs=request.raw_query/"&";for int64 i=0;i<pairs.length;i+=1{string pair=pairs.get(i);int64 eq=string_find(pair,"=");if eq>=0{request.query.put(web_decode(string_slice(pair,0,eq)),web_decode(string_slice(pair,eq+1,pair.length-eq-1)))}}};
+ bool length_seen=false;int64 length=0
+ for int64 i=1;i<lines.length;i+=1{string line=lines.get(i);int64 colon=string_find(line,":");if colon<=0{return result};string key=string_slice(line,0,colon).lowercase();string value=web_trim(string_slice(line,colon+1,line.length-colon-1));if !web_token(key)||!web_header_value(value){return result};if key=="transfer-encoding"{return result};if key=="content-length"{if length_seen{return result};length_seen=true;length=web_decimal(value);if length<0||length>1048576{result.error=413;return result}};if key=="host"&&request.headers.contains_key(key){return result};request.headers.put(key,value)}
+ if !request.headers.contains_key("host"){return result};int64 needed=boundary+4+length
+ while buffer.length<needed{int64 want=needed-buffer.length;if want>4096{want=4096};int64 count=clyth_web_recv(fd,&chunk[0],want);if count<=0{return result};string part=string_storage(count);for int64 i=0;i<count;i+=1{part[i]=chunk[i]};buffer=buffer+part}
+ request.body=string_slice(buffer,boundary+4,length);result.rest=string_slice(buffer,needed,buffer.length-needed);result.request=request;result.keep_alive=request.header("connection").lowercase()!="close";result.ok=true;return result
+}
+string web_response(Response response,bool keep_alive){
+ string reason="OK";if response.status==400{reason="Bad Request"}else if response.status==404{reason="Not Found"}else if response.status==413{reason="Content Too Large"}else if response.status>=500{reason="Internal Server Error"}
+ if !web_header_value(response.content_type){response.content_type="application/octet-stream"};string connection="close";if keep_alive{connection="keep-alive"}
+ string head="HTTP/1.1 "+`${response.status}`+" "+reason+"\r\nContent-Type: "+response.content_type+"\r\nContent-Length: "+`${response.body.length}`+"\r\nConnection: "+connection+"\r\n"
+ string[] names=response.headers.keys();for int64 i=0;i<names.length;i+=1{string name=names[i];string lower=name.lowercase();if web_token(name)&&web_header_value(response.headers.get(name))&&lower!="content-length"&&lower!="connection"&&lower!="transfer-encoding"&&lower!="content-type"{head=head+name+": "+response.headers.get(name)+"\r\n"}}
+ return head+"\r\n"+response.body
+}
+int64 web_connection(int32 fd,Router* router){string pending="";for int64 n=0;n<100&&clyth_web_stopping()==0;n+=1{HTTPRead read=web_read_request(fd,pending);if !read.ok{string wire=web_response(Response.error(read.error,"Invalid request"),false);clyth_web_send(fd,wire,wire.length);break};pending=read.rest;Response response=router.dispatch(read.request);bool keep=read.keep_alive&&n<99;string wire=web_response(response,keep);if clyth_web_send(fd,wire,wire.length)<0||!keep{break}};clyth_web_close(fd);return 0}
+struct ConnectionTask {int32 socket;Router* router}
+struct Server {
+ Router* router
+ int32 workers
+ constructor(){this.router=new Router();this.workers=4}
+ bool get(string path,Response(Request*) handler){return this.router.add("GET",path,handler)}
+ bool post(string path,Response(Request*) handler){return this.router.add("POST",path,handler)}
+ bool use(bool(Request*,Response*) middleware){return this.router.use(middleware)}
+ RouteGroup group(string prefix){return RouteGroup(this.router,prefix)}
+ int32 listen(int32 port){
+  Router* active_router=this.router;
+  if active_router.frozen{return -1};active_router.frozen=true;int32 fd=clyth_web_listen(port);if fd<0{return -1}
+  if this.workers<=0{while clyth_web_stopping()==0{int32 client=clyth_web_accept(fd);if client<0{break};web_connection(client,active_router)};clyth_web_close(fd);return 0}
+  ThreadPool<int64>* pool=new ThreadPool<int64>(this.workers,0);int64 capacity=this.workers*2;Promise<int64>*[] pending=array<Promise<int64>*>(capacity);int64 index=0;Router* frozen=active_router
+  while clyth_web_stopping()==0{
+   Promise<int64>* previous=pending[index];if previous!=null{previous.wait()}
+   int32 client=clyth_web_accept(fd);if client<0{break};int32 socket=client
+   ConnectionTask* connection=new ConnectionTask();connection.socket=socket;connection.router=frozen
+   int64(void*) task=(void* raw)=>{ConnectionTask* current=cast<ConnectionTask*>(raw);return web_connection(current.socket,current.router)}
+   Promise<int64>* promise=pool.submit_context(task,cast<void*>(connection));if promise==null{clyth_web_close(client);break}
+   pending[index]=promise;index=(index+1)%capacity
+  }
+  clyth_web_close(fd);pool.shutdown();pool.join();return 0
+ }
+}

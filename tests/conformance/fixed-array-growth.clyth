@@ -1,0 +1,1 @@
+int32 main() { array<uint8> bytes=[1,2]; bytes.push(3); return 0; }

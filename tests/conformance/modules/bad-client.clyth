@@ -1,0 +1,7 @@
+import boxes
+int32 main() {
+    Note n = new Note();
+    view<vector<int32>> dangling = contents(n);
+    n = null;
+    return dangling.size();
+}

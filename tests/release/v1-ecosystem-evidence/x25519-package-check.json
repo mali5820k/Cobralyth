@@ -1,0 +1,9 @@
+{
+  "nativeSynchronization": "passed",
+  "installedLLVMObject": "byte-identical",
+  "lockSha256": "58ee3fe1fc3f95f047b0b9437726b72f3bd485e37893ae3a4172994b573c5033",
+  "x25519Notices": [
+    "monocypher-x25519",
+    "x25519@0.1.0"
+  ]
+}

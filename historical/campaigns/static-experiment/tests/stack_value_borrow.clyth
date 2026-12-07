@@ -1,0 +1,3 @@
+struct Item {int64 id}
+int64 read(Item* item){return item.id}
+int32 main(){Item item;item.id=17;if read(&item)!=17{return 1};return 0}

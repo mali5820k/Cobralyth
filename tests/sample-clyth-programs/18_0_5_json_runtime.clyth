@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import json
+string echo_string(string value) {
+    return value
+}
+
+int32 main() {
+    JSON json = JSON()
+
+    string object_payload = `{"ok":true,"name":"Clyth","values":[1,2,3]}`
+    string array_payload = `[1,2,3]`
+    string invalid_payload = `{not valid json}`
+
+    if (json.parse(object_payload).valid != true) {
+        return 1
+    }
+
+    if (json.parse(invalid_payload).valid != false) {
+        return 2
+    }
+
+    if ((json.parse(object_payload).root().kind()==5) != true) {
+        return 3
+    }
+
+    if ((json.parse(array_payload).root().kind()==4) != true) {
+        return 4
+    }
+
+    if ((json.parse(`true`).root().kind()==1) != true) {
+        return 5
+    }
+
+    if ((json.parse(`null`).root().kind()==0) != true) {
+        return 6
+    }
+
+    JSONModel parsed = json.parse(object_payload)
+    string rendered = json.stringify(parsed)
+
+    if (json.parse(rendered).valid != true) {
+        return 7
+    }
+
+    string echoed = echo_string(`{"raw":"backtick"}`)
+    if (json.parse(echoed).valid != true) {
+        return 8
+    }
+
+    return 0
+}

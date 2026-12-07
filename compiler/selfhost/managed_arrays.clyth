@@ -1,0 +1,81 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A directory literal owns its initialized prefix during evaluation of the
+// remaining expressions. Successful append transfers one stable descriptor.
+int32 directoryLiteral(int32 site,int32 kind) {
+    newStorage(site,kind); bindLocal(site,kind); localStorage[liveLocals-1]=site;
+    int32 e=element(kind);
+    if (!accept(93)) {
+        bool more=true;
+        while (more) {
+            int32 item=ownedInit(e);
+            if (owns(e)) { stableAddress(item); }
+            checkCaptures(item,e,false);
+            if (owns(e)) { bindLocal(item,e); localStorage[liveLocals-1]=item; }
+            int32 commit=fresh(); result(commit); emitText("call i1 @dir.append(ptr "); managedAddress(site); emitText(", ptr "); managedAddress(item); emitText(")\n");
+            kiteRequire(commit,"");
+            if (owns(e)) { liveLocals=liveLocals-1; }
+            addMember(site,item,e);
+            if (accept(93)) { more=false; } else { need(44); }
+        }
+    }
+    liveLocals=liveLocals-1;
+    return site;
+}
+
+vector<int32> defaultArrayTypes=new vector<int32>();
+int32 defaultManagedArray(int32 site,int32 kind) {
+    int32 length=storageIndexExpression(); need(41);
+    newStorage(site,kind); bindLocal(site,kind); localStorage[liveLocals-1]=site;
+    ensureMemberCount(site,kind,length);
+    liveLocals=liveLocals-1;
+    openDirectory(site); addMember(site,symbolicSite(),element(kind));
+    return site;
+}
+int32 ensureMemberCount(int32 site,int32 kind,int32 length) {
+    int32 e=element(kind);
+    if (!owns(e)) { return error("array of views needs explicit live element initializers"); }
+    if (carriesViews(e)) { return error("array element needs an explicit view initializer"); }
+    int32 ctor=constructorOf(e);
+    if (ctor>=0) {
+        if (paramCount[ctor]!=1) { return error("array element needs a default constructor or explicit initializer"); }
+        recordCall(ctor,0);
+    }
+    int32 i=0; bool found=false;
+    while (i<defaultArrayTypes.size()) {
+        if (defaultArrayTypes[i]==kind) { found=true; } i=i+1;
+    }
+    if (!found) { defaultArrayTypes.push(kind); }
+    int32 ok=fresh(); result(ok); emitText("call i1 @dir.ensure."); emitNumber(kind); emitText("(ptr "); managedAddress(site);
+    emitText(", i32 "); reg(length); emitText(")\n");
+    return kiteRequire(ok,"");
+}
+
+int32 emitManagedArrays() {
+    int32 i=0;
+    while (i<defaultArrayTypes.size()) {
+        int32 t=defaultArrayTypes[i]; int32 e=element(t);
+        emitText("define internal i1 @dir.ensure."); emitNumber(t); emitText("(ptr %dst,i32 %n) {\nentry:\n");
+        emitText("  %valid = icmp sge i32 %n, 0\n  br i1 %valid, label %extent, label %bad\nbad:\n");
+        emitText("  call i32 @clyth_io_failed(ptr @dense.bounds)\n  ret i1 false\nextent:\n  %old = call i32 @dir.size(ptr %dst)\n");
+        emitText("  %grow = icmp ugt i32 %n,%old\n  br i1 %grow,label %reserve,label %exit\nreserve:\n");
+        emitText("  %ok = call i1 @dense.reserve(ptr %dst,i32 %n,i64 8)\n");
+        emitText("  br i1 %ok, label %ready,label %failed\nready:\n");
+        emitText("  %data = load ptr,ptr %dst\n  %length = getelementptr {ptr,i32,i32},ptr %dst,i32 0,i32 1\n  br label %allocate\n");
+        emitText("allocate:\n  %ix = phi i32 [%old,%ready],[%next,%commit]\n  %p = call ptr @malloc(i64 ptrtoint (ptr getelementptr ("); storageType(e);
+        emitText(",ptr null,i32 1) to i64))\n  %null = icmp eq ptr %p,null\n  br i1 %null,label %oom,label %init\noom:\n  call void @clyth_acquire_failed()\n  br label %rollback\ninit:\n");
+        if (denseVector(e)) {
+            emitText("  store {ptr,i32,i32} zeroinitializer,ptr %p\n  br label %commit\n");
+        } else {
+            emitText("  %success = call i1 @construct."); nativeName(e);
+            emitText("(ptr %p)\n  br i1 %success,label %commit,label %discard\ndiscard:\n  call void @free(ptr %p)\n  br label %rollback\n");
+        }
+        emitText("commit:\n  %slot = getelementptr ptr,ptr %data,i32 %ix\n  store ptr %p,ptr %slot\n  %next = add i32 %ix,1\n");
+        emitText("  %done = icmp eq i32 %next,%n\n  br i1 %done,label %publish,label %allocate\npublish:\n  store i32 %n,ptr %length\n  br label %exit\nrollback:\n  br label %test\n");
+        emitText("test:\n  %end = phi i32 [%ix,%rollback],[%prev,%release]\n  %original = icmp eq i32 %end,%old\n  br i1 %original,label %failed,label %release\nrelease:\n");
+        emitText("  %prev = sub i32 %end,1\n  %pos = getelementptr ptr,ptr %data,i32 %prev\n  %item = load ptr,ptr %pos\n  call void @");
+        copyElementDrop(e); emitText("(ptr %item)\n  call void @free(ptr %item)\n  br label %test\nfailed:\n  ret i1 false\nexit:\n  ret i1 true\n}\n");
+        i=i+1;
+    }
+    return 0;
+}

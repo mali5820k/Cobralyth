@@ -1,0 +1,9 @@
+int64 destroyed=0
+struct Payload {string text constructor(){this.text="protocol"+" owner"} on_free(){destroyed+=1}}
+struct Key : Hashable, Equalable {Payload* owner;uintptr hash(){raise IOException("hash failed")};bool equals(Key other){raise IOException("equals failed")}}
+Key make(){Key key;key.owner=new Payload();return key}
+int32 main(){int64 caught=0
+ try{uintptr hash=hash_value(make())}catch(IOException e){caught+=1}
+ try{bool equal=make()==make()}catch(IOException e){caught+=1}
+ if caught!=2||destroyed!=3{return 1};return 0
+}

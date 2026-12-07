@@ -1,0 +1,6 @@
+struct Data {int64 value}
+struct View {Data* data}
+struct Root {View view}
+Root* saved
+View create(){View result;result.data=new Data();return result}
+int32 main(){saved=new Root();saved.view=create();Data* missing=null;return cast<int32>(missing.value)}

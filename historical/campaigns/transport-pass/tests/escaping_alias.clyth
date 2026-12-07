@@ -1,0 +1,6 @@
+struct Leaf {int64 id}
+struct Tree {Leaf* child}
+Leaf* retained
+Tree* make(){Tree* root=new Tree();root.child=new Leaf();root.child.id=29;return root}
+void work(){Tree* root=make();retained=root.child}
+int32 main(){work();if retained.id!=29{return 1};retained=null;return 0}

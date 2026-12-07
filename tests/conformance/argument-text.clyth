@@ -1,0 +1,18 @@
+struct Pair { string first; string second; }
+void save(view<Pair> p,string a,string b) { p.first=a; p.second=b; }
+string rebound(string value) { value[0]='x'; return value; }
+string change(view<Vector<uint8>> bytes) { bytes[0]=122; return "next"; }
+int32 main() {
+    Pair p=new Pair(); Vector<uint8> first=[cast<uint8>(97),cast<uint8>(0),cast<uint8>(98)];
+    Vector<uint8> second=[cast<uint8>(98),cast<uint8>(99)];
+    save(p,string_from_bytes(first),rebound(string_from_bytes(second)));
+    if (p.first!="a\0b" || p.second!="xc" || second[0]!=98) { return 1; }
+    save(p,string_from_bytes(first),change(first));
+    if (p.first!="a\0b" || p.second!="next" || first[0]!=122) { return 2; }
+    int32 n=0; while (n<68) {
+        second.resize(n); string answer=rebound(string_from_bytes(first));
+        save(p,string_from_bytes(second),answer);
+        if (p.first.length!=cast<int64>(n) || p.second!="x\0b") { return 3; } n=n+1;
+    }
+    p.first[2]='a'; if (second[2]!=0 || p.first.length!=67) { return 4; } return 0;
+}

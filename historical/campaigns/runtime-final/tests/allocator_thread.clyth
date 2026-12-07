@@ -1,0 +1,5 @@
+import "./allocator_support.clyth"
+import concurrency
+JSONModel produce(){AllocStats* stats=new AllocStats();YYAllocator* allocator=testAllocator(stats);string source="{\"message\":\"thread \\uD83D\\uDE00\",\"value\":0.1}";YYDocument* document=yy_read_alloc(cast<char*>(&source[0]),source.length,0,allocator);JSONModel result=JSONModel(document);result["extra"]="published";return result}
+int32 threadRound(){Thread<JSONModel>* thread=new Thread<JSONModel>(produce);if !thread.launch(){return 1};Promise<JSONModel>* future=thread.async_join();JSONModel joined=thread.join();JSONModel promised=future.get();if !joined.valid||!promised.valid{return 2};if joined["message"].as_string()!="thread 😀"||promised["extra"].as_string()!="published"{return 3};if joined.to_string()!=promised.to_string(){return 4};return 0}
+int32 main(){for int64 i=0;i<16;i+=1{int32 result=threadRound();if result!=0{return result};if liveBlocks!=0||allocCount!=freeCount{return 5}};println(`allocator thread PASS allocations=${allocCount} frees=${freeCount}`);return 0}

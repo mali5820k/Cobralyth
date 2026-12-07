@@ -1,0 +1,10 @@
+struct Window { view<vector<int32>> ref; }
+view<vector<int32>> expose(view<Window> w) { return w.ref; }
+int32 main() {
+    vector<int32> data = new vector<int32>();
+    Window w = new Window();
+    w.ref = data;
+    view<vector<int32>> escaped = expose(w);
+    data = null;
+    return escaped.size();
+}

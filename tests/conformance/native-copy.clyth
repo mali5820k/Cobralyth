@@ -1,0 +1,5 @@
+int32 main() {
+    NativeCell cell = new NativeCell();
+    NativeCell duplicated = cell;
+    return 0;
+}

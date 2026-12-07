@@ -1,0 +1,7 @@
+int64 destroyed=0
+struct Child {int64 value;on_free(){destroyed+=1}}
+struct Parent {Child* child}
+Parent* create(){Parent* p=new Parent();Child* c=new Child();c.value=17;p.child=c;return p}
+void replace(Parent* p){Child* c=new Child();c.value=29;p.child=c}
+int32 work(){Parent* p=create();Child* old=p.child;replace(p);if old.value!=17||p.child.value!=29{return 1};old=null;if destroyed!=1{return 2};return 0}
+int32 main(){if work()!=0{return 1};if destroyed!=2{return 2};return 0}

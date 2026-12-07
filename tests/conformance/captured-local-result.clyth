@@ -1,0 +1,8 @@
+struct Window { view<vector<int32>> ref; }
+Window unsafe() {
+    vector<int32> local = new vector<int32>();
+    Window w = new Window();
+    w.ref = local;
+    return w;
+}
+int32 main() { return 0; }

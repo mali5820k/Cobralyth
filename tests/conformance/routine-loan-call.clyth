@@ -1,0 +1,8 @@
+clythroutine change(view<Vector<int32>> v) -> void { v[0]=2; }
+int32 observe(view<Vector<int32>> alias) { return alias[0]; }
+int32 main() {
+    Vector<int32> v=[1]; view<Vector<int32>> alias=v;
+    Routine<void> task=run change(v);
+    int32 unsafe=observe(alias);
+    task.join(); return unsafe;
+}

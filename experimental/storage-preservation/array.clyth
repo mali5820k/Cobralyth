@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+int32 unrelated=0;
+int32 bump() { unrelated=unrelated+1; return unrelated; }
+int32 stable(int32 n) {
+    array<int32> a=new array<int32>(n); a[1]=bump(); return a[1];
+}
+int32 rebind(int32 n) {
+    array<int32> a=new array<int32>(n); a[1]=9;
+    a=new array<int32>(n+1); return a[1];
+}
+int32 main() { if (stable(3)!=1 || rebind(2)!=0) { return 1; } return 0; }

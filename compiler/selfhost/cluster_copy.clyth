@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// This query describes a verified, independently copied field. The address
+// orders acquisitions. It never authorizes dereferencing an untrusted address.
+int32 copyLocalityField(int32 t) {
+    if (!ordinary(t)) { return -1; }
+    if (rowInlineWidth(t,false)==0) { return -1; }
+    int32 i=fieldStart(t); int32 stop=i+recordFields(t);
+    while (i<stop) { if (fieldType[i]==textType) { return i; } i=i+1; }
+    return -1;
+}
+int32 emitCopyLocality() {
+    int32 kind=parseType(); need(41); int32 value=fresh(); result(value);
+    emitText("icmp eq i1 true,");
+    if (copyLocalityField(kind)<0) { emitText("false\n"); } else { emitText("true\n"); }
+    currentType=truth; return value;
+}

@@ -1,0 +1,65 @@
+// Linux nonblocking descriptors. Zero is the inactive encoding. Negative
+// native results preserve errno for retry and connection-level error policy.
+intrinsic_struct TcpSocket {
+    private int32 descriptor;
+    private int32 acquire(int32 fd) { if (fd<0) { return fd; } this.descriptor=fd+1; return 0; }
+    bool open() { return this.descriptor!=0; }
+    int32 listenLoopback(int32 port) { if (this.open()) { return -16; } return this.acquire(intrinsic_NetListen(port)); }
+    int32 listenIPv4(uint32 address,int32 port) {
+        if (this.open()) { return -16; }
+        return this.acquire(intrinsic_NetListenIPv4(cast<int32>(address),port));
+    }
+    int32 connectLoopback(int32 port) { if (this.open()) { return -16; } return this.acquire(intrinsic_NetConnect(port)); }
+    int32 port() { return intrinsic_NetPort(this.descriptor-1); }
+    int32 acceptInto(view<TcpSocket> client) {
+        if (client.open()) { return -16; } return client.acquire(intrinsic_NetAccept(this.descriptor-1));
+    }
+    int32 read(view<Vector<uint8>> buffer,int32 offset,int32 count) {
+        return intrinsic_NetRead(this.descriptor-1,buffer,offset,count);
+    }
+    int32 write(view<Vector<uint8>> buffer,int32 offset,int32 count) {
+        return intrinsic_NetWrite(this.descriptor-1,buffer,offset,count);
+    }
+    int32 writev(view<Vector<view<Vector<uint8>>>> buffers,view<Vector<int32>> offsets,view<Vector<int32>> lengths,
+                 int32 first,int32 count) {
+        return intrinsic_NetWritev(this.descriptor-1,buffers,offsets,lengths,first,count);
+    }
+    int32 writeOwnedVectors(view<Vector<Vector<uint8>>> buffers,view<Vector<int32>> offsets,
+                            view<Vector<int32>> lengths,int32 first,int32 count) {
+        return intrinsic_NetWriteOwned(this.descriptor-1,buffers,offsets,lengths,first,count);
+    }
+    int32 close() { int32 fd=this.descriptor-1; this.descriptor=0; return intrinsic_NetClose(fd); }
+    void on_free() { intrinsic_NetClose(this.descriptor-1); }
+}
+intrinsic_struct PosixPoller {
+    private int32 descriptor;
+    int32 open() {
+        if (this.descriptor!=0) { return -16; }
+        int32 fd=intrinsic_NetPollOpen(); if (fd<0) { return fd; }
+        this.descriptor=fd+1; return 0;
+    }
+    int32 watch(view<TcpSocket> socket,uint64 token,int32 mask) {
+        return intrinsic_NetPollChange(this.descriptor-1,1,socket.descriptor-1,token,mask);
+    }
+    int32 modify(view<TcpSocket> socket,uint64 token,int32 mask) {
+        return intrinsic_NetPollChange(this.descriptor-1,3,socket.descriptor-1,token,mask);
+    }
+    int32 remove(view<TcpSocket> socket) {
+        return intrinsic_NetPollChange(this.descriptor-1,2,socket.descriptor-1,0,0);
+    }
+    int32 wait(view<Vector<uint64>> tokens,view<Vector<int32>> events,int32 timeout) {
+        return intrinsic_NetPollWait(this.descriptor-1,tokens,events,timeout);
+    }
+    void on_free() { intrinsic_NetClose(this.descriptor-1); }
+}
+
+// Process arguments are borrowed from the host until exit. Negative byte
+// means end-of-argument or absent. Installation is explicit for applications
+// which handle SIGTERM/SIGINT cooperatively and drain their native resources.
+intrinsic_struct ProcessControl {
+    private int32 reserved;
+    int32 argumentByte(int32 arg,int32 offset) { return intrinsic_NetArgByte(arg,offset); }
+    int32 watchTermination() { return intrinsic_NetWatchTermination(); }
+    void requestStop() { intrinsic_NetRequestStop(); }
+    bool stopping() { return intrinsic_NetTerminationRequested()!=0; }
+}

@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+float64 global_exponent=1e2
+float64 exponent_default(float64 value=1E3){return value}
+int32 main(){
+ float64 a=1e3;float64 b=2E-2;float64 c=1_000.5
+ if a!=1000.0||b!=0.02||c!=1000.5||global_exponent!=100.0||exponent_default()!=1000.0{return 1}
+ return 0
+}

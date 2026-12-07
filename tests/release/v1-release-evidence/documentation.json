@@ -1,0 +1,13 @@
+{
+  "compiledExamples": {
+    "basics": "d770d6b8f60fdf2ac38b5957a899e2abc460f45315eadcfa44d50de2ca8d7366",
+    "concurrency": "a3db26f441507de957dc8213ff86dc43e69b6f1fe5414f8645f3df9304a3a15a",
+    "json": "7949b301f11c434bd82da0e6dad22f0f1c8c87956c0efa3dce9b2c1b86906de3"
+  },
+  "pdfSha256": "0aa700037fbb6ec0348def96682d63c9114f5c1dd31d77a5fd2fed06c5f3f0e7",
+  "syntaxChecked": [
+    "pages.js",
+    "app.js"
+  ],
+  "productionSourceMapChecked": true
+}

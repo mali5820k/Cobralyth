@@ -1,0 +1,6 @@
+int32 bounded(int32 x) { return bit_and(x,7); }
+int32 main() {
+    Vector<string> entries=["abc"]; int32 i=0; int32 total=0;
+    while (i<5) { total=total+cast<int32>(entries[0][bounded(i)]); i=i+1; }
+    emitText("unreachable"); return total;
+}

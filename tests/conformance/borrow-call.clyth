@@ -1,0 +1,11 @@
+int32 update(view<vector<int32>> items) {
+    view<vector<int32>> again = items;
+    again[0] = again[0] + 1;
+    return again[0];
+}
+int32 main() {
+    vector<int32> items = new vector<int32>();
+    items.push(41);
+    if (update(items) != 42) { return 1; }
+    return items[0]-42;
+}

@@ -1,0 +1,7 @@
+int64 drops=0
+struct Node {int64 value}
+struct Box {Node* node;on_free(){drops+=1}}
+Box make(Node* node){Box box;box.node=node;return box}
+int64 fail(){raise NullPointerException();return 0}
+void consume(Node* node,int64 n){node.value=n}
+int32 main(){Node* node=new Node();int64 before=drops;try{consume(make(node).node,fail())}catch(NullPointerException e){};if drops!=before+2{return 1};return 0}

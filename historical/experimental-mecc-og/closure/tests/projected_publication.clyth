@@ -1,0 +1,9 @@
+int64 buffers=0
+int64 tokens=0
+struct Buffer {int64[] bytes;on_free(){buffers+=1}}
+struct Token {int64 value;on_free(){tokens+=1}}
+struct Request {Buffer* large;Token* token}
+Token* retained
+Request* create(){Request* request=new Request();request.large=new Buffer();request.large.bytes=array<int64>(32);request.token=new Token();request.token.value=19;return request}
+void publish(){Request* request=create();retained=request.token}
+int32 main(){publish();if retained==null||retained.value!=19||tokens!=0{return 1};if buffers!=1{return 2};retained=null;if tokens!=1{return 3};return 0}

@@ -1,0 +1,5 @@
+struct Child {int64 value;string name}
+struct Parent {Child* child;int64 value;string name}
+int64 observe(Parent* p){return p.value}
+int64 work(){Parent* parent=new Parent();parent.value=7;int64 before=observe(parent);Child* child=new Child();child.value=11;parent.child=child;return before+parent.child.value}
+int32 main(){if work()!=18{return 1};return 0}

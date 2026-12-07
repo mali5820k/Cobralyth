@@ -78,7 +78,14 @@
       "include": "#strings"
     },
     {
-      "match": "\\b(struct|protocol)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "match": "\\b(clythroutine)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "keyword.declaration.clyth" },
+        "2": { "name": "entity.name.function.clyth" }
+      }
+    },
+    {
+      "match": "\\b(intrinsic_struct|struct|protocol)\\s+([A-Za-z_][A-Za-z0-9_]*)",
       "captures": {
         "1": {
           "name": "keyword.declaration.clyth"
@@ -102,7 +109,7 @@
     },
     {
       "name": "keyword.control.clyth",
-      "match": "\\b(if|else|for|while|switch|case|default|break|continue|return)\\b"
+      "match": "\\b(if|else|for|in|while|switch|case|default|break|continue|return|run)\\b"
     },
     {
       "name": "keyword.declaration.clyth",

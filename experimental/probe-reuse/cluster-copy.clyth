@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// This query describes a verified, independently copied field. The address
+// orders acquisitions. It never authorizes dereferencing an untrusted address.
+int32 copyLocalityField(int32 t) {
+    if (!ordinary(t)) { return -1; }
+    if (rowInlineWidth(t,false)==0) { return -1; }
+    int32 i=fieldStart(t); int32 stop=i+recordFields(t);
+    while (i<stop) { if (fieldType[i]==textType) { return i; } i=i+1; }
+    return -1;
+}
+int32 emitCopyLocality(bool addressMode) {
+    int32 address=0;
+    if (addressMode) { address=spanPointer(); need(44); }
+    int32 t=parseType(); need(41);
+    int32 field=copyLocalityField(t); int32 value=fresh();
+    if (!addressMode) {
+        result(value); emitText("icmp eq i1 true,"); if (field<0) { emitText("false\n"); } else { emitText("true\n"); }
+        currentType=truth; return value;
+    }
+    if (field<0) { result(value); emitText("add i64 0,0\n"); }
+    else {
+        int32 slot=recordSlotPointer(viewAddress(symbolicSite(),address),t,field); int32 text=fresh();
+        result(text); emitText("load ptr,ptr "); reg(slot); emitText("\n");
+        result(value); emitText("ptrtoint ptr "); reg(text); emitText(" to i64\n");
+    }
+    currentType=wide; return value;
+}

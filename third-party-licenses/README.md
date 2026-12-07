@@ -1,5 +1,5 @@
 # Third-party dependency licenses
 
-Clyth does not vendor these projects in the repository. Their source is fetched at build time at the exact commits recorded in `third-party.lock`.
+Clyth uses both source-vendored runtime dependencies and a pinned compiler-support payload. Exact runtime source revisions are recorded in `third-party.lock`; the compiler-owned Zig payload is stored under `compiler-support/zig/<host>/` so a normal Clyth installation does not depend on a system Zig package.
 
-The corresponding upstream license texts are retained here so source and binary distributions can reproduce required notices without first downloading the dependency source.
+The corresponding upstream license texts and notices are retained either in this directory or inside the redistributed upstream payload itself. The bundled Zig archive retains its own license together with the licenses/notices for bundled libc, libc++, libc++abi, libunwind, and other third-party components. Release packaging must preserve those files.

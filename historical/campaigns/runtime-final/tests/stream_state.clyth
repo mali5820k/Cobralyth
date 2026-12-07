@@ -1,0 +1,8 @@
+import yyjson_clyth
+import string
+int32 main(){
+ JSONParser p;if !p.feed("[1,"){return 1};if p.parsedValues()!=2{return 2};if !p.feed("\"a\\uD83D"){return 3};if p.parsedValues()!=2{return 4};if !p.feed("\\uDE00\",2e"){return 5};if !p.feed("2]"){return 6};int64 n=p.parsedValues();if n!=4{return 7};JSONModel d=p.finish();if !d.valid||p.parsedValues()!=n||d.to_string()!="[1,\"a😀\",200.0]"{return 8};if p.scannedBytes()>30{return 9};if p.feed("more"){return 10};if p.finish().valid{return 11}
+ JSONParser limited=JSONParser(3);if limited.feed("[123]"){return 12};if limited.finish().valid{return 13}
+ string source="[1,\"a\\u0000b\",2]";YYIncremental fixed;fixed.initializeSource(&source,0);for int64 i=1;i<source.length;i+=1{YYDocument* doc=fixed.read(i);if doc!=null{return 14};if !fixed.needsMore(){return 15}};YYDocument* result=fixed.read(source.length);if result==null||!result.valid||yy_write(result)!="[1,\"a\\u0000b\",2]"{return 16};if source!="[1,\"a\\u0000b\",2]"{return 17}
+ JSONParser root;if !root.feed("12"){return 18};if root.parsedValues()!=0{return 19};if !root.feed("34"){return 20};if root.finish().to_string()!="1234"{return 21};fixed.initializeSource(&source,0);if fixed.read(source.length)==null{return 22};JSONParser zero=JSONParser(0);if zero.feed("0"){return 23};if zero.finish().valid{return 24};return 0
+}

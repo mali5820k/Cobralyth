@@ -1,0 +1,2 @@
+int64 divStep(int64 x,int64 y) { return x/y; }
+int32 main() { List<int64> data=new List<int64>(); data.append(2); data.append(0); data.reduce(4,divStep); return 0; }

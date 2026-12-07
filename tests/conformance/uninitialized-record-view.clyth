@@ -1,0 +1,2 @@
+struct Buffer { NativeCell cell; }
+int32 main() { view<Buffer> invalid; return 0; }

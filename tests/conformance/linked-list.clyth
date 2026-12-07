@@ -1,0 +1,14 @@
+int32 main() {
+    List<int32> a=new List<int32>(); List<int32> b=new List<int32>();
+    if (!a.append(2) || !a.prepend(0) || !a.insert(1,1) || !a.contains(2)) { return 1; }
+    if (!b.splice(0,a,1) || a.size()!=2 || b.get(0)!=1 || a.get(1)!=2) { return 2; }
+    if (!a.splice(0,a,1) || a.get(0)!=2 || a.get(1)!=0) { return 3; }
+    if (!a.splice(2,a,0) || a.get(0)!=0 || a.get(1)!=2) { return 4; }
+    List<int32> copy=a;
+    if (!a.set(1,9) || copy.get(1)!=2 || !a.remove_index(0) || a.get(0)!=9) { return 5; }
+    a.clear(); if (!a.empty() || a.remove_index(0) || a.splice(0,b,4)) { return 6; }
+    List<string> words=new List<string>();
+    words.append("a\0\xff"); words.prepend("");
+    if (!words.contains("a\0\xff") || words.get(0)!="" || words.size()!=2) { return 7; }
+    return 0;
+}

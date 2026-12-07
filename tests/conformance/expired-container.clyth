@@ -1,0 +1,9 @@
+view<vector<int32>> item(view<vector<view<vector<int32>>>> refs) { return refs[0]; }
+int32 main() {
+    vector<int32> data = new vector<int32>();
+    vector<view<vector<int32>>> refs = new vector<view<vector<int32>>>();
+    refs.push(data);
+    data = null;
+    view<vector<int32>> dangling = item(refs);
+    return dangling.size();
+}

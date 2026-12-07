@@ -1,0 +1,32 @@
+{
+  "cases": [
+    {
+      "name": "owned_cycle",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ]
+    },
+    {
+      "name": "owned_replacement",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ]
+    },
+    {
+      "name": "escaping_descendant",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ]
+    },
+    {
+      "name": "old_generation_borrow",
+      "features": [
+        "native cleanup ownership group",
+        "source ownership/escape fallback"
+      ]
+    }
+  ]
+}

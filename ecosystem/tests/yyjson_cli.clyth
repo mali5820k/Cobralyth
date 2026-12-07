@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import yyjson_clyth
+import file-io
+import string
+extern C void* fopen(string path,string mode)
+extern C int64 fread(void* buffer,int64 size,int64 count,void* file)
+extern C int32 fclose(void* file)
+int32 main(string[] args){if args.length<2{return 2};int64 size=file_size(args[1]);if size<0{return 2};string input=string_storage(size);void* f=fopen(args[1],"rb");if f==null{return 2};if size>0&&fread(cast<void*>(&input[0]),1,size,f)!=size{fclose(f);return 2};fclose(f);YYDocument* doc=yy_read_opts(input,32);if !doc.valid{println(`error ${doc.error_offset}: ${doc.error}`);return 1};println(yy_write(doc));return 0}

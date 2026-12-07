@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+    // Group generated identifier families by case and decimal digit shape.
+    // The display index still needs the original first spelling.
+    string folded=spelling;
+    int64 j=0;
+    while (j<folded.length) {
+        char c=folded[j];
+        if (c>='A' && c<='Z') { folded[j]=cast<char>(cast<int32>(c)+32); }
+        if (c>='0' && c<='9') { folded[j]='#'; }
+        j=j+1;
+    }

@@ -1,0 +1,12 @@
+int32 completedDrops = 0;
+struct Request {
+    NativeCell acquired;
+    int32 value;
+    constructor(int32 divisor) { this.value = 4 / divisor; }
+    void on_free() { completedDrops = completedDrops + 1; }
+}
+int32 main() {
+    Request valid = new Request(2);
+    Request partial = new Request(0);
+    return 0;
+}

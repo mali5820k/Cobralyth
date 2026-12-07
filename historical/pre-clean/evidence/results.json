@@ -1,0 +1,1480 @@
+{
+  "compiler_sha256": "a72e8fe1e203748bce1b0e6560029e895399c4818485fb534acdcab69f4d9974",
+  "passed": true,
+  "results": [
+    {
+      "name": "lifecycle",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/lifecycle.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/dma.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/lifecycle.ll"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 199215,
+          "entitiesCreated": 143769,
+          "entitiesDestroyed": 143769,
+          "guardsCreated": 6359651,
+          "guardsEnded": 6359651,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 204361,
+          "cleanupRegionsVisited": 472184,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "direct-native-llvm",
+      "passed": true
+    },
+    {
+      "name": "provider",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/scripts/zig-release.sh",
+        "-O2",
+        "-c",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/provider.c",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/provider.o"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "link",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/lifecycle.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/dma.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "-L=/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/provider.o",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 199217,
+          "entitiesCreated": 143775,
+          "entitiesDestroyed": 143775,
+          "guardsCreated": 6359727,
+          "guardsEnded": 6359727,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 204369,
+          "cleanupRegionsVisited": 472198,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "native-trace",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "partial",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/partial.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/partial.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/partial.ll"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 198854,
+          "entitiesCreated": 143518,
+          "entitiesDestroyed": 143518,
+          "guardsCreated": 6315998,
+          "guardsEnded": 6315998,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 203976,
+          "cleanupRegionsVisited": 471326,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "partial-link",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/partial.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/partial.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "-L=/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/provider.o",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/partial-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 198856,
+          "entitiesCreated": 143524,
+          "entitiesDestroyed": 143524,
+          "guardsCreated": 6316074,
+          "guardsEnded": 6316074,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 203984,
+          "cleanupRegionsVisited": 471340,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "partial-trace",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/partial-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "explicit",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/explicit.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/explicit.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/explicit.ll"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 198681,
+          "entitiesCreated": 143360,
+          "entitiesDestroyed": 143360,
+          "guardsCreated": 6300323,
+          "guardsEnded": 6300323,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 203818,
+          "cleanupRegionsVisited": 470927,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "explicit-link",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/explicit.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/explicit.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "-L=/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/provider.o",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/explicit-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 198683,
+          "entitiesCreated": 143366,
+          "entitiesDestroyed": 143366,
+          "guardsCreated": 6300399,
+          "guardsEnded": 6300399,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 203826,
+          "cleanupRegionsVisited": 470941,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "explicit-trace",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/explicit-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "two-families",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/two-families.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/two-families.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/two-families.clyth",
+        "acquireChannel",
+        "releaseChannel",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/two-families.ll"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 198394,
+          "entitiesCreated": 143124,
+          "entitiesDestroyed": 143124,
+          "guardsCreated": 6282261,
+          "guardsEnded": 6282261,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 203499,
+          "cleanupRegionsVisited": 470251,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "family-link",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/two-families.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/two-families.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/two-families.clyth",
+        "acquireChannel",
+        "releaseChannel",
+        "-L=/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/provider.o",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/family-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 198396,
+          "entitiesCreated": 143130,
+          "entitiesDestroyed": 143130,
+          "guardsCreated": 6282337,
+          "guardsEnded": 6282337,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 203507,
+          "cleanupRegionsVisited": 470265,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "family-trace",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/family-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "crossed",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/crossed.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/crossed.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/crossed.clyth",
+        "acquireChannel",
+        "releaseChannel",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/crossed.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93498,
+          "entitiesCreated": 83523,
+          "entitiesDestroyed": 83523,
+          "guardsCreated": 1155045,
+          "guardsEnded": 1155045,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94497,
+          "cleanupRegionsVisited": 257245,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "managed-fields",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/managed-fields.clyth",
+        "--trusted-adapter",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/managed-fields.clyth",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/managed-fields.ll"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 200132,
+          "entitiesCreated": 144525,
+          "entitiesDestroyed": 144525,
+          "guardsCreated": 6412010,
+          "guardsEnded": 6412010,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 205305,
+          "cleanupRegionsVisited": 474235,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "managed-link",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/managed-fields.clyth",
+        "--trusted-adapter",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/managed-fields.clyth",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/managed-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 200134,
+          "entitiesCreated": 144531,
+          "entitiesDestroyed": 144531,
+          "guardsCreated": 6412086,
+          "guardsEnded": 6412086,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 205313,
+          "cleanupRegionsVisited": 474249,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "managed-exits",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/managed-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "audit-object",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/scripts/zig-release.sh",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/managed-fields.ll",
+        "-O2",
+        "-c",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/managed-fields.o"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "instrument-app",
+      "command": [
+        "objcopy",
+        "--redefine-sym",
+        "malloc=kite_audit_malloc",
+        "--redefine-sym",
+        "calloc=kite_audit_calloc",
+        "--redefine-sym",
+        "free=kite_audit_free",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/managed-fields.o"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "instrument-runtime",
+      "command": [
+        "objcopy",
+        "--redefine-sym",
+        "malloc=kite_audit_malloc",
+        "--redefine-sym",
+        "calloc=kite_audit_calloc",
+        "--redefine-sym",
+        "free=kite_audit_free",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/audited-runtime.a"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "audit-link",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/scripts/zig-release.sh",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/managed-fields.o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/kite-runtime/allocation_audit.c",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/audited-runtime.a",
+        "-O2",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/managed-fields-audited"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "audit-execute",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/managed-fields-audited"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "managed-field-allocation-balance",
+      "passed": true,
+      "records": [
+        {
+          "allocations": 3,
+          "frees": 3,
+          "live": 0,
+          "calls": 3,
+          "failures": 0,
+          "peak": 2
+        }
+      ]
+    },
+    {
+      "name": "without-pair",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/dma.clyth",
+        "--trusted-adapter",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/dma.clyth",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/without-pair.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93381,
+          "entitiesCreated": 83433,
+          "entitiesDestroyed": 83433,
+          "guardsCreated": 1153380,
+          "guardsEnded": 1153380,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94378,
+          "cleanupRegionsVisited": 256951,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "amendment-example",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/amendment-example.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/amendment-example.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/amendment-example.ll"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 197883,
+          "entitiesCreated": 142738,
+          "entitiesDestroyed": 142738,
+          "guardsCreated": 6240625,
+          "guardsEnded": 6240625,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 202964,
+          "cleanupRegionsVisited": 469016,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "amendment-link",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/amendment-example.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/amendment-example.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "-L=/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/provider.o",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/amendment-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 197885,
+          "entitiesCreated": 142744,
+          "entitiesDestroyed": 142744,
+          "guardsCreated": 6240701,
+          "guardsEnded": 6240701,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 202972,
+          "cleanupRegionsVisited": 469030,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "amendment-exit",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/amendment-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "compiler-classifier",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/compiler-classifier.clyth",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/compiler-classifier.ll"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 216096,
+          "entitiesCreated": 156058,
+          "entitiesDestroyed": 156058,
+          "guardsCreated": 8144965,
+          "guardsEnded": 8144965,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 222206,
+          "cleanupRegionsVisited": 512099,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "compiler-classifier-link",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/compiler-classifier.clyth",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/compiler-classifier-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 216098,
+          "entitiesCreated": 156064,
+          "entitiesDestroyed": 156064,
+          "guardsCreated": 8145041,
+          "guardsEnded": 8145041,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 222214,
+          "cleanupRegionsVisited": 512113,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "compiler-classifier-exit",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/compiler-classifier-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "compiler-buffer",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/compiler-buffer.clyth",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/compiler-buffer.ll"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 202758,
+          "entitiesCreated": 145758,
+          "entitiesDestroyed": 145758,
+          "guardsCreated": 6602674,
+          "guardsEnded": 6602674,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 207980,
+          "cleanupRegionsVisited": 479193,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "compiler-buffer-link",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/compiler-buffer.clyth",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/compiler-buffer-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 202760,
+          "entitiesCreated": 145764,
+          "entitiesDestroyed": 145764,
+          "guardsCreated": 6602750,
+          "guardsEnded": 6602750,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 207988,
+          "cleanupRegionsVisited": 479207,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "compiler-buffer-exit",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/compiler-buffer-program"
+      ],
+      "exit": 0,
+      "passed": true,
+      "audits": []
+    },
+    {
+      "name": "borrow-release",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/borrow-release.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/borrow-release.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/borrow-release.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93506,
+          "entitiesCreated": 83538,
+          "entitiesDestroyed": 83538,
+          "guardsCreated": 1155098,
+          "guardsEnded": 1155098,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94503,
+          "cleanupRegionsVisited": 257283,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "borrow-register",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/borrow-register.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/borrow-register.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/borrow-register.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93506,
+          "entitiesCreated": 83538,
+          "entitiesDestroyed": 83538,
+          "guardsCreated": 1155033,
+          "guardsEnded": 1155033,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94503,
+          "cleanupRegionsVisited": 257283,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "duplicate-release",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/duplicate-release.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/duplicate-release.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/duplicate-release.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93515,
+          "entitiesCreated": 83547,
+          "entitiesDestroyed": 83547,
+          "guardsCreated": 1155222,
+          "guardsEnded": 1155222,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94512,
+          "cleanupRegionsVisited": 257310,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "stale-view",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/stale-view.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/stale-view.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/stale-view.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93514,
+          "entitiesCreated": 83546,
+          "entitiesDestroyed": 83546,
+          "guardsCreated": 1155208,
+          "guardsEnded": 1155208,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94511,
+          "cleanupRegionsVisited": 257307,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "wrong-release",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/wrong-release.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/wrong-release.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/wrong-release.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93506,
+          "entitiesCreated": 83538,
+          "entitiesDestroyed": 83538,
+          "guardsCreated": 1155036,
+          "guardsEnded": 1155036,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94503,
+          "cleanupRegionsVisited": 257283,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "raw-alias",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/raw-alias.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/raw-alias.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/raw-alias.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93505,
+          "entitiesCreated": 83537,
+          "entitiesDestroyed": 83537,
+          "guardsCreated": 1155027,
+          "guardsEnded": 1155027,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94502,
+          "cleanupRegionsVisited": 257280,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "dangling",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/dangling.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/dma.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/dangling.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 197878,
+          "entitiesCreated": 142716,
+          "entitiesDestroyed": 142716,
+          "guardsCreated": 6235132,
+          "guardsEnded": 6235132,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 202961,
+          "cleanupRegionsVisited": 469015,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "untrusted",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/untrusted-registration.clyth",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/untrusted.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 197087,
+          "entitiesCreated": 141986,
+          "entitiesDestroyed": 141986,
+          "guardsCreated": 6215825,
+          "guardsEnded": 6215825,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 202160,
+          "cleanupRegionsVisited": 466804,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "raw-foreign",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/raw-foreign.clyth",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/raw-foreign.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93347,
+          "entitiesCreated": 83410,
+          "entitiesDestroyed": 83410,
+          "guardsCreated": 1152402,
+          "guardsEnded": 1152402,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94341,
+          "cleanupRegionsVisited": 256875,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "prelude-raw",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/prelude-raw.clyth",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/prelude-raw.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 197699,
+          "entitiesCreated": 142576,
+          "entitiesDestroyed": 142576,
+          "guardsCreated": 6230567,
+          "guardsEnded": 6230567,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 202772,
+          "cleanupRegionsVisited": 468563,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "ungranted",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/lifecycle.clyth",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/ungranted.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93518,
+          "entitiesCreated": 83554,
+          "entitiesDestroyed": 83554,
+          "guardsCreated": 1154778,
+          "guardsEnded": 1154778,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94517,
+          "cleanupRegionsVisited": 257325,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "spoofed",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/spoofed-registration.clyth",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/spoofed.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 29,
+          "entitiesCreated": 20,
+          "entitiesDestroyed": 20,
+          "guardsCreated": 250,
+          "guardsEnded": 250,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 30,
+          "cleanupRegionsVisited": 64,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    },
+    {
+      "name": "uncovered",
+      "command": [
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/production-cutover/program",
+        "build",
+        "-j4",
+        "--target=x86_64-linux-musl",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/uncovered-acquire.clyth",
+        "--native-owner-pair",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/compiler/clyth/bootstrap-v1/tests/native-contract/uncovered-acquire.clyth",
+        "acquireDMARegion",
+        "releaseDMARegion",
+        "--emit-llvm-ir",
+        "-o",
+        "/home/dragoneye/Desktop/Github_Projects/Cobralyth/.build/kite-rewrite/amendment1-native/conformance/uncovered.ll"
+      ],
+      "exit": 2,
+      "passed": true,
+      "audits": [
+        {
+          "liveEntities": 0,
+          "liveRegions": 0,
+          "dynamicGuards": 0,
+          "regionsCreated": 93405,
+          "entitiesCreated": 83453,
+          "entitiesDestroyed": 83453,
+          "guardsCreated": 1153720,
+          "guardsEnded": 1153720,
+          "staticEntities": 0,
+          "staticBorrows": 0,
+          "moves": 0,
+          "promotions": 0,
+          "splits": 0,
+          "cleanupDrains": 94402,
+          "cleanupRegionsVisited": 257015,
+          "openRegions": 0,
+          "closingRegions": 0,
+          "externalRootGuards": 0,
+          "crossRegionGuards": 0,
+          "closingCrossRegionGuards": 0
+        }
+      ]
+    }
+  ]
+}

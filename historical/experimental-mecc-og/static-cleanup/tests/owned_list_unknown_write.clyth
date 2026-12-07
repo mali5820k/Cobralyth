@@ -1,0 +1,15 @@
+// Erased pointer writes invalidate a traversal proof. This remains guarded.
+struct Link {Link* next;int64 value}
+struct ListRoot {Link* first}
+void replace_next(Link* node,Link* next){Link** slot=cast<Link**>(node);*slot=next}
+void stamp(ListRoot* root){
+ Link* cursor=root.first
+ while cursor!=null{cursor.value=cursor.value+1;replace_next(cursor,null);cursor=cursor.next}
+}
+int64 work(){
+ ListRoot* root=new ListRoot();Link* first=new Link();Link* second=new Link()
+ root.first=first;first.next=second;first.value=10;second.value=20
+ stamp(root)
+ return first.value+second.value
+}
+int32 main(){if work()!=31{return 1};return 0}

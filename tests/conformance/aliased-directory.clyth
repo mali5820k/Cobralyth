@@ -1,0 +1,9 @@
+view<vector<vector<int32>>> directoryView(view<vector<vector<int32>>> group) { return group; }
+int32 main() {
+    vector<vector<int32>> dir = new vector<vector<int32>>();
+    dir.push(new vector<int32>());
+    view<vector<vector<int32>>> alias = directoryView(dir);
+    view<vector<int32>> got = alias[0];
+    dir.clear();
+    return got.size();
+}

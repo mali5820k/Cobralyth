@@ -1,0 +1,6 @@
+struct Parent {Child* child;string name}
+struct Child {Parent* parent;string name;int64 value}
+Child* make_child(int64 value){Child* c=new Child();c.value=value;return c}
+Parent* make(){Parent* p=new Parent();Child* c=make_child(31);p.child=c;c.parent=p;return p}
+int64 work(){Parent* p=make();return p.child.value}
+int32 main(){if work()!=31{return 1};return 0}

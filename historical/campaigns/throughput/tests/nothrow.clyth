@@ -1,0 +1,22 @@
+struct User {int64 value}
+int64 pureOuter(int64 x){return pureMiddle(x)+1}
+int64 pureMiddle(int64 x){return pureLeaf(x)+1}
+int64 pureLeaf(int64 x){return x*3+2}
+int64 guardedOuter(User* u){return guardedLeaf(u)+1}
+int64 guardedLeaf(User* u){if u==null{return -1};return u.value}
+int64 mayRaiseOuter(User* u){return mayRaiseLeaf(u)+1}
+int64 mayRaiseLeaf(User* u){return u.value}
+int32 main(){
+ Result r=aggregateWrapper(2);if r.text!="preserved"||foreignOuter(-3)!=3{return 4}
+ if pureOuter(2)!=10{return 1}
+ if guardedOuter(null)!=0{return 2}
+ int64 caught=0
+ try{int64 x=mayRaiseOuter(null)}catch(NullPointerException e){caught+=1}
+ if caught!=1{return 3}
+ return 0
+}
+struct Result {string text}
+Result aggregateWrapper(int64 x){Result result;result.text="preserved";if pureOuter(x)!=10{raise Exception("unexpected")};return result}
+extern C int64 labs(int64 value)
+int64 foreignOuter(int64 value){return foreignLeaf(value)}
+int64 foreignLeaf(int64 value){return labs(value)}

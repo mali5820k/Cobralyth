@@ -1,0 +1,162 @@
+--- a/compiler/selfhost/static_arrays.clyth
++++ b/compiler/selfhost/static_arrays.clyth
+@@ -86,3 +86,83 @@
+     emitText("  store i32 "); emitNumber(count); emitText(",ptr "); reg(length);
+     emitText("\n  store i32 "); emitNumber(count); emitText(",ptr "); reg(cap); return emitText("\n");
+ }
++
++// Element facts for a local literal directory whose only uses are string
++// property reads and value-method receivers. An ordinary mutable projection,
++// descriptor escape, second subscript, reassignment, or unknown usage loses
++// the fact for the whole activation, including every loop iteration.
++vector<int32> literalDirectoryFacts=new vector<int32>();
++int32 literalFactFunction=0;
++int32 literalFactsUsed=0;
++
++// Only a direct scalar-returning observer over its by-value formals is admitted.
++// Do not trust a method spelling or an incomplete forward call graph.
++bool pureTextProjection(int32 member) {
++    if (named(member,"length")) { return kinds[member+1]!=40; }
++    if (kinds[member+1]!=40) { return false; }
++    if (named(member,"readLE32")) { return true; } if (named(member,"readLE64")) { return true; }
++    if (named(member,"slice")) { return true; } if (named(member,"repeat")) { return true; }
++    int32 fn=stringExtension(member); if (fn<0) { return false; }
++    if (modulePrototype(fn)) { return false; } if (integerBits(declType[fn])==0) { if (declType[fn]!=truth) { return false; } }
++    int32 p=bodyBegin[fn]+1; if (!named(p,"return")) { return false; }
++    p=p+1; bool reads=named(p,"intrinsic_TextFindWindow");
++    if (named(p,"intrinsic_TextFindByte")) { reads=true; }
++    if (named(p,"intrinsic_TextMatchesAt")) { reads=true; }
++    if (!reads) { return false; } if (starts[p]>=trustedLength()) { return false; }
++    p=p+1; if (kinds[p]!=40) { return false; } p=p+1;
++    int32 i=0; while (i<paramCount[fn]) {
++        if (i>0) { if (kinds[p]!=44) { return false; } p=p+1; }
++        int32 j=paramBase[fn]+i;
++        if (paramType[j]!=textType) { if (integerBits(paramType[j])==0) { return false; } }
++        if (!sameName(p,paramName[j])) { return false; } p=p+1; i=i+1;
++    }
++    if (kinds[p]!=41) { return false; }
++    return methodEnd(p+1,bodyEnd[fn]-1);
++}
++int32 readOnlyElementLength(int32 name) {
++    if (name<=bodyBegin[activeFunction]) { return -1; }
++    if (name>=bodyEnd[activeFunction]) { return -1; }
++    if (literalFactFunction!=activeFunction) { literalFactsUsed=0; literalFactFunction=activeFunction; }
++    int32 offset=name-bodyBegin[activeFunction];
++    while (literalFactsUsed<=offset) {
++        planPut(literalDirectoryFacts,literalFactsUsed,0); literalFactsUsed=literalFactsUsed+1;
++    }
++    int32 prior=literalDirectoryFacts[offset]; if (prior!=0) { return prior-2; }
++    literalDirectoryFacts[offset]=1;
++    if (kinds[name+1]!=61) { return -1; } if (kinds[name+2]!=91) { return -1; }
++    int32 p=name+3; int32 length= -1; bool more=true;
++    while (more) {
++        if (kinds[p]!=3) { return -1; }
++        int32 n=literalByteCount(p); if (length>=0) { if (n!=length) { return -1; } }
++        length=n; p=p+1; if (kinds[p]==93) { more=false; }
++        else { if (kinds[p]!=44) { return -1; } p=p+1; }
++    }
++    if (length<0) { return -1; }
++    if (kinds[p]!=93) { return -1; } if (kinds[p+1]!=59) { return -1; }
++    p=p+2;
++    while (p<bodyEnd[activeFunction]) {
++        if (kinds[p]==1) { if (sameName(name,p)) {
++            if (kinds[p+1]!=91) { return -1; }
++            int32 q=p+2; int32 depth=1;
++            while (depth>0) {
++                if (q>=bodyEnd[activeFunction]) { return -1; }
++                if (kinds[q]==91) { depth=depth+1; } if (kinds[q]==93) { depth=depth-1; } q=q+1;
++            }
++            if (kinds[q]!=46) { return -1; }
++            if (!pureTextProjection(q+1)) { return -1; }
++        } }
++        p=p+1;
++    }
++    literalDirectoryFacts[offset]=length+2; return length;
++}
++int32 immutableTextElement(int32 slot,int32 readAt,int32 site) {
++    int32 local=findLocal(readAt-1); if (local<0) { return 0; }
++    if (localStorage[local]!=site) { return 0; }
++    int32 length=readOnlyElementLength(localName[local]); if (length<0) { return 0; }
++    // These elements retain the original, immortal counted literals. Every
++    // read still performs the ordinary array access and bounds check.
++    int32 value=fresh(); result(value); emitText("load ptr,ptr "); reg(slot); emitText(", !tbaa !11\n");
++    int32 count=fresh(); result(count); emitText("call i64 @text.length(ptr "); reg(value); emitText(")\n");
++    int32 equal=fresh(); result(equal); emitText("icmp eq i64 "); reg(count); emitText(", "); emitNumber(length);
++    emitText("\n  call void @llvm.assume(i1 "); reg(equal); emitText(")\n"); currentType=textType; return value;
++}
+--- a/compiler/selfhost/llvm.clyth
++++ b/compiler/selfhost/llvm.clyth
+@@ -156,7 +156,7 @@
+     return 4;
+ }
+ 
+-int32 literal(int32 token) {
++int32 literalByteCount(int32 token) {
+     int32 p = starts[token] + 1;
+     int32 end = ends[token] - 1;
+     int32 size = 0;
+@@ -167,6 +167,12 @@
+         size = size + 1;
+         p = p + 1;
+     }
++    return size;
++}
++int32 literal(int32 token) {
++    int32 end=ends[token]-1;
++    int32 p=starts[token]+1;
++    int32 size=literalByteCount(token);
+     emitText("@lit");
+     emitNumber(token);
+     emitText(" = private constant {i32, [");
+@@ -431,8 +437,8 @@
+     emitText("shortfound:\n  ret i64 %index\n");
+     emitText("advance:\n  %next = add nuw i64 %index,1\n  %end = icmp eq i64 %index,%limit\n  br i1 %end,label %miss,label %tail\n");
+     emitText("vectors:\n  %first = load i8,ptr %pattern,align 1\n  %lastoff = sub nuw i64 %m,1\n  %lastp = getelementptr i8,ptr %pattern,i64 %lastoff\n  %last = load i8,ptr %lastp,align 1\n  %f = insertelement <32 x i8> poison,i8 %first,i32 0\n  %l = insertelement <32 x i8> poison,i8 %last,i32 0\n  %fs = shufflevector <32 x i8> %f,<32 x i8> poison,<32 x i32> zeroinitializer\n  %ls = shufflevector <32 x i8> %l,<32 x i8> poison,<32 x i32> zeroinitializer\n  %lastgroup = sub nuw i64 %limit,31\n  %complete = icmp ule i64 %m,2\n  br label %group\n");
+-    emitText("group:\n  %pos = phi i64 [%start,%vectors],[%following,%step]\n  %overlap = icmp ugt i64 %pos,%lastgroup\n  %base = select i1 %overlap,i64 %lastgroup,i64 %pos\n  %skip = sub nuw i64 %pos,%base\n  %skip32 = trunc i64 %skip to i32\n  %fresh = shl i32 -1,%skip32\n  %a = getelementptr i8,ptr %hay,i64 %base\n  %b = getelementptr i8,ptr %a,i64 %lastoff\n  %av = load <32 x i8>,ptr %a,align 1\n  %bv = load <32 x i8>,ptr %b,align 1\n  %fa = icmp eq <32 x i8> %av,%fs\n  %lb = icmp eq <32 x i8> %bv,%ls\n  %both = and <32 x i1> %fa,%lb\n  %bits = bitcast <32 x i1> %both to i32\n  %mask = and i32 %bits,%fresh\n  br label %test\n");
+-    emitText("test:\n  %pending = phi i32 [%mask,%group],[%left,%reject]\n  %none = icmp eq i32 %pending,0\n  br i1 %none,label %step,label %candidate\n");
++    emitText("group:\n  %pos = phi i64 [%start,%vectors],[%following,%step]\n  %overlap = icmp ugt i64 %pos,%lastgroup\n  %base = select i1 %overlap,i64 %lastgroup,i64 %pos\n  %skip = sub nuw i64 %pos,%base\n  %skip32 = trunc i64 %skip to i32\n  %fresh = shl i32 -1,%skip32\n  %a = getelementptr i8,ptr %hay,i64 %base\n  %av = load <32 x i8>,ptr %a,align 1\n  %fa = icmp eq <32 x i8> %av,%fs\n  %matches = bitcast <32 x i1> %fa to i32\n  %absent = icmp eq i32 %matches,0\n  br i1 %absent,label %step,label %endpoints\nendpoints:\n  %b = getelementptr i8,ptr %a,i64 %lastoff\n  %bv = load <32 x i8>,ptr %b,align 1\n  %lb = icmp eq <32 x i8> %bv,%ls\n  %both = and <32 x i1> %fa,%lb\n  %bits = bitcast <32 x i1> %both to i32\n  %mask = and i32 %bits,%fresh\n  br label %test\n");
++    emitText("test:\n  %pending = phi i32 [%mask,%endpoints],[%left,%reject]\n  %none = icmp eq i32 %pending,0\n  br i1 %none,label %step,label %candidate\n");
+     emitText("candidate:\n  %lane = call i32 @llvm.cttz.i32(i32 %pending,i1 true)\n  %offset = zext i32 %lane to i64\n  %hit = add nuw i64 %base,%offset\n  br i1 %complete,label %found,label %verify\n");
+     emitText("verify:\n  %at = getelementptr i8,ptr %hay,i64 %hit\n  %equal = call i1 @text.equal.bytes(ptr %at,ptr %pattern,i64 %m)\n  br i1 %equal,label %found,label %reject\n");
+     emitText("reject:\n  %prev = sub i32 %pending,1\n  %left = and i32 %pending,%prev\n  br label %test\n");
+--- a/compiler/selfhost/parser.clyth
++++ b/compiler/selfhost/parser.clyth
+@@ -435,6 +435,9 @@
+     if (indexed) { need(93); } else { need(41); }
+     if (indexed) {
+         currentRead=readAt; int32 slot=checkedDenseSlot(b,kind,ix); currentRead= -1;
++        if (denseItem(kind)==textType) {
++            int32 literal=immutableTextElement(slot,readAt,b); if (literal!=0) { return literal; }
++        }
+         return kiteLoadPlace(denseItem(kind),placeElement,slot);
+     }
+     int32 value=takeDense(b,kind,ix); currentType=denseItem(kind); if (currentType==textType) { return ownText(value); } return value;
+--- a/compiler/selfhost/text_values.clyth
++++ b/compiler/selfhost/text_values.clyth
+@@ -146,7 +146,10 @@
+     return false;
+ }
+ int32 guardedTextArgument(int32 value) {
+-    int32 fn=argumentPlaceCallee; textArgumentUsed[fn]=1;
++    return textSnapshotForCall(value,argumentPlaceCallee);
++}
++int32 textSnapshotForCall(int32 value,int32 fn) {
++    textArgumentUsed[fn]=1;
+     int32 test=fresh(); result(test); emitText("load i1,ptr @text.snapshot."); emitNumber(fn); emitText("\n");
+     int32 copy=fresh(); int32 borrow=fresh(); int32 end=fresh(); conditional(test,copy,borrow);
+     label(copy); int32 saved=cloneText(value); int32 copied=lastLabel; branch(end);
+--- a/compiler/selfhost/places.clyth
++++ b/compiler/selfhost/places.clyth
+@@ -53,6 +53,12 @@
+     if (kind!=textType) { return value; }
+     if (cursor==comparisonPlaceEnd) { return value; }
+     if (kiteObservesPlace(form,slotId)) { return value; }
++    if (form!=placeBinding) { if (kinds[cursor]==46) { if (kinds[cursor+2]==40) {
++        int32 fn=stringExtension(cursor+1);
++        if (fn>=0) { if (kiteStableOperands(form,slotId,cursor+3,41)) {
++            return textSnapshotForCall(value,fn);
++        } }
++    } } }
+     if (argumentPlaceEnd==cursor) { if (privateArgumentPlace) { return value; } return guardedTextArgument(value); }
+     return cloneText(value);
+ }

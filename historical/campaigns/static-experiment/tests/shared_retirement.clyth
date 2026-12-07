@@ -1,0 +1,5 @@
+int64 drops=0
+struct Item {int64 id;on_free(){drops+=1}}
+struct Owner {Item* child}
+int32 work(){Owner first;Owner second;first.child=new Item();first.child.id=41;second.child=first.child;first.child=null;if drops!=0||second.child.id!=41{return 1};second.child=null;if drops!=1{return 2};return 0}
+int32 main(){return work()}

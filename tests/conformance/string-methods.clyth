@@ -1,0 +1,13 @@
+int32 main() {
+    string src="A"+"b\0\xff"; string lower=src.lowercase();
+    if (lower!="ab\0\xff" || lower.capitalize()!=src || src.find_from("\0",1)!=2 || src.find_from("",5)!=-1) { return 1; }
+    StringRange range=new StringRange(1,3);
+    string interval=src.view(range); range.end=20;
+    if (src.view(range)!="" || interval!="b\0" || !src.contains("\0\xff")) { return 2; }
+    if ("ababa".remove_last("aba")!="ab" || "ababa".remove_all("aba")!="ba") { return 3; }
+    Vector<string> parts="|x||".split("|"); Vector<string> single=src.split("");
+    parts[1][0]='X';
+    if (parts.size()!=4 || parts[0]!="" || parts[1]!="X" || parts[2]!="" || parts[3]!="") { return 4; }
+    if (single.size()!=1 || single[0]!=src) { return 5; }
+    string a=src.copy(); a[0]='z'; if (src[0]!='A' || a[0]!='z') { return 6; } return 0;
+}

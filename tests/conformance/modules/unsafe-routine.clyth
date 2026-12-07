@@ -1,0 +1,3 @@
+int32 shared=0;
+int32 readShared() { return shared; }
+clythroutine worker(int32 id) -> int32 { return id+readShared(); }

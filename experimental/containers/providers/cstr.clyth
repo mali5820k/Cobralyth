@@ -1,0 +1,166 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Tyge Løvset, copyright (c) 2026
+// Provenance (stc): types.h, priv/cstr_prv.h, priv/cstr_prv.c and common.h. Three-word cstr layout, 22-byte inline threshold, complemented capacity, append growth, counted search and nonoverlapping replacement. csview and csviewz supply the counted range and terminated suffix concepts. Owner-and-offset transport, checked termination after mutation, transactional allocation and strict counted UTF-8 validation are Clyth implementations.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Derived portions: STC, copyright (c) 2026 Tyge Løvset (MIT). See /ExternalLicenses.json for file and operation boundaries.
+// STC cstr, little-endian LP64 layout. The final byte distinguishes inline
+// length from complemented heap capacity. All exposed offsets count bytes.
+intrinsic_struct StcString : Protocols(Copyable<StcString>) {
+    private uint64 first;
+    private uint64 second;
+    private uint64 third;
+    private bool longForm() { return this.third>=9223372036854775808; }
+    uint64 size() {
+        if (this.longForm()) { return this.second; }
+        return this.third/72057594037927936;
+    }
+    uint64 capacity() {
+        if (this.longForm()) { return bit_xor(this.third,18446744073709551615); }
+        return 22;
+    }
+    private uint64 bytes() {
+        if (this.longForm()) { return this.first; }
+        return intrinsic_InlineWords();
+    }
+    private void setSize(uint64 n) {
+        intrinsic_ByteWrite(this.bytes()+n,uint8,cast<uint8>(0));
+        if (this.longForm()) { this.second=n; }
+        else { intrinsic_ByteWrite(intrinsic_InlineWords()+23,uint8,cast<uint8>(n)); }
+    }
+    private void reserve(uint64 n) {
+        if (n<=this.capacity()) { return; }
+        if (n>2147483647) { failAt(0,"string exceeds counted text limit"); return; }
+        uint64 size=this.size(); uint64 old=this.bytes();
+        uint64 fresh=intrinsic_SpanAllocate(n+1);
+        intrinsic_SpanClone(fresh,old,size+1);
+        if (this.longForm()) { intrinsic_SpanFree(old); }
+        this.first=fresh; this.second=size; this.third=bit_xor(n,18446744073709551615);
+    }
+    constructor(string s) {
+        uint64 n=cast<uint64>(s.length); this.reserve(n);
+        if (n!=0) { intrinsic_CopyCounted(this.bytes(),s); }
+        this.setSize(n);
+    }
+    uint8 at(uint64 i) {
+        if (i>=this.size()) { failAt(0,"string index out of range"); return 0; }
+        return intrinsic_ByteLoad(this.bytes()+i,uint8);
+    }
+    void set(uint64 i,uint8 v) {
+        if (i>=this.size()) { failAt(0,"string index out of range"); return; }
+        intrinsic_ByteWrite(this.bytes()+i,uint8,v);
+    }
+    void appendRange(view<StcString> src,uint64 offset,uint64 n) {
+        uint64 extent=src.size();
+        if (offset>extent || n>extent-offset) { failAt(0,"invalid string range"); return; }
+        uint64 size=this.size();
+        if (size+n>2147483647) { failAt(0,"string exceeds counted text limit"); return; }
+        if (size+n>this.capacity()) {
+            uint64 cap=size*3/2+n; if (cap>2147483647) { cap=size+n; } this.reserve(cap);
+        }
+        // Resolve the source after reserve in case it is this same string.
+        intrinsic_SpanCopy(this.bytes()+size,src.bytes()+offset,n); this.setSize(size+n);
+    }
+    void append(view<StcString> src) { this.appendRange(src,0,src.size()); }
+    StcString slice(uint64 offset,uint64 n) {
+        StcString out=new StcString(""); out.appendRange(this,offset,n); return out;
+    }
+    StcString deepCopy() { return this.slice(0,this.size()); }
+    StcString shallowCopy() { return this.deepCopy(); }
+    int64 find(view<StcString> needle,uint64 start) {
+        uint64 n=needle.size(); uint64 len=this.size();
+        if (start>len || n>len-start) { return -1; }
+        if (n==0) { return cast<int64>(start); }
+        uint64 a=this.bytes(); uint64 b=needle.bytes(); uint8 first=intrinsic_ByteLoad(b,uint8);
+        while (start<=len-n) {
+            if (intrinsic_ByteLoad(a+start,uint8)==first) {
+                if (intrinsic_CountEqual(a+start,b,n)) { return cast<int64>(start); }
+            } start=start+1;
+        } return -1;
+    }
+    StcString replaced(view<StcString> from,view<StcString> to) {
+        StcString out=new StcString(""); uint64 start=0;
+        if (from.size()!=0) {
+            int64 pos=this.find(from,start);
+            while (pos>=0) {
+                out.appendRange(this,start,cast<uint64>(pos)-start); out.append(to);
+                start=cast<uint64>(pos)+from.size(); pos=this.find(from,start);
+            }
+        }
+        out.appendRange(this,start,this.size()-start); return out;
+    }
+    // Scalar-counting UTF-8 with explicit extent. Reject overlong encodings,
+    // surrogates, truncation and code points above U+10FFFF.
+    private uint64 scalarWidth(uint64 p,uint64 available) {
+        uint8 first=intrinsic_ByteLoad(p,uint8);
+        if (first<128) { return 1; }
+        if (first<194 || first>244) { return 0; }
+        uint64 width=2; if (first>=224) { width=3; } if (first>=240) { width=4; }
+        if (available<width) { return 0; }
+        uint8 second=intrinsic_ByteLoad(p+1,uint8);
+        if ((first==224 && second<160) || (first==237 && second>=160)) { return 0; }
+        if ((first==240 && second<144) || (first==244 && second>=144)) { return 0; }
+        uint64 i=1;
+        while (i<width) {
+            uint8 c=intrinsic_ByteLoad(p+i,uint8); if (c<128 || c>=192) { return 0; }
+            i=i+1;
+        }
+        return width;
+    }
+    int64 utf8Count() {
+        uint64 i=0; uint64 n=this.size(); int64 count=0; uint64 p=this.bytes();
+        while (i<n) {
+            uint64 width=this.scalarWidth(p+i,n-i); if (width==0) { return -1; }
+            i=i+width; count=count+1;
+        }
+        return count;
+    }
+    StcString utf8Slice(uint64 start,uint64 count) {
+        uint64 offset=0; uint64 index=0; uint64 n=this.size(); uint64 p=this.bytes();
+        uint64 begin=n; uint64 end=n;
+        while (offset<n) {
+            if (index==start) { begin=offset; }
+            if (index>=start && index-start==count) { end=offset; }
+            uint64 width=this.scalarWidth(p+offset,n-offset);
+            if (width==0) { failAt(0,"invalid UTF-8"); return new StcString(""); }
+            offset=offset+width; index=index+1;
+        }
+        return this.slice(begin,end-begin);
+    }
+    void on_free() { if (this.longForm()) { intrinsic_SpanFree(this.first); } }
+}
+// A range retains only a statically checked owner borrow and byte offsets.
+// Never export a persistent pointer into an inline or resizable heap payload.
+intrinsic_struct StcView {
+    private view<StcString> source; private uint64 offset; private uint64 length;
+    constructor(view<StcString> s,uint64 off,uint64 n) {
+        this.source=s;
+        if (off>s.size() || n>s.size()-off) { failAt(0,"invalid counted view"); return; }
+        this.offset=off; this.length=n;
+    }
+    uint8 at(uint64 i) {
+        if (i>=this.length) { failAt(0,"view index out of range"); return 0; }
+        return this.source.at(this.offset+i);
+    }
+}
+intrinsic_struct StcZView {
+    private view<StcString> source; private uint64 offset; private uint64 length;
+    constructor(view<StcString> s,uint64 off) {
+        this.source=s;
+        if (off>s.size()) { failAt(0,"invalid terminated suffix"); return; }
+        this.offset=off; this.length=s.size()-off;
+    }
+    uint64 size() { return this.length; }
+    bool hasTerminator() {
+        uint64 end=this.offset+this.length;
+        if (end==this.source.size()) { return true; }
+        return this.source.at(end)==0;
+    }
+    // Crossing an ABI which needs a trailing zero after append requires
+    // materialization if the original suffix no longer ends in zero.
+    StcString terminatedCopy() { return this.source.slice(this.offset,this.length); }
+    uint8 at(uint64 i) {
+        if (i>=this.length) { failAt(0,"suffix index out of range"); return 0; }
+        return this.source.at(this.offset+i);
+    }
+}

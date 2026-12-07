@@ -1,0 +1,7 @@
+struct Item : Protocols(Copyable<Item>) {
+    Item deepCopy() { Item item=new Item(); return item; }
+}
+int32 main() {
+    Vector<Item> a=new Vector<Item>(); a.push(new Item());
+    Vector<Item> b=new Vector<Item>(); b.push(a[0]); return 0;
+}

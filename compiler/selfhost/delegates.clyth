@@ -1,0 +1,66 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Lower an exact value-forwarding method at its call site. Evaluating the
+// receiver and all actuals comes first. A scalar argument can therefore
+// replace the receiver's child before we project its current address.
+// Ownership, copy and text arguments keep their normal call boundaries.
+vector<int32> delegateTarget=new vector<int32>();
+vector<int32> delegateField=new vector<int32>();
+vector<int32> delegateFlag=new vector<int32>();
+
+int32 recognizeDelegate(int32 fn) {
+    int32 owner=methodOwner[fn]; if (owner==0) { return 0; }
+    if (modulePrototype(fn)) { return 0; }
+    int32 kind=declType[fn]; if (kind!=voidType) { if (!scalarOutcome(kind)) { if (recordResultField(fn)<0) { return 0; } } }
+    int32 p=bodyBegin[fn]+1; int32 end=bodyEnd[fn]-1;
+    if (starts[p]<trustedLength()) {
+        bool transparent=kind==voidType; if (scalarOutcome(kind)) { transparent=true; }
+        if (transparent) {
+            bool contract=localLayoutContract(p);
+            if (named(p,"intrinsic_PreservesOrdinaryLayout")) { contract=true; }
+            if (contract) { if (kinds[p+1]==40) { if (kinds[p+2]==41) { if (kinds[p+3]==59) { p=p+4; } } } }
+        }
+    }
+    if (kind!=voidType) { if (!named(p,"return")) { return 0; } p=p+1; }
+    if (p+6>end) { return 0; }
+    if (!named(p,"this")) { return 0; } if (kinds[p+1]!=46) { return 0; }
+    int32 field=scalarMember(owner,p+2); if (field<0) { return 0; }
+    int32 child=fieldType[field]; if (!owns(child)) { return 0; } if (!ordinary(child)) { return 0; }
+    if (kinds[p+3]!=46) { return 0; } if (kinds[p+5]!=40) { return 0; }
+    int32 target=methodLookup(child,p+4); if (target<0) { return 0; }
+    if (modulePrototype(target)) { return 0; }
+    int32 resultKind=declType[target]; if (kind!=resultKind) {
+        if (kind!=voidType) { return 0; } if (!scalarOutcome(resultKind)) { return 0; }
+    }
+    p=p+6; int32 i=1; int32 count=paramCount[fn];
+    if (paramCount[target]<count) { return 0; }
+    while (i<count) {
+        if (p>=end) { return 0; }
+        if (i>1) { if (kinds[p]!=44) { return 0; } p=p+1; }
+        int32 formal=paramBase[fn]+i; if (!sameName(p,paramName[formal])) { return 0; }
+        int32 t=paramType[formal];
+        if (integerBits(t)==0) { if (t!=truth) { if (!isBorrow(t)) { return 0; } } }
+        if (paramType[paramBase[target]+i]!=t) { return 0; }
+        p=p+1; i=i+1;
+    }
+    int32 flag=0;
+    if (paramCount[target]!=count) {
+        if (paramCount[target]!=count+1) { return 0; } if (paramType[paramBase[target]+count]!=truth) { return 0; }
+        if (i>1) { if (kinds[p]!=44) { return 0; } p=p+1; }
+        if (named(p,"true")) { flag=1; } else { if (!named(p,"false")) { return 0; } flag=2; }
+        p=p+1;
+    }
+    if (kinds[p]!=41) { return 0; } if (!methodEnd(p+1,end)) { return 0; }
+    delegateTarget[fn]=target; delegateField[fn]=field; delegateFlag[fn]=flag; return 0;
+}
+int32 prepareDelegates() {
+    int32 i=0; while (i<declName.size()) {
+        delegateTarget.push( -1); delegateField.push( -1); delegateFlag.push(0);
+        if (declKind[i]==1) { recognizeDelegate(i); } i=i+1;
+    } return 0;
+}
+int32 delegatedReceiver(int32 fn,int32 site) {
+    int32 slot=recordSlotPointer(site,methodOwner[fn],delegateField[fn]);
+    int32 id=fresh(); result(id); emitText("load ptr,ptr "); reg(slot); storageAccess(1);
+    return viewAddress(symbolicSite(),id);
+}

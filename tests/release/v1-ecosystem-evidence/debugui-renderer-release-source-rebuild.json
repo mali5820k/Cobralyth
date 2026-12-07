@@ -1,0 +1,12 @@
+{
+  "elf": "7c427175da229021917589b70a6fbcce96450fd5d6640419f522bba6a321bec3",
+  "archive": "13ff04b9bd6f9f8838aa1722c0adc72fbfb693182a4a2b0eaba4f9cf599139ce",
+  "notices": "16a3e9289785f74aeb64ab338455a063339b5f06f6a76bd704b5b023401ee6d0",
+  "fullElfAndArchiveCompared": true,
+  "sourceBuildRecipe": "packages/incubator/gui/distribution/rebuild.py",
+  "buildRecipeSha256": "ec8a039c1a2df8ead8cb9966694d44696e9a93e9fd375bde010c8dfeca903b84",
+  "sdl2SharedLinkInputSha256": "233ea9a0016aad1e7a193a0a5bb7d4fc0130f12ddf6ce2e61005317edbd1e4b6",
+  "version": "Alpine 3.22.8 musl x86_64 SDL2 2.32.8-r0",
+  "compileScriptSha256": "d6abd8b9b1169223cd12e92d4e7d846ad6bb52248ef53e5a38c6572393126e17",
+  "logSha256": "e8a696cbb4b7e1ab0cf04cc4d9852193b7d0c9428fdff5b6d98ca74275a22f88"
+}

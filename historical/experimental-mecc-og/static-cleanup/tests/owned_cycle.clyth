@@ -1,0 +1,4 @@
+struct Parent {Child* child;int64 value}
+struct Child {Parent* parent;int64 value}
+int64 work(){Parent* parent=new Parent();Child* child=new Child();parent.child=child;child.parent=parent;parent.value=7;child.value=9;return parent.child.value+child.parent.value}
+int32 main(){if work()!=16{return 1};return 0}

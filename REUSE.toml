@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+# SPDX-License-Identifier: MIT
+version = 1
+
+# The seed allowlist and the source-order manifests are parsed as exact build inputs.
+# Dependency names in these project-authored declarations identify external projects.
+[[annotations]]
+path = [
+  "compiler/seed-go/go.mod", "compiler/seed-go/foreign.tsv",
+  "compiler/selfhost/sources.txt", "stdlib/sources.txt", "packages/native/h2o/sources.txt",
+  "lsp/server/go.mod", "benchmarks/go/fiber/go.mod", "benchmarks/configs/*.json",
+  "module-src/core/clyth-core/package.json", "module-src/core/clyth-core/project.json"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2022 Muhammad H. Ali (mali5820k)"
+SPDX-License-Identifier = "MIT"

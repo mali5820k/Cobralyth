@@ -1,6 +1,6 @@
 # Neovim 0.11+
 
-Copy `ftdetect/clyth.vim` and `lsp/clyth.lua` into your Neovim config directory (normally `~/.config/nvim/`), ensure `clyth-lsp` is on `PATH`, and add:
+Copy `../vim/ftdetect/clyth.vim` into `ftdetect/` and `lsp/clyth.lua` into your Neovim config directory (normally `~/.config/nvim/`), ensure `clyth-lsp` is on `PATH`, and add:
 
 ```lua
 vim.lsp.enable('clyth')

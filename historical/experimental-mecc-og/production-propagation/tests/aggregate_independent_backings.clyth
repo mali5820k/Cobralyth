@@ -1,0 +1,4 @@
+struct Leaf {int64 value}
+struct Pair {Leaf* left;Leaf* right}
+Pair make_pair(int64 a,int64 b){Leaf* left=new Leaf();left.value=a;Leaf* right=new Leaf();right.value=b;Pair pair;pair.left=left;pair.right=right;return pair}
+int32 main(){Pair pair=make_pair(19,23);if pair.left.value!=19{return 1};if pair.right.value!=23{return 2};pair.left=null;pair.right=null;return 0}

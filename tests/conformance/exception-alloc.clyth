@@ -1,0 +1,19 @@
+// The second block owns both an automatic destructor and a string. Making
+// leaf stable forces Kite to emit its descriptor allocation after the body.
+int32 dropped=0;
+struct Tracker { void on_free() { dropped=dropped+1; } }
+struct Leaf { int32 value; }
+int32 main() {
+    Tracker outer=new Tracker(); Vector<int32> data=[42];
+    try {
+        Tracker inner=new Tracker(); string text="inside".repeat(8);
+        Vector<Leaf> list=new Vector<Leaf>(); Leaf leaf=new Leaf();
+        leaf.value=42; list.push(leaf);
+        if (list[0].value!=42) { return 4; }
+    }
+    catch (Exception.RuntimeException error) {
+        if (dropped!=1 || error.message.length==0) { return 5; }
+        emitText("caught"); return data[0]-42;
+    }
+    if (dropped!=1) { return 6; } return data[0]-42;
+}

@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+exception Failure { Leaf }
+struct Item {
+    int32 id;
+    string bytes;
+    int32 advance() { this.id=this.id+1; return this.id; }
+}
+int32 even(view<Item> x,int32 n) { if (n==0) { return x.id; } return odd(x,n-1); }
+int32 odd(view<Item> x,int32 n) { if (n==0) { return x.id; } return even(x,n-1); }
+int32 edit(view<Item> x) { return x.advance(); }
+int32 unrelated(view<Item> x) { return cast<int32>(x.bytes[edit(x)]); }
+int32 state=0;
+int32 globalEffect(int32 n) { state=n; return n; }
+int32 dynamic(int32 n,int32(int32) fn) { return fn(n); }
+int32 identity(int32 n) { return n; }
+int32 thrower() { raise Failure.Leaf("leaf"); }
+int32 main() {
+    Item x=new Item(); x.bytes="abc";
+    if (even(x,7)!=0 || unrelated(x)!=98 || odd(x,8)!=1) { return 1; }
+    if (dynamic(3,identity)!=3 || globalEffect(4)!=4 || state!=4) { return 2; }
+    return 0;
+}

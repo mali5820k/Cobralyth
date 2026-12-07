@@ -1,0 +1,9 @@
+struct Bad : Protocols(Copyable<Bad>) {
+    NativeCell cell;
+    Bad deepCopy() {
+        Bad result = new Bad();
+        result.cell = this.cell;
+        return result;
+    }
+}
+int32 main() { return 0; }

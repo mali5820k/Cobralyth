@@ -1,0 +1,8 @@
+int32 main() {
+    vector<vector<int32>> items = new vector<vector<int32>>();
+    items.push(new vector<int32>()); items.push(new vector<int32>());
+    vector<int32> picked = items.transfer(items.size() - 1);
+    view<vector<int32>> selected = picked;
+    picked = null;
+    return selected.size();
+}

@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: Tyge Løvset, copyright (c) 2026
+// Provenance (stc): The upstream contiguous-array append growth policy, with checked Clyth element-count limits. Other array operations use existing Clyth lowering.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// STC vec.h _push reserve policy. Copyright (c) 2026 Tyge Løvset, MIT.
+// Narrow capacity to Clyth's signed element-count contract after wide arithmetic.
+int32 coreCapacity(int32 current) {
+    if (current<0 || current==2147483647) { return 0; }
+    int64 next=cast<int64>(current)*3/2+4;
+    if (next>2147483647) { return 2147483647; }
+    return cast<int32>(next);
+}

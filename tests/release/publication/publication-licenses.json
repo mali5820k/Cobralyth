@@ -1,0 +1,343 @@
+{
+  "installableCount": 21,
+  "repositories": {
+    "Cobralyth": {
+      "audit": "1162 maintained sources; 738 inline headers; 45 external component records verified",
+      "components": 45,
+      "machineRegistrySha256": "ed084311df0c568421e74ba280d33fea45095b3b6479898ec7566922518913dc",
+      "renderer": "Verified 99 license outputs.",
+      "rootLicenseSha256": "5a70de71ec2ec82a2a16789b5814fe8d35897d2129a5ad659bf3c2c0d6b525bf"
+    },
+    "clyth-aesgcm": {
+      "components": 2,
+      "machineRegistrySha256": "ffa2bde7043e773f82651b4b1bf3d45623c07296d6dfd1895e94016c7314f82c",
+      "nativeNoticeSha256": "381d19a5979cb8f0ba6baf6704081502e70919d1b241f6e439e1c711e4f61498",
+      "noticeIds": [
+        "aesgcm@0.1.0",
+        "bearssl-ct-aes-sbox",
+        "cifra-gf128"
+      ],
+      "renderer": "Verified 6 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "b87b63771bdcdf1e491c665ea2e8984261f34d25447820baa832e15283809e8b"
+    },
+    "clyth-cdb": {
+      "components": 0,
+      "machineRegistrySha256": "81215b821ad4a4ebc183fde82e6d3b5a438feb602652889318f775e47c490b05",
+      "nativeNoticeSha256": "36407df6772145bf4a3daff2cdc51cf47aa51a689a9031eec4797894d6aa8506",
+      "noticeIds": [
+        "cdb@0.1.0"
+      ],
+      "renderer": "Verified 2 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "ae10e2d5219769927124c90b313b2639f1ed7ef1c6d3322d8341bf917ee65cf4"
+    },
+    "clyth-cdb-cli": {
+      "components": 0,
+      "machineRegistrySha256": "ba6200513e7a139ce24fc4736cfd5d6501c4dc85c72ad426ac12f7af10006ee4",
+      "nativeNoticeSha256": "e169f91c6d5cf982029ea7904a71b1db75957b96d1641cc358ea8b9b5b794742",
+      "noticeIds": [
+        "cdb@0.1.0",
+        "cdb_cli@0.1.0"
+      ],
+      "renderer": "Verified 2 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "bf17ca4075988969aa8e584b8a70a431d2830a3498e83368ac62d7bb959c51ca"
+    },
+    "clyth-cdb-fingerprint": {
+      "components": 1,
+      "machineRegistrySha256": "bbdcf96f049f8c4c6eb010bddcb3f95998ae7b5d94076fab67f5d48675ffc57c",
+      "nativeNoticeSha256": "fc9b23e39e3e2106a22adb19c43dfd0e148f813a64cf6b79e88939986dbd36f8",
+      "noticeIds": [
+        "cdb@0.1.0",
+        "cdb_fingerprint@0.1.0",
+        "mbedtls-sha256",
+        "sha256@0.1.0"
+      ],
+      "renderer": "Verified 4 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "dbfa95adec71c1fbed2b77bf485ad344f67d5171273732ac1980c4a961b51ff2"
+    },
+    "clyth-cdb-gui": {
+      "components": 0,
+      "machineRegistrySha256": "376f419a8b20b43c65b87296df32405930e49e00fb673044ea58f3873e39b98d",
+      "nativeNoticeSha256": "53b9d67ac1fd3be7dc0dc8d17d15c6d1975960c30daa71353937675b345bf28c",
+      "noticeIds": [
+        "cdb@0.1.0",
+        "cdb_gui@0.2.0",
+        "gui@0.2.0"
+      ],
+      "renderer": "Verified 2 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "892fda684632b12d9077390914e9ec059935adac355705effa7ef5a018301ae8"
+    },
+    "clyth-digest": {
+      "components": 1,
+      "machineRegistrySha256": "778d19b97b5dbfb1da06bba7c81b128db5434696482ddbeb08fcf446612bf7f6",
+      "nativeNoticeSha256": "c96ce907e13e44954dc1f37b107eaa5018d7d845b0174be5c04978a85b9db754",
+      "noticeIds": [
+        "digest@0.1.0",
+        "monocypher-blake2b"
+      ],
+      "renderer": "Verified 4 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "349a38a67923927619aa69e37173981abf5c3afbb901529a66c638a8205e01da"
+    },
+    "clyth-docs": {
+      "components": 8,
+      "machineRegistrySha256": "6b892848aa14e3fe4e17e5e4b3bec5a254e1bc14754aa3c8c079540d55fb0ac4",
+      "renderer": "Verified 17 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391"
+    },
+    "clyth-graphics": {
+      "components": 15,
+      "machineRegistrySha256": "d1c85114ee652ee914c552edd6344a5056cc2c2c36de6c9d6a892889faf9afad",
+      "nativeNoticeSha256": "b553cfa61b41f6ea1b1bd87c29fd35eb3bef60900d763cc5855f0eac65fbb543",
+      "noticeIds": [
+        "graphics@0.1.0",
+        "gui-glad",
+        "gui-inter-fonts",
+        "gui-liberation-mono",
+        "gui-msf-gif",
+        "gui-qoi",
+        "gui-rl-gputex",
+        "gui-rprand",
+        "gui-sdefl",
+        "gui-sdl2",
+        "gui-stb",
+        "gui@0.2.0",
+        "mimalloc",
+        "musl",
+        "raygui",
+        "raylib",
+        "zig"
+      ],
+      "renderer": "Verified 21 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "8cd2d478087f0d82aab7095cf1c3f29533391d93fdbdfa8b8aa79c8f517adba1"
+    },
+    "clyth-gui": {
+      "components": 0,
+      "machineRegistrySha256": "1f0d1e92d9bc22709a275abb9a93ec95dda5f36b63947101499dd37fcd3fc2ee",
+      "nativeNoticeSha256": "11d910b313d413aa0309a856b075c9472d1cbe2119fe36c81ae4c30a940fac02",
+      "noticeIds": [
+        "gui@0.2.0"
+      ],
+      "renderer": "Verified 2 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "4db031bbbb1e9717353a78ba138c4208acdab60204543c93d5cfac9049dcbe56"
+    },
+    "clyth-h2o": {
+      "components": 1,
+      "machineRegistrySha256": "3ec419b79936a93c8e8e5e702edb8ad9dc4109d827547985f9bab1cf18fc9f20",
+      "nativeNoticeSha256": "ba2ee2e5dfd3064a41a5bb3dfd54f809cfbbde60641a8bbfdc5a6cf586dc0faa",
+      "noticeIds": [
+        "h2o",
+        "h2wire@0.1.0"
+      ],
+      "renderer": "Verified 24 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "82e791a08ee1ef011358383e0b5fae1de72fb847866438e99f1ee881e98e1c27"
+    },
+    "clyth-http": {
+      "components": 1,
+      "machineRegistrySha256": "6c20264985a7c775014514c7a5a8f5220cf47ca8dc7caccf7932401e91125dd4",
+      "nativeNoticeSha256": "4151a7998f1529b706b382ee572868a453e32a51725ba65ea42637b70c19c36a",
+      "noticeIds": [
+        "h2o",
+        "h2wire@0.1.0",
+        "web@0.1.0"
+      ],
+      "renderer": "Verified 24 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "49ccc40b3cbe92c5349cf4c825b2ecd1da56a4dec889b088a10753bac1331d0c"
+    },
+    "clyth-native-service-tools": {
+      "components": 17,
+      "machineRegistrySha256": "6819659b032e72642ef09a904638d25507895b09ab81b9dc20e5369b8d5c1d04",
+      "renderer": "Verified 50 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391"
+    },
+    "clyth-native-tls-preview": {
+      "components": 22,
+      "machineRegistrySha256": "fbbea7a4d8d01fbfeecf2eee5154e40135c2dc6e3d7caac7d533728aacf0bca0",
+      "renderer": "Verified 62 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391"
+    },
+    "clyth-p256": {
+      "components": 1,
+      "machineRegistrySha256": "7a9104113ff809bec499f35c8ddb3e6efbee460c4c62c6809ec536fc1841e0be",
+      "nativeNoticeSha256": "65c92fd505a6021ad0d059374a4c024c70b2ddfb41d088ec26cf7303addeaac4",
+      "noticeIds": [
+        "bearssl-i31-p256-ecdh",
+        "p256@0.1.0"
+      ],
+      "renderer": "Verified 5 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "3ec3c69d204fdf35f186d2fd164946beaba8fc3a5cae53ee819ce6d1024fc36f"
+    },
+    "clyth-raycore": {
+      "components": 2,
+      "machineRegistrySha256": "b5ce9dbe4be2bbddf2327c24702af9382bfd0a1a4b19feed7894a0318dde92e9",
+      "nativeNoticeSha256": "4f113d71fa006a3119b8db34eed4f7b2f7e4385df06ab3d82aabe25837cd3258",
+      "noticeIds": [
+        "raycore@0.1.0",
+        "raygui",
+        "raylib"
+      ],
+      "renderer": "Verified 4 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "3f698d493e23b0bcc9d837b56f4d77bf433ddc5560ac2acde07e1b4939d689d2"
+    },
+    "clyth-serial": {
+      "components": 0,
+      "machineRegistrySha256": "b0a9406964185da6159e174c51a6d6f77c9ffcf301e57e3cc12229ee26330a06",
+      "nativeNoticeSha256": "7034ded6d2704bf381027f8d907c70eb2c3c2a385ca1fc48c50e45b26f36ef03",
+      "noticeIds": [
+        "serial@0.1.2"
+      ],
+      "renderer": "Verified 2 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "8b8517392325b39f23f6380afb32443b80bdf3b8a634e87973a75692d2a574ea"
+    },
+    "clyth-sha256": {
+      "components": 1,
+      "machineRegistrySha256": "93f7ef155eb8c3304956a05615db0a552dba52ce766b21ca2370eb1469f92712",
+      "nativeNoticeSha256": "5abb934a6a36cf8e9d40a97b53d43a18c80e13353601cbed2c1bc80d20c1639b",
+      "noticeIds": [
+        "mbedtls-sha256",
+        "sha256@0.1.0"
+      ],
+      "renderer": "Verified 4 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "0aa668c847e2ce4d5f711917eef14b80410c344248be9fac4ac77add5c787e13"
+    },
+    "clyth-tlsclient": {
+      "components": 5,
+      "machineRegistrySha256": "415bcfc1e708b9f58c36e83bc019405cd87137ccc2a187d1c65dfdcf9e41aba4",
+      "nativeNoticeSha256": "974ed3ac051a1be1ff4b7a56e94ec67125e30313c2802309415243fcb8be6feb",
+      "noticeIds": [
+        "mbedtls-hkdf",
+        "mbedtls-sha256",
+        "mbedtls-x509-profile",
+        "monocypher-ietf-aead",
+        "monocypher-x25519",
+        "sha256@0.1.0",
+        "tlsclient@0.3.0",
+        "tlskeys@0.1.0",
+        "tlsrecords@0.2.0",
+        "x25519@0.1.0",
+        "x509@0.2.0"
+      ],
+      "renderer": "Verified 13 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "6694c363124d78c80f76b9e6473189c25e5331046510496181042a389da23216"
+    },
+    "clyth-tlsio": {
+      "components": 5,
+      "machineRegistrySha256": "a1ed3099bd99b7affd130c905e8884cdf76bfe24dd91816a4cc19f2f360080a4",
+      "nativeNoticeSha256": "fff867b867345e8fecfbf8bd5eda4a5b47464f8dcc3e7370809758d4e5fe448b",
+      "noticeIds": [
+        "mbedtls-hkdf",
+        "mbedtls-sha256",
+        "mbedtls-x509-profile",
+        "monocypher-ietf-aead",
+        "monocypher-x25519",
+        "sha256@0.1.0",
+        "tlsclient@0.3.0",
+        "tlsio@0.2.1",
+        "tlskeys@0.1.0",
+        "tlsrecords@0.2.0",
+        "x25519@0.1.0",
+        "x509@0.2.0"
+      ],
+      "renderer": "Verified 13 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "b41e18fd47c6a071c0b2b4bc7ba5f9d083400ba1d6afb2b8f0f3c55cddd4f5f6"
+    },
+    "clyth-tlskeys": {
+      "components": 2,
+      "machineRegistrySha256": "819a956a5a5a8ef2022975e2fb3e90c2eed6ae6626d2be0a45f3c468636d7d0b",
+      "nativeNoticeSha256": "d4faadd6f2d1d4d431799226c2e6dac0c43cf2e25a181b0509f84c9099a873f1",
+      "noticeIds": [
+        "mbedtls-hkdf",
+        "mbedtls-sha256",
+        "sha256@0.1.0",
+        "tlskeys@0.1.0"
+      ],
+      "renderer": "Verified 6 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "9a33386c7b8858b73069db58cc25d61869f74fbe6e8063c11552ce15c50f39a2"
+    },
+    "clyth-tlsrecords": {
+      "components": 1,
+      "machineRegistrySha256": "dc24e8d38a583e9a9fe337f5a1c526ec33f6b150dd08ec7752d645e5b14444b3",
+      "nativeNoticeSha256": "cc03e23a7df96366b747023b310c934f9a1d6005139c8dfeb46132f9c32f60e5",
+      "noticeIds": [
+        "monocypher-ietf-aead",
+        "tlsrecords@0.2.0"
+      ],
+      "renderer": "Verified 4 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "7235e906d04fcf07975bed825cafe9ce35b2433f4c1f3212c53540964b23e94a"
+    },
+    "clyth-tlsserver": {
+      "components": 6,
+      "machineRegistrySha256": "0c693acbf807d389a1beb33917dd95711c762cda91c96172393ac76f9c8226c8",
+      "nativeNoticeSha256": "98cd2c0e3c8f7d0e391eddb51eea533e0a855ab5b4f73ab5ecd2973b3b9173f0",
+      "noticeIds": [
+        "mbedtls-hkdf",
+        "mbedtls-sha256",
+        "mbedtls-x509-profile",
+        "monocypher-ietf-aead",
+        "monocypher-x25519",
+        "openssl",
+        "sha256@0.1.0",
+        "tlsclient@0.3.0",
+        "tlskeys@0.1.0",
+        "tlsrecords@0.2.0",
+        "tlsserver@0.1.0",
+        "x25519@0.1.0",
+        "x509@0.2.0"
+      ],
+      "renderer": "Verified 14 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "c4d58c818ab67cd34e02d5b4e87949d2758f950763d6ad2b785f20f73b3b7af9"
+    },
+    "clyth-x25519": {
+      "components": 1,
+      "machineRegistrySha256": "7d5e7af89f9f2f082d8e3d5ac32a99c62012ec9841ad49933a93fe0108df072b",
+      "nativeNoticeSha256": "c08f451bb3937e9d602ef829c8fb329284a4c7e96a839ffc1c6adf8a95bc9242",
+      "noticeIds": [
+        "monocypher-x25519",
+        "x25519@0.1.0"
+      ],
+      "renderer": "Verified 5 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "7af653ee8658d9ddfdaee2c02375bc99a7675b93d42ef8323f3b597c5ca2a09f"
+    },
+    "clyth-x509": {
+      "components": 2,
+      "machineRegistrySha256": "11c96a4cc55a9becd55a49b40f4f58daaeed86f24c88263b2aa570faa67c9bd9",
+      "nativeNoticeSha256": "41c433505bc7e41a79ab80943a0a14d677bb8f068b2b95cb01ce632059b07fef",
+      "noticeIds": [
+        "mbedtls-sha256",
+        "mbedtls-x509-profile",
+        "sha256@0.1.0",
+        "x509@0.2.0"
+      ],
+      "renderer": "Verified 6 license outputs.",
+      "rootLicenseSha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+      "sourceZipSha256": "0ca54972645a1cf1f8c86e642b9c1c0aeea6fb726c5ae960f4d43edc589adca3"
+    },
+    "clythp-public-registry": {
+      "components": 0,
+      "machineRegistrySha256": "ca6553b19ffe6a29f4955669217273483ee0e250f0f45fb786dcdcef4cb59c4e",
+      "renderer": "Verified 2 license outputs.",
+      "rootLicenseSha256": "9057c6e532a997d54ab2d939fdbeb52c6db0f0c316c1b8b130532919f4247544"
+    }
+  },
+  "repositoryCount": 26,
+  "scope": "Local private publication preparation only. Every source ZIP and published native clythp notice was compared to its current repository and declared dependency notice closure. Hash-pinned manual artifact internals retain their original notices.",
+  "upstreamPinVerificationSha256": "b69ca0455df1e30605b57e3f8a88c5e4c99db887028cad0303f618d38df48325"
+}

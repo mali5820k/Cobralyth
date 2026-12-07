@@ -1,0 +1,8 @@
+int32 main() {
+    NativeCell cell = new NativeCell();
+    view<NativeCell> observer = cell;
+    NativeCell next = cell.transfer();
+    view<NativeCell> surviving = observer;
+    next = null;
+    return 0;
+}

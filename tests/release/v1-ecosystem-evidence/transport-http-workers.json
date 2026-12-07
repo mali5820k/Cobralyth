@@ -1,0 +1,52 @@
+{
+  "protocol": "h2c",
+  "workerModel": "Linux processes and SO_REUSEPORT",
+  "groups": [
+    {
+      "bind": "127.0.0.2",
+      "workers": 1,
+      "observed": [
+        0
+      ],
+      "forcedWorkerLoss": false,
+      "exit": 0
+    },
+    {
+      "bind": "127.0.0.2",
+      "workers": 4,
+      "observed": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "forcedWorkerLoss": false,
+      "exit": 0
+    },
+    {
+      "bind": "127.0.0.1",
+      "workers": 4,
+      "observed": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "forcedWorkerLoss": true,
+      "exit": 1
+    }
+  ],
+  "invalidAddresses": [
+    "127.0.0",
+    "127.0.0.1x",
+    ".1.1.1",
+    "01.0.0.1",
+    "127.0.0.256",
+    "1.2.3.4.5"
+  ],
+  "bindAndLaunchFailure": true,
+  "elfSha256": {
+    "http-workers": "1e358f6459653bb3f087cdc900b8f589e54bc01dbd36972edc88246be12b3783",
+    "service": "4af6877f6dd3654b41e882b41683b5058f2e64db9a94c85a376a80bab050bed1"
+  }
+}

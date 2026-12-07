@@ -1,0 +1,25 @@
+struct Row : Protocols(Copyable<Row>) {
+    NativeCell handle;
+    int32 key;
+    Row deepCopy() {
+        Row out = new Row();
+        out.key = this.key;
+        return out;
+    }
+}
+int32 main() {
+    vector<Row> first = new vector<Row>();
+    int32 i = 0;
+    while (i < 3) {
+        Row row = new Row(); row.key = i;
+        first.push(row); i = i + 1;
+    }
+    vector<Row> second = first.deepCopy();
+    Row moved = second.transfer(i / 2);
+    moved.key = 7;
+    view<Row> original = first[1];
+    if (original.key != 1) { return 1; }
+    view<Row> remaining = second[1];
+    if (remaining.key != 2) { return 2; }
+    return 0;
+}

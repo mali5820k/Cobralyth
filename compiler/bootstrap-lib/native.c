@@ -1,0 +1,1 @@
+../../runtime/seed-platform.c

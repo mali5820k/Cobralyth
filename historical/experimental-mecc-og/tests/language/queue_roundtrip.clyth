@@ -1,0 +1,8 @@
+int64 destroyed=0
+struct Batch {int64 id;on_free(){destroyed+=1}}
+struct Socket {Batch* batch;Socket* next}
+struct Queue {Socket* head}
+void enqueue(Queue* queue,Socket* socket){socket.next=queue.head;queue.head=socket}
+void replace(Socket* socket){socket.batch=null;socket.batch=new Batch();socket.batch.id=29}
+int32 work(){Queue* queue=new Queue();Socket* socket=new Socket();socket.batch=new Batch();socket.batch.id=17;enqueue(queue,socket);Socket* selected=queue.head;queue.head=selected.next;selected.next=null;Batch* old=selected.batch;void(Socket*) callback=replace;callback(selected);if old.id!=17||selected.batch.id!=29{return 1};selected.batch=null;if old.id!=17{return 2};return 0}
+int32 main(){if work()!=0{return 1};if destroyed!=2{return 2};return 0}

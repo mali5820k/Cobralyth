@@ -1,0 +1,28 @@
+{
+  "production": {
+    "previous": "amendment1-2cdbf94906af356de3e30b9138d620695d1ab08fb7aa69c56cd5d7c946fb8ac8",
+    "release": "clyth-v1.0.0-c084ebd503a362cb2e69f2cd240a2c6030a1727527d3addb58b41c36325e51d4",
+    "launcher_sha256": "8effb64eff15dc877b147509c4c4e4c0f0dcbe012c7ab39faeb46c2c9be7fcff",
+    "sdk_sha256": "d565c46b03bffe2681d45ee67ed59e626e8e028ed6a1a70ea64ca1ce44d6fa59",
+    "frontend_sha256": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+    "bootstrap_receipt": "v1-production-bootstrap.json.gz",
+    "receipt_sha256": "a849eed03e54f56e689c7cc7bc36209fef46aa03c78ff840ed5a4be475d726a1",
+    "stage2_llvm": "1afd058c6afeb75b7a52b20207aeb69e73613ff7ca2544364662184bc0b68730",
+    "stage3_llvm": "1afd058c6afeb75b7a52b20207aeb69e73613ff7ca2544364662184bc0b68730",
+    "stage2_binary": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c",
+    "stage3_binary": "fee7c15c8e33b2bc17a09eed86db50da6322873ecdefabbb0a515e3f3b87e62c"
+  },
+  "development": {
+    "previous": "amendment1-3c04077a49c149c8893b19771e8c15b9dddf3654deda7efd14d10a94840aa183",
+    "release": "clyth-v1.0.0-d12952f26f06d8b490983a51d21d1ad8c6ccab9838b114dbb29ea31bcafc8594",
+    "launcher_sha256": "fc168c06104e91d9f304a07a6d4bf3219e567b516528bfb9d141a3d63af6efc6",
+    "sdk_sha256": "d565c46b03bffe2681d45ee67ed59e626e8e028ed6a1a70ea64ca1ce44d6fa59",
+    "frontend_sha256": "944c6b5b8bdeb78c8807d6d18f09f3024ca384fb00855960bd439f51e5815e9b",
+    "bootstrap_receipt": "v1-development-bootstrap.json.gz",
+    "receipt_sha256": "3b43ec6ca408b466547bc518fc43c50814ecd53325d853ea622274c15aba41c1",
+    "stage2_llvm": "1184733673a1181df2d51b66cde3616c8222b519552ca02eb813f4056810882b",
+    "stage3_llvm": "1184733673a1181df2d51b66cde3616c8222b519552ca02eb813f4056810882b",
+    "stage2_binary": "944c6b5b8bdeb78c8807d6d18f09f3024ca384fb00855960bd439f51e5815e9b",
+    "stage3_binary": "944c6b5b8bdeb78c8807d6d18f09f3024ca384fb00855960bd439f51e5815e9b"
+  }
+}

@@ -1,0 +1,2 @@
+int32 reject(string text,int32 divisor) { return cast<int32>(text[0])/divisor; }
+int32 main() { Vector<uint8> large=new Vector<uint8>(); large.resize(80); return reject(string_from_bytes(large),0); }

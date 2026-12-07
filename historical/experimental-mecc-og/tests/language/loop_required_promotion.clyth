@@ -1,0 +1,45 @@
+int64 entries_destroyed = 0
+int64 owners_destroyed = 0
+int64 counters_destroyed = 0
+
+struct Entry {
+    Left* parent
+    int64 value
+    on_free() { entries_destroyed += 1 }
+}
+struct Left {
+    Entry* cache
+    on_free() { owners_destroyed += 1 }
+}
+struct Right {
+    int64 count
+    on_free() { counters_destroyed += 1 }
+}
+
+bool populate_cycle(Left* left, Right* right) {
+    for int64 i = 0; i < right.count; i += 1 {
+        Entry* entry = new Entry()
+        entry.value = 7
+        entry.parent = left
+        left.cache = entry
+        return left.cache == entry
+    }
+    return false
+}
+
+int32 main() {
+    {
+        Left* left = new Left()
+        {
+            Right* right = new Right()
+            right.count = 1
+            if !populate_cycle(left, right) { return 1 }
+        }
+        if counters_destroyed != 1 || entries_destroyed != 0 || owners_destroyed != 0 { return 2 }
+        Entry* backing = left.cache
+        if backing == null || backing.value != 7 || backing.parent != left { return 3 }
+        if backing.parent.cache != backing { return 4 }
+    }
+    if entries_destroyed != 1 || owners_destroyed != 1 { return 5 }
+    return 0
+}

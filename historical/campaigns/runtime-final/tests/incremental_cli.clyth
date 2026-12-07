@@ -1,0 +1,5 @@
+import yyjson_clyth
+import file-io
+import string
+int64 incrNumber(string s){int64 n=0;for int64 i=0;i<s.length;i+=1{n=n*10+s[i]-'0'};return n}
+int32 main(string[] args){if args.length<4{return 2};string input=read_text(args[1]);int64 chunk=incrNumber(args[2]);if chunk<=0{return 2};int64 flags=incrNumber(args[3]);char* bytes=null;if input.length>0{bytes=cast<char*>(&input[0])};YYIncremental* parser=yy_incr_new(bytes,input.length,flags);int64 at=0;YYDocument* document=null;while true{at+=chunk;if at>input.length{at=input.length};document=parser.read(at);if document!=null||!parser.needsMore()||at==input.length{break}};if document==null{return 1};println(`${at}`);println(yy_write_opts(document,8));return 0}

@@ -1,0 +1,7 @@
+int32 main() {
+    vector<NativeCell> cells = new vector<NativeCell>();
+    cells.push(new NativeCell());
+    cells.push(new NativeCell());
+    NativeCell none = cells.transfer(cells.size());
+    return 0;
+}

@@ -1,0 +1,13 @@
+int32 main() {
+    vector<NativeCell> cells = new vector<NativeCell>();
+    int32 i = 0;
+    while i < 5 {
+        NativeCell cell = new NativeCell();
+        i = i + 1;
+        if i == 1 { continue; }
+        if i == 4 { break; }
+        cells.push(cell);
+    }
+    NativeCell first = cells.transfer(cells.size() - 2);
+    return 0;
+}
