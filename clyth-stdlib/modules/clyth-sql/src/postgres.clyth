@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2013-2021 Jack Christensen
+// Copyright (c) 2026 Muhammad H. Ali
+// Adapted from pgx v5.11.0 pgproto3 and pgconn. See UPSTREAM_PROVENANCE.md.
+module-semantics: share-by-default
+import clyth-tls
+exception SqlError { Limit, Protocol, Authentication, Database, Transport, Timeout, Range, Format, Unsupported }
+struct SqlRows {
+    Vector<string> columns;
+    Vector<string> values;
+    Vector<int32> missing;
+    string command;
+    int32 count;
+    private int32 index(int32 row,int32 col) {
+        if (row<0 || row>=this.count || col<0 || col>=this.columns.size()) { raise SqlError.Range("Invalid SQL row or column"); }
+        return row*this.columns.size()+col;
+    }
+    bool isNull(int32 row,int32 col) { return this.missing[this.index(row,col)]!=0; }
+    string value(int32 row,int32 col) {
+        int32 i=this.index(row,col);
+        if (this.missing[i]!=0) { raise SqlError.Range("SQL NULL has no text value"); }
+        return this.values[i];
+    }
+}
+struct PgParams {
+    Vector<string> values;
+    Vector<int32> missing;
+    void add(string value) { this.values.push(value); this.missing.push(0); }
+    void addNull() { this.values.push(""); this.missing.push(1); }
+}
+struct PgWriter {
+    private Vector<uint8> data;
+    void put(uint64 number,int32 width) {
+        if (width<1 || width>8) { raise SqlError.Protocol("Invalid integer width"); }
+        int32 base=this.data.size();
+        this.data.resize(base+width);
+        while (width>0) {
+            width=width-1; this.data[base+width]=cast<uint8>(number%256); number=number/256;
+        }
+    }
+    void bytes(string s) {
+        int64 i=0; while (i<s.length) { this.data.push(cast<uint8>(s[i])); i=i+1; }
+    }
+    void text(string s) {
+        if (string_find(s,"\0")>=0) { raise SqlError.Protocol("Unexpected zero in PostgreSQL string"); }
+        this.bytes(s); this.put(0,1);
+    }
+    string finish() { return string_from_bytes(this.data); }
+}
+struct PgReader {
+    private string data;
+    private int64 pos;
+    constructor(string s) { this.data=s; }
+    int64 remaining() { return this.data.length-this.pos; }
+    uint64 get(int32 width) {
+        if (width<1 || width>8 || cast<int64>(width)>this.remaining()) { raise SqlError.Protocol("Truncated integer"); }
+        uint64 result=0;
+        while (width>0) {
+            result=result*256+cast<uint64>(cast<uint8>(this.data[this.pos]));
+            this.pos=this.pos+1; width=width-1;
+        }
+        return result;
+    }
+    string take(int64 n) {
+        if (n<0 || n>this.remaining()) { raise SqlError.Protocol("Truncated data"); }
+        string value=string_slice(this.data,this.pos,n); this.pos=this.pos+n; return value;
+    }
+    string text() {
+        int64 start=this.pos;
+        while (this.pos<this.data.length) {
+            if (this.get(1)==0) { return string_slice(this.data,start,this.pos-start-1); }
+        }
+        raise SqlError.Protocol("Missing terminator in PostgreSQL message");
+    }
+    void end() { if (this.remaining()!=0) { raise SqlError.Protocol("Trailing PostgreSQL data"); } }
+}
+struct PgConnection {
+    private TcpSocket socket;
+    private PosixPoller poll;
+    private Vector<uint64> tokens;
+    private Vector<int32> events;
+    private uint64 deadline;
+    private uint64 duration;
+    private bool ready;
+    private int32 kind;
+    private int32 status;
+    private bool started;
+
+    constructor(uint32 host,int32 port,int32 timeout) {
+        if (timeout<1 || timeout>60000 || port<1 || port>65535) { raise SqlError.Limit("Invalid timeout or port"); }
+        this.duration=cast<uint64>(timeout)*1000000;
+        this.deadline=monotonicNanos()+cast<uint64>(timeout)*1000000;
+        this.tokens.resize(1); this.events.resize(1);
+        if (this.socket.connectIPv4(host,port,timeout)!=0 || this.poll.open()!=0 ||
+            this.poll.watch(this.socket,1,1)!=0) { raise SqlError.Transport("Cannot open channel"); }
+    }
+    private void waitFor(int32 mask) {
+        if (this.poll.modify(this.socket,1,mask)!=0) { raise SqlError.Transport("Cannot watch socket"); }
+        uint64 now=monotonicNanos();
+        if (now>=this.deadline) { raise SqlError.Timeout("Deadline elapsed"); }
+        int32 n=this.poll.wait(this.tokens,this.events,cast<int32>((this.deadline-now)/1000000)+1);
+        if (n==0) { raise SqlError.Timeout("Deadline elapsed"); }
+        if (n<0 && n!=-4) { raise SqlError.Transport("Cannot poll socket"); }
+    }
+    private void io(view<Vector<uint8>> data,int32 size,bool send) {
+        int32 pos=0;
+        while (pos<size) {
+            if (monotonicNanos()>=this.deadline) { raise SqlError.Timeout("Deadline elapsed"); }
+            int32 n=0;
+            if (send) { n=this.socket.write(data,pos,size-pos); }
+            else { n=this.socket.read(data,pos,size-pos); }
+            if (n==-4) { continue; }
+            if (n==-11) {
+                if (send) { this.waitFor(4); } else { this.waitFor(1); }
+                continue;
+            }
+            if (n<=0) { raise SqlError.Transport("Incomplete exchange"); }
+            pos=pos+n;
+        }
+    }
+    void close() {
+        this.ready=false;
+        if (this.socket.open()) { this.socket.close(); }
+    }
+    int32 transactionStatus() { return this.status; }
+    private void send(int32 kind,string body) {
+        if (body.length>8388608) { raise SqlError.Limit("PostgreSQL request exceeds 8 MiB"); }
+        PgWriter w=new PgWriter();
+        if (kind!=0) { w.put(cast<uint64>(kind),1); }
+        w.put(cast<uint64>(body.length+4),4);
+        Vector<uint8> buf=string_to_bytes(w.finish()+body);
+        this.io(buf,buf.size(),true);
+    }
+    private string receive() {
+        Vector<uint8> buf=new Vector<uint8>(); buf.resize(5);
+        this.io(buf,5,false);
+        PgReader r=new PgReader(string_from_bytes(buf));
+        this.kind=cast<int32>(r.get(1));
+        uint64 length=r.get(4);
+        if (length<4 || length>8388612) { raise SqlError.Protocol("Invalid PostgreSQL frame length"); }
+        buf.resize(cast<int32>(length)-4);
+        this.io(buf,buf.size(),false);
+        return string_from_bytes(buf);
+    }
+    private void acceptReady(string body) {
+        if (body.length!=1 || (body!="I" && body!="T" && body!="E")) { raise SqlError.Protocol("Invalid ReadyForQuery"); }
+        this.status=cast<int32>(body[0]); this.ready=true;
+    }
+    void login(string user,string database,view<SecretBytes> password) {
+        if (this.started || user=="" || database=="" || !this.socket.open()) { raise SqlError.Protocol("Invalid startup state"); }
+        this.started=true;
+        PgWriter startup=new PgWriter(); startup.put(196608,4);
+        startup.text("user"); startup.text(user); startup.text("database"); startup.text(database);
+        startup.text("client_encoding"); startup.text("UTF8"); startup.text("");
+        this.send(0,startup.finish());
+        ScramClient auth=new ScramClient("",new SecretBytes(32));
+        int32 phase=0;
+        while (!this.ready) {
+            string body=this.receive();
+            if (this.kind==69) { raise SqlError.Authentication("PostgreSQL rejected startup"); }
+            if (this.kind==82) {
+                PgReader msg=new PgReader(body); uint64 code=msg.get(4);
+                if (code==10 && phase==0) {
+                    bool found=false;
+                    while (true) {
+                        string mechanism=msg.text();
+                        if (mechanism=="") { break; }
+                        if (mechanism=="SCRAM-SHA-256") { found=true; }
+                    }
+                    msg.end();
+                    if (!found) { raise SqlError.Authentication("SCRAM-SHA-256 required"); }
+                    PgWriter hello=new PgWriter(); hello.text("SCRAM-SHA-256");
+                    string first=auth.first(); hello.put(cast<uint64>(first.length),4); hello.bytes(first);
+                    this.send(112,hello.finish()); phase=1;
+                    continue;
+                }
+                if (code==11 && phase==1) {
+                    this.send(112,auth.respond(msg.take(msg.remaining()),password)); phase=2;
+                    continue;
+                }
+                if (code==12 && phase==2) {
+                    auth.verify(msg.take(msg.remaining())); phase=3;
+                    continue;
+                }
+                if (code==0 && phase==3) { msg.end(); phase=4; continue; }
+                raise SqlError.Authentication("Expected SCRAM-SHA-256 authentication");
+            }
+            if (this.kind==90 && phase==4) { this.acceptReady(body); continue; }
+            if (this.kind!=78 && !(phase==4 && (this.kind==83 || this.kind==75))) {
+                raise SqlError.Protocol("Unexpected response during startup");
+            }
+        }
+    }
+    // Unnamed statement and portal, text parameters and text results.
+    SqlRows query(string sql,view<PgParams> args) {
+        if (!this.ready) { raise SqlError.Protocol("PostgreSQL connection is not ready"); }
+        if (args.values.size()>65535 || args.values.size()!=args.missing.size()) { raise SqlError.Limit("Invalid parameter count"); }
+        PgWriter parse=new PgWriter(); parse.text(""); parse.text(sql); parse.put(0,2);
+        PgWriter bind=new PgWriter(); bind.text(""); bind.text(""); bind.put(0,2);
+        bind.put(cast<uint64>(args.values.size()),2);
+        int32 i=0;
+        while (i<args.values.size()) {
+            string v=args.values[i];
+            if (args.missing[i]!=0) { bind.put(4294967295,4); }
+            else {
+                if (string_find(v,"\0")>=0) { raise SqlError.Protocol("Unexpected zero in text parameter"); }
+                bind.put(cast<uint64>(v.length),4); bind.bytes(v);
+            }
+            i=i+1;
+        }
+        bind.put(0,2);
+        this.deadline=monotonicNanos()+this.duration;
+        this.ready=false;
+        this.send(80,parse.finish()); this.send(66,bind.finish());
+        this.send(68,"P\0"); this.send(69,"\0\0\0\0\0"); this.send(83,"");
+        SqlRows rows=new SqlRows();
+        bool failed=false; string message="PostgreSQL query failed";
+        int64 total=0; int32 step=0;
+        while (!this.ready) {
+            string body=this.receive();
+            total=total+body.length+5;
+            if (total>16777216) { raise SqlError.Limit("PostgreSQL result exceeds 16 MiB"); }
+            PgReader m=new PgReader(body);
+            if (this.kind==90 && (failed || step==4)) { this.acceptReady(body); continue; }
+            if (this.kind==69) {
+                failed=true;
+                while (true) {
+                    uint64 key=m.get(1);
+                    if (key==0) { break; }
+                    string field=m.text();
+                    if (key==77) { message=field; }
+                }
+                m.end();
+                continue;
+            }
+            if (this.kind==78 || this.kind==83 || this.kind==65) { continue; }
+            if (this.kind==49 && step==0) { m.end(); step=1; continue; }
+            if (this.kind==50 && step==1) { m.end(); step=2; continue; }
+            if (this.kind==110 && step==2) { m.end(); step=3; continue; }
+            if (this.kind==84 && step==2) {
+                int32 fields=cast<int32>(m.get(2)); i=0;
+                while (i<fields) {
+                    rows.columns.push(m.text()); m.take(16);
+                    if (m.get(2)!=0) { raise SqlError.Protocol("Expected text columns"); }
+                    i=i+1;
+                }
+                m.end(); step=3;
+                continue;
+            }
+            if (this.kind==68 && step==3) {
+                int32 fields=cast<int32>(m.get(2));
+                if (fields!=rows.columns.size() || rows.values.size()+fields>262144) { raise SqlError.Limit("Incorrect or excessive column count"); }
+                i=0;
+                while (i<fields) {
+                    uint64 n=m.get(4);
+                    if (n==4294967295) { rows.values.push(""); rows.missing.push(1); }
+                    else { rows.values.push(m.take(cast<int64>(n))); rows.missing.push(0); }
+                    i=i+1;
+                }
+                m.end(); rows.count=rows.count+1;
+                continue;
+            }
+            if (this.kind==67 && step==3) { rows.command=m.text(); m.end(); step=4; continue; }
+            if (this.kind==73 && step==3) { m.end(); step=4; continue; }
+            raise SqlError.Protocol("Unexpected PostgreSQL response");
+        }
+        if (failed) { raise SqlError.Database(message); }
+        return rows;
+    }
+    SqlRows execute(string sql) { PgParams args=new PgParams(); return this.query(sql,args); }
+    void begin() { SqlRows result=this.execute("BEGIN"); }
+    void commit() {
+        if (this.status!=84) { raise SqlError.Database("Expected an active, successful transaction"); }
+        SqlRows result=this.execute("COMMIT");
+    }
+    void rollback() { SqlRows result=this.execute("ROLLBACK"); }
+}

@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-gui
+
+int32 main() {
+    Vector<uint8> scene = new Vector<uint8>();
+    FileStream events = new FileStream("/dev/stdin","rb");
+    FileStream screen = new FileStream("/dev/stdout","wb");
+    bool on = false;
+    while (true) {
+        guiBegin(scene,0);
+        string caption = "Ready";
+        if (on) { caption = "Active"; }
+        if (!guiLabel(scene,16,guiRowY(16,0,28,8),240,28,caption)) { return 1; }
+        if (!guiButton(scene,1,16,guiRowY(16,1,28,8),160,28,"Toggle")) { return 1; }
+        int32 action = guiPresent(scene,events,screen);
+        if (action == 0) { return 0; }
+        if (action != 1) { return 2; }
+        on = !on;
+    }
+    return 0;
+}

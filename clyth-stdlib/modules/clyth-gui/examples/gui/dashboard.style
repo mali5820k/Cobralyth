@@ -1,0 +1,4 @@
+window { theme: light; }
+.workspace { appearance: surface; }
+.heading { appearance: heading; }
+.confirm { appearance: primary; }

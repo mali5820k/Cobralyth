@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-parsers
+int32 main() {
+    TomlDocument settings=new TomlDocument("[server]\nports = [8080, 8081]\nname = 'api'\nenabled = true\n");
+    if (!settings.boolean("server.enabled")) { return 1; }
+    emitText(settings.value("server.name")+":");
+    emitNumber(cast<int32>(settings.integer("server.ports[1]"))); emitByte(10);
+    return 0;
+}

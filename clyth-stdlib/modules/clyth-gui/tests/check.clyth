@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-gui
+int32 main() {
+    RayBox box=new RayBox(4,5,20,10);
+    if (guiClampSize(50,12)!=12 || box.x!=4) {return 1;}
+    GpuScene scene=new GpuScene();
+    emitText("components + canvas + renderer passed\n"); return 0;
+}

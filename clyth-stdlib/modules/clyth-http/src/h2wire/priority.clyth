@@ -1,0 +1,48 @@
+// From H2O absprio.c and http2_priority.clyth. The scheduler consumes the
+// resulting values separately. Keep first-member and repeated-member order.
+struct H2AbsolutePriority {
+    int64 urgency; bool incremental;
+    constructor() { this.urgency=3; }
+}
+void h2ParsePriority(string text,view<H2AbsolutePriority> priority) {
+    int64 at=0;
+    while (at<text.length) {
+        while (at<text.length && (text[at]==' ' || text[at]=='\t')) { at=at+1; }
+        if (at==text.length) { break; }
+        int64 start=at; int64 end=at; bool value=false;
+        while (at<text.length) {
+            char c=text[at]; at=at+1;
+            if (c==',') { break; }
+            if (c=='=') { value=true; break; }
+            if (c!=' ' && c!='\t') { end=at; }
+        }
+        int64 valueStart=at; int64 valueEnd=at;
+        if (value) {
+            while (at<text.length && (text[at]==' ' || text[at]=='\t')) { at=at+1; }
+            valueStart=at; valueEnd=at;
+            while (at<text.length) {
+                char c=text[at]; at=at+1;
+                if (c==',') { break; }
+                if (c!=' ' && c!='\t') { valueEnd=at; }
+            }
+        }
+        if (end-start!=1) { continue; }
+        if (text[start]=='u') {
+            if (value && valueEnd-valueStart==1 && text[valueStart]>='0' && text[valueStart]<='7') {
+                priority.urgency=cast<int64>(text[valueStart]-'0');
+            }
+        }
+        if (text[start]=='i') {
+            if (!value) { priority.incremental=true; }
+            else { if (valueEnd-valueStart==2 && text[valueStart]=='?') {
+                if (text[valueStart+1]=='0') { priority.incremental=false; }
+                if (text[valueStart+1]=='1') { priority.incremental=true; }
+            } }
+        }
+    }
+}
+int64 h2PriorityWeight(int32 urgency) {
+    // The first upstream weight is 256. Store weight-minus-one for all eight.
+    string weights="\xff\xdb\xb6\x92\x6d\x49\x24\x00";
+    return cast<int64>(weights[urgency])+1;
+}

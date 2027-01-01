@@ -1,0 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+syntax="proto3";
+message All {
+ int32 a=1; int64 b=2; uint32 c=3; uint64 d=4; sint32 e=5; sint64 f=6; fixed32 g=7; fixed64 h=8; sfixed32 i=9; sfixed64 j=10; bool k=11; bytes l=12; string m=13;
+ repeated fixed32 n=14; repeated fixed64 o=15; repeated bool p=16; repeated int32 q=17 [packed=false]; repeated sint64 r=18;
+}

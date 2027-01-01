@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+bool checkRequest(string bytes) {
+    TlsTransport transport=new TlsTransport(new TcpSocket(),new Vector<FileStream>());
+    Vector<uint8> payload=string_to_bytes(bytes); Vector<uint8> frame=tlsFrame(13,payload);
+    try { tlsCheckInitialCertificateRequest(frame,transport);return true; } catch(TlsClientError.InvalidPeer bad){return false;}
+}
+int32 main(){
+    string sig="\0\r\0\x04\0\x02\x08\x04";
+    if(!checkRequest("\0\0\x08"+sig)){return 1;}
+    if(checkRequest("\x01\0\x08"+sig)){return 2;}
+    if(checkRequest("\0\0\0")){return 3;}
+    if(checkRequest("\0\0\x10"+sig+sig)){return 4;}
+    if(checkRequest("\0\0\x08\0\r\0\x04\0\x04\x08\x04")){return 5;}
+    if(!checkRequest("\0\0\x10"+sig+"\0\x05\0\0\0\x12\0\0")){return 6;}
+    if(checkRequest("\0\0\r"+sig+"\0\x05\0\x01\0")){return 7;}
+    string extension="\xfa\x1a\0\x02ab";
+    if(!checkRequest("\0\0\x0e"+sig+extension)){return 8;}
+    if(checkRequest("\0\0\x14"+sig+extension+extension)){return 9;}
+    if(checkRequest("\0\0\x0c"+sig+"\0\x33\0\0")){return 10;}
+    emitText("Initial certificate request controls passed\n");return 0;
+}

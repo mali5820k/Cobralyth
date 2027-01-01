@@ -1,0 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import packet
+
+view<Vector<uint8>> payload(view<Packet> packet) {
+    return packet.bytes;
+}

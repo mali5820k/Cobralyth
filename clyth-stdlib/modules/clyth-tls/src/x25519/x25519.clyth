@@ -1,0 +1,272 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND BSD-2-Clause
+// SPDX-FileCopyrightText: 2017-2020 Loup Vaillant
+// SPDX-FileCopyrightText: Daniel J. Bernstein (SUPERCOP ref10 X25519 implementation)
+// Provenance (monocypher-x25519): Monocypher/ref10 radix-25.5 field arithmetic, carry order, masked swaps, inversion chain and Montgomery ladder from src/monocypher.c; SecretBytes storage and checked TLS boundary are Clyth adaptations.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Monocypher version __git__
+//
+// This file is dual-licensed.  Choose whichever licence you want from
+// the two licences listed below.
+//
+// The first licence is a regular 2-clause BSD licence.  The second licence
+// is the CC-0 from Creative Commons. It is intended to release Monocypher
+// to the public domain.  The BSD licence serves as a fallback option.
+//
+// SPDX-License-Identifier: BSD-2-Clause OR CC0-1.0
+//
+// ------------------------------------------------------------------------
+//
+// Copyright (c) 2017-2020, Loup Vaillant
+// All rights reserved.
+//
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are
+// met:
+//
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+//
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the
+//    distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+// HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// ------------------------------------------------------------------------
+//
+// Written in 2017-2020 by Loup Vaillant
+//
+// To the extent possible under law, the author(s) have dedicated all copyright
+// and related neighboring rights to this software to the public domain
+// worldwide.  This software is distributed without any warranty.
+//
+// You should have received a copy of the CC0 Public Domain Dedication along
+// with this software.  If not, see
+// <https://creativecommons.org/publicdomain/zero/1.0/>
+
+exception X25519Error { Length, LowOrder }
+
+// Monocypher uses ten signed limbs alternating 26 and 25 bits. Store the
+// long-lived coordinates in a fixed, wiped backing. Address arithmetic
+// depends only on public limb numbers.
+struct X25519Field {
+    private SecretBytes storage;
+    constructor(SecretBytes backing) { this.storage=backing.transfer(); }
+    int64 limb(int32 i) {
+        int32 offset=i*4; uint32 v=0; int32 j=4;
+        while(j>0) {j=j-1;v=v*256+cast<uint32>(this.storage.get(offset+j));}
+        return cast<int64>(cast<int32>(v));
+    }
+    void put(int32 i,int64 x) {
+        uint32 v=cast<uint32>(x);int32 j=0;
+        while(j<4){this.storage.set(i*4+j,cast<uint8>(v%256));v=v/256;j=j+1;}
+    }
+}
+X25519Field x25519Field() {return new X25519Field(new SecretBytes(40));}
+
+// The proven magnitudes in ref10 leave room for a positive multiple of
+// 2^26. This expresses arithmetic right shift in Clyth for signed inputs.
+int64 x25519Floor25(int64 x) {return (x+4611686018427387904)/33554432-137438953472;}
+int64 x25519Floor26(int64 x) {return (x+4611686018427387904)/67108864-68719476736;}
+
+void x25519Carry(view<X25519Field> h,
+                 int64 t0,int64 t1,int64 t2,int64 t3,int64 t4,
+                 int64 t5,int64 t6,int64 t7,int64 t8,int64 t9) {
+    int64 c=0;
+    c=x25519Floor26(t0+33554432); t0=t0-c*67108864; t1=t1+c;
+    c=x25519Floor26(t4+33554432); t4=t4-c*67108864; t5=t5+c;
+    c=x25519Floor25(t1+16777216); t1=t1-c*33554432; t2=t2+c;
+    c=x25519Floor25(t5+16777216); t5=t5-c*33554432; t6=t6+c;
+    c=x25519Floor26(t2+33554432); t2=t2-c*67108864; t3=t3+c;
+    c=x25519Floor26(t6+33554432); t6=t6-c*67108864; t7=t7+c;
+    c=x25519Floor25(t3+16777216); t3=t3-c*33554432; t4=t4+c;
+    c=x25519Floor25(t7+16777216); t7=t7-c*33554432; t8=t8+c;
+    c=x25519Floor26(t4+33554432); t4=t4-c*67108864; t5=t5+c;
+    c=x25519Floor26(t8+33554432); t8=t8-c*67108864; t9=t9+c;
+    c=x25519Floor25(t9+16777216); t9=t9-c*33554432; t0=t0+c*19;
+    c=x25519Floor26(t0+33554432); t0=t0-c*67108864; t1=t1+c;
+    h.put(0,t0); h.put(1,t1); h.put(2,t2); h.put(3,t3); h.put(4,t4);
+    h.put(5,t5); h.put(6,t6); h.put(7,t7); h.put(8,t8); h.put(9,t9);
+}
+
+void x25519Add(view<X25519Field> h,view<X25519Field> f,view<X25519Field> g) {
+    int32 i=0;while(i<10){h.put(i,f.limb(i)+g.limb(i));i=i+1;}
+}
+void x25519Sub(view<X25519Field> h,view<X25519Field> f,view<X25519Field> g) {
+    int32 i=0;while(i<10){h.put(i,f.limb(i)-g.limb(i));i=i+1;}
+}
+void x25519Swap(view<X25519Field> f,view<X25519Field> g,uint32 bit) {
+    uint32 mask=0-bit;
+    int32 i=0;while(i<10) {
+        uint32 a=cast<uint32>(f.limb(i));uint32 b=cast<uint32>(g.limb(i));
+        uint32 delta=bit_and(mask,bit_xor(a,b));
+        f.put(i,cast<int64>(bit_xor(a,delta)));g.put(i,cast<int64>(bit_xor(b,delta)));
+        i=i+1;
+    }
+}
+void x25519Small(view<X25519Field> h,view<X25519Field> f,int64 k) {
+    x25519Carry(h,f.limb(0)*k,f.limb(1)*k,f.limb(2)*k,f.limb(3)*k,f.limb(4)*k,
+                  f.limb(5)*k,f.limb(6)*k,f.limb(7)*k,f.limb(8)*k,f.limb(9)*k);
+}
+void x25519Mul(view<X25519Field> h,view<X25519Field> f,view<X25519Field> g) {
+    int64 f0=f.limb(0); int64 f1=f.limb(1);
+    int64 f2=f.limb(2); int64 f3=f.limb(3);
+    int64 f4=f.limb(4); int64 f5=f.limb(5);
+    int64 f6=f.limb(6); int64 f7=f.limb(7);
+    int64 f8=f.limb(8); int64 f9=f.limb(9);
+    int64 g0=g.limb(0); int64 g1=g.limb(1);
+    int64 g2=g.limb(2); int64 g3=g.limb(3);
+    int64 g4=g.limb(4); int64 g5=g.limb(5);
+    int64 g6=g.limb(6); int64 g7=g.limb(7);
+    int64 g8=g.limb(8); int64 g9=g.limb(9);
+    int64 F1=2*f1; int64 F3=2*f3; int64 F5=2*f5; int64 F7=2*f7; int64 F9=2*f9;
+    int64 G1=19*g1; int64 G2=19*g2; int64 G3=19*g3;
+    int64 G4=19*g4; int64 G5=19*g5; int64 G6=19*g6;
+    int64 G7=19*g7; int64 G8=19*g8; int64 G9=19*g9;
+    int64 t0=f0*g0 + F1*G9 + f2*G8 + F3*G7 + f4*G6
+            + F5*G5 + f6*G4 + F7*G3 + f8*G2 + F9*G1;
+    int64 t1=f0*g1 + f1*g0 + f2*G9 + f3*G8 + f4*G7
+            + f5*G6 + f6*G5 + f7*G4 + f8*G3 + f9*G2;
+    int64 t2=f0*g2 + F1*g1 + f2*g0 + F3*G9 + f4*G8
+            + F5*G7 + f6*G6 + F7*G5 + f8*G4 + F9*G3;
+    int64 t3=f0*g3 + f1*g2 + f2*g1 + f3*g0 + f4*G9
+            + f5*G8 + f6*G7 + f7*G6 + f8*G5 + f9*G4;
+    int64 t4=f0*g4 + F1*g3 + f2*g2 + F3*g1 + f4*g0
+            + F5*G9 + f6*G8 + F7*G7 + f8*G6 + F9*G5;
+    int64 t5=f0*g5 + f1*g4 + f2*g3 + f3*g2 + f4*g1
+            + f5*g0 + f6*G9 + f7*G8 + f8*G7 + f9*G6;
+    int64 t6=f0*g6 + F1*g5 + f2*g4 + F3*g3 + f4*g2
+            + F5*g1 + f6*g0 + F7*G9 + f8*G8 + F9*G7;
+    int64 t7=f0*g7 + f1*g6 + f2*g5 + f3*g4 + f4*g3
+            + f5*g2 + f6*g1 + f7*g0 + f8*G9 + f9*G8;
+    int64 t8=f0*g8 + F1*g7 + f2*g6 + F3*g5 + f4*g4
+            + F5*g3 + f6*g2 + F7*g1 + f8*g0 + F9*G9;
+    int64 t9=f0*g9 + f1*g8 + f2*g7 + f3*g6 + f4*g5
+            + f5*g4 + f6*g3 + f7*g2 + f8*g1 + f9*g0;
+    x25519Carry(h,t0,t1,t2,t3,t4,t5,t6,t7,t8,t9);
+}
+
+int64 x25519Load(view<Vector<uint8>> data,int32 at,int32 count) {
+    int64 word=0;int32 i=count;while(i>0){i=i-1;word=word*256+cast<int64>(data[at+i]);}return word;
+}
+void x25519Decode(view<X25519Field> h,view<Vector<uint8>> data) {
+    x25519Carry(h,x25519Load(data,0,4),x25519Load(data,4,3)*64,x25519Load(data,7,3)*32,
+                x25519Load(data,10,3)*8,x25519Load(data,13,3)*4,x25519Load(data,16,4),
+                x25519Load(data,20,3)*128,x25519Load(data,23,3)*32,x25519Load(data,26,3)*16,
+                (x25519Load(data,29,3)%8388608)*4);
+}
+void x25519Encode(view<SecretBytes> out,view<X25519Field> h) {
+    int64 q=x25519Floor25(19*h.limb(9)+16777216);int32 i=0;
+    while(i<10){q=x25519Floor26(q+h.limb(i));q=x25519Floor25(q+h.limb(i+1));i=i+2;}
+    q=q*19;i=0;
+    while(i<10){
+        int64 a=h.limb(i)+q;q=x25519Floor26(a);h.put(i,a-q*67108864);
+        int64 b=h.limb(i+1)+q;q=x25519Floor25(b);h.put(i+1,b-q*33554432);i=i+2;
+    }
+    uint32 v0=cast<uint32>(h.limb(0)/1 + h.limb(1)*67108864);
+    out.set(0,cast<uint8>((v0/1)%256));
+    out.set(1,cast<uint8>((v0/256)%256));
+    out.set(2,cast<uint8>((v0/65536)%256));
+    out.set(3,cast<uint8>((v0/16777216)%256));
+    uint32 v1=cast<uint32>(h.limb(1)/64 + h.limb(2)*524288);
+    out.set(4,cast<uint8>((v1/1)%256));
+    out.set(5,cast<uint8>((v1/256)%256));
+    out.set(6,cast<uint8>((v1/65536)%256));
+    out.set(7,cast<uint8>((v1/16777216)%256));
+    uint32 v2=cast<uint32>(h.limb(2)/8192 + h.limb(3)*8192);
+    out.set(8,cast<uint8>((v2/1)%256));
+    out.set(9,cast<uint8>((v2/256)%256));
+    out.set(10,cast<uint8>((v2/65536)%256));
+    out.set(11,cast<uint8>((v2/16777216)%256));
+    uint32 v3=cast<uint32>(h.limb(3)/524288 + h.limb(4)*64);
+    out.set(12,cast<uint8>((v3/1)%256));
+    out.set(13,cast<uint8>((v3/256)%256));
+    out.set(14,cast<uint8>((v3/65536)%256));
+    out.set(15,cast<uint8>((v3/16777216)%256));
+    uint32 v4=cast<uint32>(h.limb(5)/1 + h.limb(6)*33554432);
+    out.set(16,cast<uint8>((v4/1)%256));
+    out.set(17,cast<uint8>((v4/256)%256));
+    out.set(18,cast<uint8>((v4/65536)%256));
+    out.set(19,cast<uint8>((v4/16777216)%256));
+    uint32 v5=cast<uint32>(h.limb(6)/128 + h.limb(7)*524288);
+    out.set(20,cast<uint8>((v5/1)%256));
+    out.set(21,cast<uint8>((v5/256)%256));
+    out.set(22,cast<uint8>((v5/65536)%256));
+    out.set(23,cast<uint8>((v5/16777216)%256));
+    uint32 v6=cast<uint32>(h.limb(7)/8192 + h.limb(8)*4096);
+    out.set(24,cast<uint8>((v6/1)%256));
+    out.set(25,cast<uint8>((v6/256)%256));
+    out.set(26,cast<uint8>((v6/65536)%256));
+    out.set(27,cast<uint8>((v6/16777216)%256));
+    uint32 v7=cast<uint32>(h.limb(8)/1048576 + h.limb(9)*64);
+    out.set(28,cast<uint8>((v7/1)%256));
+    out.set(29,cast<uint8>((v7/256)%256));
+    out.set(30,cast<uint8>((v7/65536)%256));
+    out.set(31,cast<uint8>((v7/16777216)%256));
+}
+
+// Reuse Monocypher's public (p-5)/8 addition chain. Three final
+// squarings and multiplication by x^3 give exponent p-2 directly.
+void x25519Squares(view<X25519Field> out,view<X25519Field> input,int32 count) {
+    x25519Mul(out,input,input);int32 i=1;while(i<count){x25519Mul(out,out,out);i=i+1;}
+}
+void x25519Invert(view<X25519Field> out,view<X25519Field> x) {
+    X25519Field t0=x25519Field();X25519Field t1=x25519Field();X25519Field t2=x25519Field();
+    x25519Squares(t0,x,1);x25519Squares(t1,t0,2);x25519Mul(t1,x,t1);
+    x25519Mul(t0,t0,t1);x25519Squares(t0,t0,1);x25519Mul(t0,t1,t0);
+    x25519Squares(t1,t0,5);x25519Mul(t0,t1,t0);
+    x25519Squares(t1,t0,10);x25519Mul(t1,t1,t0);
+    x25519Squares(t2,t1,20);x25519Mul(t1,t2,t1);
+    x25519Squares(t1,t1,10);x25519Mul(t0,t1,t0);
+    x25519Squares(t1,t0,50);x25519Mul(t1,t1,t0);
+    x25519Squares(t2,t1,100);x25519Mul(t1,t2,t1);
+    x25519Squares(t1,t1,50);x25519Mul(t0,t1,t0);
+    x25519Squares(t0,t0,2);x25519Mul(t0,t0,x);
+    x25519Squares(t0,t0,3);x25519Squares(t1,x,1);x25519Mul(t1,t1,x);x25519Mul(out,t0,t1);
+}
+SecretBytes x25519Shared(view<SecretBytes> privateKey,view<Vector<uint8>> publicKey) {
+    if(privateKey.size()!=32 || publicKey.size()!=32){raise X25519Error.Length("X25519 requires two 32-byte inputs");}
+    X25519Field x1=x25519Field();X25519Field x2=x25519Field();X25519Field z2=x25519Field();
+    X25519Field x3=x25519Field();X25519Field z3=x25519Field();X25519Field t0=x25519Field();X25519Field t1=x25519Field();
+    x25519Decode(x1,publicKey);x2.put(0,1);z3.put(0,1);
+    int32 i=0;while(i<10){x3.put(i,x1.limb(i));i=i+1;}
+    uint32 swap=0;int32 byte=31;
+    while(byte>=0) {
+        uint32 bits=cast<uint32>(privateKey.get(byte));int32 steps=8;
+        if(byte==31){bits=((bits%64)+64)*2;steps=7;}
+        if(byte==0){bits=bits-bits%8;}
+        while(steps>0) {
+            uint32 bit=(bits/128)%2;bits=bits*2;
+            uint32 mask=bit_xor(swap,bit);x25519Swap(x2,x3,mask);x25519Swap(z2,z3,mask);swap=bit;
+            x25519Sub(t0,x3,z3);x25519Sub(t1,x2,z2);x25519Add(x2,x2,z2);x25519Add(z2,x3,z3);
+            x25519Mul(z3,t0,x2);x25519Mul(z2,z2,t1);x25519Mul(t0,t1,t1);x25519Mul(t1,x2,x2);
+            x25519Add(x3,z3,z2);x25519Sub(z2,z3,z2);x25519Mul(x2,t1,t0);x25519Sub(t1,t1,t0);
+            x25519Mul(z2,z2,z2);x25519Small(z3,t1,121666);x25519Mul(x3,x3,x3);
+            x25519Add(t0,t0,z3);x25519Mul(z3,x1,z2);x25519Mul(z2,t1,t0);steps=steps-1;
+        }
+        byte=byte-1;
+    }
+    x25519Swap(x2,x3,swap);x25519Swap(z2,z3,swap);x25519Invert(t0,z2);x25519Mul(x2,x2,t0);
+    SecretBytes output=new SecretBytes(32);x25519Encode(output,x2);
+    uint32 aggregate=0;i=0;while(i<32){aggregate=bit_or(aggregate,cast<uint32>(output.get(i)));i=i+1;}
+    if(aggregate==0){raise X25519Error.LowOrder("X25519 peer produced an all-zero shared secret");}
+    return output.transfer();
+}
+Vector<uint8> x25519Public(view<SecretBytes> privateKey) {
+    Vector<uint8> base=new Vector<uint8>();base.push(9);int32 i=1;while(i<32){base.push(0);i=i+1;}
+    SecretBytes point=x25519Shared(privateKey,base);Vector<uint8> out=new Vector<uint8>();
+    i=0;while(i<32){out.push(point.get(i));i=i+1;}return out;
+}

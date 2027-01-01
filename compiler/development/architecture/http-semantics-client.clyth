@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import h2wire
+import web
+import http_borrow_helper
+
+// This fixture copies the fields used by outbound requests. HttpRequest
+// itself is a server-side value with no Copyable or outbound send method.
+HttpRequest deriveRequest(view<HttpRequest> original) {
+    HttpRequest branch=new HttpRequest();
+    branch.method=original.method;
+    branch.path=original.path;
+    branch.query=original.query;
+    branch.authority=original.authority;
+    branch.body=original.body;
+    branch.headerNames=original.headerNames.deepCopy();
+    branch.headerValues=original.headerValues.deepCopy();
+    return branch;
+}
+
+bool sendRequest(view<TcpSocket> socket,view<HttpRequest> request) {
+    string target=request.path;
+    if (request.query.length>0) { target=target+"?"+request.query; }
+    string head=request.method+" "+target+" HTTP/1.1\r\nHost: "+request.authority+
+    "\r\nContent-Length: "+http1Decimal(request.body.length)+"\r\n";
+    int32 header=0;
+    while (header<request.headerCount()) {
+        head=head+request.headerName(header)+": "+request.headerValue(header)+"\r\n";
+        header=header+1;
+    }
+    Vector<uint8> wire=string_to_bytes(head+"\r\n"+request.body);
+    int32 at=0;
+    uint64 started=monotonicNanos();
+    while (at<wire.size() && monotonicNanos()-started<3000000000) {
+        int32 sent=socket.write(wire,at,wire.size()-at);
+        if (sent>0) { at=at+sent; }
+        else { if (sent!=-11 && sent!=-4) { return false; } }
+    }
+    return at==wire.size();
+}
+
+// Exercise both paths on the same connection. The caller supplies the header
+// the peer must receive. The independent snapshot must keep the pending value.
+bool sendShared(view<TcpSocket> socket,view<HttpRequest> prototype,bool change) {
+    HttpRequest current=new HttpRequest();
+    current.body="first";
+    HttpRequest prior=view current;
+    if (change) {
+        current=new HttpRequest();
+        editUnrelated(current);
+    }
+    if (!change) { editUnrelated(prior); }
+    HttpRequest active=view current;
+    if (change && active.body!="unrelated") { return false; }
+    if (!change && active.body!="edited twice") { return false; }
+    active.method=prototype.method;
+    active.path=prototype.path;
+    active.query=prototype.query;
+    active.authority=prototype.authority;
+    active.body=prototype.body;
+    active.headerNames.push(prototype.headerName(0));
+    active.headerValues.push("pending");
+    view<Vector<string>> values=active.headerValues;
+    Vector<string> snapshot=values.deepCopy();
+    values[0]=prototype.headerValue(0);
+    if (snapshot[0]!="pending") { return false; }
+    return sendRequest(socket,active);
+}
+
+string receiveBody(view<TcpSocket> socket,view<H2Buffer> response) {
+    string head="HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n";
+    int32 body=cast<int32>(head.length);
+    int32 limit=body+2;
+    response.reserve(limit);
+    view<Vector<uint8>> storage=response.data();
+    int32 at=0;
+    uint64 started=monotonicNanos();
+    while (at<limit && monotonicNanos()-started<3000000000) {
+        int32 received=socket.read(storage,at,limit-at);
+        if (received>0) { at=at+received; }
+        else { if (received!=-11 && received!=-4) { return ""; } }
+    }
+    if (at!=limit || http1Span(storage,0,body,false)!=head) { return ""; }
+    return http1Span(storage,body,limit,false);
+}
+
+int32 main() {
+    ProcessControl process=new ProcessControl();
+    int32 port=httpArgumentPort(process,1);
+    TcpSocket socket=new TcpSocket();
+    if (socket.connectLoopback(port)!=0) { return 1; }
+    view<TcpSocket> secondName=socket;
+    HttpRequest base=new HttpRequest();
+    base.method="POST";
+    base.setTarget("/fork?base=1");
+    base.authority="localhost";
+    base.body="wire\0"+"body";
+    base.headerNames.push("x-branch");
+    base.headerValues.push("base");
+    view<HttpRequest> baseAlias=base;
+    HttpRequest first=deriveRequest(baseAlias);
+    HttpRequest second=deriveRequest(baseAlias);
+    first.headerValues[0]="alpha";
+    second.headerValues[0]="beta";
+    if (first.header("x-branch")!="alpha" || second.header("x-branch")!="beta" ||
+        base.header("x-branch")!="base") { return 2; }
+
+    H2Buffer response=new H2Buffer();
+    if (!sendShared(secondName,first,true)) { return 3; }
+    string firstBody=receiveBody(socket,response);
+    if (firstBody!="R1") { return 4; }
+
+    if (!sendShared(socket,second,false)) { return 5; }
+    string secondBody=receiveBody(secondName,response);
+    if (secondBody!="R2" || firstBody!="R1") { return 6; }
+
+    secondName=null;
+    if (!socket.open() || !sendRequest(socket,baseAlias)) { return 7; }
+    if (receiveBody(socket,response)!="R3" || secondBody!="R2" || firstBody!="R1") { return 8; }
+    view<Vector<uint8>> retainedStorage=response.data();
+    response.reset();
+    if (retainedStorage.size()!=0 || firstBody!="R1") { return 9; }
+    socket=null;
+    return 0;
+}

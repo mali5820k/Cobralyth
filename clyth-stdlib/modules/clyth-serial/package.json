@@ -1,0 +1,36 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [],
+  "description": "Linux serial communication, terminal restoration and bidirectional child supervision. Physical loopback requires a wired adapter.",
+  "license": "MIT",
+  "name": "clyth-serial",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [
+    "linux-termios"
+  ],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/serial/exchange.clyth",
+    "provenance/serial/ExternalLicenses.json",
+    "provenance/serial/ExternalLicenses.md",
+    "provenance/serial/LICENSE",
+    "provenance/serial/UPSTREAM_PROVENANCE.md",
+    "tests/arm-init.c",
+    "tests/arm-pty.py",
+    "tests/check-pty.py",
+    "tests/check.clyth",
+    "tests/client.clyth",
+    "tests/duplex/README.md",
+    "tests/duplex/check-supervisor.py",
+    "tests/duplex/client.clyth",
+    "tests/duplex/serial-session.clyth",
+    "tests/loopback.py"
+  ],
+  "version": "1.1.0"
+}

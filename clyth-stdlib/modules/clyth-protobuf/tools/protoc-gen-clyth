@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+# SPDX-FileCopyrightText: 2008 Google Inc.
+# SPDX-License-Identifier: MIT AND BSD-3-Clause
+"""protoc plugin. All generated encode/decode operations run in Clyth."""
+# Packed field emission follows EpsCopyOutputStream::WriteVarintPacked,
+# Protocol Buffers v21.12, Copyright 2008 Google Inc. All rights reserved.
+# The original BSD license is in licenses/protobuf/LICENSE.
+import re
+import sys
+from pathlib import PurePosixPath
+from google.protobuf.compiler import plugin_pb2
+
+# descriptor field type -> Clyth type, method suffix, wire type, native width
+types = {
+    3: ('int64','Int',0,'int64'), 4: ('uint64','UInt',0,'uint64'),
+    5: ('int32','Int',0,'int64'), 6: ('uint64','Fixed64',1,'uint64'),
+    7: ('uint32','Fixed32',5,'uint32'), 8: ('bool','UInt',0,'uint64'),
+    9: ('string','Text',2,'string'), 12: ('string','Bytes',2,'string'),
+    13: ('uint32','UInt',0,'uint64'), 15: ('int32','Fixed32',5,'uint32'),
+    16: ('int64','Fixed64',1,'uint64'), 17: ('int32','SInt',0,'int64'),
+    18: ('int64','SInt',0,'int64')
+}
+
+def message(m):
+    if m.nested_type or m.enum_type or m.oneof_decl or m.extension or m.options.map_entry:
+        raise ValueError(m.name+' requires nested, enum, map, optional or oneof support')
+    typ='Pb'+m.name
+    fields=[]
+    enc=['    string encode() {','        Vector<uint8> w=new Vector<uint8>();']
+    dec=[f'{typ} decode{typ}(string data) {{', f'    {typ} result=new {typ}();',
+         '    ProtoCursor r=new ProtoCursor();','    while (r.next(data)) {','        int32 number=r.field();']
+    # Keep at most one large bytes field outside the growable buffer. The
+    # field order is unchanged, including when fields follow its payload.
+    ordered=sorted(m.field,key=lambda item:item.number)
+    split=next((f for f in ordered if f.type==12 and f.label==1),None)
+    for f in ordered:
+        if f.type not in types or f.label not in (1,3) or f.proto3_optional:
+            raise ValueError(m.name+'.'+f.name+' has an unsupported field type or presence rule')
+        t,method,wire,native=types[f.type]
+        many=f.label==3
+        field='p_'+f.name
+        target='this.'+field
+        dest='result.'+field
+        n=f.number
+        fields.append('    '+('Vector<'+t+'>' if many else t)+' '+field+';')
+        packed=many and wire!=2 and (not f.options.HasField('packed') or f.options.packed)
+        if f is split:
+            enc.extend(['        string prefix="";',f'        if ({target}.length>=128) {{'])
+            tag(enc,n,2,3)
+            varint(enc,f'cast<uint64>({target}.length)',3)
+            enc.extend(['            prefix=string_from_bytes(w); w.clear();','        } else {'])
+            emit_write(enc,target,n,many,packed,wire,t,method,3)
+            enc.append('        }')
+        else:
+            emit_write(enc,target,n,many,packed,wire,t,method,2)
+        def read(src):
+            arg='data' if wire==2 else ''
+            expr=f'{src}.read{method}({arg})'
+            if t=='bool':expr+='!=0'
+            elif t!=native:expr=f'cast<{t}>({expr})'
+            return dest+'.push('+expr+');' if many else dest+'='+expr+';'
+        dec.append(f'        if (number=={n}) {{')
+        if many and wire!=2:
+            bits='r.packedBits()'
+            if t=='bool': bits+='!=0'
+            elif method=='SInt': bits='protoUnZigZag('+bits+')'
+            if t!='bool': bits=f'cast<{t}>({bits})'
+            dec.extend(['            if (r.wire()==2) {',
+                        f'                while (r.packedElement(data,{wire})) {{ {dest}.push({bits}); }}',
+                        '            } else { '+read('r')+' }'])
+        else:dec.append('            '+read('r'))
+        dec.extend(['            continue;', '        }'])
+    if split is not None:
+        value='this.p_'+split.name
+        suffix='' if split is ordered[-1] else '+suffix'
+        finish='string suffix=string_from_bytes(w); ' if suffix else ''
+        enc.append(f'        if ({value}.length>=128) {{ {finish}return prefix+{value}{suffix}; }}')
+    return '\n'.join([f'struct {typ} {{',*fields,*enc,'        return string_from_bytes(w);','    }','}',*dec,'    }','    return result;','}'])
+
+def tag(enc, number, wire, indent):
+    # Field numbers are known when protoc invokes us. Emit their canonical
+    # varint bytes once, including multi-byte tags and packed wire type 2.
+    value=number*8+wire
+    while value>=128:
+        enc.append('    '*indent+f'w.push({128+(value%128)});')
+        value//=128
+    enc.append('    '*indent+f'w.push({value});')
+
+def varint(enc, expr, indent, name='bits'):
+    emit=lambda line: enc.append('    '*indent+line)
+    emit(f'uint64 {name}={expr};')
+    emit(f'while ({name}>=128) {{')
+    emit(f'    w.push(cast<uint8>({name}%128+128));')
+    emit(f'    {name}={name}/128;')
+    emit('}')
+    emit(f'w.push(cast<uint8>({name}));')
+
+def unsigned(v, method):
+    if method=='SInt':
+        return f'protoZigZag(cast<int64>({v}))'
+    return f'cast<uint64>({v})'
+
+def emit_write(enc,target,n,many,packed,wire,t,method,indent):
+    default={"bool":"false","string":'""'}.get(t,"0")
+    def emit(line):
+        enc.append('    '*indent+line)
+    test=target+'.size()>0' if many else target+'!='+default
+    emit(f'if ({test}) {{')
+    indent+=1
+    variable=packed and wire==0 and t!='bool'
+    if packed:
+        tag(enc,n,2,indent)
+        if variable:
+            # Even a negative int32 can occupy ten bytes. Backpatch a single
+            # length byte only when every possible value fits that envelope.
+            maximum=5 if t=='uint32' or (t=='int32' and method=='SInt') else 10
+            emit('int32 mark=w.size();')
+            emit(f'if ({target}.size()<={127//maximum}) {{ w.push(0); }} else {{')
+            indent+=1
+            emit('int64 length=0;')
+            emit('int32 j=0;')
+            emit(f'while (j<{target}.size()) {{')
+            emit(f'    length=length+protoVarintSize({unsigned(target+"[j]",method)});')
+            emit('    j=j+1;')
+            emit('}')
+        else:
+            emit(f'int64 length=cast<int64>({target}.size())*'+str({0:1,1:8,5:4}[wire])+';')
+        emit('if (length>2147483647) { raise ProtoError.Overflow("Packed field exceeds the length limit"); }')
+        varint(enc,'cast<uint64>(length)',indent,'width')
+        if variable:
+            emit('mark=-1;')
+            indent-=1
+            emit('}')
+    if many:
+        emit('int32 i=0;')
+        emit(f'while (i<{target}.size()) {{')
+        indent+=1
+    v=target+('[i]' if many else '')
+    if not packed:
+        tag(enc,n,wire,indent)
+    if t=='bool':
+        emit('if ('+v+') { w.push(1); } else { w.push(0); }' if many else 'w.push(1);')
+    elif wire==0:
+        varint(enc,unsigned(v,method),indent)
+    elif wire==2:
+        if method=='Text':
+            emit(f'if (!protoUtf8({v})) {{ raise ProtoError.Text("Expected UTF-8 text"); }}')
+        varint(enc,f'cast<uint64>({v}.length)',indent)
+        emit(f'if ({v}.length>2147483647-cast<int64>(w.size())) {{ raise ProtoError.Overflow("Message exceeds the length limit"); }}')
+        emit(f'if ({v}.length>=128) {{')
+        emit(f'    Vector<uint8> part=string_to_bytes({v});')
+        emit('    w.append_all(part);')
+        emit('} else {')
+        emit('    int64 k=0;')
+        emit(f'    while (k<{v}.length) {{ w.push(cast<uint8>({v}[k])); k=k+1; }}')
+        emit('}')
+    else:
+        emit(f'uint64 bits=cast<uint64>({v});')
+        for k in range(8 if wire==1 else 4):
+            if k:emit('bits=bits/256;')
+            emit('w.push(cast<uint8>(bits%256));')
+    if many:
+        emit('i=i+1;')
+        indent-=1
+        emit('}')
+    if variable:
+        emit('if (mark>=0) { w[mark]=cast<uint8>(w.size()-mark-1); }')
+    indent-=1
+    emit('}')
+
+def generate(file):
+    if file.syntax!='proto3' or file.dependency or file.enum_type or file.extension:
+        raise ValueError('Expected a standalone proto3 file without enums or extensions')
+    out=['// Generated from a proto3 descriptor. Regenerate instead of editing.',
+         '// Packed serialization adapts Google Protobuf v21.12, Copyright 2008 Google Inc.',
+         '// Retain the BSD-3-Clause notice in clyth-protobuf/licenses/protobuf/LICENSE.','import clyth-protobuf','']
+    out.extend(message(m) for m in file.message_type)
+    for svc in file.service:
+        for rpc in svc.method:
+            name=(file.package+'.' if file.package else '')+svc.name
+            out.append(f'string pbPath_{svc.name}_{rpc.name}() {{ return "/{name}/{rpc.name}"; }}')
+    return '\n'.join(out)+'\n'
+
+req=plugin_pb2.CodeGeneratorRequest.FromString(sys.stdin.buffer.read())
+res=plugin_pb2.CodeGeneratorResponse()
+try:
+    if req.parameter:raise ValueError('No generator options are supported')
+    files={f.name:f for f in req.proto_file}
+    for name in req.file_to_generate:
+        path=PurePosixPath(name)
+        if path.is_absolute() or '..' in path.parts or not re.fullmatch(r'[A-Za-z0-9_./-]+\.proto',name):
+            raise ValueError('Invalid schema path')
+        res.file.add(name=str(path.with_suffix('.clyth')),content=generate(files[name]))
+except ValueError as exc:
+    res.ClearField('file')
+    res.error=str(exc)
+sys.stdout.buffer.write(res.SerializeToString())

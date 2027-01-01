@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+SecretBytes fixture(string path) {
+    Vector<uint8> raw=new Vector<uint8>(); readBytes(path,raw);
+    SecretBytes result=new SecretBytes(raw.size()); int32 i=0;
+    while (i<raw.size()) { result.set(i,raw[i]); i=i+1; }
+    return result.transfer();
+}
+int32 main() {
+    Tls13Records direction=new Tls13Records(fixture("key"),fixture("iv"));
+    ProcessControl process=new ProcessControl();
+    int32 i=0;
+    while (i<2) {
+        string input="in0"; string output="out0";
+        if (i==1) { input="in1"; output="out1"; }
+        if (process.argumentByte(1,0)==115) {
+            SecretBytes plain=fixture(input); int32 padding=0; if (i==0) { padding=127; }
+            Vector<uint8> wire=direction.seal(plain,23,padding);
+            writeBytes(output,wire);
+        } else {
+            Vector<uint8> wire=new Vector<uint8>(); readBytes(input,wire);
+            try {
+                SecretBytes plain=direction.open(wire);
+                Vector<uint8> result=new Vector<uint8>(); int32 j=0;
+                while (j<plain.size()) { result.push(plain.get(j)); j=j+1; }
+                writeBytes(output,result);
+            } catch (RecordError bad) {
+                try { SecretBytes unexpected=direction.open(wire); return unexpected.size()+8; }
+                catch (RecordError.Exhausted closed) { return 7; }
+            }
+        }
+        i=i+1;
+    }
+    return 0;
+}

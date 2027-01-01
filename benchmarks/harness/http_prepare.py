@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from common import active, ROOT, BENCH, WORK, digest, environment
+from common import COMPILER, SDK, bundled_http_inputs, adapt_http_imports, active, ROOT, BENCH, WORK, digest, environment
 import http1
 
 AREA=ROOT/'.build/http-portfolio'
@@ -25,7 +25,7 @@ def build_h2(folder,native,env):
         out=Path(scratch)/'products'
         try:
             subprocess.run([sys.executable,'-B',str(BENCH/'harness/h2_build.py'),'--out',str(out),
-                '--compiler',str(ROOT/'dist/clythc'),*(['--native'] if native else [])],env=env,check=True)
+                '--compiler',str(COMPILER),*(['--native'] if native else [])],env=env,check=True)
         except subprocess.CalledProcessError:
             if (out/'build.log').is_file():
                 log=folder.with_name(folder.name+'.failed.log')
@@ -40,23 +40,18 @@ def build_h2(folder,native,env):
 def build_web_http1(cli, out, env):
     """Build the actual web package and its benchmark application with one SDK."""
     out.mkdir(parents=True,exist_ok=True)
-    h2=ROOT/'packages/native/h2o'
-    web=ROOT/'packages/incubator/http'
+    web=SDK/'share/clyth/stdlib/modules/clyth-http'
     source=BENCH/'clyth/web/inline.clyth'
-    bind=['--module','h2wire='+str(out/'h2wire.cmod')]
-    commands=[[cli,'build-module',h2,'--name','h2wire','-o',out/'h2wire.cmod'],
-              [cli,'build-module',web,'--name','web',*bind,'-o',out/'web.cmod'],
-              [cli,'build',source,*bind,'--module','web='+str(out/'web.cmod'),'-o',out/'server']]
-    files=[source, web/'package.json']
-    for module in (h2,web):
-        manifest=module/'sources.txt'; files.append(manifest)
-        files.extend(module/name for name in manifest.read_text().splitlines() if name.strip())
+    adapted=adapt_http_imports(source,out)
+    commands=[[cli,'build',adapted,'-o',out/'server']]
+    files=[source]
     release=cli.resolve(strict=True).parents[1]
     rec=dict(language='clyth',framework='Clyth web',version=json.loads((web/'package.json').read_text())['version'],
              implementation='clyth-web-http1',protocols=['http1'],release=release.name,
              frontend_sha256=digest(release/'libexec/frontend'),flags=['optimized SDK default','linux-musl'],
              commands=[list(map(str,cmd)) for cmd in commands],
              source_sha256={str(f.relative_to(ROOT)):digest(f) for f in files})
+    rec['source_sha256'].update(bundled_http_inputs(), adapted=digest(adapted))
     log=out/'build.log'
     try:
         with log.open('w') as output:
@@ -77,7 +72,16 @@ def main():
         CARGO_TARGET_DIR=str(DEPS/'hyper-target'),CARGO_HOME=str(DEPS/'cargo'),GOMAXPROCS='4')
     if args.fetch:env['GOPROXY']='https://proxy.golang.org'
     env['MAVEN_OPTS']='-Djava.io.tmpdir='+env['TMPDIR']
-    if not (AREA/'maven').exists():(AREA/'maven').symlink_to(WORK/'maven',target_is_directory=True)
+    # A Clyth-only run has no Java cache. Reuse an existing link even
+    # before Maven has populated it, and leave other lanes independent.
+    if any(name.startswith('java-') for name in selected):
+        cache = WORK/'maven'
+        cache.mkdir(exist_ok=True, parents=True)
+        link = AREA/'maven'
+        if link.is_symlink() and link.resolve() != cache.resolve():
+            raise ValueError('unexpected Maven cache link: '+str(link))
+        if not link.exists():
+            link.symlink_to(cache, target_is_directory=True)
     http1.WORK=AREA
     lanes=json.loads((AREA/'servers.json').read_text()) if (AREA/'servers.json').exists() else {};mvn=str(args.maven.resolve()) if args.maven else shutil.which('mvn')
     for k in http1.LANES:
@@ -93,7 +97,7 @@ def main():
         if k.startswith('kestrel'):rec['source_sha256']['benchmarks/harness/http/RuntimeStats.cs']=digest(BENCH/'harness/http/RuntimeStats.cs')
     if 'clyth-web-http1' in selected:
         active('building Clyth web HTTP/1.1')
-        lanes['clyth-web-http1']=build_web_http1(ROOT/'dist/clythc',AREA/'web-http1',env)
+        lanes['clyth-web-http1']=build_web_http1(COMPILER,AREA/'web-http1',env)
     cargo=shutil.which('cargo') or str(DEPS/'usr/bin/cargo')
     cmds={'cpp-beast':['g++','-std=c++20','-O2','-DNDEBUG','-pthread','-I'+str(DEPS/'usr/include'),str(BENCH/'cpp/beast/server.cpp'),'-o',str(DEPS/'beast')],
         'rust-hyper':[cargo,'build','--locked',*(() if args.fetch else ('--offline',)),'--release','-j4','--manifest-path',str(BENCH/'rust/hyper/Cargo.toml')],
@@ -120,7 +124,7 @@ def main():
         if not args.campaign_products.exists():
             build_h2(args.campaign_products,'c-h2o' in selected,env)
         products=json.loads((args.campaign_products/'binaries.json').read_bytes())
-        required={'h2wire.cmod','server.ll','clyth-server'}
+        required={'server.ll','clyth-server', 'plaintext.clyth'}
         if 'c-h2o' in selected:required.update(('c-file','c-inline'))
         if not required <= products.keys() or any(digest(args.campaign_products/name)!=sha for name,sha in products.items()):
             raise ValueError('campaign H2O products differ from their committed hashes')
@@ -131,7 +135,7 @@ def main():
             build_h2(folder,True,env)
         if k=='clyth-h2o':
             # Keep historical products; a promoted frontend gets a fresh build tree.
-            release=(ROOT/'dist/clythc').resolve().parents[1]
+            release=COMPILER.resolve().parents[1]
             if (folder/file).exists() and json.loads((folder/'provenance.json').read_text())[digest(folder/file)]['frontend_sha256']!=digest(release/'libexec/frontend'):
                 folder=AREA/('h2-'+release.name)
         if k=='clyth-h2o' and not (folder/file).exists():

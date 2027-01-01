@@ -1,0 +1,154 @@
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -42,6 +42,7 @@
+     finishes={}
+     original_lines=lines.copy()
+     ignored=set()
++    field_addresses={}
+     locals_seen={}
+     for i,line in enumerate(lines):
+         if line.startswith('define '):
+@@ -61,14 +62,28 @@
+             number,names,end=markers[int(marker[1])]
+             if current is None or number in labels:raise ValueError('ambiguous source probe')
+             witnesses=[]
+-            for offset,name in enumerate(names,1):
+-                load=re.fullmatch(r'  %r\d+ = load i(1|8|16|32|64),\s*ptr (%\w+)',lines[i+offset])
+-                if not load or locals_seen.get(load[2])!=int(load[1]):
+-                    raise ValueError(f'{name} at line {number} has no verified local integer storage')
++            last=i+1
++            for name in names:
++                if '.' in name and not optimized:
++                    # Reuse only compiler-emitted, non-dereferencing projections
++                    # followed by one scalar load. No calls or arbitrary pointer
++                    # arithmetic can enter the debug expression evaluator.
++                    field=re.fullmatch(r'  (%r\d+) = getelementptr %T\.\w+, ptr %\w+, i32 0, i32 \d+',lines[last])
++                    alias=re.fullmatch(r'  (%o\d+) = getelementptr i8, ptr (%r\d+), i64 0',lines[last+1])
++                    load=re.fullmatch(r'  %r\d+ = load i(1|8|16|32|64),\s*ptr (%\w+)(?:, !tbaa !\d+)?',lines[last+2])
++                    if not field or not alias or not load or field[1]!=alias[2] or alias[1]!=load[2]:
++                        raise ValueError(f'unverified field projection {name} at line {number}')
++                    field_addresses.setdefault(i,[]).extend(lines[last:last+2])
++                    ignored.update((last,last+1))
++                    last+=2
++                else:
++                    load=re.fullmatch(r'  %r\d+ = load i(1|8|16|32|64),\s*ptr (%\w+)',lines[last])
++                    if not load or locals_seen.get(load[2])!=int(load[1]):
++                        raise ValueError(f'{name} at line {number} has no verified local integer storage')
+                 witnesses.append((name,int(load[1]),load[2]))
+-                ignored.add(i+offset)
++                ignored.add(last)
++                last+=1
+             if names:
+-                last=i+len(names)+1
+                 closing=MARK.fullmatch(lines[last])
+                 if not closing or int(closing[1])!=end:
+                     raise ValueError(f'line {number} produced extra instructions while reading watches')
+@@ -181,7 +196,7 @@
+                 reads.append(f'  store i64 {value}, ptr {key}_slot')
+             args='%cdb_values' if witnesses else 'null'
+             reads.append(f'  call void @__clyth_cdb_site(i32 {number}, i32 {len(witnesses)}, ptr {args}), !dbg {unknown}')
+-            lines[i]='\n'.join([*reads,marker])
++            lines[i]='\n'.join([*field_addresses.get(i,[]),*reads,marker])
+         elif i in ignored:
+             lines[i]=''
+         elif scope and line.lstrip().startswith('ret '):
+@@ -197,17 +212,20 @@
+     return '\n'.join(lines)+'\n',hashlib.sha256(reference).hexdigest(),controls,site_functions
+ 
+ def build(args):
+-    source=args.source.resolve(strict=True);exe=args.output.resolve();src=source.read_bytes()
+-    if source.suffix!='.clyth' or not source.is_file(): raise ValueError('select one Clyth source file')
++    from embedded import sources
++    source=args.source.resolve(strict=True);exe=args.output.resolve()
++    src,files=sources(source)
++    if files and args.symbols:
++        raise ValueError('separate optimized symbols currently need a single file')
+     from cdb_symbols import candidates
+     lines=src.splitlines(keepends=True)
+-    if not args.line and not args.symbols:
+-        raise ValueError('select one or more --line sites for live debugging')
++    from embedded import bindings as discover, embed
+     selected=sorted(set(args.line or candidates(src)))
+-    watches={}
++    types=discover(src,set(selected)) if not args.symbols else {}
++    watches={n:list(types[n]) for n in selected} if not args.line and not args.watch and not args.symbols else {}
+ 
+     for request in args.watch:
+-        match=re.fullmatch(r'([1-9][0-9]*):([A-Za-z_][A-Za-z0-9_]*)',request)
++        match=re.fullmatch(r'([1-9][0-9]*):([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)',request)
+         if not match or int(match[1]) not in selected:
+             raise ValueError('each --watch LINE:NAME needs a selected line')
+         names=watches.setdefault(int(match[1]),[])
+@@ -220,7 +238,14 @@
+     notice=Path(str(exe)+'.licenses.json');receipt=Path(str(exe)+'.cdb.json')
+     sidecar=Path(str(exe)+'.debug')
+     if args.symbols and (sidecar.exists() or sidecar.is_symlink()): raise ValueError('symbol file already exists')
+-    if any(p.exists() or p.is_symlink() for p in (exe,notice,receipt)):
++    refresh=args.refresh and exe.exists() and not args.symbols
++    if refresh:
++        if args.output.is_symlink() or exe==source or not receipt.is_file():
++            raise ValueError('refusing to replace a non-debug output')
++        old=json.loads(receipt.read_bytes())
++        if old.get('source')!=str(source) or old.get('backend')!='clyth-stops-v1' or old.get('debugElfSha256')!=hashlib.sha256(exe.read_bytes()).hexdigest():
++            raise ValueError('debug output does not match its previous receipt')
++    elif any(p.exists() or p.is_symlink() for p in (exe,notice,receipt)):
+         raise ValueError('choose a new output name for this debug companion')
+     bindings=[];modules=[]
+     for binding in args.module:
+@@ -249,7 +274,8 @@
+         # Resolve exactly the same graph as a normal build, including imports
+         # of SDK modules by an explicit --module archive.
+         (d/'target.json').write_bytes(manifest.read_bytes())
+-        plan=run('bash',sdk/'libexec/stdlib-imports.sh',source,d,*bindings[1::2],capture_output=True)
++        combined=d/'joined.clyth';combined.write_bytes(src)
++        plan=run('bash',sdk/'libexec/stdlib-imports.sh',combined if files else source,d,*bindings[1::2],capture_output=True)
+         modules=[Path(os.fsdecode(x)) for x in plan.stdout.split(b'\0') if x]
+         original=(d/'original.ll').read_text()
+         boundaries={}
+@@ -313,6 +339,8 @@
+         else:
+             run(zig,'cc','-target','x86_64-linux-musl','-static','-O0','-g','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-Wno-override-module',
+                 'debug.ll',here.parent.parent/'lib/clyth/cdb/channel.c',*inputs,'-pthread','-o','debug',env=env)
++        if not args.symbols:
++            embed(d,source,src,selected,controls,site_functions,watches,types,args.no_source,files)
+         run(sdk/'libexec/audit_no_gnu_abi.sh',d/'debug',stdout=subprocess.DEVNULL)
+         decoded=run('readelf','--debug-dump=decodedline','--wide',d/('with-symbols' if args.symbols else 'debug'),capture_output=True,text=True).stdout
+         mapped={int(n) for n in re.findall(r'^'+re.escape(source.name)+r'\s+(\d+)\s+0x[0-9a-f]+',decoded,re.M)}
+@@ -321,12 +349,12 @@
+         if args.symbols:
+             print('Mapped optimized lines:',*sorted(set(selected)&mapped))
+             if set(selected)-mapped:print('Unavailable after optimization:',*sorted(set(selected)-mapped))
+-        if source.read_bytes()!=src:raise ValueError('source changed during debug build')
++        if sources(source)!=(src,files):raise ValueError('source changed during debug build')
+         metadata=json.loads(run(cli,'--metadata',capture_output=True).stdout)
+         (d/'receipt.json').write_text(json.dumps(dict(sdk=metadata['release'],source=str(source),
+             backend='external-dwarf' if args.symbols else 'clyth-stops-v1',
+             symbolsSha256=hashlib.sha256((d/'symbols').read_bytes()).hexdigest() if args.symbols else None,
+-            mappedLines=sorted(set(selected)&mapped),sourceSha256=hashlib.sha256(src).hexdigest(),lines=selected,
++            sourceFiles=files,mappedLines=sorted(set(selected)&mapped),sourceSha256=hashlib.sha256(src).hexdigest(),lines=selected,
+             linkedModules=[item.name for item in modules],
+             activationSites=controls,lineFunctions=site_functions,watches=watches,canonicalIrSha256=proof,
+             debugElfSha256=hashlib.sha256((d/'debug').read_bytes()).hexdigest()),indent=2)+'\n')
+@@ -336,8 +364,11 @@
+                 os.link(d/'symbols',sidecar)
+                 published.append(sidecar)
+             for item,target in [(d/'reference.licenses.json',notice),(d/'receipt.json',receipt),(d/'debug',exe)]:
+-                os.link(item,target)
+-                published.append(target)
++                if refresh:
++                    os.replace(item,target)
++                else:
++                    os.link(item,target)
++                    published.append(target)
+         except OSError:
+             for target in published:
+                 target.unlink()
+@@ -345,6 +376,8 @@
+ if __name__=='__main__':
+     p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path)
+     p.add_argument('--line',type=int,action='append',help='select a statement (automatic for --symbols)')
++    p.add_argument('--refresh',action='store_true',help='replace a previous live build with a matching receipt')
++    p.add_argument('--no-source',action='store_true',help='omit source text from embedded CDB locations')
+     p.add_argument('--symbols',action='store_true',help='keep the production executable and separate optimized line information')
+     p.add_argument('--watch',action='append',default=[],metavar='LINE:NAME',help='describe a local integer at a selected site (availability depends on optimization)')
+     p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--module',action='append',default=[])

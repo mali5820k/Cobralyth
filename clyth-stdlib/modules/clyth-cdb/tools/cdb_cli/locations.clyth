@@ -1,0 +1,278 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cdb
+
+string lineCmd(view<FileStream> stream) {
+    Vector<uint8> row=new Vector<uint8>(); Vector<uint8> ch=[0];
+    while (row.size()<=65535) {
+        if (stream.read(ch,0,1)!=1) { raise CdbError.Format("incomplete recording or closed debug channel"); }
+        if (ch[0]==10) { return string_from_bytes(row); }
+        if (ch[0]==0) { raise CdbError.Format("invalid zero byte in session"); }
+        row.push(ch[0]);
+    }
+    raise CdbError.Format("session line exceeds 65535 bytes");
+}
+int32 countCmd(view<FileStream> stream) {
+    int32 n=cdbNumber(lineCmd(stream));
+    if (n>100000) { raise CdbError.Format("source map too large"); }
+    return n;
+}
+string shortFn(string name) {
+    if (beginsCmd(name,"k.result.") || beginsCmd(name,"k.status.")) { return name.slice(9,name.length-9); }
+    return name;
+}
+struct SourceMap {
+    string file;
+    Vector<string> files;
+    Vector<int32> ends;
+    Vector<string> source;
+    Vector<string> controls;
+    Vector<int32> positions;
+    Vector<string> functions;
+    Vector<string> columns;
+    void load(view<FileStream> stream) {
+        if (lineCmd(stream)!="CDBR2") { raise CdbError.Format("expected standalone recording. Use cdb tui for a CDBT v1 trace"); }
+        this.file=lineCmd(stream);
+        if (this.file=="" || this.file.length>255) { raise CdbError.Format("bad source name"); }
+        int32 n=countCmd(stream);
+        int32 i=0;
+        while (i<n) { this.source.push(lineCmd(stream)); i=i+1; }
+        n=countCmd(stream); i=0;
+        while (i<n) {
+            string event=lineCmd(stream);
+            if (beginsCmd(event,"@")) {
+                if (this.controls.size()>0) { raise CdbError.Format("misplaced source entry"); }
+                string info=event.slice(1,event.length-1);
+                int32 count=cdbNumber(firstCmd(info));
+                string name=tailCmd(info);
+                if (count<1 || name=="" || name.length>255 || this.indexOf(name)>=0 ||
+                    (this.files.size()==0 && this.file!=name) || count>100000-this.offset(this.files.size())) {
+                    raise CdbError.Format("invalid project source");
+                }
+                this.ends.push(this.offset(this.files.size())+count);
+                this.files.push(name); i=i+1; continue;
+            }
+            if (event.length<2 || (event[0]!=43 && event[0]!=45)) { raise CdbError.Format("invalid activation"); }
+            this.controls.push(event); i=i+1;
+        }
+        if (this.files.size()==0) { this.files.push(this.file); this.ends.push(this.source.size()); }
+        if (this.source.size()>0 && this.ends[this.ends.size()-1]!=this.source.size()) { raise CdbError.Format("incorrect project extent"); }
+        n=countCmd(stream); i=0; int32 last=0;
+        while (i<n) {
+            string info=lineCmd(stream);
+            int32 pos=cdbNumber(firstCmd(info));
+            if (pos<=last || (pos>this.ends[this.ends.size()-1] && this.ends[this.ends.size()-1]>0)) { raise CdbError.Format("bad source position"); }
+            string rest=tailCmd(info);
+            if (rest=="") { raise CdbError.Format("missing function"); }
+            this.positions.push(pos); this.functions.push(firstCmd(rest)); this.columns.push(tailCmd(rest));
+            last=pos; i=i+1;
+        }
+        if (n==0) { raise CdbError.Format("no prepared statements"); }
+    }
+    int32 site(int32 n) {
+        int32 lo=0; int32 hi=this.positions.size();
+        while (lo<hi) {
+            int32 mid=(lo+hi)/2;
+            if (this.positions[mid]==n) { return mid; }
+            if (this.positions[mid]<n) { lo=mid+1; } else { hi=mid; }
+        }
+        return -1;
+    }
+    int32 offset(int32 index) {
+        if (index==0) { return 0; }
+        return this.ends[index-1];
+    }
+    int32 indexOf(string name) {
+        int32 i=0;
+        while (i<this.files.size()) { if (name==this.files[i]) { return i; } i=i+1; }
+        return -1;
+    }
+    int32 unit(int32 line) {
+        int32 index=0;
+        while (index+1<this.files.size() && this.ends[index]<line) { index=index+1; }
+        return index;
+    }
+    int32 localLine(int32 n) { return n-this.offset(this.unit(n)); }
+    string filename(int32 n) { return this.files[this.unit(n)]; }
+    void printFiles() {
+        int32 i=0;
+        while (i<this.files.size()) {
+            cdbPrint(this.files[i]); emitText("  "); emitNumber(this.ends[i]-this.offset(i)); emitText(" lines\n");
+            i=i+1;
+        }
+    }
+    string target(int32 n) { return this.filename(n)+":"+cdbDecimal(this.localLine(n)); }
+    int32 coordinate(int32 idx,int32 line) {
+        int32 start=this.offset(idx);
+        if (line<=0 || (this.ends[idx]>0 && line>this.ends[idx]-start)) { raise CdbError.Format("outside source file"); }
+        return start+line;
+    }
+    int32 resolve(string name) {
+        int64 colon=locateText(name,":");
+        if (colon>0) {
+            int32 idx=this.indexOf(name.slice(0,colon));
+            if (idx<0) { return 0; }
+            return this.coordinate(idx,cdbNumber(name.slice(colon+1,name.length-colon-1)));
+        }
+        int32 i=0;
+        while (i<this.functions.size()) {
+            if (name==shortFn(this.functions[i])) { return this.positions[i]; }
+            i=i+1;
+        }
+        return 0;
+    }
+    void listing(int32 n,bool selected) {
+        if (n<=0) { raise CdbError.Format("invalid source line"); }
+        if (selected) { emitText(" -> "); } else { emitText("    "); }
+        emitNumber(this.localLine(n)); emitText(" | ");
+        if (this.source.size()==0) { emitText("<source omitted>"); }
+        else {
+            if (n>this.source.size()) { raise CdbError.Format("outside source file"); }
+            string text=this.source[n-1];
+            int64 i=0;
+            while (i<text.length) {
+                int32 ch=cast<int32>(text[i]);
+                if (ch==9) { emitText("    "); }
+                if (ch>=32 && ch<=126) { emitByte(ch); }
+                if ((ch<32 && ch!=9) || ch>126) { emitText("?"); }
+                i=i+1;
+            }
+        }
+        emitByte(10);
+    }
+    void show(string name,int32 current) {
+        int32 start=1; int32 end=this.source.size();
+        int32 idx=this.indexOf(name);
+        if (idx>=0) { start=this.offset(idx)+1; end=this.ends[idx]; }
+        else {
+            int64 colon=locateText(name,":");
+            int64 dash=-1;
+            if (colon>0) { dash=core_string_find_from(name,"-",colon+1); }
+            if (dash>colon) {
+                start=this.resolve(name.slice(0,dash));
+                if (start<=0) { raise CdbError.Format("unknown file"); }
+                end=this.coordinate(this.unit(start),cdbNumber(name.slice(dash+1,name.length-dash-1)));
+            } else {
+                start=this.resolve(name); end=start;
+                int32 k=0;
+                while (k<this.functions.size()) {
+                    if (shortFn(this.functions[k])==name) { end=this.positions[k]; }
+                    k=k+1;
+                }
+            }
+        }
+        if (this.source.size()==0) { emitText("Source text omitted by builder.\n"); return; }
+        if (start<1 || end<start || end>this.source.size()) { raise CdbError.Format("unknown file, function or line range"); }
+        while (start<=end) { this.listing(start,start==current); start=start+1; }
+    }
+    void search(string pattern) {
+        int32 i=0;
+        while (i<this.source.size()) {
+            if (locateText(this.source[i],pattern)>=0) { if (this.files.size()>1) { cdbPrint(this.filename(i+1)); emitByte(10); } this.listing(i+1,false); }
+            i=i+1;
+        }
+    }
+}
+struct CallPaths {
+    // An invocation, not a function name, owns the edge-trigger state.
+    Vector<string> activations;
+    int32 nextFrame;
+    Vector<string> frames;
+    Vector<int32> depth;
+    void decode(view<SourceMap> map,string row,view<Snapshot> snap) {
+        string rest=tailCmd(row);
+        int32 t=cdbNumber(firstCmd(rest));
+        if (t==0 || t>32768) { raise CdbError.Format("invalid thread number"); }
+        while (this.frames.size()<=t) { this.frames.push(""); this.depth.push(0); }
+        while (this.activations.size()<=t) { this.activations.push(""); }
+        string location=tailCmd(rest);
+        string token=firstCmd(location);
+        string data=tailCmd(location);
+        snap.thread=t;
+        if (beginsCmd(token,"-")) {
+            int32 index=cdbNumber(token.slice(1,token.length-1))-1;
+            if (index<0 || index>=map.controls.size() || data!="") { raise CdbError.Format("invalid stack transition"); }
+            string ctl=map.controls[index]; string fn=ctl.slice(1,ctl.length-1);
+            if (ctl[0]==43) {
+                if (this.depth[t]>=512) { raise CdbError.Format("stack too deep"); }
+                this.nextFrame=this.nextFrame+1;
+                this.activations[t]=cdbDecimal(this.nextFrame)+" "+this.activations[t];
+                this.frames[t]=fn+" "+this.frames[t]; this.depth[t]=this.depth[t]+1;
+            } else {
+                if (firstCmd(this.frames[t])!=fn) { raise CdbError.Format("unmatched function exit"); }
+                this.activations[t]=tailCmd(this.activations[t]);
+                this.frames[t]=tailCmd(this.frames[t]); this.depth[t]=this.depth[t]-1;
+            }
+            return;
+        }
+        int32 pos=cdbNumber(token); int32 idx=map.site(pos);
+        if (idx<0 || firstCmd(this.frames[t])!=map.functions[idx]) { raise CdbError.Format("stop outside active function"); }
+        if (this.activations[t]!="") { snap.activation=cdbNumber(firstCmd(this.activations[t])); }
+        snap.line=pos; snap.thread=t; snap.depth=this.depth[t]; snap.frames=this.frames[t];
+        string fields=map.columns[idx];
+        while (fields!="") {
+            string col=firstCmd(fields); int64 sep=locateText(col,":");
+            if (sep<1 || data=="" || snap.names.size()>=512) { raise CdbError.Format("bad local snapshot"); }
+            string kind=col.slice(sep+1,col.length-sep-1);
+            string word=firstCmd(data);
+            if (kind!="raw") {
+                // An out-of-range preview has no local. This sentinel
+                // lies above every encoded int32, including negative values.
+                if (kind=="preview32" && word=="4294967296") {
+                    data=tailCmd(data); fields=tailCmd(fields); continue;
+                }
+                if (beginsCmd(kind,"element_")) {
+                    string path=col.slice(0,sep);
+                    int64 bracket=locateText(path,"[");
+                    if (bracket<=0 || path[path.length-1]!=93) { raise CdbError.Format("invalid vector observation"); }
+                    int32 sizeAt=snap.find(path.slice(0,bracket)+".size");
+                    if (sizeAt<0) { raise CdbError.Format("missing vector size"); }
+                    int64 element=intCmd(path.slice(bracket+1,path.length-bracket-2));
+                    if (element>=snap.values[sizeAt]) { data=tailCmd(data); fields=tailCmd(fields); continue; }
+                    kind=kind.slice(8,kind.length-8);
+                }
+                string label="";
+                if (kind=="string") {
+                    int64 count=intCmd(word);
+                    label="\"";
+                    string digits="0123456789abcdef";
+                    int32 j=0;
+                    while (j<8) {
+                        fields=tailCmd(fields); data=tailCmd(data);
+                        if (firstCmd(fields)!=col.slice(0,sep)+"#"+cdbDecimal(j)+":textword") { raise CdbError.Format("missing text word"); }
+                        uint64 chunk=cast<uint64>(wideCmd(firstCmd(data)));
+                        int32 k=0;
+                        while (k<8 && cast<int64>(8*j+k)<count) {
+                            int32 b=cast<int32>(chunk%cast<uint64>(256));
+                            if (b>=32 && b<127 && b!=34 && b!=92) {
+                                Vector<uint8> single=[cast<uint8>(b)];
+                                label=label+string_from_bytes(single);
+                            } else {
+                                label=label+"\\x"+digits.slice(b/16,1)+digits.slice(b%16,1);
+                            }
+                            chunk=chunk/cast<uint64>(256); k=k+1;
+                        }
+                        j=j+1;
+                    }
+                    label=label+"\"";
+                    if (count>64) { label=label+"..."; }
+                    word="0";
+                }
+                snap.labels.push(label);
+                int64 x=0;
+                bool wide=kind=="int64" || kind=="uint64" || kind=="float64";
+                if (wide) { x=wideCmd(word); } else { x=intCmd(word); }
+                if (kind=="preview32") {
+                    kind="int32";
+                }
+                if (kind=="int32" && x>=2147483648) { x=x-4294967296; }
+                if (kind=="int16" && x>=32768) { x=x-65536; }
+                if (kind=="int8" && x>=128) { x=x-256; }
+                if (!wide && kind!="uint32" && kind!="float32" && (x< -2147483648 || x>2147483647)) { raise CdbError.Format("local value out of range"); }
+                snap.names.push(col.slice(0,sep)); snap.types.push(kind); snap.values.push(x);
+            }
+            data=tailCmd(data); fields=tailCmd(fields);
+        }
+        if (data!="") { raise CdbError.Format("extra values in snapshot"); }
+    }
+}

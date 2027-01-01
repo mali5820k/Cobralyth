@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Private inherited pipes. Neither the private key nor an arbitrary signing
+// input crosses the protocol. The helper supplies the TLS domain separation.
+struct TlsServerSigner {
+    private FileStream requests;
+    private FileStream replies;
+    private bool pending;
+    constructor(FileStream requests,FileStream replies) {
+        this.requests=requests.transfer(); this.replies=replies.transfer();
+    }
+    bool available() { return !this.pending; }
+    Vector<uint8> sign(view<Vector<uint8>> digest) {
+        tlsExpect(!this.pending,"signer failed on a previous operation"); this.pending=true;
+        tlsExpect(digest.size()==32,"expected SHA-256 transcript");
+        if (this.requests.write(digest,0,32)!=32) { raise TlsClientError.Transport("signer disconnected"); }
+        this.requests.flush();
+        Vector<uint8> size=new Vector<uint8>(); size.resize(2);
+        if (this.replies.read(size,0,2)!=2) { raise TlsClientError.Transport("signer unavailable"); }
+        int32 n=tlsNumber(size,0,2); tlsExpect(n>=256 && n<=512,"invalid signer result");
+        Vector<uint8> signature=new Vector<uint8>(); signature.resize(n);
+        if (this.replies.read(signature,0,n)!=n) { raise TlsClientError.Transport("incomplete signer reply"); }
+        this.pending=false; return signature.transfer();
+    }
+}

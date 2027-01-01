@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+# SPDX-License-Identifier: MIT
+# A relocatable entry point for the SDK's existing Clyth frame presenter.
+set -eu
+bin=$(dirname "$(readlink -f -- "$0")")
+display=$bin/../lib/clyth/cdb-native
+usage() {
+    echo 'Usage: clyth-gui [--capture-once FILE.ppm] (--demo | PROGRAM [ARG ...])'
+}
+capture=
+if [ "${1:-}" = --capture-once ]; then
+    if [ "$#" -lt 3 ] || [ -z "$2" ]; then usage >&2; exit 2; fi
+    capture=$2
+    shift 2
+fi
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    --demo)
+        if [ "$#" -ne 1 ]; then usage >&2; exit 2; fi
+        set -- "$bin/../share/clyth/examples/plot/oscillator"
+        title='Damped oscillation' ;;
+    ''|-*) usage >&2; exit 2 ;;
+    *) title=$(basename -- "$1") ;;
+esac
+set -- -- "$@"
+if [ -n "$capture" ]; then set -- --capture-once "$capture" "$@"; fi
+exec "$display/run-presenter.sh" "$display" --title "$title" "$@"

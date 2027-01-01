@@ -1,0 +1,53 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// The private descriptor identifies one child until reaped. An original
+// Exit code or 128 + signal is available on success. -11 means still running.
+struct ChildProcess {
+    private int32 handle;
+    int32 start(view<Vector<uint8>> arguments) {
+        if (this.handle!=0) { return -16; }
+        int32 fd=intrinsic_ProcessSpawn(arguments);
+        if (fd<0) { return fd; }
+        this.handle=fd+1; return 0;
+    }
+    int32 pollExit() { return intrinsic_ProcessPoll(this.handle-1); }
+    int32 requestTermination() { return intrinsic_ProcessSignal(this.handle-1,0); }
+    int32 forceTermination() { return intrinsic_ProcessSignal(this.handle-1,1); }
+    void close() { intrinsic_ProcessDispose(this.handle-1); this.handle=0; }
+    void on_free() { intrinsic_ProcessDispose(this.handle-1); }
+}
+struct SupervisorControl {
+    int32 watchTermination() { return intrinsic_ProcessWatch(); }
+    int32 pause(int32 milliseconds) { return intrinsic_ProcessPause(milliseconds); }
+}
+
+// One exec child, with two reopenable path descriptors in its descriptor table.
+// Only this object owns the underlying channels and pidfd.
+struct DuplexChild {
+    private Vector<int32> endpoints;
+    int32 start(view<Vector<uint8>> packedArguments) {
+        if (this.endpoints.size()!=0) { return -16; }
+        this.endpoints.resize(5);
+        int32 result=intrinsic_ChannelOpen(packedArguments,this.endpoints);
+        if (result<0) { this.endpoints.clear(); }
+        return result;
+    }
+    int32 attached() { return intrinsic_ChannelClose(this.endpoints,1); }
+    int32 closeStreams() { return intrinsic_ChannelClose(this.endpoints,0); }
+    int32 receive(view<Vector<uint8>> bytes,int32 at,int32 count) {
+        return intrinsic_ChannelTransfer(this.endpoints,0,bytes,at,count);
+    }
+    int32 send(view<Vector<uint8>> bytes,int32 at,int32 count) {
+        return intrinsic_ChannelTransfer(this.endpoints,1,bytes,at,count);
+    }
+    int32 pollExit() {
+        if(this.endpoints.size()!=5){return -9;}
+        return intrinsic_ProcessPoll(this.endpoints[0]-1);
+    }
+    int32 signalStop(int32 force) {
+        if(this.endpoints.size()!=5){return -9;}
+        if(force==0){return intrinsic_ChannelForwardStop(this.endpoints[0]-1);}
+        return intrinsic_ProcessSignal(this.endpoints[0]-1,force);
+    }
+    void on_free() { intrinsic_ChannelClose(this.endpoints,2); }
+}

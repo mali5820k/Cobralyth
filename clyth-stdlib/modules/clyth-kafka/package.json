@@ -1,0 +1,38 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [
+    "clyth-tls@1.1.0"
+  ],
+  "description": "Kafka partition discovery, keyed batches, SCRAM-SHA-256 and explicit leader refresh.",
+  "license": "MIT",
+  "name": "clyth-kafka",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [
+    "secret-file-read",
+    "tcp-connect-ipv4",
+    "dns-ipv4"
+  ],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/batch.clyth",
+    "examples/discovery.clyth",
+    "examples/roundtrip.clyth",
+    "licenses/kafka/LICENSE",
+    "licenses/kafka/NOTICE",
+    "scripts/render-licenses.py",
+    "tests/broker/go.mod",
+    "tests/broker/go.sum",
+    "tests/broker/main.go",
+    "tests/check.clyth",
+    "tests/interop.py",
+    "tests/live.clyth",
+    "tests/live.py"
+  ],
+  "version": "1.1.0"
+}

@@ -1,0 +1,26 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Resolve names, types, module defaults and ownership contracts before
+// emitting the module. Preparation passes record optional lowering choices.
+// Code generation can still use the ordinary layout if a proof fails.
+int32 main() {
+    configureQueryProvider();
+    readUnits();
+    scan();
+    if (diagnosticMode) { checkDelimiters(); }
+    collectImports();
+    specialize();
+    reserveRecords();
+    inventory();
+    resolveSharedResults();
+    constructorBindings();
+    verifyLayouts();
+    verifyDirectoryResults();
+    validateSpecializations();
+    prepareByteFactories();
+    prepareKeyLayouts();
+    prepareFrameFields();
+    prepareOwnedResults();
+    prepareDelegates();
+    return module();
+}

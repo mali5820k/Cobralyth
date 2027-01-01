@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2018 Harmen
+// Copyright (c) 2026 Muhammad H. Ali
+// Adapted from sqlittle db/{bits,btree,payload,record}.go at 4edd2560b8519f0afe0a702c690a5dc2452af2d5.
+// A closed, UTF-8 SQLite database image. Never operate on a live database.
+module-semantics: share-by-default
+
+struct SQLiteCursor {
+    int64 pos;
+    int64 end;
+    uint64 number(string bytes,int32 n) {
+        if (n<1 || n>8 || this.pos<0 || this.end>bytes.length || this.pos>this.end-cast<int64>(n)) {
+            raise SqlError.Format("Truncated SQLite field");
+        }
+        uint64 value=0;
+        while (n>0) {
+            value=value*256+cast<uint64>(cast<uint8>(bytes[this.pos]));
+            this.pos=this.pos+1; n=n-1;
+        }
+        return value;
+    }
+    int64 varint(string bytes) {
+        uint64 value=0; int32 i=0;
+        while (i<8) {
+            uint64 digit=this.number(bytes,1);
+            value=value*128+digit%128;
+            if (digit<128) { return cast<int64>(value); }
+            i=i+1;
+        }
+        return cast<int64>(value*256+this.number(bytes,1));
+    }
+}
+struct SQLiteTable {
+    Vector<int64> rowIds;
+    Vector<int32> starts;
+    Vector<int32> types;
+    Vector<int64> numbers;
+    Vector<string> fields;
+    int32 count() { return this.rowIds.size(); }
+    int32 width(int32 row) {
+        if (row<0 || row>=this.count()) { raise SqlError.Range("Invalid row"); }
+        if (row+1==this.count()) { return this.fields.size()-this.starts[row]; }
+        return this.starts[row+1]-this.starts[row];
+    }
+    private int32 slot(int32 row,int32 col) {
+        if (col<0 || col>=this.width(row)) { raise SqlError.Range("Invalid column"); }
+        return this.starts[row]+col;
+    }
+    bool isNull(int32 row,int32 col) { return this.types[this.slot(row,col)]==0; }
+    string text(int32 row,int32 col) {
+        int32 i=this.slot(row,col);
+        if (this.types[i]!=3) { raise SqlError.Format("Expected text"); }
+        return this.fields[i];
+    }
+    string blob(int32 row,int32 col) {
+        int32 i=this.slot(row,col);
+        if (this.types[i]!=4) { raise SqlError.Format("Expected blob"); }
+        return this.fields[i];
+    }
+    int64 integer(int32 row,int32 col) {
+        int32 i=this.slot(row,col);
+        if (this.types[i]!=1) { raise SqlError.Format("Expected integer"); }
+        return this.numbers[i];
+    }
+    void decode(int64 id,string record) {
+        SQLiteCursor header=new SQLiteCursor(); header.end=record.length;
+        int64 size=header.varint(record);
+        if (size<header.pos || size>record.length || this.count()>=100000) { raise SqlError.Format("Invalid or excessive SQLite rows"); }
+        header.end=size;
+        SQLiteCursor body=new SQLiteCursor(); body.pos=size; body.end=record.length;
+        this.rowIds.push(id); this.starts.push(this.fields.size());
+        while (header.pos<size) {
+            if (this.fields.size()>=500000) { raise SqlError.Limit("Too many SQLite fields"); }
+            int64 code=header.varint(record); int64 number=0; string data=""; int32 kind=0;
+            if (code<0 || code==10 || code==11) { raise SqlError.Format("Invalid serial type"); }
+            if (code==7) { raise SqlError.Unsupported("REAL fields are not supported"); }
+            if (code>=1 && code<=6) {
+                int32 n=cast<int32>(code);
+                if (n==5) { n=6; } else { if (n==6) {n=8;} }
+                uint64 v=body.number(record,n);
+                number=cast<int64>(v);
+                if (n<8) {
+                    int64 scale=1;
+                    while (n>0) { scale=scale*256; n=n-1; }
+                    if (number>=scale/2) { number=number-scale; }
+                }
+                kind=1;
+            }
+            if (code==8 || code==9) { kind=1; number=code-8; }
+            if (code>=12) {
+                int64 length=(code-12)/2;
+                if (length>body.end-body.pos) { raise SqlError.Format("Truncated SQLite column"); }
+                data=string_slice(record,body.pos,length); body.pos=body.pos+length;
+                kind=4-cast<int32>(code%2);
+            }
+            this.types.push(kind); this.numbers.push(number); this.fields.push(data);
+        }
+        if (body.pos!=record.length) { raise SqlError.Format("Excess bytes in record"); }
+    }
+}
+struct SQLiteSnapshot {
+    private string data;
+    private int64 pageSize;
+    private int64 pages;
+    private Vector<uint8> visited;
+    private int64 remaining;
+    constructor(string image) {
+        this.data=image;
+        if (image.length<100 || image.length>67108864 || !string_matches_at(image,0,"SQLite format 3\0")) {
+            raise SqlError.Format("Expected a SQLite 3 image up to 64 MiB");
+        }
+        SQLiteCursor h=new SQLiteCursor(); h.pos=16; h.end=100;
+        this.pageSize=cast<int64>(h.number(image,2));
+        if (this.pageSize==1) { this.pageSize=65536; }
+        int64 n=512; while (n<this.pageSize) { n=n*2; }
+        if (this.pageSize!=n || image.length%n!=0) { raise SqlError.Format("Invalid SQLite page size"); }
+        if (h.number(image,3)!=65792 || h.number(image,3)!=4202528) {
+            raise SqlError.Unsupported("Use a completed rollback-journal snapshot without reserved bytes");
+        }
+        this.pages=image.length/n;
+        h.pos=28;
+        if (cast<int64>(h.number(image,4))!=this.pages) { raise SqlError.Format("Page count mismatch"); }
+        h.pos=56;
+        if (h.number(image,4)!=1) { raise SqlError.Unsupported("Expected UTF-8 database"); }
+    }
+    private int64 claim(int64 page) {
+        if (page<1 || page>this.pages || this.visited[cast<int32>(page)]!=0) {raise SqlError.Format("Invalid or repeated page");}
+        this.visited[cast<int32>(page)]=1;
+        return (page-1)*this.pageSize;
+    }
+    private string payload(view<SQLiteCursor> c,int64 length) {
+        if (length<1 || length>this.remaining) {raise SqlError.Format("Invalid payload length");}
+        this.remaining=this.remaining-length;
+        int64 first=length;
+        if (length>this.pageSize-35) {
+            int64 minimum=(this.pageSize-12)*32/255-23;
+            first=minimum+(length-minimum)%(this.pageSize-4);
+            if (first>this.pageSize-35) {first=minimum;}
+        }
+        if (first>c.end-c.pos) {raise SqlError.Format("Truncated SQLite cell");}
+        if (first==length) {return string_slice(this.data,c.pos,length);}
+        Vector<uint8> out=new Vector<uint8>(); out.reserve(cast<int32>(length));
+        while (first>0) { out.push(cast<uint8>(c.number(this.data,1))); first=first-1; }
+        int64 next=cast<int64>(c.number(this.data,4));
+        while (cast<int64>(out.size())<length) {
+            c.pos=this.claim(next); c.end=c.pos+this.pageSize;
+            next=cast<int64>(c.number(this.data,4));
+            while (cast<int64>(out.size())<length && c.pos<c.end) {
+                out.push(cast<uint8>(this.data[c.pos])); c.pos=c.pos+1;
+            }
+        }
+        if (next!=0) { raise SqlError.Format("Excess overflow pages"); }
+        return string_from_bytes(out);
+    }
+    private void visit(int64 page,int32 depth,view<SQLiteTable> rows) {
+        if (depth>32) { raise SqlError.Format("Excess b-tree depth"); }
+        int64 base=this.claim(page);
+        SQLiteCursor h=new SQLiteCursor(); h.pos=base; h.end=base+this.pageSize;
+        if (page==1) { h.pos=h.pos+100; }
+        uint64 kind=h.number(this.data,1);
+        if (kind!=5 && kind!=13) { raise SqlError.Unsupported("Only rowid tables are supported"); }
+        h.pos=h.pos+2; int32 count=cast<int32>(h.number(this.data,2)); h.pos=h.pos+3;
+        int64 right=0;
+        if (kind==5) { right=cast<int64>(h.number(this.data,4)); }
+        int64 start=h.pos+cast<int64>(count)*2;
+        int32 i=0;
+        while (i<count) {
+            SQLiteCursor c=new SQLiteCursor();
+            c.pos=base+cast<int64>(h.number(this.data,2)); c.end=h.end;
+            if (c.pos<start) { raise SqlError.Format("Cell overlaps b-tree header"); }
+            if (kind==5) {
+                int64 child=cast<int64>(c.number(this.data,4)); c.varint(this.data);
+                this.visit(child,depth+1,rows);
+            } else {
+                int64 length=c.varint(this.data); int64 id=c.varint(this.data);
+                rows.decode(id,this.payload(c,length));
+            }
+            i=i+1;
+        }
+        if (kind==5) { this.visit(right,depth+1,rows); }
+    }
+    SQLiteTable table(string name) {
+        this.visited.clear(); this.visited.resize(cast<int32>(this.pages)+1);
+        this.remaining=this.data.length;
+        SQLiteTable schema=new SQLiteTable(); this.visit(1,0,schema);
+        int32 i=0;
+        while (i<schema.count()) {
+            if (schema.text(i,0)=="table" && schema.text(i,1)==name) {
+                SQLiteTable rows=new SQLiteTable();
+                this.visit(schema.integer(i,3),0,rows);
+                return rows;
+            }
+            i=i+1;
+        }
+        raise SqlError.Database("Table not found");
+    }
+}

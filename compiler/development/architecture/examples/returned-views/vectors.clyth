@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+
+Vector<int32> fillAndScale(Vector<int32> values) {
+    values.push(2);
+    values.push(3);
+    int32 i = 0;
+    while (i < values.size()) {
+        values[i] = values[i] * 10;
+        i = i + 1;
+    }
+    return values;
+}
+
+Vector<int32> snapshot(Vector<int32> values) {
+    return values.deepCopy();
+}
+
+Vector<int32> doubled(Vector<int32> values) {
+    Vector<int32> result = new Vector<int32>();
+    int32 i = 0;
+    while (i < values.size()) {
+        result.push(values[i] * 2);
+        i = i + 1;
+    }
+    return result;
+}

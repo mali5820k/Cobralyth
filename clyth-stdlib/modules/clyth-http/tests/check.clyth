@@ -1,0 +1,128 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-http
+
+// A short write must keep the remaining bytes and the active stream.
+// When idle, the session releases both drained slabs.
+int32 checkDrainedResponse(bool reuse, bool partial) {
+    H2Session session = new H2Session();
+    session.prefaced = true;
+    session.retainIdleBuffers = reuse;
+    Vector<uint8> frame = [0,0,3,1,5,0,0,0,1,130,132,134];
+    session.input.append(frame, 0, frame.size());
+    int32 at = session.receive() - 1;
+    if (at < 1) { return 1; }
+    session.respond(at, 200, "text/plain", "abc", "local");
+    session.emitData();
+    int32 size = session.output.size;
+    if (size < 12 || session.opened != 1) { return 2; }
+    session.output.consume(size - 1);
+    session.written();
+    if (session.opened != 1 || session.afterWrite.size() != 1) { return 3; }
+    view<Vector<uint8>> remaining = session.output.data();
+    if (remaining[session.output.start] != 99) { return 4; }
+    // Simulate the first five bytes of the next frame arriving before
+    // the previous response is fully acknowledged.
+    if (partial) { session.input.append(frame, 0, 5); }
+    session.output.consume(1);
+    session.written();
+    if (session.opened != 0 || session.afterWrite.size() != 0) { return 5; }
+    view<Vector<uint8>> output = session.output.data();
+    view<Vector<uint8>> input = session.input.data();
+    if (reuse) {
+        if (output.size() != 4096 || input.size() != 4096) { return 6; }
+    } else {
+        if (output.size() != 0 || (!partial && input.size() != 0)) { return 7; }
+    }
+    if (partial) {
+        if (session.input.size != 5 || session.receive() != 0) { return 8; }
+        frame[8] = 3;
+        session.input.append(frame, 5, frame.size() - 5);
+        if (session.receive() < 2 || session.opened != 1) { return 9; }
+    }
+    session.disconnect();
+    if (output.size() != 0 || input.size() != 0) { return 10; }
+    return 0;
+}
+
+// A body larger than the connection window must go through the scheduler.
+// The first frame drains the window. Only the resumed final byte ends it.
+int32 checkSplitBody() {
+    H2Session session = new H2Session();
+    session.prefaced = true;
+    Vector<uint8> frame = [0,0,3,1,5,0,0,0,1,130,132,134];
+    session.input.append(frame, 0, frame.size());
+    int32 at = session.receive() - 1;
+    if (at < 1) { return 1; }
+    Vector<uint8> bytes = new Vector<uint8>();
+    bytes.resize(4);
+    bytes[3] = 90;
+    session.sendWindow = 3;
+    session.respond(at, 200, "text/plain", string_from_bytes(bytes), "local");
+    view<H2InboundStream> stream = session.slots[at];
+    if (stream.offset != 0 || stream.sent) { return 2; }
+    session.emitData();
+    if (stream.offset != 3 || stream.sent || session.sendWindow != 0) { return 3; }
+    if (session.afterWrite.size() != 0) { return 4; }
+    session.output.consume(session.output.size);
+    session.written();
+    if (session.opened != 1) { return 5; }
+    view<Vector<uint8>> pending = session.output.data();
+    if (pending.size() == 0) { return 9; }
+    session.sendWindow = 1;
+    session.emitData();
+    if (!stream.sent || session.output.size != 10 || session.afterWrite.size() != 1) { return 6; }
+    view<Vector<uint8>> wire = session.output.data();
+    if (wire[4] != 1 || wire[9] != 90 || session.sendWindow != 0) { return 7; }
+    session.output.consume(session.output.size);
+    session.written();
+    if (session.opened != 0) { return 8; }
+    session.disconnect();
+    return 0;
+}
+
+int32 main() {
+    int32 drained = checkDrainedResponse(false, false);
+    if (drained != 0) { return 20 + drained; }
+    drained = checkDrainedResponse(true, false);
+    if (drained != 0) { return 50 + drained; }
+    drained = checkDrainedResponse(false, true);
+    if (drained != 0) { return 60 + drained; }
+    drained = checkDrainedResponse(true, true);
+    if (drained != 0) { return 70 + drained; }
+    int32 split = checkSplitBody();
+    if (split != 0) { return 40 + split; }
+    Vector<uint8> settings=[0,0,0,4,0,0,0,0,0];
+    H2Frame frame=new H2Frame(settings);
+    if (frame.decode(0,16384)!=9 || frame.type!=4) {return 1;}
+    HttpRequest request=new HttpRequest();
+    request.method="GET"; request.setTarget("/books/7?format=json");
+    HttpRouter routes=new HttpRouter(); routes.add("GET","/books/:id",11);
+    if (routes.resolve(request)!=11 || request.parameter("id")!="7") {return 2;}
+    if (httpsDecimal(443)!="443") {return 3;}
+    H2Buffer buffer=new H2Buffer();
+    buffer.reserve(4096); buffer.size=9; buffer.consume(4);
+    if (buffer.start!=4 || buffer.size!=5) {return 4;}
+    buffer.consume(5); view<Vector<uint8>> storage=buffer.data();
+    if (buffer.start!=0 || buffer.size!=0 || storage.size()!=4096) {return 5;}
+    buffer.reserve(8192); buffer.size=1; buffer.consume(1);
+    if (storage.size()!=0) {return 6;}
+    buffer.reserve(32); buffer.reset();
+    if (storage.size()!=0) {return 7;}
+    H2HpackTable table=new H2HpackTable(); H2HpackBlock fields=new H2HpackBlock();
+    Vector<uint8> indexed=[131,133,135];
+    if (h2HpackParseRequest(table,indexed,true,fields)!=0) {return 8;}
+    if (fields.method!="POST" || fields.path!="/index.html" || fields.scheme!="https") {return 9;}
+    fields.clear(); Vector<uint8> duplicate=[130,131];
+    if (h2HpackParseRequest(table,duplicate,true,fields)!=-1) {return 10;}
+    fields.clear(); Vector<uint8> late=[147,130];
+    if (h2HpackParseRequest(table,late,true,fields)!=-1) {return 11;}
+    fields.clear(); if (h2HpackParseRequest(table,indexed,false,fields)!=-1) {return 12;}
+    Vector<uint8> lengthBytes=new Vector<uint8>(); lengthBytes.resize(23);
+    if (h2HpackEncodeLength(lengthBytes,0,0)!=4 || lengthBytes[3]!=48) {return 13;}
+    if (h2HpackEncodeLength(lengthBytes,0,18446744073709551615)!=23) {return 14;}
+    string digits=string_from_bytes(lengthBytes);
+    if (digits.slice(3,20)!="18446744073709551615") {return 15;}
+    emitText("H2O + HTTP + HTTPS passed\n");
+    return 0;
+}

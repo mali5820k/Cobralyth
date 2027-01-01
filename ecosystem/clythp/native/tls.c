@@ -88,7 +88,11 @@ int pkg_tls_open(const char *host,const char *port) {
         if(!X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(connection),host))goto fail;
     } else {
         SSL_set_hostflags(connection,X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+#if OPENSSL_VERSION_MAJOR >= 4
+        if(!SSL_set1_dnsname(connection,host) || !SSL_set_tlsext_host_name(connection,host))goto fail;
+#else
         if(!SSL_set1_host(connection,host) || !SSL_set_tlsext_host_name(connection,host))goto fail;
+#endif
     }
     static const unsigned char alpn[]={8,'h','t','t','p','/','1','.','1'};
     if(SSL_set_alpn_protos(connection,alpn,sizeof alpn)!=0)goto fail;

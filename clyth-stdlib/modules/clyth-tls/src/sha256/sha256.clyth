@@ -1,0 +1,223 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-FileCopyrightText: The Mbed TLS Contributors
+// Provenance (mbedtls-sha256): Initial state, round constants, portable SHA-256 message expansion and compression, incremental buffering and final big-endian padding adapted from library/sha256.c. Checked slice updates, context lifecycle and hexadecimal output are original Clyth.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Modified from Mbed TLS library/sha256.c at 068ff080b369adfac81509f9b57b2afabaf82dc5.
+// The upstream file is licensed Apache-2.0 OR GPL-2.0-or-later; this native port
+// uses Apache-2.0. The initialization, constants, portable rounds, big-endian
+// length and padding are adapted. The Clyth incremental checked API is original.
+// Complete upstream text and source notices accompany the package and applications.
+
+exception Sha256Error { Bounds, Length, Finalized }
+
+// Each argument is an unsigned 32-bit word. Unsigned arithmetic wraps modulo
+// 2^32. The divisor and multiplier encode a constant right rotation.
+uint32 sha256Rotate(uint32 x, uint32 divisor, uint32 multiplier) {
+    return bit_or(x / divisor, x * multiplier);
+}
+uint32 sha256Small0(uint32 x) {
+    return bit_xor(bit_xor(sha256Rotate(x, 128, 33554432), sha256Rotate(x, 262144, 16384)), x / 8);
+}
+uint32 sha256Small1(uint32 x) {
+    return bit_xor(bit_xor(sha256Rotate(x, 131072, 32768), sha256Rotate(x, 524288, 8192)), x / 1024);
+}
+uint32 sha256Big0(uint32 x) {
+    return bit_xor(bit_xor(sha256Rotate(x, 4, 1073741824), sha256Rotate(x, 8192, 524288)), sha256Rotate(x, 4194304, 1024));
+}
+uint32 sha256Big1(uint32 x) {
+    return bit_xor(bit_xor(sha256Rotate(x, 64, 67108864), sha256Rotate(x, 2048, 2097152)), sha256Rotate(x, 33554432, 128));
+}
+
+struct Sha256 {
+    private Vector<uint32> state;
+    private Vector<uint32> constants;
+    private Vector<uint32> schedule;
+    private Vector<uint8> block;
+    private uint64 bytes;
+    private int32 used;
+    private bool finished;
+
+    constructor() {
+        this.constants.reserve(64);
+        this.constants.push(cast<uint32>(1116352408));
+        this.constants.push(cast<uint32>(1899447441));
+        this.constants.push(cast<uint32>(3049323471));
+        this.constants.push(cast<uint32>(3921009573));
+        this.constants.push(cast<uint32>(961987163));
+        this.constants.push(cast<uint32>(1508970993));
+        this.constants.push(cast<uint32>(2453635748));
+        this.constants.push(cast<uint32>(2870763221));
+        this.constants.push(cast<uint32>(3624381080));
+        this.constants.push(cast<uint32>(310598401));
+        this.constants.push(cast<uint32>(607225278));
+        this.constants.push(cast<uint32>(1426881987));
+        this.constants.push(cast<uint32>(1925078388));
+        this.constants.push(cast<uint32>(2162078206));
+        this.constants.push(cast<uint32>(2614888103));
+        this.constants.push(cast<uint32>(3248222580));
+        this.constants.push(cast<uint32>(3835390401));
+        this.constants.push(cast<uint32>(4022224774));
+        this.constants.push(cast<uint32>(264347078));
+        this.constants.push(cast<uint32>(604807628));
+        this.constants.push(cast<uint32>(770255983));
+        this.constants.push(cast<uint32>(1249150122));
+        this.constants.push(cast<uint32>(1555081692));
+        this.constants.push(cast<uint32>(1996064986));
+        this.constants.push(cast<uint32>(2554220882));
+        this.constants.push(cast<uint32>(2821834349));
+        this.constants.push(cast<uint32>(2952996808));
+        this.constants.push(cast<uint32>(3210313671));
+        this.constants.push(cast<uint32>(3336571891));
+        this.constants.push(cast<uint32>(3584528711));
+        this.constants.push(cast<uint32>(113926993));
+        this.constants.push(cast<uint32>(338241895));
+        this.constants.push(cast<uint32>(666307205));
+        this.constants.push(cast<uint32>(773529912));
+        this.constants.push(cast<uint32>(1294757372));
+        this.constants.push(cast<uint32>(1396182291));
+        this.constants.push(cast<uint32>(1695183700));
+        this.constants.push(cast<uint32>(1986661051));
+        this.constants.push(cast<uint32>(2177026350));
+        this.constants.push(cast<uint32>(2456956037));
+        this.constants.push(cast<uint32>(2730485921));
+        this.constants.push(cast<uint32>(2820302411));
+        this.constants.push(cast<uint32>(3259730800));
+        this.constants.push(cast<uint32>(3345764771));
+        this.constants.push(cast<uint32>(3516065817));
+        this.constants.push(cast<uint32>(3600352804));
+        this.constants.push(cast<uint32>(4094571909));
+        this.constants.push(cast<uint32>(275423344));
+        this.constants.push(cast<uint32>(430227734));
+        this.constants.push(cast<uint32>(506948616));
+        this.constants.push(cast<uint32>(659060556));
+        this.constants.push(cast<uint32>(883997877));
+        this.constants.push(cast<uint32>(958139571));
+        this.constants.push(cast<uint32>(1322822218));
+        this.constants.push(cast<uint32>(1537002063));
+        this.constants.push(cast<uint32>(1747873779));
+        this.constants.push(cast<uint32>(1955562222));
+        this.constants.push(cast<uint32>(2024104815));
+        this.constants.push(cast<uint32>(2227730452));
+        this.constants.push(cast<uint32>(2361852424));
+        this.constants.push(cast<uint32>(2428436474));
+        this.constants.push(cast<uint32>(2756734187));
+        this.constants.push(cast<uint32>(3204031479));
+        this.constants.push(cast<uint32>(3329325298));
+        this.state.reserve(8);
+        this.schedule.reserve(64);
+        this.block.reserve(64);
+        int32 i = 0;
+        while (i < 64) {
+            if (i < 8) { this.state.push(0); }
+            this.schedule.push(0);
+            this.block.push(0);
+            i = i + 1;
+        }
+        this.reset();
+    }
+    void reset() {
+        this.state[0] = cast<uint32>(1779033703);
+        this.state[1] = cast<uint32>(3144134277);
+        this.state[2] = cast<uint32>(1013904242);
+        this.state[3] = cast<uint32>(2773480762);
+        this.state[4] = cast<uint32>(1359893119);
+        this.state[5] = cast<uint32>(2600822924);
+        this.state[6] = cast<uint32>(528734635);
+        this.state[7] = cast<uint32>(1541459225);
+        this.bytes = 0;
+        this.used = 0;
+        this.finished = false;
+    }
+    private void compress() {
+        uint32 a = this.state[0];
+        uint32 b = this.state[1];
+        uint32 c = this.state[2];
+        uint32 d = this.state[3];
+        uint32 e = this.state[4];
+        uint32 f = this.state[5];
+        uint32 g = this.state[6];
+        uint32 h = this.state[7];
+        int32 i = 0;
+        while (i < 64) {
+            uint32 word = 0;
+            if (i < 16) {
+                int32 j = 0;
+                while (j < 4) {
+                    word = word * 256 + cast<uint32>(this.block[4 * i + j]);
+                    j = j + 1;
+                }
+            } else {
+                word = sha256Small1(this.schedule[i - 2]) + this.schedule[i - 7]
+                     + sha256Small0(this.schedule[i - 15]) + this.schedule[i - 16];
+            }
+            this.schedule[i] = word;
+            uint32 choose = bit_xor(g, bit_and(e, bit_xor(f, g)));
+            uint32 majority = bit_or(bit_and(a, b), bit_and(c, bit_or(a, b)));
+            uint32 t1 = h + sha256Big1(e) + choose + this.constants[i] + word;
+            uint32 t2 = sha256Big0(a) + majority;
+            h = g; g = f; f = e; e = d + t1;
+            d = c; c = b; b = a; a = t1 + t2;
+            i = i + 1;
+        }
+        this.state[0] = this.state[0] + a; this.state[1] = this.state[1] + b;
+        this.state[2] = this.state[2] + c; this.state[3] = this.state[3] + d;
+        this.state[4] = this.state[4] + e; this.state[5] = this.state[5] + f;
+        this.state[6] = this.state[6] + g; this.state[7] = this.state[7] + h;
+    }
+    void update(view<Vector<uint8>> input, int32 offset, int32 length) {
+        if (this.finished) { raise Sha256Error.Finalized("reset before adding more bytes"); }
+        if (offset < 0 || offset > input.size() || length < 0 || length > input.size() - offset) {
+            raise Sha256Error.Bounds("invalid SHA-256 input slice");
+        }
+        uint64 count = cast<uint64>(length);
+        if (this.bytes > cast<uint64>(2305843009213693951) - count) {
+            raise Sha256Error.Length("SHA-256 bit length would overflow");
+        }
+        int32 stop = offset + length;
+        while (offset < stop) {
+            this.block[this.used] = input[offset];
+            this.used = this.used + 1;
+            if (this.used == 64) {
+                this.compress();
+                this.used = 0;
+            }
+            offset = offset + 1;
+        }
+        this.bytes = this.bytes + count;
+    }
+    string finishHex() {
+        if (this.finished) { raise Sha256Error.Finalized("digest already finalized"); }
+        string digits = "0123456789abcdef";
+        string hex = string_storage(64);
+        this.block[this.used] = 128;
+        this.used = this.used + 1;
+        if (this.used > 56) {
+            while (this.used < 64) { this.block[this.used] = 0; this.used = this.used + 1; }
+            this.compress();
+            this.used = 0;
+        }
+        while (this.used < 56) { this.block[this.used] = 0; this.used = this.used + 1; }
+        uint64 bits = this.bytes * 8;
+        int32 i = 64;
+        while (i > 56) {
+            i = i - 1;
+            this.block[i] = cast<uint8>(bits % 256);
+            bits = bits / 256;
+        }
+        this.compress();
+        i = 0;
+        while (i < 8) {
+            uint32 word = this.state[i];
+            int32 digit = 8;
+            while (digit > 0) {
+                digit = digit - 1;
+                hex[i * 8 + digit] = digits[cast<int32>(word % 16)];
+                word = word / 16;
+            }
+            i = i + 1;
+        }
+        this.finished = true;
+        return hex;
+    }
+}

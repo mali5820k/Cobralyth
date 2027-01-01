@@ -1,0 +1,58 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-kafka
+int32 main() {
+    if (kafkaCrc("123456789")!=3808858755) { return 1; }
+    string text="a".repeat(10000);
+    string batch=kafkaBatch(text,1700000000000);
+    if (kafkaReadValue(batch,0)!=text) { return 2; }
+    int64 i=0;
+    while (i<65) {
+        bool failed=false;
+        try { kafkaReadValue(string_slice(batch,0,i),0); }
+        catch (KafkaError.Protocol e) { failed=true; }
+        if (!failed) { return 3; }
+        i=i+1;
+    }
+    Vector<string> rows=new Vector<string>();
+    int32 index=0;
+    while (index<128) { rows.push("row"); index=index+1; }
+    rows.push("last");
+    string grouped=kafkaBatchMany(rows,0);
+    if (kafkaReadValue(grouped,128)!="last" || kafkaReadValue(grouped,64)!="row") { return 6; }
+    bool empty=false;
+    try { kafkaReadValue(grouped,129); } catch (KafkaError.Empty e) { empty=true; }
+    if (!empty) { return 7; }
+    // The upper half of the signed 32-bit offset range needs all 32
+    // ZigZag bits. Short length deltas do not exercise this case.
+    Vector<uint8> big=[254,255,255,255,15,255,255,255,255,15];
+    KafkaReader deltaReader=new KafkaReader(string_from_bytes(big));
+    if (deltaReader.delta()!=2147483647 || deltaReader.delta()!=-2147483648) { return 8; }
+    bool invalid=false;
+    big[4]=16;
+    KafkaReader badDelta=new KafkaReader(string_from_bytes(big));
+    try { badDelta.delta(); } catch (KafkaError.Protocol e) { invalid=true; }
+    if (!invalid) { return 9; }
+    Vector<KafkaRecord> records=new Vector<KafkaRecord>();
+    KafkaRecord pair=new KafkaRecord();
+    pair.hasKey=true; pair.key=""; pair.value="a";
+    pair.addHeader("trace","",false);
+    pair.addHeader("trace","",true);
+    records.push(pair);
+    KafkaRecord deleted=new KafkaRecord(); deleted.hasKey=true; deleted.key="k"; deleted.tombstone=true;
+    records.push(deleted);
+    string encoded=kafkaBatchRecords(records,1700000000000);
+    KafkaRecord got=kafkaReadRecord(encoded,0);
+    KafkaRecord gone=kafkaReadRecord(encoded,1);
+    if (!got.hasKey || got.key!="" || got.value!="a" || got.tombstone || got.headers.size()!=2 ||
+        got.headers[0].isNull || !got.headers[1].isNull || !gone.tombstone || gone.key!="k") { return 10; }
+    KafkaRecord conflict=new KafkaRecord(); conflict.tombstone=true; conflict.value="hidden";
+    records.push(conflict);
+    bool conflictCaught=false;
+    try { kafkaBatchRecords(records,0); } catch (KafkaError.Protocol e) { conflictCaught=true; }
+    if (!conflictCaught) { return 11; }
+    batch[100]=cast<char>(98);
+    try { kafkaReadValue(batch,0); }
+    catch (KafkaError.Protocol e) { return 0; }
+    return 4;
+}

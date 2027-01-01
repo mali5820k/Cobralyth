@@ -1,0 +1,99 @@
+--- a/compiler/selfhost/net_adapters.clyth
++++ b/compiler/selfhost/net_adapters.clyth
+@@ -21,6 +21,7 @@
+     if (named(name,"intrinsic_NetArgByte")) { return 15; }
+     if (named(name,"intrinsic_NetListenIPv4")) { return 16; }
+     if (named(name,"intrinsic_NetRequestStop")) { return 17; }
++    if (named(name,"intrinsic_NetResolveIPv4")) { return 19; }
+     if (named(name,"intrinsic_NetConnectIPv4")) { return 18; }
+     if (named(name,"intrinsic_ProcessSpawn")) { return 32; }
+     if (named(name,"intrinsic_ProcessPoll")) { return 33; }
+@@ -55,6 +56,7 @@
+     if (op==16) { return "listen_ipv4"; }
+     if (op==17) { return "request_stop"; }
+     if (op==18) { return "connect_ipv4"; }
++    if (op==19) { return "resolve_ipv4"; }
+     if (op==32) { return "spawn"; }
+     if (op==33) { return "poll"; }
+     if (op==34) { return "signal"; }
+@@ -78,6 +80,7 @@
+     if (op==53) { return "ibii"; }
+     if (op==54) { return "b"; }
+     if (op==18) { return "iii"; }
++    if (op==19) { return "bv"; }
+     if (op==15) { return "ii"; } if (op==16) { return "ii"; }
+     if (op==1) { return "i"; }
+     if (op==2) { return "i"; }
+@@ -107,7 +110,7 @@
+     if (op>=32) { emitText("@clyth_process_"); } else { emitText("@clyth_net_"); }
+     return emitText(netSymbol(op));
+ }
+-int32 netDeclarations() { platformDeclarations(1,18); platformDeclarations(32,37); return platformDeclarations(48,54); }
++int32 netDeclarations() { platformDeclarations(1,19); platformDeclarations(32,37); return platformDeclarations(48,54); }
+ int32 platformDeclarations(int32 first,int32 last) {
+     int32 op=first; while (op<=last) {
+         if (op==12) { op=op+1; }
+--- a/stdlib/net.clyth
++++ b/stdlib/net.clyth
+@@ -100,3 +100,17 @@
+     int32 devicePaths(view<Vector<uint8>> output) { return intrinsic_TtyDevices(output); }
+     void on_free() { if (this.descriptor!=0) { intrinsic_TtyRestore(this.descriptor-1,this.previous); } }
+ }
++
++// Resolve an explicitly supplied network host with the system IPv4 resolver.
++// Fill an existing 1..64-slot output on success; each entry has host-order
++// IPv4 bits. Errors are negative errno and leave the output unchanged.
++struct NetworkResolver {
++    int32 ipv4(string host,view<Vector<int32>> addresses) {
++        Vector<uint8> name=string_to_bytes(host);
++        return intrinsic_NetResolveIPv4(name,addresses);
++    }
++}
++int32 resolveIPv4(string host,view<Vector<int32>> addresses) {
++    NetworkResolver resolver=new NetworkResolver();
++    return resolver.ipv4(host,addresses);
++}
+--- a/runtime/platform.c
++++ b/runtime/platform.c
+@@ -711,3 +711,41 @@
+     if (closedir(dir)<0 && used>=0) return -errno;
+     return used;
+ }
++
++// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
++// The platform resolves addresses only. TLS callers verify the DNS identity
++// independently, even when a local name service supplies the numeric result.
++#include <netdb.h>
++int32_t clyth_net_resolve_ipv4(const ByteVector *name,Vector *out) {
++    if (!name || !name->data || name->size<1 || name->size>253 ||
++        !out || !out->data || out->size<1 || out->size>64 ||
++        memchr(name->data,0,(size_t)name->size)) return -EINVAL;
++    char host[254];
++    memcpy(host,name->data,(size_t)name->size);
++    host[name->size]=0;
++    struct addrinfo hints={.ai_family=AF_INET,.ai_socktype=SOCK_STREAM};
++    struct addrinfo *list=NULL;
++    int result=getaddrinfo(host,NULL,&hints,&list);
++    if (result) {
++        if (result==EAI_SYSTEM) return errno?-errno:-EIO;
++        if (result==EAI_AGAIN) return -EAGAIN;
++        if (result==EAI_NONAME) return -ENOENT;
++        if (result==EAI_MEMORY) return -ENOMEM;
++        return -EHOSTUNREACH;
++    }
++    int32_t found=0;
++    uint32_t addresses[64];
++    for (const struct addrinfo *it=list;it;it=it->ai_next) {
++        if (it->ai_family!=AF_INET || !it->ai_addr || it->ai_addrlen<sizeof(struct sockaddr_in)) continue;
++        uint32_t address=ntohl(((const struct sockaddr_in *)it->ai_addr)->sin_addr.s_addr);
++        int32_t i=0;
++        while(i<found && addresses[i]!=address) i++;
++        if(i!=found) continue;
++        if(found==out->size){freeaddrinfo(list);return -ENOSPC;}
++        addresses[found++]=address;
++    }
++    freeaddrinfo(list);
++    if (!found) return -ENOENT;
++    memcpy(out->data,addresses,(size_t)found*sizeof(*addresses));
++    return found;
++}

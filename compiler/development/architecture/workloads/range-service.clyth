@@ -1,0 +1,63 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Generate download byte ranges for the complete, equal-sized pieces of a file.
+import web
+struct DownloadPart {
+    int32 first;
+    int32 last;
+}
+void appendText(view<Vector<uint8>> out,string text) {
+    int64 at=0;
+    while (at<text.length) {
+        out.push(cast<uint8>(text[at]));
+        at=at+1;
+    }
+}
+string rangeManifest(int32 count,int32 width) {
+    Vector<DownloadPart> parts=new Vector<DownloadPart>();
+    int32 index=0;
+    while (index<count) {
+        DownloadPart part=new DownloadPart();
+        part.first=index*width;
+        part.last=(index+1)*width-1;
+        parts.push(part);
+        index=index+1;
+    }
+    Vector<uint8> out=new Vector<uint8>();
+    appendText(out,"first,last\n");
+    index=0;
+    while (index<count) {
+        view<DownloadPart> part=parts[index];
+        appendText(out,http1Decimal(cast<int64>(part.first)));
+        out.push(44);
+        appendText(out,http1Decimal(cast<int64>(part.last)));
+        out.push(10);
+        index=index+1;
+    }
+    return string_from_bytes(out);
+}
+struct ManifestService {
+    bool before(view<HttpRequest> req,view<HttpResponse> res) { return true; }
+    void handle(int32 route,view<HttpRequest> req,view<HttpResponse> res) {
+        // The endpoint accepts 0..256 complete 4096-byte chunks.
+        string digits=req.parameter("count");
+        int32 count=0;int64 i=0;
+        if(digits.length==0 || digits.length>3){res.text(400,"invalid count");return;}
+        while(i<digits.length){
+            int32 digit=cast<int32>(digits[i])-48;
+            if(digit<0 || digit>9){res.text(400,"invalid count");return;}
+            count=count*10+digit;i=i+1;
+        }
+        if(count>256){res.text(400,"invalid count");return;}
+        res.text(200,rangeManifest(count,4096));
+    }
+}
+int32 main(){
+    ProcessControl process=new ProcessControl();
+    int32 port=httpArgumentPort(process,1);
+    if(port<1){return 2;}
+    HttpRouter routes=new HttpRouter();routes.add("GET","/ranges/:count",1);
+    ManifestService app=new ManifestService();HttpServer server=new HttpServer();
+    if(process.watchTermination()!=0 || server.startHttp1IPv4(2130706433,port)!=0){return 3;}
+    return httpRun<ManifestService>(server,app,routes,process);
+}

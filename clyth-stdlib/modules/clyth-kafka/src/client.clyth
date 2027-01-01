@@ -1,0 +1,554 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// Record batch header adapted from Apache Kafka 3.9.0 DefaultRecordBatch.writeHeader.
+// Copyright 2024 The Apache Software Foundation. Modified for bounded uncompressed record batches.
+// See UPSTREAM_PROVENANCE.md and licenses/kafka/{LICENSE,NOTICE}.
+module-semantics: share-by-default
+import clyth-tls
+exception KafkaError { Authentication, Protocol, Limit, Broker, Transport, Timeout, Empty }
+
+uint32 kafkaCrc(string body) {
+    uint32 crc=4294967295;
+    int64 i=0;
+    while (i<body.length) {
+        crc=bit_xor(crc,cast<uint32>(cast<uint8>(body[i])));
+        int32 j=0;
+        while (j<8) {
+            if (crc%2==1) { crc=bit_xor(crc/2,cast<uint32>(2197175160)); }
+            else { crc=crc/2; }
+            j=j+1;
+        }
+        i=i+1;
+    }
+    return bit_xor(crc,cast<uint32>(4294967295));
+}
+struct KafkaWriter {
+    private Vector<uint8> data;
+    void put(uint64 number,int32 width) {
+        if (width<1 || width>8) { raise KafkaError.Protocol("Invalid integer width"); }
+        int32 base=this.data.size();
+        this.data.resize(base+width);
+        while (width>0) {
+            width=width-1; this.data[base+width]=cast<uint8>(number%256); number=number/256;
+        }
+    }
+    void bytes(string s) {
+        int64 i=0; while (i<s.length) { this.data.push(cast<uint8>(s[i])); i=i+1; }
+    }
+    void text(string s) {
+        if (s.length>32767) { raise KafkaError.Limit("Kafka string too long"); }
+        this.put(cast<uint64>(s.length),2); this.bytes(s);
+    }
+    void delta(int32 n) {
+        if (n<0 || n>1048576) { raise KafkaError.Limit("Record length exceeds limit"); }
+        int32 num=n*2;
+        while (num>=128) { this.data.push(cast<uint8>(num%128+128)); num=num/128; }
+        this.data.push(cast<uint8>(num));
+    }
+    string finish() { return string_from_bytes(this.data); }
+}
+struct KafkaReader {
+    private string data;
+    private int64 pos;
+    constructor(string s) { this.data=s; }
+    int64 remaining() { return this.data.length-this.pos; }
+    uint64 get(int32 width) {
+        if (width<1 || width>8 || cast<int64>(width)>this.remaining()) { raise KafkaError.Protocol("Truncated integer"); }
+        uint64 result=0;
+        while (width>0) {
+            result=result*256+cast<uint64>(cast<uint8>(this.data[this.pos]));
+            this.pos=this.pos+1; width=width-1;
+        }
+        return result;
+    }
+    string take(int64 n) {
+        if (n<0 || n>this.remaining()) { raise KafkaError.Protocol("Truncated data"); }
+        string value=string_slice(this.data,this.pos,n); this.pos=this.pos+n; return value;
+    }
+    void skipTimestamp() {
+        int32 count=0;
+        while (count<10) {
+            uint64 b=this.get(1);
+            if (count==9 && b>1) { raise KafkaError.Protocol("Timestamp delta exceeds 64 bits"); }
+            if (b<128) { return; }
+            count=count+1;
+        }
+        raise KafkaError.Protocol("Invalid timestamp delta");
+    }
+    int32 delta() {
+        int64 factor=1; int64 n=0; int32 i=0;
+        while (i<5) {
+            int32 b=cast<int32>(this.get(1));
+            if (i==4 && b>15) { raise KafkaError.Protocol("Invalid record varint"); }
+            n=n+cast<int64>(b%128)*factor;
+            if (b<128) { if (n%2==1) { return cast<int32>(-1-n/2); } return cast<int32>(n/2); }
+            factor=factor*128; i=i+1;
+        }
+        raise KafkaError.Protocol("Missing record length");
+    }
+}
+struct KafkaHeader {
+    string name;
+    string value;
+    bool isNull;
+}
+
+struct KafkaRecord {
+    bool hasKey;
+    string key;
+    bool tombstone;
+    string value;
+    Vector<KafkaHeader> headers;
+    void addHeader(string name,string value,bool isNull) {
+        int32 index=this.headers.size();
+        if (index>=4096) { raise KafkaError.Limit("Too many headers"); }
+        if (isNull && value.length!=0) { raise KafkaError.Protocol("Null header has a payload"); }
+        this.headers.growTo(index+1);
+        view<KafkaHeader> field=this.headers[index];
+        field.name=name; field.value=value; field.isNull=isNull;
+    }
+}
+
+string kafkaBatch(string value,int64 millis) {
+    Vector<string> values=new Vector<string>();
+    values.push(value);
+    return kafkaBatchMany(values,millis);
+}
+string kafkaBatchMany(view<Vector<string>> values,int64 millis) {
+    Vector<KafkaRecord> empty=new Vector<KafkaRecord>();
+    return kafkaEncodeBatch(values,empty,false,millis);
+}
+string kafkaBatchRecords(view<Vector<KafkaRecord>> records,int64 millis) {
+    Vector<string> empty=new Vector<string>();
+    return kafkaEncodeBatch(empty,records,true,millis);
+}
+
+void kafkaPutData(view<KafkaWriter> out,string value,bool absent) {
+    if (absent) {
+        if (value.length!=0) { raise KafkaError.Protocol("Null field has a payload"); }
+        out.put(1,1);
+    } else {
+        if (value.length>900000) { raise KafkaError.Limit("Record field too large"); }
+        out.delta(cast<int32>(value.length)); out.bytes(value);
+    }
+}
+
+string kafkaEncodeBatch(view<Vector<string>> values,view<Vector<KafkaRecord>> records,bool structured,int64 millis) {
+    int32 count=values.size();
+    if (structured) { count=records.size(); }
+    if (count<1 || count>4096 || millis<0) { raise KafkaError.Limit("Invalid batch count or timestamp"); }
+    KafkaWriter content=new KafkaWriter();
+    content.put(0,2); content.put(cast<uint64>(count-1),4);
+    content.put(cast<uint64>(millis),8); content.put(cast<uint64>(millis),8);
+    content.put(18446744073709551615,8); content.put(65535,2);
+    content.put(4294967295,4); content.put(cast<uint64>(count),4);
+    int32 index=0;
+    int64 total=0;
+    while (index<count) {
+        KafkaWriter record=new KafkaWriter();
+        record.put(0,2); record.delta(index);
+        if (structured) {
+            view<KafkaRecord> row=records[index];
+            if (row.headers.size()>4096) { raise KafkaError.Limit("Too many headers"); }
+            total=total+row.key.length+row.value.length;
+            if (total>900000) { raise KafkaError.Limit("Batch exceeds 900000 data bytes"); }
+            kafkaPutData(record,row.key,!row.hasKey); kafkaPutData(record,row.value,row.tombstone);
+            record.delta(row.headers.size());
+            int32 h=0;
+            while (h<row.headers.size()) {
+                view<KafkaHeader> header=row.headers[h];
+                total=total+header.name.length+header.value.length+2;
+                if (total>900000) { raise KafkaError.Limit("Batch exceeds 900000 data bytes"); }
+                kafkaPutData(record,header.name,false); kafkaPutData(record,header.value,header.isNull);
+                h=h+1;
+            }
+        } else {
+            total=total+values[index].length;
+            if (total>900000) { raise KafkaError.Limit("Batch exceeds 900000 value bytes"); }
+            record.put(1,1); record.delta(cast<int32>(values[index].length));
+            record.bytes(values[index]); record.put(0,1);
+        }
+        string item=record.finish();
+        content.delta(cast<int32>(item.length)); content.bytes(item);
+        index=index+1;
+    }
+    string fields=content.finish();
+    KafkaWriter batch=new KafkaWriter();
+    batch.put(0,8); batch.put(cast<uint64>(fields.length+9),4);
+    batch.put(4294967295,4); batch.put(2,1);
+    batch.put(cast<uint64>(kafkaCrc(fields)),4); batch.bytes(fields);
+    return batch.finish();
+}
+string kafkaReadValue(string raw,int64 offset) {
+    KafkaRecord row=kafkaReadRecord(raw,offset);
+    if (row.tombstone) { raise KafkaError.Empty("Value deleted"); }
+    return row.value;
+}
+
+KafkaRecord kafkaReadRecord(string raw,int64 offset) {
+    KafkaReader input=new KafkaReader(raw);
+    int64 base=cast<int64>(input.get(8));
+    if (base<0 || offset<base) { raise KafkaError.Protocol("Offset precedes batch"); }
+    int64 size=cast<int64>(input.get(4));
+    if (size<49 || size>input.remaining()) { raise KafkaError.Protocol("Invalid batch size"); }
+    input.get(4);
+    if (input.get(1)!=2) { raise KafkaError.Protocol("Expected magic 2"); }
+    uint32 crc=cast<uint32>(input.get(4));
+    string fields=input.take(size-9);
+    if (crc!=kafkaCrc(fields)) { raise KafkaError.Protocol("Record batch CRC mismatch"); }
+    KafkaReader data=new KafkaReader(fields);
+    uint64 flags=data.get(2);
+    if (flags!=0 && flags!=8) { raise KafkaError.Protocol("Expected uncompressed non-transactional records"); }
+    int64 last=cast<int64>(data.get(4));
+    data.take(30);
+    int32 count=cast<int32>(data.get(4));
+    if (count<1 || count>4096 || last>2147483647) { raise KafkaError.Limit("Invalid batch extent"); }
+    int64 wanted=offset-base;
+    int64 previous=-1;
+    int32 index=0;
+    KafkaRecord result=new KafkaRecord();
+    bool found=false;
+    while (index<count) {
+        int32 width=data.delta();
+        if (width<6) { raise KafkaError.Protocol("Record too short"); }
+        KafkaReader record=new KafkaReader(data.take(cast<int64>(width)));
+        if (record.get(1)!=0) { raise KafkaError.Protocol("Unsupported attributes"); }
+        record.skipTimestamp();
+        int64 position=cast<int64>(record.delta());
+        if (position<=previous || position>last) { raise KafkaError.Protocol("Invalid offset delta"); }
+        previous=position;
+        int32 key=record.delta();
+        if (key>=0) {
+            string name=record.take(cast<int64>(key));
+            if (position==wanted) { result.hasKey=true; result.key=name; }
+        } else { if (key!=-1) { raise KafkaError.Protocol("Invalid key length"); } }
+        int32 n=record.delta();
+        if (n>=0) {
+            string value=record.take(cast<int64>(n));
+            if (position==wanted) { result.value=value; }
+        } else { if (n!=-1) { raise KafkaError.Protocol("Invalid value length"); } }
+        if (position==wanted) { found=true; result.tombstone=n== -1; }
+        int32 headers=record.delta();
+        if (headers<0 || headers>4096) { raise KafkaError.Protocol("Invalid header count"); }
+        while (headers>0) {
+            string name=record.take(cast<int64>(record.delta()));
+            int32 length=record.delta();
+            string value="";
+            if (length!=-1) { value=record.take(cast<int64>(length)); }
+            if (position==wanted) {
+                result.addHeader(name,value,length== -1);
+            }
+            headers=headers-1;
+        }
+        if (record.remaining()!=0) { raise KafkaError.Protocol("Record length mismatch"); }
+        index=index+1;
+    }
+    if (data.remaining()!=0) { raise KafkaError.Protocol("Extra bytes in record batch"); }
+    if (!found) { raise KafkaError.Empty("Offset not present or value deleted"); }
+    return result;
+}
+struct KafkaChannel {
+    private TcpSocket socket;
+    private PosixPoller poll;
+    private Vector<uint64> tokens;
+    private Vector<int32> events;
+    private uint64 deadline;
+
+    constructor(uint32 host,int32 port,int32 timeout) {
+        if (timeout<1 || timeout>60000 || port<1 || port>65535) { raise KafkaError.Limit("Invalid timeout or port"); }
+        this.deadline=monotonicNanos()+cast<uint64>(timeout)*1000000;
+        this.tokens.resize(1); this.events.resize(1);
+        if (this.socket.connectIPv4(host,port,timeout)!=0 || this.poll.open()!=0 ||
+            this.poll.watch(this.socket,1,1)!=0) { raise KafkaError.Transport("Cannot open channel"); }
+    }
+    private void waitFor(int32 mask) {
+        if (this.poll.modify(this.socket,1,mask)!=0) { raise KafkaError.Transport("Cannot watch socket"); }
+        uint64 now=monotonicNanos();
+        if (now>=this.deadline) { raise KafkaError.Timeout("Deadline elapsed"); }
+        int32 n=this.poll.wait(this.tokens,this.events,cast<int32>((this.deadline-now)/1000000)+1);
+        if (n==0) { raise KafkaError.Timeout("Deadline elapsed"); }
+        if (n<0 && n!=-4) { raise KafkaError.Transport("Cannot poll socket"); }
+    }
+    void io(view<Vector<uint8>> data,int32 size,bool send) {
+        int32 pos=0;
+        while (pos<size) {
+            if (monotonicNanos()>=this.deadline) { raise KafkaError.Timeout("Deadline elapsed"); }
+            int32 n=0;
+            if (send) { n=this.socket.write(data,pos,size-pos); }
+            else { n=this.socket.read(data,pos,size-pos); }
+            if (n==-4) { continue; }
+            if (n==-11) {
+                if (send) { this.waitFor(4); } else { this.waitFor(1); }
+                continue;
+            }
+            if (n<=0) { raise KafkaError.Transport("Incomplete exchange"); }
+            pos=pos+n;
+        }
+    }
+}
+
+// Metadata v4, one requested topic. Read the full response before changing a route.
+struct KafkaLeader {
+    string host;
+    int32 port;
+    int32 node;
+}
+
+string kafkaMetadataText(view<KafkaReader> input,bool nullable) {
+    int64 n=cast<int64>(input.get(2));
+    if (nullable && n==65535) { return ""; }
+    if (n>32767) { raise KafkaError.Protocol("Bad metadata string length"); }
+    return input.take(n);
+}
+
+KafkaLeader kafkaReadLeader(string payload,string topic,int32 partition) {
+    KafkaReader reply=new KafkaReader(payload);
+    if (reply.get(4)!=1) { raise KafkaError.Protocol("Wrong metadata correlation ID"); }
+    reply.get(4);
+    int32 count=cast<int32>(reply.get(4));
+    if (count<1 || count>1024) { raise KafkaError.Limit("Invalid broker count"); }
+    Vector<KafkaLeader> brokers=new Vector<KafkaLeader>();
+    while (brokers.size()<count) {
+        KafkaLeader broker=new KafkaLeader();
+        broker.node=cast<int32>(reply.get(4));
+        broker.host=kafkaMetadataText(reply,false);
+        broker.port=cast<int32>(reply.get(4));
+        kafkaMetadataText(reply,true);
+        if (broker.node<0 || broker.host.length<1 || broker.host.length>255 || broker.port<1 || broker.port>65535) {
+            raise KafkaError.Protocol("Invalid advertised endpoint");
+        }
+        int32 pos=0;
+        while (pos<cast<int32>(broker.host.length)) {
+            if (broker.host[pos]<33 || broker.host[pos]>126) { raise KafkaError.Protocol("Invalid broker name"); }
+            pos=pos+1;
+        }
+        int32 j=0;
+        while (j<brokers.size()) {
+            if (brokers[j].node==broker.node) { raise KafkaError.Protocol("Duplicate broker"); }
+            j=j+1;
+        }
+        brokers.push(broker);
+    }
+    kafkaMetadataText(reply,true); reply.get(4);
+    if (reply.get(4)!=1) { raise KafkaError.Protocol("Expected one topic in metadata"); }
+    if (reply.get(2)!=0) { raise KafkaError.Broker("Topic metadata unavailable"); }
+    if (kafkaMetadataText(reply,false)!=topic || reply.get(1)>1) { raise KafkaError.Protocol("Unexpected topic metadata"); }
+    int32 partitions=cast<int32>(reply.get(4));
+    if (partitions<0 || partitions>65536) { raise KafkaError.Limit("Invalid partition count"); }
+    int32 selected=-1;
+    int32 i=0;
+    while (i<partitions) {
+        uint64 errorCode=reply.get(2);
+        int32 id=cast<int32>(reply.get(4));
+        int32 leader=cast<int32>(reply.get(4));
+        if (id==partition) {
+            if (selected>=0) { raise KafkaError.Protocol("Duplicate partition metadata"); }
+            if (errorCode!=0 || leader<0) { raise KafkaError.Broker("Partition has no active leader"); }
+            selected=leader;
+        }
+        int32 j=0;
+        while (j<2) {
+            int64 nodes=cast<int64>(reply.get(4));
+            if (nodes>1024) { raise KafkaError.Limit("Invalid replica count"); }
+            reply.take(nodes*4); j=j+1;
+        }
+        i=i+1;
+    }
+    if (reply.remaining()!=0) { raise KafkaError.Protocol("Trailing metadata"); }
+    i=0;
+    while (i<count) {
+        if (brokers[i].node==selected) {
+            KafkaLeader result=new KafkaLeader();
+            result.node=selected; result.host=brokers[i].host; result.port=brokers[i].port;
+            return result;
+        }
+        i=i+1;
+    }
+    raise KafkaError.Broker("Partition or leader unavailable");
+}
+
+struct KafkaPartition {
+    private string credentialFile;
+    private string username;
+    private Vector<uint32> seedAddresses;
+    private Vector<int32> seedPorts;
+    private bool durable;
+    private uint32 seedHost;
+    private int32 seedPort;
+    private uint32 host;
+    private int32 port;
+    private string topic;
+    private int32 partition;
+    constructor(uint32 host,int32 port,string topic,int32 partition) {
+        if (partition<0 || topic.length<1 || topic.length>249) { raise KafkaError.Limit("Invalid topic or partition"); }
+        this.seedHost=host; this.seedPort=port;
+        this.host=host; this.port=port; this.topic=topic; this.partition=partition;
+    }
+    private void header(view<KafkaWriter> request,uint64 api,uint64 version) {
+        request.put(api,2); request.put(version,2); request.put(1,4); request.text("clyth");
+    }
+    private void location(view<KafkaWriter> request) {
+        request.put(1,4); request.text(this.topic); request.put(1,4);
+        request.put(cast<uint64>(this.partition),4);
+    }
+    private string exchange(string request) {
+        return this.exchangeAt(this.host,this.port,request);
+    }
+    private string exchangeAt(uint32 host,int32 port,string request) {
+        KafkaChannel channel=new KafkaChannel(host,port,5000);
+        if (this.credentialFile!="") { this.authenticate(channel); }
+        return this.packet(channel,request);
+    }
+    // SCRAM authenticates each short-lived connection. No plaintext fallback.
+    void useScramFile(string name,string path) {
+        if (this.credentialFile!="" || name=="" || path=="") { raise KafkaError.Authentication("Expected one SCRAM identity"); }
+        this.username=name; this.credentialFile=path;
+    }
+    void requireAllReplicas() { this.durable=true; }
+    void addSeed(uint32 address,int32 port) {
+        if (port<1 || port>65535 || this.seedPorts.size()>=8) { raise KafkaError.Limit("Invalid backup broker"); }
+        this.seedAddresses.push(address); this.seedPorts.push(port);
+    }
+    private string token(view<KafkaChannel> channel,string content) {
+        KafkaWriter req=new KafkaWriter(); this.header(req,36,1);
+        req.put(cast<uint64>(content.length),4); req.bytes(content);
+        KafkaReader response=new KafkaReader(this.packet(channel,req.finish()));
+        if (response.get(4)!=1 || response.get(2)!=0) { raise KafkaError.Authentication("SCRAM exchange rejected by broker"); }
+        kafkaMetadataText(response,true);
+        int64 n=cast<int64>(response.get(4));
+        if (n>2048 || response.remaining()!=n+8) { raise KafkaError.Protocol("Invalid SASL authentication response"); }
+        return response.take(n);
+    }
+    private void authenticate(view<KafkaChannel> channel) {
+        KafkaWriter hello=new KafkaWriter(); this.header(hello,17,1); hello.text("SCRAM-SHA-256");
+        KafkaReader response=new KafkaReader(this.packet(channel,hello.finish()));
+        if (response.get(4)!=1 || response.get(2)!=0) { raise KafkaError.Authentication("Broker refused SCRAM-SHA-256"); }
+        uint64 n=response.get(4);
+        if (n>64) { raise KafkaError.Protocol("Invalid SASL mechanisms"); }
+        bool found=false;
+        while (n>0) {
+            if (kafkaMetadataText(response,false)=="SCRAM-SHA-256") { found=true; }
+            n=n-1;
+        }
+        if (!found || response.remaining()!=0) { raise KafkaError.Authentication("SCRAM-SHA-256 unavailable"); }
+        ScramClient auth=new ScramClient(this.username,new SecretBytes(32));
+        string challenge=this.token(channel,auth.first());
+        SecretBytes raw=new SecretBytes(1024);
+        int32 size=raw.readFile(this.credentialFile);
+        SecretBytes password=new SecretBytes(size);
+        int32 i=0;
+        while (i<size) { password.set(i,raw.get(i)); i=i+1; }
+        raw.erase();
+        string proof=auth.respond(challenge,password);
+        auth.verify(this.token(channel,proof));
+    }
+    private string packet(view<KafkaChannel> channel,string request) {
+        KafkaWriter prefix=new KafkaWriter();
+        prefix.put(cast<uint64>(request.length),4);
+        Vector<uint8> bytes=string_to_bytes(prefix.finish()+request);
+        channel.io(bytes,bytes.size(),true);
+        channel.io(bytes,4,false);
+        int32 length=0; int32 i=0;
+        while (i<4) {
+            if (length>8192) { raise KafkaError.Limit("Response too large"); }
+            length=length*256+cast<int32>(bytes[i]); i=i+1;
+        }
+        if (length<4 || length>2097152) { raise KafkaError.Limit("Response length outside bounds"); }
+        bytes.resize(length); channel.io(bytes,length,false);
+        return string_from_bytes(bytes);
+    }
+    private void check(view<KafkaReader> reply) {
+        if (reply.get(4)!=1) { raise KafkaError.Protocol("Expected one topic"); }
+        int64 n=cast<int64>(reply.get(2));
+        if (reply.take(n)!=this.topic || reply.get(4)!=1 || reply.get(4)!=cast<uint64>(this.partition)) {
+            raise KafkaError.Protocol("Unexpected topic or partition");
+        }
+        if (reply.get(2)!=0) { raise KafkaError.Broker("Broker rejected partition operation"); }
+    }
+    int32 refreshLeader() {
+        if (this.seedPorts.size()==0) { return this.lookup(this.seedHost,this.seedPort); }
+        int32 i=0;
+        while (i<=this.seedPorts.size()) {
+            uint32 address=this.seedHost; int32 port=this.seedPort;
+            if (i>0) { address=this.seedAddresses[i-1]; port=this.seedPorts[i-1]; }
+            try { return this.lookup(address,port); }
+            catch (KafkaError.Transport e) { i=i+1; }
+            catch (KafkaError.Timeout e) { i=i+1; }
+            catch (KafkaError.Broker e) { i=i+1; }
+        }
+        raise KafkaError.Broker("No seed returned a leader");
+    }
+    private int32 lookup(uint32 address,int32 port) {
+        KafkaWriter request=new KafkaWriter(); this.header(request,3,4);
+        request.put(1,4); request.text(this.topic); request.put(0,1);
+        KafkaLeader leader=kafkaReadLeader(this.exchangeAt(address,port,request.finish()),this.topic,this.partition);
+        Vector<int32> addresses=new Vector<int32>(); addresses.resize(64);
+        if (resolveIPv4(leader.host,addresses)<1) { raise KafkaError.Transport("Cannot resolve leader IPv4 address"); }
+        this.host=cast<uint32>(addresses[0]); this.port=leader.port;
+        return leader.node;
+    }
+
+    private int64 offsetFor(int64 timestamp) {
+        KafkaWriter request=new KafkaWriter(); this.header(request,2,2);
+        request.put(4294967295,4); request.put(0,1); this.location(request);
+        request.put(cast<uint64>(timestamp),8);
+        KafkaReader reply=new KafkaReader(this.exchange(request.finish()));
+        if (reply.get(4)!=1) { raise KafkaError.Protocol("Wrong offset correlation ID"); }
+        reply.get(4); this.check(reply); reply.get(8);
+        int64 offset=cast<int64>(reply.get(8));
+        if (reply.remaining()!=0 || offset< -1) { raise KafkaError.Protocol("Bad offset response"); }
+        if (offset== -1) { raise KafkaError.Empty("No offset for timestamp"); }
+        return offset;
+    }
+    int64 earliestOffset() { return this.offsetFor(-2); }
+    int64 endOffset() { return this.offsetFor(-1); }
+    int64 offsetAt(int64 millis) {
+        if (millis<0) { raise KafkaError.Limit("Expected a nonnegative timestamp"); }
+        return this.offsetFor(millis);
+    }
+    int64 produce(string value,int64 millis) {
+        Vector<string> values=new Vector<string>(); values.push(value);
+        return this.produceMany(values,millis);
+    }
+    int64 produceMany(view<Vector<string>> values,int64 millis) {
+        return this.writeBatch(kafkaBatchMany(values,millis));
+    }
+    int64 produceRecords(view<Vector<KafkaRecord>> rows,int64 millis) {
+        return this.writeBatch(kafkaBatchRecords(rows,millis));
+    }
+    private int64 writeBatch(string batch) {
+        KafkaWriter request=new KafkaWriter(); this.header(request,0,3);
+        request.put(65535,2);
+        if (this.durable) { request.put(65535,2); } else { request.put(1,2); }
+        request.put(3000,4); this.location(request);
+        request.put(cast<uint64>(batch.length),4); request.bytes(batch);
+        KafkaReader reply=new KafkaReader(this.exchange(request.finish()));
+        if (reply.get(4)!=1) { raise KafkaError.Protocol("Wrong correlation ID"); }
+        this.check(reply);
+        int64 offset=cast<int64>(reply.get(8)); reply.get(8); reply.get(4);
+        if (reply.remaining()!=0 || offset<0) { raise KafkaError.Protocol("Invalid produce response"); }
+        return offset;
+    }
+    string fetch(int64 offset) {
+        KafkaRecord row=this.fetchRecord(offset);
+        if (row.tombstone) { raise KafkaError.Empty("Value deleted"); }
+        return row.value;
+    }
+    KafkaRecord fetchRecord(int64 offset) {
+        if (offset<0) { raise KafkaError.Limit("Expected a nonnegative offset"); }
+        KafkaWriter request=new KafkaWriter(); this.header(request,1,4);
+        request.put(4294967295,4); request.put(1000,4); request.put(1,4);
+        request.put(1048576,4); request.put(0,1); this.location(request);
+        request.put(cast<uint64>(offset),8); request.put(1048576,4);
+        KafkaReader reply=new KafkaReader(this.exchange(request.finish()));
+        if (reply.get(4)!=1) { raise KafkaError.Protocol("Wrong correlation ID"); }
+        reply.get(4); this.check(reply);
+        reply.get(8); reply.get(8);
+        uint64 aborted=reply.get(4);
+        if (aborted!=4294967295 && aborted!=0) { raise KafkaError.Protocol("Transaction metadata unsupported"); }
+        int64 size=cast<int64>(reply.get(4));
+        if (size==0 || size==4294967295) { raise KafkaError.Empty("No data at that offset"); }
+        if (reply.remaining()!=size) { raise KafkaError.Protocol("Record set length mismatch"); }
+        return kafkaReadRecord(reply.take(size),offset);
+    }
+}

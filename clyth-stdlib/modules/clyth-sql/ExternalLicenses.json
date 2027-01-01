@@ -1,0 +1,61 @@
+{
+  "components": [
+    {
+      "credits": [
+        "Copyright (c) 2013-2021 Jack Christensen"
+      ],
+      "id": "pgx@5.11.0",
+      "implementationSections": [
+        "Clyth SQL adapts startup and extended query framing, parameter binding and result draining. Clyth TLS adapts the SCRAM client transcript, challenge parsing, proof and server verification. Clyth uses its own bounded cursors, socket deadlines, random bytes and secret buffers. No Go runtime or libpq is linked."
+      ],
+      "licenseFiles": [
+        {
+          "path": "licenses/pgx/LICENSE",
+          "sha256": "467f95e074fe23079a5623ed652619682692041b8551da27e3c2ddb9659a1507",
+          "text": "Copyright (c) 2013-2021 Jack Christensen\n\nMIT License\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\nLIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\nWITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/jackc/pgx/tree/5e583fa7aabfa88b796292f849fc9d7d75ac159d",
+      "revision": "5e583fa7aabfa88b796292f849fc9d7d75ac159d",
+      "sourceSha256": "19aabccfc446ebbf82d2258a97a03ce9acdb012d62a8a4a9c157349dd3bc36bd",
+      "sourceUrl": "https://github.com/jackc/pgx/blob/5e583fa7aabfa88b796292f849fc9d7d75ac159d/pgconn/auth_scram.go",
+      "spdx": "MIT"
+    },
+    {
+      "credits": [
+        "Copyright (c) 2018 Harmen"
+      ],
+      "id": "sqlittle@4edd2560b8519f0afe0a702c690a5dc2452af2d5",
+      "implementationSections": [
+        "The Clyth snapshot reader adapts varints, table page traversal, overflow payloads and record decoding. It uses an owned input image, bounded page traversal and typed accessors. It does not embed SQLite or a query engine."
+      ],
+      "licenseFiles": [
+        {
+          "path": "licenses/sqlittle/LICENSE",
+          "sha256": "7283b7ff8975016c3411ca37ab1853b9764be3059da17d5c5ed7de591c725df8",
+          "text": "MIT License\n\nCopyright (c) 2018 Harmen\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/alicebob/sqlittle/tree/4edd2560b8519f0afe0a702c690a5dc2452af2d5",
+      "revision": "4edd2560b8519f0afe0a702c690a5dc2452af2d5",
+      "sourceSha256": "3c8764a5d57f8e1e306cc7ebe7365984d1c8fc7c596b46b4de7b7edbac7d721e",
+      "sourceUrl": "https://github.com/alicebob/sqlittle/blob/4edd2560b8519f0afe0a702c690a5dc2452af2d5/db/bits.go",
+      "spdx": "MIT"
+    }
+  ],
+  "projectLicense": {
+    "credits": [
+      "Muhammad H. Ali (mali5820k)"
+    ],
+    "id": "clyth-sql@1.1.0",
+    "licenseFiles": [
+      {
+        "path": "LICENSE",
+        "sha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+        "text": "MIT License\n\nCopyright (c) 2026 Muhammad H. Ali\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+      }
+    ],
+    "spdx": "MIT"
+  },
+  "schemaVersion": 1
+}

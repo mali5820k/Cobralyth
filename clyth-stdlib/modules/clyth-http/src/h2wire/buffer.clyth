@@ -1,0 +1,53 @@
+// H2O common/memory.c heap-buffer policy. See licenses/memory-NOTICE.
+// start/size delimit initialized wire content inside the backing extent.
+exception H2BufferError { Capacity, Range }
+struct H2Buffer {
+    private vector<uint8> storage;
+    int32 start; int32 size; int32 initialCapacity;
+    constructor() { this.initialCapacity=4096; }
+    view<vector<uint8>> data() { return this.storage; }
+    void reset() {
+        vector<uint8> empty=new vector<uint8>(); this.storage.swap(empty);
+        this.start=0; this.size=0;
+    }
+    void reserve(int32 minimum) {
+        if (minimum<0 || minimum>2147483647-this.size) { raise H2BufferError.Capacity("H2O buffer capacity overflow"); }
+        int32 capacity=this.storage.size();
+        if (capacity==0) {
+            capacity=this.initialCapacity; if (capacity<1) { capacity=4096; }
+            while (capacity<minimum) { capacity=h2GrowBuffer(capacity); }
+            this.storage.resize(capacity); this.start=0; return;
+        }
+        if (minimum<=capacity-this.size-this.start) { return; }
+        if (this.size+minimum<=capacity/2) {
+            this.storage.copyRange(0,this.storage,this.start,this.size); this.start=0; return;
+        }
+        while (capacity-this.size<minimum) { capacity=h2GrowBuffer(capacity); }
+        vector<uint8> grown=new vector<uint8>(); grown.resize(capacity);
+        grown.copyRange(0,this.storage,this.start,this.size);
+        this.storage.swap(grown); this.start=0;
+    }
+    void consume(int32 amount) {
+        if (amount<0 || amount>this.size) { raise H2BufferError.Range("H2O buffer consume out of range"); }
+        if (amount==0) { return; }
+        if (amount==this.size) {
+            // A drained peer normally reads or writes again on the next event.
+            // Keep at most the initial slab. reset() still releases it at disconnect.
+            if (this.storage.size()<=4096) { this.start=0; this.size=0; }
+            else { this.reset(); }
+            return;
+        }
+        this.start=this.start+amount; this.size=this.size-amount;
+    }
+    // The input is a readable range disjoint from the buffer being reserved.
+    void append(view<vector<uint8>> bytes,int32 at,int32 length) {
+        if (length==0) { return; }
+        this.reserve(length);
+        this.storage.copyRange(this.start+this.size,bytes,at,length);
+        this.size=this.size+length;
+    }
+}
+int32 h2GrowBuffer(int32 capacity) {
+    if (capacity>1073741823) { raise H2BufferError.Capacity("H2O buffer capacity overflow"); }
+    return capacity*2;
+}

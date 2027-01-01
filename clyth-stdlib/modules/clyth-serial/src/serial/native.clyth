@@ -1,0 +1,83 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+
+struct NativeSerialPort {
+    private PosixTerminal device;
+    private int32 timeoutMs;
+    int32 lastStatus;
+
+    constructor(string path,int32 baud,string format,string flow,int32 timeoutMs) {
+        if (timeoutMs<0 || timeoutMs>600000 || format.length!=3) {
+            raise SerialError.InvalidRequest("Use a three-character line format and a timeout in 0..600000 ms.");
+        }
+        int32 bits=cast<int32>(format[0])-48;
+        int32 stops=cast<int32>(format[2])-48;
+        int32 parity=0;
+        if (format[1]==69) { parity=1; } else {
+            if (format[1]==79) { parity=2; } else {
+                if(format[1]!=78){ raise SerialError.InvalidRequest("Parity must be N, E or O."); }
+            }
+        }
+        int32 control=0;
+        if (flow=="rtscts") { control=1; } else {
+            if(flow=="xonxoff"){ control=2; } else {
+                if(flow!="none"){ raise SerialError.InvalidRequest("Flow must be none, rtscts or xonxoff."); }
+            }
+        }
+        Vector<int32> line=new Vector<int32>(); line.push(baud); line.push(bits); line.push(parity);
+        line.push(stops); line.push(control);
+        int32 status=this.device.acquire(path,line);
+        if(status<0){ raise SerialError.InvalidRequest("Unable to acquire or configure the serial device."); }
+        this.timeoutMs=timeoutMs;
+    }
+
+    private int32 exchange(bool writing,view<Vector<uint8>> data,int32 offset,int32 count) {
+        if (!this.device.active() || offset<0 || count<0 || count>4096 ||
+            offset>data.size() || count>data.size()-offset) {
+            raise SerialError.InvalidRequest("Use a live port and a valid span of at most 4096 bytes.");
+        }
+        this.lastStatus=0;
+        uint64 duration=cast<uint64>(this.timeoutMs)*1000000;
+        uint64 start=monotonicNanos(); int32 done=0; bool first=true;
+        while (done<count) {
+            uint64 elapsed=monotonicNanos()-start;
+            if (!first && elapsed>=duration){ this.lastStatus=1; return done; }
+            first=false;
+            int32 waitMs=0;
+            if(elapsed<duration){ waitMs=cast<int32>((duration-elapsed+999999)/1000000); }
+            int32 action=0; if(writing){ action=1; }
+            int32 ready=this.device.wait(action,waitMs);
+            if(ready==0){ this.lastStatus=1; return done; }
+            if(ready!=-4 && ready!=-11) {
+                int32 moved=ready;
+                if(ready>0) {
+                    if(writing) { moved=this.device.write(data,offset+done,count-done); }
+                    else { moved=this.device.read(data,offset+done,count-done); }
+                }
+                if(moved>0){ done=done+moved; } else {
+                    if(moved!=-4 && moved!=-11) {
+                        this.lastStatus=2; this.device.release(); return done;
+                    }
+                }
+            }
+        }
+        return done;
+    }
+    int32 read(view<Vector<uint8>> bytes,int32 offset,int32 count) { return this.exchange(false,bytes,offset,count); }
+    int32 write(view<Vector<uint8>> bytes,int32 offset,int32 count) { return this.exchange(true,bytes,offset,count); }
+    void close() {
+        if(this.device.release()<0){ this.lastStatus=2; raise SerialError.Disconnected("Could not restore the terminal mode."); }
+    }
+}
+
+// Linux device discovery can race hotplug. The caller still has to open the chosen path.
+Vector<string> serialDevices() {
+    PosixTerminal probe=new PosixTerminal(); Vector<uint8> names=new Vector<uint8>();
+    int32 size=256; names.resize(size); int32 used=probe.devicePaths(names);
+    while(used==-28 && size<1048576) { size=size*2; names.resize(size); used=probe.devicePaths(names); }
+    if(used<0){ raise SerialError.InvalidRequest("System serial device enumeration failed."); }
+    Vector<string> result=new Vector<string>(); Vector<uint8> name=new Vector<uint8>(); int32 i=0;
+    while(i<used){ if(names[i]==0){ result.push(string_from_bytes(name)); name.clear(); }
+        else { name.push(names[i]); } i=i+1; }
+    return result.transfer();
+}

@@ -1,0 +1,26 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+int32 main() {
+    emitText("Hello, world!\n");
+    writeTextFile("test.txt","A\0B");
+    FileStream out=new FileStream("test.txt","ab");
+    out.writeLine(" C");
+    out.close();
+    if (readTextFile("test.txt")!="A\0B C\n") {return 1;}
+    FileStream input=new FileStream("test.txt","rb");
+    if (input.readText(4)!="A\0B ") {return 2;}
+    if (input.readText(4)!="C\n") {return 3;}
+    if (input.readText(4)!="") {return 4;}
+    input.close();
+    int32 failures=0;
+    try { input.writeText(""); } catch (Exception error) { failures=failures+1; }
+    try { string empty=readTextFile("missing-directory/no-file"); } catch (Exception error) { failures=failures+1; }
+    try { string invalid=input.readText(0); } catch (Exception error) { failures=failures+1; }
+    if (failures!=3) {return 5;}
+    writeTextFile("empty.txt","");
+    if (readTextFile("empty.txt")!="") {return 6;}
+    string large="x".repeat(16385);
+    writeTextFile("large.txt",large);
+    if (readTextFile("large.txt")!=large) {return 7;}
+    return 0;
+}

@@ -1,0 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cdb
+int32 main() {
+    CdbTrace session=new CdbTrace();
+    if (cdbKind("enter")!=1 || cdbKind("borrow")!=5) {return 1;}
+    emitText("CDB engine passed\n"); return 0;
+}

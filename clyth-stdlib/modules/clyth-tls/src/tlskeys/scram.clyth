@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2013-2021 Jack Christensen
+// Copyright (c) 2026 Muhammad H. Ali
+// Adapted from pgx v5.11.0 pgconn/auth_scram.go. See UPSTREAM_PROVENANCE.md.
+// Non-PLUS SCRAM-SHA-256. The caller supplies prepared password bytes.
+exception ScramError { Invalid, Proof }
+
+SecretBytes scramBytes(string s) {
+    SecretBytes data=new SecretBytes(cast<int32>(s.length));
+    int32 i=0;
+    while (i<data.size()) { data.set(i,cast<uint8>(s[i])); i=i+1; }
+    return data;
+}
+string scramBase64(view<SecretBytes> bytes) {
+    string alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    Vector<uint8> out=new Vector<uint8>();
+    int32 i=0;
+    while (i<bytes.size()) {
+        int32 n=cast<int32>(bytes.get(i))*65536;
+        if (i+1<bytes.size()) { n=n+cast<int32>(bytes.get(i+1))*256; }
+        if (i+2<bytes.size()) { n=n+cast<int32>(bytes.get(i+2)); }
+        out.push(cast<uint8>(alphabet[n/262144]));
+        out.push(cast<uint8>(alphabet[n/4096%64]));
+        if (i+1<bytes.size()) { out.push(cast<uint8>(alphabet[n/64%64])); } else { out.push(61); }
+        if (i+2<bytes.size()) { out.push(cast<uint8>(alphabet[n%64])); } else { out.push(61); }
+        i=i+3;
+    }
+    return string_from_bytes(out);
+}
+SecretBytes scramSalt(string s) {
+    if (s.length<4 || s.length>512 || s.length%4!=0) { raise ScramError.Invalid("Invalid SCRAM salt length"); }
+    int32 n=cast<int32>(s.length);
+    int32 end=n;
+    if (s[end-1]==61) { end=end-1; }
+    if (s[end-1]==61) { end=end-1; }
+    SecretBytes bytes=new SecretBytes(n/4*3-(n-end));
+    string alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    int32 i=0; int32 value=0; int32 scale=1; int32 dst=0;
+    while (i<end) {
+        int32 d=0;
+        while (d<64 && alphabet[d]!=s[i]) { d=d+1; }
+        if (d==64) { raise ScramError.Invalid("Invalid SCRAM salt encoding"); }
+        value=value*64+d; scale=scale*64;
+        if (scale>=256) {
+            scale=scale/256; bytes.set(dst,cast<uint8>(value/scale)); dst=dst+1; value=value%scale;
+        }
+        i=i+1;
+    }
+    if (value!=0) { raise ScramError.Invalid("Invalid SCRAM salt padding"); }
+    return bytes;
+}
+SecretBytes scramHi(view<SecretBytes> password,view<SecretBytes> salt,int32 rounds) {
+    if (rounds<4096 || rounds>65536) { raise ScramError.Invalid("Unsupported SCRAM iteration count"); }
+    SecretBytes seed=new SecretBytes(salt.size()+4);
+    int32 i=0;
+    while (i<salt.size()) { seed.set(i,salt.get(i)); i=i+1; }
+    seed.set(i+3,1);
+    SecretBytes block=hkdfExtract(password,seed);
+    SecretBytes result=new SecretBytes(32);
+    i=0;
+    while (i<32) { result.set(i,block.get(i)); i=i+1; }
+    int32 r=1;
+    while (r<rounds) {
+        SecretBytes next=hkdfExtract(password,block);
+        i=0;
+        while (i<32) {
+            block.set(i,next.get(i));
+            result.set(i,cast<uint8>(bit_xor(cast<uint32>(result.get(i)),cast<uint32>(next.get(i)))));
+            i=i+1;
+        }
+        r=r+1;
+    }
+    return result;
+}
+struct ScramClient {
+    private string nonce;
+    private string firstBare;
+    private SecretBytes signature;
+    private int32 phase;
+    constructor(string name,SecretBytes expected) {
+        this.signature=expected.transfer();
+        if (this.signature.size()!=32) { raise ScramError.Invalid("Expected 32-byte verifier storage"); }
+        if (name.length>255) { raise ScramError.Invalid("SCRAM name too long"); }
+        int32 i=0;
+        while (i<cast<int32>(name.length)) {
+            int32 c=cast<int32>(name[i]);
+            if (c<33 || c>126 || c==44 || c==61) { raise ScramError.Invalid("Unsupported SCRAM name"); }
+            i=i+1;
+        }
+        SecretBytes random=new SecretBytes(18); random.randomize();
+        this.nonce=scramBase64(random);
+        this.firstBare="n="+name+",r="+this.nonce;
+    }
+    string first() {
+        if (this.phase!=0) { raise ScramError.Invalid("SCRAM exchange already started"); }
+        this.phase=1; return "n,,"+this.firstBare;
+    }
+    string respond(string challenge,view<SecretBytes> password) {
+        if (this.phase!=1 || password.size()==0 || challenge.length>2048 ||
+            !string_matches_at(challenge,0,"r="+this.nonce)) { raise ScramError.Invalid("Unexpected SCRAM challenge"); }
+        this.phase=3;
+        int64 split=string_find(challenge,",s="); int64 count=string_find(challenge,",i=");
+        if (split<=this.nonce.length+2 || count<=split+3) { raise ScramError.Invalid("Invalid server nonce or salt"); }
+        int64 j=2;
+        while (j<split) {
+            int32 c=cast<int32>(challenge[j]);
+            if (c<33 || c>126 || c==44) { raise ScramError.Invalid("Invalid SCRAM nonce"); }
+            j=j+1;
+        }
+        int32 rounds=0; j=count+3;
+        while (j<challenge.length) {
+            int32 digit=cast<int32>(challenge[j])-48;
+            if (digit<0 || digit>9 || rounds>6553 || (rounds==0 && digit==0)) { raise ScramError.Invalid("Invalid SCRAM iteration count"); }
+            rounds=rounds*10+digit; j=j+1;
+        }
+        SecretBytes salt=scramSalt(string_slice(challenge,split+3,count-split-3));
+        SecretBytes salted=scramHi(password,salt,rounds);
+        string finalBare="c=biws,r="+string_slice(challenge,2,split-2);
+        SecretBytes transcript=scramBytes(this.firstBare+","+challenge+","+finalBare);
+        SecretBytes clientLabel=scramBytes("Client Key"); SecretBytes serverLabel=scramBytes("Server Key");
+        SecretBytes clientKey=hkdfExtract(salted,clientLabel);
+        SecretSha256 hash=newSecretSha256(); hash.reset(); hash.update(clientKey,0,32);
+        SecretBytes stored=hash.finish();
+        SecretBytes proof=hkdfExtract(stored,transcript);
+        SecretBytes serverKey=hkdfExtract(salted,serverLabel);
+        SecretBytes expectedProof=hkdfExtract(serverKey,transcript);
+        int32 i=0;
+        while (i<32) {
+            this.signature.set(i,expectedProof.get(i));
+            proof.set(i,cast<uint8>(bit_xor(cast<uint32>(proof.get(i)),cast<uint32>(clientKey.get(i)))));
+            i=i+1;
+        }
+        this.phase=2;
+        return finalBare+",p="+scramBase64(proof);
+    }
+    void verify(string reply) {
+        if (this.phase!=2 || reply.length!=46 || !string_matches_at(reply,0,"v=")) { raise ScramError.Proof("Expected SCRAM verifier"); }
+        this.phase=3;
+        SecretBytes received=scramSalt(string_slice(reply,2,44));
+        if (received.size()!=32) { raise ScramError.Proof("Invalid verifier length"); }
+        uint32 different=0; int32 i=0;
+        while (i<32) {
+            different=different+bit_xor(cast<uint32>(received.get(i)),cast<uint32>(this.signature.get(i)));
+            i=i+1;
+        }
+        this.signature.erase();
+        if (different!=0) { raise ScramError.Proof("Server signature mismatch"); }
+    }
+}

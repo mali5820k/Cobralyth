@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-grpc
+
+int32 main() {
+    ProcessControl args=new ProcessControl();
+    int32 port=0; int32 i=0;
+    while (args.argumentByte(1,i)>=0) {
+        int32 digit=args.argumentByte(1,i)-48;
+        if (digit<0 || digit>9 || i>=5) { return 1; }
+        port=port*10+digit; i=i+1;
+    }
+    Vector<string> jobs=new Vector<string>();
+    jobs.push("alpha"); jobs.push(""); jobs.push("b".repeat(40000));
+    Vector<string> replies=grpcStreamPlain(2130706433,port,"localhost","/workshop.Events/Batch",jobs,3000);
+    if (replies.size()!=4 || replies[0]!="alpha" || replies[1]!="" ||
+        replies[2]!=jobs[2] || replies[3]!="c".repeat(120000)) { return 2; }
+    Vector<string> empty=new Vector<string>();
+    Vector<string> none=grpcStreamPlain(2130706433,port,"localhost","/workshop.Events/Batch",empty,3000);
+    if (none.size()!=0) { return 3; }
+    emitText("4 messages and empty stream passed"); emitByte(10);
+    return 0;
+}

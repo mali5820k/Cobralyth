@@ -1,0 +1,138 @@
+{
+  "components": [
+    {
+      "credits": [
+        "2016 Thomas Pornin <pornin@bolet.org>"
+      ],
+      "id": "bearssl-ct-aes-sbox",
+      "implementationSections": [
+        "br_aes_ct_bitslice_Sbox: Boyar–Peralta circuit and bit numbering, translated to four parallel Clyth byte lanes"
+      ],
+      "licenseFiles": [
+        {
+          "path": "experimental/native-tls/record/notices/BearSSL-LICENSE.txt",
+          "sha256": "771bf18c8633ea69ec9b07d2e604c4b99b7bef41b0f5ce6385d24df4448f61ca",
+          "text": "Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>\n\nPermission is hereby granted, free of charge, to any person obtaining \na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be \nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, \nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND \nNONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS\nBE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN\nACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\nCONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://bearssl.org/bearssl-0.6.tar.gz",
+      "revision": "0.6",
+      "sourceHeaderNotices": [
+        {
+          "path": "src/symcipher/aes_ct.c",
+          "text": "/*\n * Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>\n *\n * Permission is hereby granted, free of charge, to any person obtaining \n * a copy of this software and associated documentation files (the\n * \"Software\"), to deal in the Software without restriction, including\n * without limitation the rights to use, copy, modify, merge, publish,\n * distribute, sublicense, and/or sell copies of the Software, and to\n * permit persons to whom the Software is furnished to do so, subject to\n * the following conditions:\n *\n * The above copyright notice and this permission notice shall be \n * included in all copies or substantial portions of the Software.\n *\n * THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, \n * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND \n * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS\n * BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN\n * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\n * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n * SOFTWARE.\n */"
+        }
+      ],
+      "spdx": "MIT",
+      "upstream": "https://bearssl.org/"
+    },
+    {
+      "credits": [
+        "2014 Joseph Birr-Pixton <jpixton@gmail.com>"
+      ],
+      "id": "cifra-gf128",
+      "implementationSections": [
+        "cf_gf128_mul and cf_gf128_double_le adapted to two unsigned 64-bit words and masked polynomial reduction"
+      ],
+      "licenseFiles": [
+        {
+          "path": "experimental/native-tls/record/notices/cifra-COPYING",
+          "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+          "text": "Creative Commons Legal Code\n\nCC0 1.0 Universal\n\n    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE\n    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN\n    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS\n    INFORMATION ON AN \"AS-IS\" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES\n    REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS\n    PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM\n    THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED\n    HEREUNDER.\n\nStatement of Purpose\n\nThe laws of most jurisdictions throughout the world automatically confer\nexclusive Copyright and Related Rights (defined below) upon the creator\nand subsequent owner(s) (each and all, an \"owner\") of an original work of\nauthorship and/or a database (each, a \"Work\").\n\nCertain owners wish to permanently relinquish those rights to a Work for\nthe purpose of contributing to a commons of creative, cultural and\nscientific works (\"Commons\") that the public can reliably and without fear\nof later claims of infringement build upon, modify, incorporate in other\nworks, reuse and redistribute as freely as possible in any form whatsoever\nand for any purposes, including without limitation commercial purposes.\nThese owners may contribute to the Commons to promote the ideal of a free\nculture and the further production of creative, cultural and scientific\nworks, or to gain reputation or greater distribution for their Work in\npart through the use and efforts of others.\n\nFor these and/or other purposes and motivations, and without any\nexpectation of additional consideration or compensation, the person\nassociating CC0 with a Work (the \"Affirmer\"), to the extent that he or she\nis an owner of Copyright and Related Rights in the Work, voluntarily\nelects to apply CC0 to the Work and publicly distribute the Work under its\nterms, with knowledge of his or her Copyright and Related Rights in the\nWork and the meaning and intended legal effect of CC0 on those rights.\n\n1. Copyright and Related Rights. A Work made available under CC0 may be\nprotected by copyright and related or neighboring rights (\"Copyright and\nRelated Rights\"). Copyright and Related Rights include, but are not\nlimited to, the following:\n\n  i. the right to reproduce, adapt, distribute, perform, display,\n     communicate, and translate a Work;\n ii. moral rights retained by the original author(s) and/or performer(s);\niii. publicity and privacy rights pertaining to a person's image or\n     likeness depicted in a Work;\n iv. rights protecting against unfair competition in regards to a Work,\n     subject to the limitations in paragraph 4(a), below;\n  v. rights protecting the extraction, dissemination, use and reuse of data\n     in a Work;\n vi. database rights (such as those arising under Directive 96/9/EC of the\n     European Parliament and of the Council of 11 March 1996 on the legal\n     protection of databases, and under any national implementation\n     thereof, including any amended or successor version of such\n     directive); and\nvii. other similar, equivalent or corresponding rights throughout the\n     world based on applicable law or treaty, and any national\n     implementations thereof.\n\n2. Waiver. To the greatest extent permitted by, but not in contravention\nof, applicable law, Affirmer hereby overtly, fully, permanently,\nirrevocably and unconditionally waives, abandons, and surrenders all of\nAffirmer's Copyright and Related Rights and associated claims and causes\nof action, whether now known or unknown (including existing as well as\nfuture claims and causes of action), in the Work (i) in all territories\nworldwide, (ii) for the maximum duration provided by applicable law or\ntreaty (including future time extensions), (iii) in any current or future\nmedium and for any number of copies, and (iv) for any purpose whatsoever,\nincluding without limitation commercial, advertising or promotional\npurposes (the \"Waiver\"). Affirmer makes the Waiver for the benefit of each\nmember of the public at large and to the detriment of Affirmer's heirs and\nsuccessors, fully intending that such Waiver shall not be subject to\nrevocation, rescission, cancellation, termination, or any other legal or\nequitable action to disrupt the quiet enjoyment of the Work by the public\nas contemplated by Affirmer's express Statement of Purpose.\n\n3. Public License Fallback. Should any part of the Waiver for any reason\nbe judged legally invalid or ineffective under applicable law, then the\nWaiver shall be preserved to the maximum extent permitted taking into\naccount Affirmer's express Statement of Purpose. In addition, to the\nextent the Waiver is so judged Affirmer hereby grants to each affected\nperson a royalty-free, non transferable, non sublicensable, non exclusive,\nirrevocable and unconditional license to exercise Affirmer's Copyright and\nRelated Rights in the Work (i) in all territories worldwide, (ii) for the\nmaximum duration provided by applicable law or treaty (including future\ntime extensions), (iii) in any current or future medium and for any number\nof copies, and (iv) for any purpose whatsoever, including without\nlimitation commercial, advertising or promotional purposes (the\n\"License\"). The License shall be deemed effective as of the date CC0 was\napplied by Affirmer to the Work. Should any part of the License for any\nreason be judged legally invalid or ineffective under applicable law, such\npartial invalidity or ineffectiveness shall not invalidate the remainder\nof the License, and in such case Affirmer hereby affirms that he or she\nwill not (i) exercise any of his or her remaining Copyright and Related\nRights in the Work or (ii) assert any associated claims and causes of\naction with respect to the Work, in either case contrary to Affirmer's\nexpress Statement of Purpose.\n\n4. Limitations and Disclaimers.\n\n a. No trademark or patent rights held by Affirmer are waived, abandoned,\n    surrendered, licensed or otherwise affected by this document.\n b. Affirmer offers the Work as-is and makes no representations or\n    warranties of any kind concerning the Work, express, implied,\n    statutory or otherwise, including without limitation warranties of\n    title, merchantability, fitness for a particular purpose, non\n    infringement, or the absence of latent or other defects, accuracy, or\n    the present or absence of errors, whether or not discoverable, all to\n    the greatest extent permissible under applicable law.\n c. Affirmer disclaims responsibility for clearing rights of other persons\n    that may apply to the Work or any use thereof, including without\n    limitation any person's Copyright and Related Rights in the Work.\n    Further, Affirmer disclaims responsibility for obtaining any necessary\n    consents, permissions or other rights required for any use of the\n    Work.\n d. Affirmer understands and acknowledges that Creative Commons is not a\n    party to this document and has no duty or obligation with respect to\n    this CC0 or use of the Work.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/h2o/h2o/blob/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d/deps/picotls/deps/cifra/src/gf128.c",
+      "revision": "H2O source snapshot 8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+      "sourceHeaderNotices": [
+        {
+          "path": "deps/picotls/deps/cifra/src/gf128.c",
+          "text": "/*\n * cifra - embedded cryptography library\n * Written in 2014 by Joseph Birr-Pixton <jpixton@gmail.com>\n *\n * To the extent possible under law, the author(s) have dedicated all\n * copyright and related and neighboring rights to this software to the\n * public domain worldwide. This software is distributed without any\n * warranty.\n *\n * You should have received a copy of the CC0 Public Domain Dedication\n * along with this software. If not, see\n * <http://creativecommons.org/publicdomain/zero/1.0/>.\n */"
+        }
+      ],
+      "spdx": "CC0-1.0",
+      "upstream": "https://github.com/ctz/cifra"
+    }
+  ],
+  "projectLicense": {
+    "credits": [
+      "Muhammad H. Ali (mali5820k)"
+    ],
+    "id": "aesgcm@0.1.0",
+    "licenseFiles": [
+      {
+        "path": "LICENSE",
+        "sha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+        "text": "MIT License\n\nCopyright (c) 2026 Muhammad H. Ali\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+      }
+    ],
+    "spdx": "MIT"
+  },
+  "publication": {
+    "components": [
+      {
+        "id": "bearssl-ct-aes-sbox",
+        "relationship": "Translated or adapted implementation",
+        "sections": [
+          "br_aes_ct_bitslice_Sbox: Boyar–Peralta circuit and bit numbering, translated to four parallel Clyth byte lanes"
+        ],
+        "sourceFiles": [
+          "sbox.clyth"
+        ],
+        "sourceIdentity": {
+          "commit": "8ef7680081c61b486622f2d983c0d3d21e83caad",
+          "evidence": "https://www.bearssl.org/gitweb/?p=BearSSL;a=commit;h=v0.6",
+          "method": "Upstream annotated v0.6 resolves to this commit. Source and original license were checked against the official distribution.",
+          "sources": [
+            {
+              "input": "Official bearssl-0.6.tar.gz",
+              "sha256": "6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14"
+            },
+            {
+              "input": "src/symcipher/aes_ct.c",
+              "sha256": "673c1c82e9a62ba349b806674249b62ed3116482f06f433f6ce71decd9413f0c"
+            }
+          ]
+        }
+      },
+      {
+        "id": "cifra-gf128",
+        "relationship": "Translated or adapted implementation",
+        "sections": [
+          "cf_gf128_mul and cf_gf128_double_le adapted to two unsigned 64-bit words and masked polynomial reduction"
+        ],
+        "sourceFiles": [
+          "ghash.clyth"
+        ],
+        "sourceIdentity": {
+          "commit": "8c95f0682c3ff573c8ab6451ed3587b82eb15a4d",
+          "evidence": "https://github.com/h2o/h2o/tree/8c95f0682c3ff573c8ab6451ed3587b82eb15a4d/deps/picotls/deps/cifra",
+          "method": "Exact Cifra code from the pinned H2O/picotls distribution. The recorded commit identifies the enclosing H2O tree.",
+          "sources": [
+            {
+              "input": "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d/deps/picotls/deps/cifra/src/gf128.c",
+              "sha256": "5c118ca34b0e609de431ec902fdbf45e6f73a2041b6e1cf91eb6f85d37cb4adb"
+            },
+            {
+              "input": "h2o-8c95f0682c3ff573c8ab6451ed3587b82eb15a4d.tar.gz",
+              "sha256": "2a30ed60b7d1a32572da188eef11570c7e402383ae2969fd9bec5ccb5aee4c4c"
+            }
+          ]
+        }
+      }
+    ],
+    "identity": "clyth-aesgcm 0.1.0",
+    "notes": [
+      {
+        "text": "This source package declares no Clyth package dependencies.",
+        "title": "Package dependencies"
+      },
+      {
+        "text": "The compiler adds its own linked standard-library and runtime notices to compiled outputs. A source package imports these separately from the SDK.",
+        "title": "Compiler and runtime"
+      }
+    ],
+    "origin": "Original Clyth public interfaces, integration, ownership, bounds and error handling are MIT licensed. Specific translated implementation sections are credited below.",
+    "scope": "Original and incorporated source, declared dependency closure and applicable helper inputs."
+  },
+  "schemaVersion": 1
+}

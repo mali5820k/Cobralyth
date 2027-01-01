@@ -1,0 +1,116 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cdb
+import clyth-cli
+
+string commandWords() {
+    return "files show search breakpoint breakpoints variable variables locals stack threads thread start resume step timeline live stop detach help exit";
+}
+string completeCmd(string input,view<SourceMap> map,view<Rules> rules,view<Snapshot> snap) {
+    string word=firstCmd(input); string rest=tailCmd(input);
+    string choices=commandWords();
+    int64 pos=input.length;
+    while (pos>0 && input[pos-1]!=32) { pos=pos-1; }
+    string part=input.slice(pos,input.length-pos);
+    string lead=input.slice(0,pos);
+    if (pos>0) {
+        choices="";
+        if (word=="thread") { choices="switch"; if (firstCmd(rest)=="switch") { choices="main current"; } }
+        if (word=="step") { choices="into over out forward backward"; }
+        if (word=="variable" || word=="breakpoint") {
+            choices="add rm remove";
+            if (word=="variable") { choices=choices+" --cond_stop"; }
+            if (firstCmd(rest)=="--cond_stop") { choices="add"; }
+            if (firstCmd(rest)=="rm" || firstCmd(rest)=="remove") {
+                int32 j=0; choices="";
+                if (word=="breakpoint") {
+                    while (j<rules.points.size()) {
+                        Entry p=rules.points.get(j);
+                        if (!p.removed) { choices=choices+" "+cdbDecimal(j+1)+" "+p.label+" "+map.target(p.line); }
+                        j=j+1;
+                    }
+                } else {
+                    while (j<rules.tracked.size()) {
+                        Entry v=rules.tracked.get(j);
+                        if (!v.removed) { cdbPrint(v.label); emitByte(10); }
+                        j=j+1;
+                    }
+                }
+            }
+        }
+        if (word=="show" || (word=="breakpoint" && beginsCmd(lead,"breakpoint add "))) {
+            choices=""; int32 f=0;
+            while (f<map.files.size()) {
+                if (f>0) { choices=choices+" "; }
+                choices=choices+map.files[f]+":"; f=f+1;
+            }
+            int32 i=0;
+            while (i<map.positions.size()) {
+                string label=map.target(map.positions[i]);
+                if (locateText(part,":")>0 && beginsCmd(label,part)) { map.listing(map.positions[i],false); }
+                if (i==0 || map.functions[i]!=map.functions[i-1]) { choices=choices+" "+shortFn(map.functions[i]); }
+                i=i+1;
+            }
+            if (locateText(part,":")>0) { return input; }
+        }
+        if (word=="show" || beginsCmd(lead,"variable add ")) {
+            if (word=="variable") { choices=""; }
+            int32 k=0;
+            while (k<snap.names.size()) { choices=choices+" "+snap.names[k]; k=k+1; }
+        }
+    }
+    choices=trimCmd(choices); string match=""; int32 total=0;
+    while (choices!="") {
+        string choice=firstCmd(choices);
+        if (beginsCmd(choice,part)) { total=total+1; match=choice; cdbPrint(match); emitText("  "); }
+        choices=tailCmd(choices);
+    }
+    emitByte(10);
+    if (total==1) { return lead+match; }
+    return input;
+}
+
+struct ConsoleInput {
+    Vector<string> history;
+    string ask(view<FileStream> input,view<SourceMap> map,view<Rules> rules,view<Snapshot> snap) {
+        PosixTerminal tty=new PosixTerminal();
+        Vector<int32> mode=[38400,8,0,1,0];
+        bool raw=tty.acquire("/dev/stdin",mode)==0;
+        Vector<uint8> ch=[0]; string text=""; int32 pos=this.history.size(); int32 esc=0;
+        emitText("cdb> ");
+        while (true) {
+            if (raw) {
+                if (tty.wait(0,500)==0) { continue; }
+                if (tty.read(ch,0,1)!=1) { text="exit"; break; }
+            } else { if (input.read(ch,0,1)!=1) { if (text=="") { text="exit"; } break; } }
+            int32 key=cast<int32>(ch[0]);
+            if (key==10 || key==13) { break; }
+            if (key==3 || key==4) { text="exit"; break; }
+            bool redraw=false;
+            if (key==9) {
+                emitText("\n");
+                text=completeCmd(text,map,rules,snap); redraw=true;
+            }
+            if (esc==2) {
+                if (key==65 && pos>0) { pos=pos-1; }
+                if (key==66 && pos<this.history.size()) { pos=pos+1; }
+                text=""; if (pos<this.history.size()) { text=this.history[pos]; }
+                esc=0; redraw=true;
+            } else {
+                if (esc==1) { if (key==91) { esc=2; } else { esc=0; } }
+                else {
+                    if (key==27) { esc=1; }
+                    if ((key==127 || key==8) && text.length>0) { text=text.slice(0,text.length-1); redraw=true; }
+                    if (key>=32 && key<127 && text.length<1024) {
+                        string glyph=string_from_bytes(ch); text=text+glyph;
+                        if (raw) { emitText(glyph); }
+                    }
+                }
+            }
+            if (redraw && raw) { emitText("\r\x1b[2Kcdb> "+text); }
+        }
+        if (raw) { tty.release(); emitText("\n"); }
+        if (text!="" && this.history.size()<1024) { this.history.push(text); }
+        return trimCmd(text);
+    }
+}

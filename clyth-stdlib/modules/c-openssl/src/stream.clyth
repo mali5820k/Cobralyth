@@ -1,0 +1,78 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+// Original byte-stream adapter for an existing connected transport.
+
+
+exception OpenSslIoError { Authentication, Connection }
+
+OpenSslClientEpochs openSslAuthenticateSocket(view<OpenSslTransport> transport,int32 timeoutMs,view<Vector<uint8>> root,string dns,string trustedUtc) {
+    try {
+        transport.connectedSocket(timeoutMs);
+        return openSslNegotiate(transport,root,dns,trustedUtc);
+    } catch (Exception fault) {
+        transport.abort(); raise OpenSslIoError.Authentication(fault.identity+": "+fault.message);
+    }
+}
+OpenSslClientEpochs openSslAuthenticateStreams(view<OpenSslTransport> transport,view<Vector<uint8>> root,string dns,string trustedUtc) {
+    try {
+        transport.pipes();
+        return openSslNegotiate(transport,root,dns,trustedUtc);
+    } catch (Exception fault) {
+        transport.abort(); raise OpenSslIoError.Authentication(fault.identity+": "+fault.message);
+    }
+}
+struct OpenSslByteStream {
+    private OpenSslTransport transport;
+    private OpenSslClientEpochs epochs;
+    private SecretBytes retained;
+    private bool eof;
+    private bool finished;
+    private bool ready;
+    constructor(OpenSslTransport transport,OpenSslClientEpochs epochs,SecretBytes retained) {
+        this.transport=transport.transfer(); this.epochs=epochs.transfer(); this.retained=retained.transfer();
+        if (this.retained.size()!=16384) { raise OpenSslClientError.Transport("TLS byte stream needs 16384 bytes of secret scratch"); }
+        this.ready=true;
+    }
+    private void span(view<SecretBytes> data,int32 offset,int32 n) {
+        if (offset<0 || n<0 || offset>data.size()-n) { raise OpenSslClientError.Transport("invalid TLS byte stream extent"); }
+        if (!this.ready) { raise OpenSslClientError.Closed("TLS byte stream closed after I/O failure"); }
+    }
+    void abort() {
+        this.ready=false; this.retained.erase(); this.eof=true;
+        this.epochs.abort(this.transport);
+    }
+    // Existing owners remain valid; this method only borrows their byte span.
+    void writeAll(view<SecretBytes> data,int32 offset,int32 n) {
+        this.span(data,offset,n);
+        if (this.finished) { raise OpenSslClientError.Closed("TLS write side closed"); }
+        try { this.writeSpan(data,offset,n); }
+        catch (Exception fault) { this.abort(); raise OpenSslIoError.Connection(fault.identity+": "+fault.message); }
+    }
+    private void writeSpan(view<SecretBytes> data,int32 offset,int32 n) {
+        if (n==0) { return; }
+        this.ready=false; this.transport.beginOperation();
+        this.transport.sendSpan(data,offset,n);
+        this.ready=true;
+    }
+    // Read up to n bytes; preserve authenticated record tails for the next read.
+    // For positive n a zero result means authenticated peer close_notify.
+    int32 readInto(view<SecretBytes> data,int32 offset,int32 n) {
+        this.span(data,offset,n);
+        try { return this.readSpan(data,offset,n); }
+        catch (Exception fault) { this.abort(); raise OpenSslIoError.Connection(fault.identity+": "+fault.message); }
+    }
+    private int32 readSpan(view<SecretBytes> data,int32 offset,int32 n) {
+        if (n==0 || this.eof) { return 0; }
+        this.transport.beginOperation();
+        int32 used=this.transport.receiveSpan(data,offset,n);
+        if (used==0) { this.eof=true; }
+        return used;
+    }
+    void closeWrite() {
+        if (!this.ready) { raise OpenSslClientError.Closed("TLS byte stream closed after I/O failure"); }
+        this.ready=false;
+        try { this.epochs.closeWrite(this.transport); this.finished=true; this.ready=true; }
+        catch (Exception fault) { this.abort(); raise OpenSslIoError.Connection(fault.identity+": "+fault.message); }
+    }
+}

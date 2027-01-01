@@ -1,0 +1,35 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-gui
+
+int32 main() {
+    Vector<uint8> frame=new Vector<uint8>();
+    FileStream events=new FileStream("/dev/stdin","rb");
+    FileStream display=new FileStream("/dev/stdout","wb");
+    GuiInput input=new GuiInput(); GuiScroll list=new GuiScroll();
+    string name=""; bool light=false;
+    while (true) {
+        int32 w=input.width-40; list.fit(3,50,25);
+        guiStudio(frame,light);
+        guiWidget(frame,"panel",0,20,20,w,235,"",0);
+        guiWidget(frame,"title",0,36,34,w-120,36,"Source browser",0);
+        guiWidget(frame,"button",1,w-70,36,72,32,"Theme",0);
+        guiWidget(frame,"label",0,39,82,88,32,"Filter",0);
+        guiWidget(frame,"input",2,130,82,w-134,32,name,0);
+        guiWidget(frame,"eyebrow",0,36,130,w-32,23,"SOURCE",0);
+        guiWidget(frame,"code",0,44,157,w-48,24,"string title = \"Receipt\";",1);
+        guiWidget(frame,"code",0,44,181,w-48,24,"return calculate(4); // selected",0);
+        guiWidget(frame,"row",3,38,210,w-40,28,"Close window",0);
+        if (!guiShow(frame,events,display,input)) { return 2; }
+        if (input.kind==0 || (input.kind==1 && input.id==3)) { return 0; }
+        if (input.kind==1 && input.id==1) { light=!light; }
+        if (input.kind==4 && input.id==2 && input.value>=32 && input.value<=126 && name.length<120) {
+            string addition=string_storage(1); addition[0]=cast<char>(input.value); name=name+addition;
+        }
+        if (input.kind==5 && input.id==2 && input.value==1 && name.length>0) {
+            name=name.slice(0,name.length-1);
+        }
+        if (input.kind==3) { list.move(0-input.value); }
+    }
+    return 0;
+}

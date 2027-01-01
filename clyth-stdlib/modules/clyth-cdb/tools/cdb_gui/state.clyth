@@ -1,0 +1,249 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+struct Workbench {
+    int32 step; int32 object; int32 tab; int32 menu; int32 dialog;
+    int32 frame; int32 thread; int32 inspectTop; int32 sourceTop; int32 sourceX;
+    int32 filePage; int32 inputStep; int32 sourceFile; int32 sourceRows; int32 inspectRows;
+    bool playing; bool folded; int32 localTop; int32 localY;
+    string watchInput;
+    void addExpression(view<CdbTrace> trace,view<CdbEvent> event) {
+        string text=trimCmd(this.watchInput);
+        if (text=="") { this.status="Enter a variable or an expression, for example total + 5."; return; }
+        int32 frame=this.activeFrame(event);
+        if (frame<=0) { this.status="Select a frame before tracking an expression."; return; }
+        int32 i=this.trackIndex(text,frame);
+        if (i<0) {
+            if (this.tracked.size()>=64) { this.status="Remove a tracked variable before adding another."; return; }
+            try {
+                Snapshot snap=desktopValues(trace,this.step,frame,this.snapshotStart(trace,frame));
+                ReadExpression expr=new ReadExpression(); expr.evaluate(text,snap);
+            } catch (Exception err) { this.status="Expression: "+err.message; return; }
+            i=this.tracked.size(); this.tracked.push(text); this.frames.push(frame);
+        }
+        this.watchInput=""; this.tab=4; this.inspectTop=i; this.status="Tracking "+text;
+    }
+    Vector<string> tracked;
+    Vector<int32> frames;
+    int32 trackIndex(string name,int32 frame) {
+        int32 i=0;
+        while (i<this.tracked.size()) {
+            if (this.tracked[i]==name && this.frames[i]==frame) { return i; }
+            i=i+1;
+        }
+        return -1;
+    }
+    void untrack(int32 i) {
+        int32 n=this.tracked.size()-1;
+        if (i<0 || i>n) { return; }
+        this.status="Stopped tracking "+this.tracked[i];
+        // The same row must keep its name and originating frame together.
+        // Preserve the user's order when an earlier row is removed.
+        int32 at=i;
+        while (at<n) {
+            this.tracked[at]=this.tracked[at+1];
+            this.frames[at]=this.frames[at+1];
+            at=at+1;
+        }
+        this.tracked.resize(n); this.frames.resize(n);
+    }
+    void track(view<CdbEvent> item) {
+        int32 i=this.trackIndex(item.name,item.frame);
+        if (i>=0) { this.untrack(i); return; }
+        if (this.tracked.size()>=64) { this.status="Remove a tracked variable before adding another."; return; }
+        this.tracked.push(item.name); this.frames.push(item.frame); this.status="Tracking "+item.name;
+    }
+    bool live; bool light; bool branch; bool hasBranch; bool quit;
+    string status; string edit; bool nativeCapture;
+    Vector<string> stopFiles;
+    Vector<int32> stopLines;
+    int32 parentStep;
+    int32 childStep;
+    int32 stopIndex(string file,int32 line) {
+        int32 i=0;
+        while (i<this.stopLines.size()) {
+            if (this.stopLines[i]==line && this.stopFiles[i]==file) { return i; }
+            i=i+1;
+        }
+        return -1;
+    }
+    void toggleStop(string file,int32 line) {
+        int32 found=this.stopIndex(file,line);
+        if (found<0) {
+            this.stopFiles.push(file); this.stopLines.push(line);
+            this.status="Breakpoint added   "+leafName(file)+":"+cdbDecimal(line);
+        } else {
+            int32 end=this.stopLines.size()-1;
+            this.stopFiles[found]=this.stopFiles[end]; this.stopLines[found]=this.stopLines[end];
+            this.stopFiles.resize(end); this.stopLines.resize(end);
+            this.status="Breakpoint removed   "+leafName(file)+":"+cdbDecimal(line);
+        }
+    }
+    int32 nextStop(view<CdbTrace> trace,bool back) {
+        int32 dir=1; if (back) { dir= -1; }
+        int32 at=this.step+dir;
+        while (at>=0 && at<trace.count()) {
+            CdbEvent e=trace.event(at);
+            if ((!this.nativeCapture || e.kind==10) && this.stopIndex(e.file,e.line)>=0) { return at; }
+            at=at+dir;
+        }
+        return -1;
+    }
+    void selectStep(view<CdbTrace> trace,int32 n) {
+        this.status=""; this.step=bounded(n,0,trace.count()-1); this.frame=0; this.thread=0; this.inspectTop=0; this.localTop=0;
+        this.sourceTop=0; this.sourceX=0; this.sourceFile= -1; this.menu=0;
+        CdbEvent current=trace.event(this.step);
+        this.object=current.object;
+        int32 i=this.step-1;
+        while (this.object==0 && i>=0) { CdbEvent prior=trace.event(i); this.object=prior.object; i=i-1; }
+    }
+    int32 activeThread(view<CdbEvent> event) { if (this.thread>0) { return this.thread; } return event.thread; }
+    int32 activeFrame(view<CdbEvent> event) { if (this.frame>0) { return this.frame; } return event.frame; }
+    // A live stop is a complete snapshot. Do not use a value last
+    // seen before a field became inaccessible or a vector shrank.
+    int32 snapshotStart(view<CdbTrace> trace,int32 frame) {
+        if (!this.nativeCapture) { return 0; }
+        int32 i=this.step;
+        bool found=false;
+        while (i>=0) {
+            CdbEvent e=trace.event(i);
+            if (e.frame==frame) {
+                if (e.kind==2) { return this.step+1; }
+                if (e.kind==1) { return i; }
+                if (e.kind==10) {
+                    if (found) { return i+1; }
+                    found=true;
+                }
+            }
+            i=i-1;
+        }
+        return 0;
+    }
+    Vector<int32> rows(view<CdbTrace> trace,view<CdbEvent> event) {
+        if (this.tab==1) { return cdbStack(trace,this.step,this.activeThread(event)); }
+        if (this.tab==2) { return cdbThreadHeads(trace,this.step); }
+        if (this.tab==3 && this.nativeCapture) {
+            Vector<int32> sites=new Vector<int32>();
+            int32 index=0;
+            while (index<trace.count()) {
+                CdbEvent stop=trace.event(index); if (stop.kind==10) { sites.push(index); } index=index+1;
+            }
+            return sites;
+        }
+        if (this.tab==3 && this.object>0) { return cdbLifetime(trace,this.step,this.object); }
+        if (this.tab==0 || this.tab==4) {
+            Vector<int32> locals=cdbLocals(trace,this.step,this.activeFrame(event));
+            if (!this.nativeCapture && this.tab==0) { return locals; }
+            Vector<int32> values=new Vector<int32>();
+            int32 i=0;
+            int32 first=this.snapshotStart(trace,this.activeFrame(event));
+            while (i<locals.size()) {
+                CdbEvent entry=trace.event(locals[i]);
+                if (locals[i]>=first && entry.name!="[native stack]") {
+                    if (this.tab==0 || this.trackIndex(entry.name,entry.frame)<0) { values.push(locals[i]); }
+                }
+                i=i+1;
+            }
+            return values;
+        }
+        return new Vector<int32>();
+    }
+    void move(view<CdbTrace> trace,int32 action) {
+        CdbEvent e=trace.event(this.step);
+        int32 hit= -1;
+        if (action==1) { hit=this.step-1; }
+        if (action==2) { hit=this.step+1; }
+        if (action==3 || action==11) {
+            if (this.stopLines.size()==0) { this.menu=0; this.status="Click a source line number to add a breakpoint."; return; }
+            hit=this.nextStop(trace,action==11);
+        }
+        if (action==9 || action==10 || (action>=12 && action<=15)) {
+            hit=cdbObservationStep(trace,this.step,this.activeThread(e),action==12,action>=12,action==9 || action==14,action==10 || action==15);
+        }
+        if (hit>=0 && hit<trace.count()) { this.selectStep(trace,hit); this.status=""; }
+        else { this.status="No matching observation in this direction."; }
+        this.menu=0;
+    }
+    void inputSite(view<CdbTrace> trace,int32 direction) {
+        int32 i=this.inputStep+direction;
+        while (i>=0 && i<trace.count()) {
+            CdbEvent e=trace.event(i);
+            if (e.kind==8) { this.inputStep=i; this.edit=e.value; return; }
+            i=i+direction;
+        }
+    }
+    void openRun(view<CdbProject> project,view<CdbTrace> trace,int32 kind) {
+        this.menu=0;
+        if (project.nativeCapture) { this.status="Native snapshots have no semantic input tape."; return; }
+        if (!project.hasRecorder || !project.hosted) { this.status="Launch cdb-desktop with --recorder FILE to re-execute."; return; }
+        if (this.branch) { this.status="Return to the original recording to re-execute it."; return; }
+        if (kind==2 && project.outputPath.length==0) { this.status="Choose a new branch file at launch with --output FILE."; return; }
+        if (kind==2) {
+            this.inputStep=this.step+1; this.inputSite(trace,-1);
+            if (this.inputStep>this.step) { this.inputStep= -1; this.inputSite(trace,1); }
+            if (this.inputStep<0) { this.status="This recording has no explicit input observations."; return; }
+        }
+        this.dialog=kind;
+    }
+    void submit(view<CdbProject> project,view<CdbTrace> trace) {
+        int32 mode=this.dialog; if (mode!=1 && mode!=2) { return; }
+        this.dialog=0;
+        int32 reply=0;
+        if (mode==1) { reply=requestRerun(1,0,""); }
+        else {
+            if (this.edit.length>4096 || string_find(this.edit,"\0")>=0) {
+                this.dialog=2; this.status="Use at most 4 KiB of text without a NUL byte."; return;
+            }
+            reply=requestRerun(2,this.inputStep,this.edit);
+        }
+        if (reply==0) {
+            if (mode==1) { this.status="Replay verified. All recorded observations match."; }
+            else { this.hasBranch=true; this.childStep=this.inputStep; this.branch=true; this.status="Branch saved. Viewing the verified new recording."; }
+        } else { if (reply==1) { this.status="Output already exists. Choose a fresh --output destination."; }
+        else { if (reply==2) { this.status="Recorder failed. See its terminal output."; }
+        else { if (reply==3) { this.status="Replay verification failed. The original recording is intact."; }
+        else { this.status="Replay helper could not complete the request."; } } } }
+    }
+}
+
+// A recorded display string is data, never expression source. Only parse
+// single numeric tokens. Keep untyped hexadecimal observations opaque.
+Snapshot desktopValues(view<CdbTrace> t,int32 step,int32 frame,int32 start) {
+    Snapshot snap=new Snapshot();
+    Vector<int32> rows=cdbLocals(t,step,frame);
+    int32 i=0;
+    while (i<rows.size()) {
+        int32 at=rows[i]; i=i+1;
+        if (at<start) { continue; }
+        CdbEvent e=t.event(at);
+        if ((e.kind!=3 && e.kind!=8 && e.kind!=9) || !localNameCmd(e.name)) { continue; }
+        string text=e.value;
+        int64 pos=locateText(text,"  (0x");
+        if (pos>0 && text[text.length-1]==41) { text=text.slice(0,pos); }
+        int64 n=0; string typ="string";
+        if (text=="true" || text=="false") { typ="bool"; if (text=="true") { n=1; } }
+        else {
+            bool neg=beginsCmd(text,"-"); string digits=text;
+            if (neg) { digits=text.slice(1,text.length-1); }
+            try {
+                if (locateText(digits,".")>=0 || locateText(digits,"e")>=0 || locateText(digits,"E")>=0) {
+                    n=decimalWordCmd(digits,false);
+                    if (neg) { n=cast<int64>(floatBits(-floatFromBits(cast<uint64>(n)))); }
+                    typ="float64";
+                } else {
+                    n=wideCmd(digits);
+                    if (neg && n<0 && n!= -9223372036854775807-1) { continue; }
+                    if (neg && n>=0) { n=0-n; }
+                    typ="int64"; if (!neg && n<0) { typ="uint64"; }
+                }
+            } catch (Exception ignored) { n=0; typ="string"; }
+        }
+        snap.names.push(e.name); snap.types.push(typ); snap.values.push(n); snap.labels.push(text);
+    }
+    return snap;
+}
+string desktopResult(view<CdbTrace> t,int32 step,int32 frame,int32 start,string text) {
+    try {
+        Snapshot snap=desktopValues(t,step,frame,start);
+        ReadExpression expr=new ReadExpression(); expr.evaluate(text,snap); return expr.display();
+    } catch (Exception err) { return err.message; }
+}

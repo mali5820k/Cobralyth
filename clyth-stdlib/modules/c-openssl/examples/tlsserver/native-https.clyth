@@ -1,0 +1,139 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Single-exchange loopback service. One event-loop process handles one TLS
+// peer at a time under socket deadlines; use the plaintext worker for scale.
+import c-openssl
+
+
+
+import clyth-http
+
+
+struct SecureGreeting {
+    string worker;
+    bool before(view<HttpRequest> request,view<HttpResponse> response) {
+        response.addHeader("cache-control","no-store");
+        return true;
+    }
+    void handle(int32 route,view<HttpRequest> request,view<HttpResponse> response) {
+        if (route==3) { response.text(200,this.worker); return; }
+        if (route==2) { response.content(200,"application/json","{\"ready\":true}"); return; }
+        response.text(200,"Hello "+request.parameter("name"));
+    }
+}
+string httpsArgument(view<ProcessControl> p,int32 n) {
+    Vector<uint8> arg=new Vector<uint8>(); int32 ch=p.argumentByte(n,0);
+    while (ch>=0) { arg.push(cast<uint8>(ch)); ch=p.argumentByte(n,arg.size()); }
+    return string_from_bytes(arg);
+}
+void httpsFlush(view<OpenSslTransport> stream,view<OpenSslClientEpochs> epochs,view<H2Buffer> output) {
+    while (output.size>0) {
+        int32 n=output.size; if (n>16384) { n=16384; }
+        SecretBytes record=new SecretBytes(n); int32 i=0;
+        view<Vector<uint8>> payload=output.data();
+        while (i<n) { record.set(i,payload[output.start+i]); i=i+1; }
+        epochs.writeWithinDeadline(stream,record); output.consume(n);
+    }
+}
+void httpsExchange(view<OpenSslTransport> stream,view<OpenSslClientEpochs> epochs,string protocol,
+                   view<SecureGreeting> app,view<HttpRouter> routes) {
+    HttpPeer peer=new HttpPeer();
+    bool dispatched=false; int32 records=0; int32 bytes=0;
+    stream.beginOperation();
+    while (!dispatched || (protocol=="h2" && peer.http.opened>0)) {
+        SecretBytes data=epochs.readWithinDeadline(stream); int32 count=data.size();
+        if (epochs.peerClosed()) { return; }
+        records=records+1; bytes=bytes+count;
+        openSslExpect(records<=256 && bytes<=131072,"example request budget exceeded");
+        if (count==0) { continue; }
+        Vector<uint8> input=openSslBytes(data,count); peer.http.input.append(input,0,count);
+        if (protocol=="http/1.1") {
+            HttpRequest request=new HttpRequest();
+            int32 status=431;
+            // A TLS record can complete a partial header and start its body.
+            // Keep exactly the same header ceiling as the socket listener.
+            bool withinLimit=peer.headBytes>0 || peer.http.input.size<=16384;
+            if (!withinLimit) {
+                view<Vector<uint8>> wire=peer.http.input.data(); int32 i=peer.scanned;
+                while (i+3<16384) {
+                    if (wire[i]==13 && wire[i+1]==10 && wire[i+2]==13 && wire[i+3]==10) { withinLimit=true; break; }
+                    i=i+1;
+                }
+            }
+            if (withinLimit) { status=http1Frame(peer,request); }
+            if (status==1) { continue; }
+            HttpResponse response=new HttpResponse();
+            if (status==0) { httpHandle<SecureGreeting>(app,routes,request,response); }
+            else { response.text(status,http1Reason(status)); }
+            response.publishHttp1(peer.http.output,peer.headMethod);
+            httpsFlush(stream,epochs,peer.http.output); dispatched=true;
+        } else {
+            while (peer.http.input.size>0) {
+                int32 state=peer.http.receive(); if (state<=0) { break; }
+                if (state>1) {
+                    openSslExpect(!dispatched,"one request per TLS session in this example");
+                    httpDispatch<SecureGreeting>(app,routes,peer,state-1); dispatched=true;
+                }
+            }
+            while (true) {
+                peer.http.emitData();
+                if (peer.http.output.size==0) { break; }
+                httpsFlush(stream,epochs,peer.http.output); peer.http.written();
+            }
+            if (peer.http.closing) { break; }
+        }
+    }
+    epochs.closeWrite(stream);
+    stream.beginOperation();
+    int32 pending=0;
+    while (!epochs.peerClosed() && pending<8) {
+        SecretBytes remainder=epochs.readWithinDeadline(stream); pending=pending+1;
+    }
+}
+int32 main() {
+    ProcessControl p=new ProcessControl(); int32 port=httpArgumentPort(p,2);
+    string dns=httpsArgument(p,3); string proto=httpsArgument(p,4);
+    string worker="0"; int64 mark=core_string_find_from(proto,"@",0);
+    if (mark>=0) {
+        worker=proto.slice(mark+1,proto.length-mark-1); proto=proto.slice(0,mark);
+        if (worker.length<1 || worker.length>3) { return 2; }
+        int64 i=0; int32 value=0;
+        while (i<worker.length) {
+            if (worker[i]<'0' || worker[i]>'9') { return 2; }
+            value=value*10+cast<int32>(worker[i])-48; i=i+1;
+        }
+        if (value>255) { return 2; }
+    }
+    if (port<0 || (proto!="h2" && proto!="http/1.1") || !openSslDns(dns)) { return 2; }
+    try {
+        Vector<uint8> certificate=new Vector<uint8>(); readBytes(httpsArgument(p,1),certificate);
+        Vector<uint8> issuers=new Vector<uint8>();
+        string issuerPath=httpsArgument(p,5);
+        if (issuerPath.length>0) { readBytes(issuerPath,issuers); }
+        OpenSslContext identity=new OpenSslContext(true);
+        SecretBytes privateKey=new SecretBytes(16384);
+        int32 length=privateKey.readFile(httpsArgument(p,6));
+        identity.identity(certificate,issuers,privateKey,length,dns);
+        privateKey.erase();
+        TcpSocket listener=new TcpSocket(); PosixPoller poller=new PosixPoller();
+        if (p.watchTermination()!=0 || listener.listenLoopback(port)!=0 || poller.open()!=0 || poller.watch(listener,1,1)!=0) { return 3; }
+        SecureGreeting app=new SecureGreeting(); HttpRouter routes=new HttpRouter();
+        app.worker=worker; routes.add("GET","/worker",3);
+        routes.add("GET","/hello/:name",1); routes.add("HEAD","/hello/:name",1); routes.add("GET","/snapshot",2);
+        Vector<uint64> tokens=new Vector<uint64>(); tokens.resize(1);
+        Vector<int32> events=new Vector<int32>(); events.resize(1);
+        while (!p.stopping()) {
+            int32 n=poller.wait(tokens,events,100);
+            if (n==-4 || n==0) { continue; } if (n<0) { return 3; }
+            TcpSocket peer=new TcpSocket(); int32 accepted=listener.acceptInto(peer);
+            if (accepted==-11 || accepted==-4) { continue; } if (accepted!=0) { return 3; }
+            OpenSslTransport stream=new OpenSslTransport(peer.transfer(),new Vector<FileStream>());
+            try {
+                stream.connectedSocket(3000);
+                OpenSslClientEpochs epochs=openSslAccept(stream,identity,proto);
+                httpsExchange(stream,epochs,proto,app,routes);
+            } catch (Exception problem) { stream.abort(); }
+        }
+    } catch (Exception failure) { emitText(failure.message); emitByte(10); return 3; }
+    return 0;
+}

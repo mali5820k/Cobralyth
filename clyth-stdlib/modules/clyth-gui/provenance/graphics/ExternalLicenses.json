@@ -1,0 +1,167 @@
+{
+  "components": [
+    {
+      "credits": [
+        "Copyright (c) 2016 The Inter Project Authors"
+      ],
+      "id": "gui-inter-fonts",
+      "implementationSections": "Pinned Inter Regular and SemiBold typefaces supply UI text. The generated alpha texture and Clyth glyph metrics use their outlines and advances",
+      "licenseFiles": [
+        {
+          "path": "packages/incubator/gui/fonts/Inter-OFL.txt",
+          "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+          "text": "Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION AND CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/rsms/inter/tree/v4.1",
+      "revision": "v4.1",
+      "sourceHeaderNotices": [],
+      "spdx": "OFL-1.1",
+      "upstream": "https://github.com/rsms/inter"
+    },
+    {
+      "credits": [
+        "Digitized data copyright (c) 2010 Google Corporation, reserved font names Arimo, Tinos and Cousine",
+        "Copyright (c) 2012 Red Hat, Inc., reserved font name Liberation"
+      ],
+      "id": "gui-liberation-mono",
+      "implementationSections": "Pinned Liberation Mono supplies code and numeric text in the texture and Clyth metrics",
+      "licenseFiles": [
+        {
+          "path": "packages/incubator/gui/fonts/Liberation-OFL.txt",
+          "sha256": "93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b",
+          "text": "Digitized data copyright (c) 2010 Google Corporation\n\twith Reserved Font Arimo, Tinos and Cousine.\nCopyright (c) 2012 Red Hat, Inc.\n\twith Reserved Font Name Liberation.\n\nThis Font Software is licensed under the SIL Open Font License,\nVersion 1.1.\n\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n\nPREAMBLE The goals of the Open Font License (OFL) are to stimulate\nworldwide development of collaborative font projects, to support the font\ncreation efforts of academic and linguistic communities, and to provide\na free and open framework in which fonts may be shared and improved in\npartnership with others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves.\nThe fonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works.  The fonts and derivatives,\nhowever, cannot be released under any other type of license.  The\nrequirement for fonts to remain under this license does not apply to\nany document created using the fonts or their derivatives.\n\n \n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such.\nThis may include source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components\nas distributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting ? in part or in whole ?\nany of the components of the Original Version, by changing formats or\nby porting the Font Software to a new environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical writer\nor other person who contributed to the Font Software.\n\n\nPERMISSION & CONDITIONS\n\nPermission is hereby granted, free of charge, to any person obtaining a\ncopy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,in\n   Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\n   redistributed and/or sold with any software, provided that each copy\n   contains the above copyright notice and this license. These can be\n   included either as stand-alone text files, human-readable headers or\n   in the appropriate machine-readable metadata fields within text or\n   binary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\n   Name(s) unless explicit written permission is granted by the\n   corresponding Copyright Holder. This restriction only applies to the\n   primary font name as presented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\n   Software shall not be used to promote, endorse or advertise any\n   Modified Version, except to acknowledge the contribution(s) of the\n   Copyright Holder(s) and the Author(s) or with their explicit written\n   permission.\n\n5) The Font Software, modified or unmodified, in part or in whole, must\n   be distributed entirely under this license, and must not be distributed\n   under any other license. The requirement for fonts to remain under\n   this license does not apply to any document created using the Font\n   Software.\n\n\n \nTERMINATION\nThis license becomes null and void if any of the above conditions are not met.\n\n \n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT.  IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER\nDEALINGS IN THE FONT SOFTWARE.\n\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/liberationfonts/liberation-fonts/tree/2.1.5",
+      "revision": "2.1.5",
+      "sourceHeaderNotices": [],
+      "spdx": "OFL-1.1",
+      "upstream": "https://github.com/liberationfonts/liberation-fonts"
+    },
+    {
+      "credits": [
+        "Muhammad H. Ali (mali5820k)"
+      ],
+      "id": "gui@0.3.0",
+      "licenseFiles": [
+        {
+          "path": "LICENSE",
+          "sha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+          "text": "MIT License\n\nCopyright (c) 2026 Muhammad H. Ali\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+        }
+      ],
+      "spdx": "MIT"
+    }
+  ],
+  "projectLicense": {
+    "credits": [
+      "Muhammad H. Ali (mali5820k)"
+    ],
+    "id": "graphics@0.2.0",
+    "licenseFiles": [
+      {
+        "path": "LICENSE",
+        "sha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+        "text": "MIT License\n\nCopyright (c) 2026 Muhammad H. Ali\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+      }
+    ],
+    "spdx": "MIT"
+  },
+  "publication": {
+    "components": [
+      {
+        "id": "gui-inter-fonts",
+        "relationship": "Pinned Inter Regular and SemiBold typefaces supply UI text. The generated alpha texture and Clyth glyph metrics use their outlines and advances",
+        "sections": [
+          "Pinned Inter Regular and SemiBold typefaces supply UI text. The generated alpha texture and Clyth glyph metrics use their outlines and advances"
+        ],
+        "sourceFiles": [
+          "assets/Inter-Regular.ttf",
+          "assets/Inter-SemiBold.ttf",
+          "assets/inter-atlas.gray",
+          "font.clyth"
+        ],
+        "sourceIdentity": {
+          "commit": "e3a3d4c57d5ecc01453a575621882a384c1995a3",
+          "evidence": "https://api.github.com/repos/rsms/inter/commits/v4.1",
+          "method": "Upstream release tag resolved to this commit. The separately hashed TTF files are the actual distributed font builds.",
+          "sources": [
+            {
+              "input": "assets/Inter-Regular.ttf",
+              "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82"
+            },
+            {
+              "input": "assets/Inter-SemiBold.ttf",
+              "sha256": "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3"
+            }
+          ]
+        }
+      },
+      {
+        "id": "gui-liberation-mono",
+        "relationship": "Pinned Liberation Mono supplies code and numeric text in the texture and Clyth metrics",
+        "sections": [
+          "Pinned Liberation Mono supplies code and numeric text in the texture and Clyth metrics"
+        ],
+        "sourceFiles": [
+          "assets/LiberationMono-Regular.ttf",
+          "assets/inter-atlas.gray",
+          "font.clyth"
+        ],
+        "sourceIdentity": {
+          "commit": "4b0192046158094654e865245832c66d2104219e",
+          "evidence": "https://api.github.com/repos/liberationfonts/liberation-fonts/commits/2.1.5",
+          "method": "Upstream release tag resolved to this commit. The separately hashed TTF files are the actual distributed font builds.",
+          "sources": [
+            {
+              "input": "assets/LiberationMono-Regular.ttf",
+              "sha256": "f2b83c763e8afd21709333370bed4774337fae82267937e2b5aea7e2fbd922c1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "gui@0.3.0",
+        "relationship": "Clyth source dependency. The renderer imports GUI input and frame primitives. The native component demo also imports the GUI layout and controls",
+        "revision": "v0.3.0",
+        "sections": [
+          "These sources are independently versioned in the Clyth GUI repository and are covered by its MIT license."
+        ],
+        "sourceFiles": [
+          "main.clyth",
+          "scene.clyth"
+        ],
+        "sourceIdentity": {
+          "commit": null,
+          "evidence": "https://github.com/mali5820k/clyth-gui/releases/tag/v0.3.0",
+          "method": "The separately staged GUI release ZIP is pinned by the package lock.",
+          "sources": [
+            {
+              "input": "gui-0.3.0.zip",
+              "sha256": "b37663e42c9b83c966754cc7164a0d8fdebd29c8dbb77a5449171fe4b385ef16"
+            }
+          ]
+        }
+      }
+    ],
+    "identity": "graphics@0.2.0",
+    "notes": [
+      {
+        "text": "The separately distributed raylib/raygui/SDL renderer from graphics@0.1.0 exercised the same application for differential testing. Its C sources and binaries are absent from the Clyth package.",
+        "title": "Reference presenter"
+      },
+      {
+        "text": "The optional platform companion contains original operating-system and GPU integration code, pinned protocol descriptions compiled from upstream XML, and a statically linked mimalloc object. Its separate source and binary archives carry their own provenance inventory. The SDK supplies the Clyth compiler, musl and mimalloc used by the Clyth renderer.",
+        "title": "Linux display companion"
+      },
+      {
+        "text": "The source bundle from graphics@0.1.0 has SHA-256 709723bb13bb384d1623a1fd0a18e9d5dfd042a363ce566625dce1d48c75a771. The original MIT frame adapter sources/adapter/graphics.c is copyright 2022 Muhammad H. Ali, SHA-256 a639bd07156f33bac23d8a4ff8862c1b810aece23383cb326fa6de58c382c54d. Native Clyth preserves its control identifiers, counted frames and input meanings. The source grid, control roles, palette, focus and selected-row behavior follow the original MIT sources/adapter/studio.h, copyright 2026 Muhammad H. Ali, SHA-256 fe86a7908058edfc1b20cdff31a6d1c70eba82c93b23238f45029c5bb7dcadbe. This native renderer supplies its own Clyth geometry, scene ownership, glyph packing and event processing. The byte-pinned prior bundle is in the independent clyth-graphics repository at release tag v0.1.0.",
+        "title": "Prior Clyth renderer sources"
+      }
+    ],
+    "origin": "Original Clyth engineering consumes the previously published Clyth GUI frame contract. The native renderer implements the published roles, color semantics, source-cell grid, timeline and icon commands. The component layout and event policy belong to gui@0.3.0. Font outlines and metrics are upstream material.",
+    "scope": "The native Clyth package contains the scene decoder, widget interpretation, hit testing and mesh builder. The Linux driver companion has its own inventory."
+  },
+  "schemaVersion": 1
+}

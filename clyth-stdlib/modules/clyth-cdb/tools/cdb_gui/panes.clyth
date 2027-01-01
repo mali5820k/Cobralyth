@@ -1,0 +1,229 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+int32 flag(bool v) { if (v) { return 1; } return 0; }
+string bindingSummary(view<CdbEvent> e) {
+    if (e.value.length>0) { return cdbDisplay(e.name,64)+" = "+cdbDisplay(e.value,96); }
+    return cdbDisplay(e.name,100);
+}
+void drawSource(view<Vector<uint8>> f,view<Workbench> s,view<CdbProject> p,view<CdbEvent> e,
+                int32 x,int32 y,int32 w,int32 h) {
+    guiWidget(f,"panel",0,x,y,w,h,"",0);
+    guiWidget(f,"eyebrow",0,x+14,y+10,116,20,"SOURCE",0);
+    int32 file=s.sourceFile;
+    if (file<0) { file=p.sourceIndex(e.file); }
+    string name=e.file; if (file>=0) { name=p.sourceNames[file]; }
+    guiWidget(f,"heading",0,x+13,y+30,w-128,28,cdbDisplay(leafName(name),100),0);
+    guiWidget(f,"menu",41,x+w-104,y+25,90,26,"Files",flag(s.menu==3));
+    guiWidget(f,"rule",0,x+1,y+63,w-2,1,"",0);
+    s.sourceRows=bounded((h-110)/22,3,45);
+    if (file<0) {
+        guiWidget(f,"heading",0,x+16,y+85,w-32,28,"Source unavailable",0);
+        guiWidget(f,"muted",0,x+16,y+116,w-32,26,"Supply the source with --source FILE.",0);
+        guiWidget(f,"mono",0,x+16,y+149,w-32,23,cdbDisplay(name,100)+":"+cdbDecimal(e.line),0);
+    } else {
+        int32 numberOfLines=p.lineCount(file);
+        int32 limit=bounded(numberOfLines-s.sourceRows+1,1,200001);
+        if (s.sourceTop==0) {
+            s.sourceTop=1;
+            if (name==e.file) { s.sourceTop=bounded(e.line-s.sourceRows/2,1,limit); }
+        }
+        s.sourceTop=bounded(s.sourceTop,1,limit);
+        int32 row=0;
+        while (row<s.sourceRows && row+s.sourceTop<=numberOfLines) {
+            int32 line=s.sourceTop+row; int32 top=y+69+row*22;
+            int32 state=flag(name==e.file && e.line==line);
+            if (s.stopIndex(name,line)>=0) { state=state+16; }
+            guiWidget(f,"line",1000+row,x+3,top,56,22,cdbDecimal(line),state);
+            string value=p.lineAt(file,line-1); int64 start=cast<int64>(s.sourceX);
+            if (start>value.length) { start=value.length; }
+            int64 count=value.length-start; if (count>512) { count=512; }
+            string visible=cdbDisplay(value.slice(start,count),512);
+            guiWidget(f,"code",0,x+60,top,w-64,22,visible,state);
+            row=row+1;
+        }
+    }
+    guiWidget(f,"rule",0,x+1,y+h-33,w-2,1,"",0);
+    string boundary="Click a line number to stop";
+    int32 stops=s.stopLines.size();
+    if (stops==1) { boundary="Stop at "+leafName(s.stopFiles[0])+":"+cdbDecimal(s.stopLines[0]); }
+    if (stops>1) { boundary=cdbDecimal(stops)+" breakpoints"; }
+    guiWidget(f,"muted",0,x+10,y+h-31,w-301,25,cdbDisplay(boundary,80),0);
+    guiWidget(f,"button",46,x+w-292,y+h-29,67,24,"Center",0);
+    guiWidget(f,"button",42,x+w-220,y+h-29,40,24,"Up",0);
+    guiWidget(f,"button",43,x+w-176,y+h-29,56,24,"Down",0);
+    guiWidget(f,"button",44,x+w-116,y+h-29,49,24,"Left",0);
+    guiWidget(f,"button",45,x+w-63,y+h-29,56,24,"Right",0);
+}
+void drawNative(view<Vector<uint8>> f,view<Workbench> s,view<CdbTrace> t,view<CdbEvent> e,int32 x,int32 y,int32 w,int32 h) {
+    guiWidget(f,"panel",0,x,y,w,h,"",0);
+    guiWidget(f,"eyebrow",0,x+14,y+8,w-195,22,"CALL STACK",0);
+    string origin="Recorded";
+    if (s.live && s.step==t.count()-1) { origin="Paused"; }
+    guiWidget(f,"badge",0,x+w-178,y+7,82,22,origin,2);
+    if (h==36) { return; }
+    int32 site=cdbBindingStep(t,s.step,s.activeFrame(e),"[native stack]");
+    if (site<0) {
+        guiWidget(f,"muted",0,x+14,y+43,w-28,24,"No stack captured for this frame yet.",0); return;
+    }
+    CdbEvent sample=t.event(site);
+    Vector<string> stack=core_string_split(sample.value,"\n");
+    int32 i=0;
+    while (i<stack.size() && 40+i*24+22<=h) {
+        string entry=stack[i];
+        int64 sep=string_find(entry," at ");
+        if (sep>=0) { entry=entry.slice(0,sep); }
+        if (entry.length>0) {
+            guiWidget(f,"muted",0,x+14,y+36+i*24,30,22,"#"+cdbDecimal(i),0);
+            guiWidget(f,"mono",0,x+52,y+36+i*24,w-66,22,cdbDisplay(entry,100),0);
+        }
+        i=i+1;
+    }
+}
+void drawGraph(view<Vector<uint8>> f,view<Workbench> s,view<CdbTrace> t,int32 x,int32 y,int32 w,int32 h) {
+    guiWidget(f,"panel",0,x,y,w,h,"",0);
+    guiWidget(f,"eyebrow",0,x+13,y+9,w-27,19,"OWNERSHIP",0);
+    if (h==36) { return; }
+    if (s.object==0) {
+        guiWidget(f,"muted",0,x+13,y+40,w-27,26,"No observed object at this step.",0); return;
+    }
+    Vector<int32> history=cdbLifetime(t,s.step,s.object); if (history.size()==0) { return; }
+    CdbEvent first=t.event(history[0]); int32 owner=cdbObjectStep(t,s.step,s.object);
+    CdbEvent last=t.event(owner); int32 borrowed= -1; int32 i=0;
+    while (i<history.size()) { CdbEvent item=t.event(history[i]); if (item.kind==5) { borrowed=history[i]; } i=i+1; }
+    string state="Live"; int32 tone=2; if (last.kind==7) { state="Destroyed"; tone=4; }
+    guiWidget(f,"badge",0,x+w-184,y+7,86,23,state,tone);
+    int32 inner=w-32; int32 box=(inner-26)/2; int32 lx=x+15; int32 rx=x+w-16-box;
+    int32 cy=y+53; int32 bottom=y+h-40;
+    string firstRole="Initial owner"; if (owner!=history[0]) { firstRole="Former owner"; }
+    guiWidget(f,"muted",0,lx,y+30,box,20,firstRole,0);
+    guiWidget(f,"node",500000+history[0],lx,cy,box,32,cdbDisplay(first.name,70),0);
+    guiWidget(f,"link",0,lx+box/2,cy+32,(inner+26)/4,bottom-cy-33,"",0);
+    if (borrowed>=0) {
+        CdbEvent alias=t.event(borrowed);
+        string viewRole="Recorded view";
+        if (last.kind==7 || cdbBindingStep(t,s.step,alias.frame,alias.name)!=borrowed) { viewRole="Historical view"; }
+        guiWidget(f,"muted",0,rx,y+30,box,20,viewRole,0);
+        guiWidget(f,"node",500000+borrowed,rx,cy,box,32,cdbDisplay(alias.name,70),0);
+        guiWidget(f,"link",0,lx+inner/2,cy+32,(inner+26)/4,bottom-cy-33,"",1);
+    }
+    string ownerRole="Owner   "; if (last.kind==7) { ownerRole="Last owner "; }
+    string text="Object "+cdbDecimal(s.object)+"   ·   "+ownerRole+cdbDisplay(last.name,72);
+    guiWidget(f,"node",500000+owner,lx+inner/8,bottom,inner*3/4,30,text,tone);
+}
+void drawInspector(view<Vector<uint8>> f,view<Workbench> s,view<CdbTrace> t,view<CdbEvent> e,
+                   int32 x,int32 y,int32 w,int32 h) {
+    guiWidget(f,"panel",0,x,y,w,h,"",0);
+    guiWidget(f,"eyebrow",0,x+12,y+9,125,22,"VARIABLES",0);
+    guiWidget(f,"muted",0,x+w-206,y+9,200,22,"Thread "+cdbDecimal(s.activeThread(e))+"  /  Frame "+cdbDecimal(s.activeFrame(e)),0);
+    int32 tw=(w-20)/5;
+    guiWidget(f,"tab",20,x+10,y+38,tw,28,"Locals",flag(s.tab==0));
+    guiWidget(f,"tab",21,x+10+tw,y+38,tw,28,"Stack",flag(s.tab==1));
+    guiWidget(f,"tab",22,x+10+tw*2,y+38,tw,28,"Threads",flag(s.tab==2));
+    string lastTab="History"; if (s.nativeCapture) { lastTab="Stops"; }
+    guiWidget(f,"tab",23,x+10+tw*3,y+38,tw,28,lastTab,flag(s.tab==3));
+    string tracking="Tracked";
+    if (w>440) { tracking=tracking+" "+cdbDecimal(s.tracked.size()); }
+    guiWidget(f,"tab",24,x+10+tw*4,y+38,tw,28,tracking,flag(s.tab==4));
+    Vector<int32> rows=s.rows(t,e); s.inspectRows=bounded((h-100)/26,1,50);
+    int32 total=rows.size();
+    int32 listY=y+72;
+    int32 listTop=s.inspectTop;
+    if (s.tab==4) {
+        guiWidget(f,"input",91,x+10,y+74,w-102,29,s.watchInput,0);
+        if (s.watchInput.length==0) { guiWidget(f,"muted",0,x+20,y+75,w-122,27,"Variable or expression",0); }
+        guiWidget(f,"primary",92,x+w-86,y+74,76,29,"Track",0);
+        total=s.tracked.size();
+        int32 slots=bounded((h-146)/26,2,100);
+        s.inspectRows=bounded(total,1,slots/2);
+        s.inspectTop=bounded(s.inspectTop,0,bounded(total-s.inspectRows,0,64));
+        int32 origin=y+110;
+        if (total>s.inspectRows) {
+            guiWidget(f,"button",47,x+w-100,origin,40,21,"Up",0);
+            guiWidget(f,"button",48,x+w-55,origin,46,21,"Down",0);
+            guiWidget(f,"muted",0,x+12,origin,w-120,21,"Tracked "+cdbDecimal(s.inspectTop+1)+" of "+cdbDecimal(total),0);
+            origin=origin+24;
+        }
+        int32 row=0;
+        while (row<s.inspectRows && row+s.inspectTop<total) {
+            int32 idx=row+s.inspectTop;
+            int32 at=cdbBindingStep(t,s.step,s.frames[idx],s.tracked[idx]);
+            string title=s.tracked[idx]+" = unavailable";
+            if (at>=s.snapshotStart(t,s.frames[idx])) {
+                CdbEvent hit=t.event(at);
+                title=bindingSummary(hit);
+                if (hit.object>0) {
+                    int32 last=cdbObjectStep(t,s.step,hit.object);
+                    if (last>=0) {
+                        CdbEvent now=t.event(last);
+                        if (now.kind==7) { title=title+" (destroyed)"; }
+                        else { if (hit.kind!=5 && at!=last) { title=title+" (moved)"; } }
+                    }
+                }
+            }
+            if (at<0 && !localNameCmd(s.tracked[idx])) {
+                title=s.tracked[idx]+" = "+desktopResult(t,s.step,s.frames[idx],s.snapshotStart(t,s.frames[idx]),s.tracked[idx]);
+            }
+            guiWidget(f,"mono",0,x+10,origin+row*26,w-100,25,title,0);
+            guiWidget(f,"button",3000+row,x+w-84,origin+1+row*26,73,23,"Remove",0);
+            row=row+1;
+        }
+        if (total==0) { guiWidget(f,"muted",0,x+12,origin,w-24,23,"No tracked variables",0); }
+        int32 line=origin+s.inspectRows*26+2;
+        guiWidget(f,"rule",0,x+10,line,w-20,1,"",0);
+        guiWidget(f,"eyebrow",0,x+12,line+4,w-125,22,"OTHER LOCALS",0);
+        listY=line+30; s.localY=line;
+        s.inspectRows=bounded((y+h-listY-3)/26,1,50);
+        s.localTop=bounded(s.localTop,0,bounded(rows.size()-s.inspectRows,0,262144));
+        listTop=s.localTop;
+        if (rows.size()>s.inspectRows) {
+            guiWidget(f,"button",94,x+w-100,line+4,40,21,"Up",0);
+            guiWidget(f,"button",95,x+w-55,line+4,46,21,"Down",0);
+        }
+    } else {
+        s.inspectTop=bounded(s.inspectTop,0,bounded(total-s.inspectRows,0,262144));
+        listTop=s.inspectTop;
+    }
+    int32 i=0;
+    while (i<s.inspectRows && i+listTop<rows.size()) {
+        int32 at=rows[i+listTop]; CdbEvent item=t.event(at);
+        string caption=bindingSummary(item);
+        if (s.tab==1) { caption="Frame "+cdbDecimal(item.frame)+"   "+cdbDisplay(item.name,80); }
+        if (s.tab==2) { caption="Thread "+cdbDecimal(item.thread)+"   "+cdbDisplay(item.name,80); }
+        if (s.tab==3) { caption=cdbKindName(item.kind)+"    "+cdbDisplay(item.name,80); }
+        if ((s.tab==0 || s.tab==4) && item.object>0) {
+            int32 latest=cdbObjectStep(t,s.step,item.object);
+            if (latest>=0) {
+                CdbEvent now=t.event(latest);
+                if (now.kind==7) { caption=caption+"   (destroyed)"; }
+                else { if (item.kind==5) { caption=caption+"   (view)"; }
+                else { if (latest!=at) { caption=caption+"   (moved)"; } } }
+            }
+        }
+        if (s.tab==3 && s.nativeCapture) { caption=leafName(item.file)+":"+cdbDecimal(item.line)+"    Thread "+cdbDecimal(item.thread); }
+        int32 action=2000+i; if (s.tab==4) { action=3100+i; }
+        guiWidget(f,"row",action,x+10,listY+i*26,w-98,25,caption,flag(at==s.step));
+        if (s.tab==0 || s.tab==4) {
+            string label="Track";
+            if (s.trackIndex(item.name,item.frame)>=0) { label="Untrack"; }
+            int32 addId=3000+i; if (s.tab==4) { addId=3100+i; }
+            guiWidget(f,"button",addId,x+w-84,listY+1+i*26,73,23,label,0);
+        }
+        i=i+1;
+    }
+    if (s.tab!=4 && rows.size()==0) { guiWidget(f,"muted",0,x+12,y+75,w-24,22,"No observations here at this step.",0); }
+    if (s.tab!=4 && total>s.inspectRows) {
+        guiWidget(f,"button",47,x+w-98,y+h-25,39,21,"Up",0);
+        guiWidget(f,"button",48,x+w-55,y+h-25,48,21,"Down",0);
+    }
+}
+void drawTimeline(view<Vector<uint8>> f,view<Workbench> s,view<CdbTrace> t,view<CdbEvent> e,
+                  int32 x,int32 y,int32 w,int32 h) {
+    guiWidget(f,"panel",0,x,y,w,h,"",0);
+    int32 span=w-190;
+    int32 pos=0;
+    if (t.count()>1) { pos=cast<int32>(cast<int64>(s.step)*cast<int64>(span)/cast<int64>(t.count()-1)); }
+    guiWidget(f,"axis",64,x+18,y+19,span+1,3,"",16*flag(s.playing));
+    if (pos>0) { guiWidget(f,"axis",0,x+18,y+19,pos,3,"",2); }
+    guiWidget(f,"tick",0,x+7+pos,y+9,22,22,"",1);
+    guiWidget(f,"muted",0,x+w-151,y+8,146,24,"Step "+cdbDecimal(s.step)+" of "+cdbDecimal(t.count()-1),0);
+}

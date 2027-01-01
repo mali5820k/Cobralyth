@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-math
+void record(int32 x) {
+    int32 a=x;
+    if (a<0) { a=0-a; }
+    emitNumber(mathSin(x)); emitByte(32); emitNumber(mathCos(x)); emitByte(32);
+    emitNumber(mathSqrt(a)); emitByte(32); emitNumber(mathLog(a+1)); emitByte(32);
+    emitNumber(mathExp(x%681391)); emitByte(10);
+}
+int32 main() {
+    int32 x=1; int32 i=0;
+    while (i<4096) {
+        x=cast<int32>((cast<int64>(x)*48271)%2147483647);
+        record(x); record(0-x); i=i+1;
+    }
+    record(0); record(65536); record(205887); record(102944);
+    record(681390); record(-681390);
+    return 0;
+}

@@ -1,0 +1,59 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// GCM with 96-bit nonces following NIST SP 800-38D sections 6 and 7.
+// Callers own nonce uniqueness. The TLS adapter derives it from the epoch sequence.
+void aesCounter(view<SecretBytes> nonce,view<SecretBytes> counter,uint32 number) {
+    int32 i=0; while (i<12) { counter.set(i,nonce.get(i)); i=i+1; }
+    aesPutWord(counter,12,number);
+}
+SecretBytes aesAuthTag(view<Aes128> cipher,view<SecretBytes> nonce,view<Vector<uint8>> aad,
+                       view<Vector<uint8>> ct,int32 start,int32 n) {
+    SecretBytes counter=new SecretBytes(16); SecretBytes h=new SecretBytes(16); SecretBytes scratch=new SecretBytes(16);
+    cipher.block(counter,h,scratch);
+    SecretBytes x=new SecretBytes(16); ghSpan(x,h,aad,0,aad.size()); ghSpan(x,h,ct,start,n);
+    uint64 alen=cast<uint64>(aad.size())*8; uint64 clen=cast<uint64>(n)*8;
+    int32 i=7;
+    while (i>=0) {
+        x.set(i,cast<uint8>(bit_xor(cast<uint32>(x.get(i)),cast<uint32>(alen%256))));
+        x.set(i+8,cast<uint8>(bit_xor(cast<uint32>(x.get(i+8)),cast<uint32>(clen%256))));
+        alen=alen/256; clen=clen/256; i=i-1;
+    }
+    ghMultiply(x,h);
+    aesCounter(nonce,counter,1); cipher.block(counter,h,scratch);
+    i=0; while (i<16) { x.set(i,cast<uint8>(bit_xor(cast<uint32>(x.get(i)),cast<uint32>(h.get(i))))); i=i+1; }
+    return x.transfer();
+}
+bool aesTagEqual(view<SecretBytes> tag,view<Vector<uint8>> wire,int32 at) {
+    uint32 mismatch=0; int32 i=0;
+    while (i<16) {
+        mismatch=bit_or(mismatch,bit_xor(cast<uint32>(tag.get(i)),cast<uint32>(wire[at+i]))); i=i+1;
+    }
+    return mismatch==0;
+}
+Vector<uint8> aesGcmSeal(view<SecretBytes> key,view<SecretBytes> nonce,
+                          view<Vector<uint8>> aad,view<SecretBytes> input) {
+    if (nonce.size()!=12 || input.size()>16385) { raise AesError.Extent("invalid TLS GCM nonce or input extent"); }
+    Aes128 cipher=new Aes128(new SecretBytes(176),key);
+    Vector<uint8> ct=new Vector<uint8>(); ct.reserve(input.size()+16);
+    SecretBytes ctr=new SecretBytes(16); SecretBytes stream=new SecretBytes(16); SecretBytes scratch=new SecretBytes(16);
+    int32 i=0; while (i<input.size()) {
+        if (i%16==0) { aesCounter(nonce,ctr,cast<uint32>(2+i/16)); cipher.block(ctr,stream,scratch); }
+        ct.push(cast<uint8>(bit_xor(cast<uint32>(input.get(i)),cast<uint32>(stream.get(i%16))))); i=i+1;
+    }
+    SecretBytes tag=aesAuthTag(cipher,nonce,aad,ct,0,input.size());
+    i=0; while (i<16) { ct.push(tag.get(i)); i=i+1; }
+    return ct.transfer();
+}
+SecretBytes aesGcmOpen(view<SecretBytes> key,view<SecretBytes> nonce,
+                       view<Vector<uint8>> aad,view<Vector<uint8>> wire,int32 at) {
+    if (nonce.size()!=12 || at<0 || at>wire.size()-16 || wire.size()-at>16401) { raise AesError.Extent("invalid TLS GCM nonce or ciphertext extent"); }
+    Aes128 cipher=new Aes128(new SecretBytes(176),key); int32 n=wire.size()-at-16;
+    SecretBytes tag=aesAuthTag(cipher,nonce,aad,wire,at,n);
+    if (!aesTagEqual(tag,wire,at+n)) { raise AesError.Authentication("AES-GCM tag mismatch"); }
+    SecretBytes ctr=new SecretBytes(16); SecretBytes stream=new SecretBytes(16); SecretBytes scratch=new SecretBytes(16);
+    SecretBytes plain=new SecretBytes(n); int32 i=0; while (i<n) {
+        if (i%16==0) { aesCounter(nonce,ctr,cast<uint32>(2+i/16)); cipher.block(ctr,stream,scratch); }
+        plain.set(i,cast<uint8>(bit_xor(cast<uint32>(wire[at+i]),cast<uint32>(stream.get(i%16))))); i=i+1;
+    }
+    return plain.transfer();
+}

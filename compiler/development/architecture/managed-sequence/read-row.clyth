@@ -1,0 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: copy-by-default
+import rows
+
+view<Row> readRow(view<Rows> rows,int32 index) {
+    return rows[index];
+}

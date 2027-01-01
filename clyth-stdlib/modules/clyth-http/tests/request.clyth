@@ -1,0 +1,19 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-http
+int32 main() {
+    SecretBytes token=new SecretBytes(0);
+    string body="{\"n\":10}";
+    SecretBytes request=httpsJsonHeaders("api.example.test",443,"/maps",token,"PATCH",body);
+    string expected="PATCH /maps HTTP/1.1\r\nHost: api.example.test:443\r\nAccept: application/json\r\nAccept-Encoding: identity\r\nConnection: close\r\nContent-Type: application/merge-patch+json\r\nContent-Length: 8\r\n\r\n"+body;
+    if (expected.length!=cast<int64>(request.size())) { return 1; }
+    int32 i=0;
+    while (i<request.size()) {
+        if (request.get(i)!=cast<uint8>(expected[i])) { return 2; }
+        i=i+1;
+    }
+    try {
+        SecretBytes invalid=httpsJsonHeaders("api.example.test",443,"/maps",token,"GET",body);
+        return 3;
+    } catch (Exception problem) {return 0;}
+}

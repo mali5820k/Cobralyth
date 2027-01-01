@@ -1,0 +1,50 @@
+--- a/stdlib/file.clyth
++++ b/stdlib/file.clyth
+@@ -1,5 +1,6 @@
+ // Explicit close reports buffered write errors. Automatic drop closes any
+ // outstanding native stream even during exceptional unwinding.
++exception TextStreamError { Size, Read, Write }
+ intrinsic_struct FileStream {
+     private uint64 handle;
+     constructor(string path,string mode) { this.handle=intrinsic_FileOpen(path,mode); }
+@@ -9,7 +10,40 @@
+     int32 write(view<Vector<uint8>> buffer,int32 offset,int32 count) {
+         return intrinsic_FileWrite(this.handle,buffer,offset,count);
+     }
++    // Leave close and flush under the caller's control for a series of writes.
++    void writeText(string text) {
++        Vector<uint8> data=string_to_bytes(text);
++        int32 done=this.write(data,0,data.size());
++        if (done<0) { raise TextStreamError.Write("Could not write text"); }
++        while (done<data.size()) {
++            int32 count=this.write(data,done,data.size()-done);
++            if (count<=0) { raise TextStreamError.Write("Could not finish writing text"); }
++            done=done+count;
++        }
++    }
++    void writeLine(string text) { this.writeText(text+"\n"); }
++    string readText(int32 maxBytes) {
++        if (maxBytes<=0) { raise TextStreamError.Size("Read size must be positive"); }
++        Vector<uint8> data=new Vector<uint8>();
++        data.resize(maxBytes);
++        int32 count=this.read(data,0,maxBytes);
++        if (count<0) { raise TextStreamError.Read("Could not read text"); }
++        data.resize(count);
++        return string_from_bytes(data);
++    }
+     void flush() { intrinsic_FileFlush(this.handle); }
+     void close() { uint64 h=this.handle; this.handle=0; intrinsic_FileClose(h); }
+     void on_free() { intrinsic_FileDispose(this.handle); }
+ }
++
++string readTextFile(string path) {
++    Vector<uint8> data=new Vector<uint8>();
++    int32 count=readBytes(path,data);
++    if (count<0) { raise TextStreamError.Read("Could not read file"); }
++    return string_from_bytes(data);
++}
++void writeTextFile(string path,string text) {
++    FileStream output=new FileStream(path,"wb");
++    output.writeText(text);
++    output.close();
++}

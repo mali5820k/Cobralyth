@@ -1,0 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-http
+string arg(int32 number){
+    ProcessControl ps=new ProcessControl();Vector<uint8> bytes=new Vector<uint8>();int32 i=0;int32 b=ps.argumentByte(number,i);
+    while(b>=0){bytes.push(cast<uint8>(b));i=i+1;b=ps.argumentByte(number,i);}return string_from_bytes(bytes);
+}
+// package-get CA.pem https://host/object EMPTY-OR-NEW-STAGING-FILE
+// Transport bytes remain untrusted until the package manager verifies the lock.
+int32 main(){
+    try{
+        string ca=arg(1); string url=arg(2); string dest=arg(3);
+        if(ca=="" || dest=="" || arg(4)!=""){raise HttpsReadError.Configuration("usage: package-get CA.pem HTTPS_URL STAGING_FILE");}
+        Vector<uint8> anchors=httpsReadTrust(ca); string data=httpsPublicGet(url,anchors,33554432);
+        Vector<uint8> bytes=string_to_bytes(data);
+        if(writeBytes(dest,bytes)!=bytes.size()){raise HttpsReadError.Response("short output write");}return 0;
+    }catch(Exception e){emitText(e.identity+": "+e.message);emitByte(10);return 1;}
+}

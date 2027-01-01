@@ -1,0 +1,98 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-FileCopyrightText: The Mbed TLS Contributors
+// Provenance (mbedtls-hkdf): Extract and Expand from library/hkdf.c; Clyth owns the fixed buffers and encodes the TLS 1.3 HKDF label.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+exception KeyScheduleError { InvalidLength, InvalidLabel }
+
+struct HmacSha256 {
+    private SecretSha256 inner;
+    private SecretSha256 outer;
+    constructor(SecretSha256 inner, SecretSha256 outer, view<SecretBytes> key) {
+        this.inner = inner.transfer();
+        this.outer = outer.transfer();
+        this.inner.reset();
+        this.outer.reset();
+        SecretBytes pad = new SecretBytes(64);
+        int32 i = 0;
+        if (key.size() > 64) {
+            SecretSha256 hash = newSecretSha256();
+            hash.update(key, 0, key.size());
+            SecretBytes reduced = hash.finish();
+            while (i < 32) { pad.set(i, reduced.get(i)); i = i + 1; }
+        } else {
+            while (i < key.size()) { pad.set(i, key.get(i)); i = i + 1; }
+        }
+        i = 0;
+        while (i < 64) {
+            pad.set(i, cast<uint8>(bit_xor(cast<uint32>(pad.get(i)), cast<uint32>(54))));
+            i = i + 1;
+        }
+        this.inner.update(pad, 0, 64);
+        i = 0;
+        while (i < 64) {
+            pad.set(i, cast<uint8>(bit_xor(cast<uint32>(pad.get(i)), cast<uint32>(106))));
+            i = i + 1;
+        }
+        this.outer.update(pad, 0, 64);
+    }
+    void update(view<SecretBytes> input) { this.inner.update(input, 0, input.size()); }
+    SecretBytes finish() {
+        SecretBytes digest = this.inner.finish();
+        this.outer.update(digest, 0, 32);
+        return this.outer.finish();
+    }
+}
+
+SecretBytes hkdfExtract(view<SecretBytes> salt, view<SecretBytes> input) {
+    HmacSha256 mac = new HmacSha256(newSecretSha256(), newSecretSha256(), salt);
+    mac.update(input);
+    return mac.finish();
+}
+SecretBytes hkdfExpand(view<SecretBytes> prk, view<SecretBytes> info, int32 length) {
+    if (prk.size() < 32 || length < 0 || length > 8160) {
+        raise KeyScheduleError.InvalidLength("HKDF-SHA256 requires a 32-byte or longer key and at most 8160 output bytes");
+    }
+    SecretBytes out = new SecretBytes(length);
+    SecretBytes previous = new SecretBytes(32);
+    SecretBytes counter = new SecretBytes(1);
+    int32 offset = 0;
+    while (offset < length) {
+        HmacSha256 mac = new HmacSha256(newSecretSha256(), newSecretSha256(), prk);
+        counter.set(0, cast<uint8>(offset / 32 + 1));
+        if (offset > 0) { mac.update(previous); }
+        mac.update(info);
+        mac.update(counter);
+        SecretBytes block = mac.finish();
+        int32 j = 0;
+        while (j < 32) { previous.set(j, block.get(j)); j = j + 1; }
+        int32 i = 0;
+        while (i < 32 && offset < length) {
+            out.set(offset, previous.get(i));
+            offset = offset + 1;
+            i = i + 1;
+        }
+    }
+    return out.transfer();
+}
+SecretBytes tls13ExpandLabel(view<SecretBytes> secret, string label, view<SecretBytes> context, int32 length) {
+    int64 labelSize = label.length;
+    if (labelSize < 1 || labelSize > 249 || context.size() > 255) {
+        raise KeyScheduleError.InvalidLabel("invalid TLS 1.3 HKDF label or context length");
+    }
+    int32 n = cast<int32>(labelSize);
+    if (length < 0 || length > 8160) { raise KeyScheduleError.InvalidLength("invalid expanded length"); }
+    SecretBytes info = new SecretBytes(10 + n + context.size());
+    info.set(0, cast<uint8>(length / 256));
+    info.set(1, cast<uint8>(length % 256));
+    info.set(2, cast<uint8>(6 + n));
+    string prefix = "tls13 ";
+    int32 i = 0;
+    while (i < 6) { info.set(3 + i, cast<uint8>(prefix[i])); i = i + 1; }
+    i = 0;
+    while (i < n) { info.set(9 + i, cast<uint8>(label[i])); i = i + 1; }
+    info.set(9 + n, cast<uint8>(context.size()));
+    i = 0;
+    while (i < context.size()) { info.set(10 + n + i, context.get(i)); i = i + 1; }
+    return hkdfExpand(secret, info, length);
+}

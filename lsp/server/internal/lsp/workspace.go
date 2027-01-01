@@ -31,7 +31,7 @@ func pathToFileURI(path string) string {
 
 func shouldSkipWorkspaceDir(name string) bool {
 	switch name {
-	case ".git", ".build", "build", "dist", "node_modules", "toolchains", "profiling":
+	case ".git", ".build", ".clythp", "build", "dist", "node_modules", "toolchains", "profiling":
 		return true
 	}
 	return false
@@ -180,7 +180,7 @@ func sourceImportPath(path, target string) string {
 }
 
 func (s *server) importedModuleDocuments(source, name string, options moduleBuildOptions) []document {
-	paths, err := installedModule(source, name, options)
+	paths, err := s.resolveSources(source, name, options)
 	if err != nil {
 		return nil
 	}
@@ -328,7 +328,7 @@ func (s *server) importDiagnostics(d document) []map[string]any {
 			continue
 		}
 		name := d.Text[m[2]:m[3]]
-		paths, err := installedModule(path, name, options)
+		paths, err := s.resolveSources(path, name, options)
 		if err != nil {
 			out = append(out, diag(d.Text, m[2], m[3], 1, err.Error()))
 		} else if paths != nil {
@@ -439,4 +439,201 @@ func manifestDiagnostics(uri string, text string) []map[string]any {
 		return out
 	}
 	return out
+}
+
+// Clyth 1.1 ships module sources alongside the verified compiler. Editor
+// requests only read this catalog and the project's active installation.
+func (s *server) libraryRoot() string {
+	if !filepath.IsAbs(s.compiler) {
+		return ""
+	}
+	dir := filepath.Dir(s.compiler)
+	if p, err := filepath.EvalSymlinks(s.compiler); err == nil {
+		release := filepath.Dir(filepath.Dir(p))
+		if filepath.Base(filepath.Dir(release)) == "releases" {
+			dir = filepath.Join(release, "..", "..", "..", "..", "bin")
+		}
+	}
+	return filepath.Join(dir, "..", "share", "clyth", "stdlib")
+}
+
+func buildDirectory(path string) string {
+	if !filepath.IsAbs(path) {
+		return ""
+	}
+	first := filepath.Dir(path)
+	for dir := first; ; dir = filepath.Dir(dir) {
+		for _, marker := range []string{"project.json", "clyth.lock", ".clythp/current/lock", "sources.txt"} {
+			if info, err := os.Stat(filepath.Join(dir, marker)); err == nil && info.Mode().IsRegular() {
+				return dir
+			}
+		}
+		if dir == filepath.Dir(dir) {
+			break
+		}
+	}
+	if info, err := os.Stat(first); err == nil && info.IsDir() {
+		return first
+	}
+	return ""
+}
+
+var catalogName = regexp.MustCompile("^[A-Za-z_][A-Za-z_0-9]*(-[A-Za-z_0-9]+)*$")
+
+type moduleEntry struct{ path, detail string }
+
+func (s *server) catalog(path string) map[string]moduleEntry {
+	entries := map[string]moduleEntry{}
+	if root := s.libraryRoot(); root != "" {
+		var modules []struct{ Name, Version string }
+		if raw, err := os.ReadFile(filepath.Join(root, "modules.json")); err == nil && json.Unmarshal(raw, &modules) == nil {
+			for _, m := range modules {
+				if catalogName.MatchString(m.Name) {
+					entries[m.Name] = moduleEntry{filepath.Join(root, "modules", m.Name), "Bundled " + m.Name + " " + m.Version}
+				}
+			}
+		}
+	}
+	root := buildDirectory(path)
+	// Transitive imports inside an installed package use its enclosing
+	// snapshot. Legacy manifests resolve in their own declaring scope.
+	for dir := filepath.Dir(path); filepath.IsAbs(dir) && dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if filepath.Base(dir) == ".clythp" && withinDirectory(filepath.Join(dir, "releases"), path) {
+			root = filepath.Dir(dir)
+			break
+		}
+	}
+	if root == "" {
+		return entries
+	}
+	current, err := filepath.EvalSymlinks(filepath.Join(root, ".clythp", "current"))
+	releases, baseErr := filepath.EvalSymlinks(filepath.Join(root, ".clythp", "releases"))
+	if err != nil || baseErr != nil || filepath.Dir(current) != releases {
+		return entries
+	}
+	active, err := os.ReadFile(filepath.Join(current, "lock"))
+	if err != nil {
+		return entries
+	}
+	lock, err := os.ReadFile(filepath.Join(root, "clyth.lock"))
+	if os.IsNotExist(err) {
+		lock, err = active, nil
+	}
+	if err != nil || string(active) != string(lock) {
+		return entries
+	}
+	for _, line := range strings.Split(string(lock), "\n") {
+		key, _, ok := strings.Cut(line, "\t")
+		name, version, hasVersion := strings.Cut(key, "@")
+		if !ok || !hasVersion || !catalogName.MatchString(name) || filepath.Base(key) != key {
+			continue
+		}
+		dir := filepath.Join(current, key)
+		if _, exists := entries[name]; exists {
+			continue
+		}
+		if info, err := os.Lstat(dir); err == nil && info.IsDir() {
+			entries[name] = moduleEntry{dir, "Installed " + name + " " + version}
+		}
+	}
+	return entries
+}
+
+func catalogSources(dir string) []string {
+	files := []string{}
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return files
+	}
+	manifest := filepath.Join(real, "sources.txt")
+	if fi, err := os.Lstat(manifest); err != nil || !fi.Mode().IsRegular() || fi.Size() > 1024*1024 {
+		return files
+	}
+	raw, err := os.ReadFile(manifest)
+	if err != nil {
+		return files
+	}
+	for _, name := range strings.Fields(string(raw)) {
+		if !strings.HasSuffix(name, ".clyth") || filepath.IsAbs(name) {
+			return []string{}
+		}
+		path, err := filepath.EvalSymlinks(filepath.Join(real, name))
+		if err != nil || !withinDirectory(real, path) {
+			return []string{}
+		}
+		files = append(files, path)
+	}
+	return files
+}
+
+func (s *server) resolveSources(path, name string, opts moduleBuildOptions) ([]string, error) {
+	if m, ok := s.catalog(path)[name]; ok {
+		return catalogSources(m.path), nil
+	}
+	return installedModule(path, name, opts)
+}
+
+func (s *server) managedDocument(source, uri string) bool {
+	path := fileURIToPath(uri)
+	if isInstalledModuleDocument(uri) {
+		return true
+	}
+	for _, m := range s.catalog(source) {
+		if withinDirectory(m.path, path) {
+			return true
+		}
+	}
+	return false
+}
+
+var modeLine = regexp.MustCompile("(?m)^[ \\t]*module-semantics:[ \\t]*(share-by-default|copy-by-default)[ \\t]*\\r?$")
+
+func modeHint(d document) string {
+	mode := ""
+	if m := modeLine.FindStringSubmatch(d.Text); m != nil {
+		mode = m[1]
+	} else if root := buildDirectory(fileURIToPath(d.URI)); root != "" {
+		var conf struct {
+			Build struct{ ModuleSemantics string }
+		}
+		if b, err := os.ReadFile(filepath.Join(root, "project.json")); err == nil && json.Unmarshal(b, &conf) == nil {
+			mode = conf.Build.ModuleSemantics
+		}
+	}
+	if mode == "share-by-default" {
+		return "share-by-default · Experimental. Eligible object assignments share. Use deepCopy() for an independent value. A view makes borrowing explicit."
+	}
+	return "copy-by-default · Assignment copies copyable values. Use view to borrow the same object."
+}
+
+func (s *server) workspaceModules() []string {
+	s.mu.RLock()
+	paths := map[string]bool{}
+	for _, d := range s.docs {
+		paths[filepath.Dir(fileURIToPath(d.URI))] = true
+	}
+	s.mu.RUnlock()
+	var names []string
+	for path := range paths {
+		if m, _, ok := projectManifestForPath(filepath.Join(path, "module.clyth")); ok && catalogName.MatchString(m.ProjectName) {
+			names = append(names, m.ProjectName)
+		}
+	}
+	return names
+}
+
+// Use the installed, version-matched prelude. Never expose storage helpers.
+func (s *server) preludeMembers(receiver string, add func(string, int, string)) {
+	file := map[string]string{
+		"Map": "collections/map", "Set": "collections/set", "List": "collections/list",
+		"FileStream": "file", "ProcessControl": "net", "TcpSocket": "net", "PosixPoller": "net",
+		"PosixTerminal": "net", "ChildProcess": "process", "SupervisorControl": "process",
+		"PosixThread": "thread", "SecretBytes": "secret_bytes", "JSONModel": "json_model",
+		"JSONValue": "json_model", "JSONEntry": "json_model", "StringRange": "strings",
+	}[receiver]
+	if root := s.libraryRoot(); file != "" && root != "" {
+		if doc, ok := s.documentAtPath(filepath.Join(root, "src", file+".clyth")); ok {
+			indexMembers(doc.Text, receiver, true, add)
+		}
+	}
 }

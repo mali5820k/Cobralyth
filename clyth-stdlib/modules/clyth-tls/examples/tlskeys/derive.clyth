@@ -1,0 +1,46 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+
+// Only public qualification vectors are ever translated to/from files here.
+SecretBytes loadFixture(string path) {
+    Vector<uint8> data = new Vector<uint8>();
+    readBytes(path,data);
+    SecretBytes secret = new SecretBytes(data.size());
+    int32 i = 0;
+    while (i < data.size()) { secret.set(i,data[i]); i=i+1; }
+    return secret.transfer();
+}
+void writeHex(string path, view<SecretBytes> value) {
+    string hex = string_storage(cast<int64>(value.size()*2));
+    string digits = "0123456789abcdef";
+    int32 i=0;
+    while (i<value.size()) {
+        int32 b=cast<int32>(value.get(i));
+        hex[2*i]=digits[b/16]; hex[2*i+1]=digits[b%16];
+        i=i+1;
+    }
+    writeFile(path,hex);
+}
+int32 main() {
+    SecretBytes key=loadFixture("key"); SecretBytes input=loadFixture("input");
+    SecretBytes info=loadFixture("info"); SecretBytes count=loadFixture("size");
+    int32 length=cast<int32>(count.get(0))*256+cast<int32>(count.get(1));
+    SecretSha256 inner=newSecretSha256(); inner.update(info,0,info.size());
+    SecretSha256 outer=newSecretSha256(); outer.update(key,0,key.size()); SecretBytes old=outer.finish();
+    HmacSha256 reused=new HmacSha256(inner.transfer(),outer.transfer(),key);
+    reused.update(input);
+    SecretBytes cleanMac=reused.finish();
+    writeHex("reused",cleanMac);
+    SecretBytes prk=hkdfExtract(key,input);
+    writeHex("prk",prk);
+    try {
+        SecretBytes output=hkdfExpand(prk,info,length);
+        writeHex("okm",output);
+        SecretBytes label=tls13ExpandLabel(prk,"finished",info,length);
+        writeHex("label",label);
+    }
+    catch (KeyScheduleError.InvalidLength bad) { return 2; }
+    catch (KeyScheduleError.InvalidLabel bad) { return 3; }
+    return 0;
+}

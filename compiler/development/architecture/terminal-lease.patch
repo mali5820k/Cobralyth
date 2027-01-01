@@ -1,0 +1,203 @@
+--- a/compiler/selfhost/net_adapters.clyth
++++ b/compiler/selfhost/net_adapters.clyth
+@@ -28,6 +28,13 @@
+     if (named(name,"intrinsic_ProcessDispose")) { return 35; }
+     if (named(name,"intrinsic_ProcessPause")) { return 36; }
+     if (named(name,"intrinsic_ProcessWatch")) { return 37; }
++    if (named(name,"intrinsic_TtyStateSize")) { return 48; }
++    if (named(name,"intrinsic_TtyOpen")) { return 49; }
++    if (named(name,"intrinsic_TtyRestore")) { return 50; }
++    if (named(name,"intrinsic_TtyWait")) { return 51; }
++    if (named(name,"intrinsic_TtyRead")) { return 52; }
++    if (named(name,"intrinsic_TtyWrite")) { return 53; }
++    if (named(name,"intrinsic_TtyDevices")) { return 54; }
+     return 0;
+ }
+ string netSymbol(int32 op) {
+@@ -54,9 +61,22 @@
+     if (op==35) { return "dispose"; }
+     if (op==36) { return "pause"; }
+     if (op==37) { return "watch"; }
++    if (op==48) { return "state_size"; }
++    if (op==49) { return "open"; }
++    if (op==50) { return "restore"; }
++    if (op==51) { return "wait"; }
++    if (op==52) { return "read"; }
++    if (op==53) { return "write"; }
++    if (op==54) { return "devices"; }
+     return "";
+ }
+ string netSignature(int32 op) {
++    if (op==49) { return "bvb"; }
++    if (op==50) { return "ib"; }
++    if (op==51) { return "iii"; }
++    if (op==52) { return "ibii"; }
++    if (op==53) { return "ibii"; }
++    if (op==54) { return "b"; }
+     if (op==18) { return "iii"; }
+     if (op==15) { return "ii"; } if (op==16) { return "ii"; }
+     if (op==1) { return "i"; }
+@@ -83,10 +103,11 @@
+     return internDirectory(byteVector+1,false)+1;
+ }
+ int32 platformSymbol(int32 op) {
++    if (op>=48) { emitText("@clyth_tty_"); return emitText(netSymbol(op)); }
+     if (op>=32) { emitText("@clyth_process_"); } else { emitText("@clyth_net_"); }
+     return emitText(netSymbol(op));
+ }
+-int32 netDeclarations() { platformDeclarations(1,18); return platformDeclarations(32,37); }
++int32 netDeclarations() { platformDeclarations(1,18); platformDeclarations(32,37); return platformDeclarations(48,54); }
+ int32 platformDeclarations(int32 first,int32 last) {
+     int32 op=first; while (op<=last) {
+         if (op==12) { op=op+1; }
+--- a/stdlib/net.clyth
++++ b/stdlib/net.clyth
+@@ -75,3 +75,28 @@
+     void requestStop() { intrinsic_NetRequestStop(); }
+     bool stopping() { return intrinsic_NetTerminationRequested()!=0; }
+ }
++
++// Low-level Linux terminal lease. The descriptor and the prior native termios
++// image stay private. User-space packages supply configuration and I/O policy.
++struct PosixTerminal {
++    private int32 descriptor;
++    private Vector<uint8> previous;
++    bool active() { return this.descriptor!=0; }
++    int32 acquire(string path,view<Vector<int32>> line) {
++        if (this.active()) { return -16; }
++        this.previous.resize(intrinsic_TtyStateSize());
++        Vector<uint8> name=string_to_bytes(path);
++        int32 fd=intrinsic_TtyOpen(name,line,this.previous);
++        if (fd<0) { return fd; }
++        this.descriptor=fd+1; return 0;
++    }
++    int32 wait(int32 writing,int32 timeoutMs) { return intrinsic_TtyWait(this.descriptor-1,writing,timeoutMs); }
++    int32 read(view<Vector<uint8>> data,int32 at,int32 n) { return intrinsic_TtyRead(this.descriptor-1,data,at,n); }
++    int32 write(view<Vector<uint8>> data,int32 at,int32 n) { return intrinsic_TtyWrite(this.descriptor-1,data,at,n); }
++    int32 release() {
++        int32 fd=this.descriptor-1; this.descriptor=0;
++        return intrinsic_TtyRestore(fd,this.previous);
++    }
++    int32 devicePaths(view<Vector<uint8>> output) { return intrinsic_TtyDevices(output); }
++    void on_free() { if (this.descriptor!=0) { intrinsic_TtyRestore(this.descriptor-1,this.previous); } }
++}
+--- a/runtime/platform.c
++++ b/runtime/platform.c
+@@ -597,3 +597,117 @@
+     if (status) sigaction(SIGHUP,&old_hup,NULL);
+     return status;
+ }
++
++// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
++// POSIX/termios boundary. Mode setup and rollback originate from the MIT
++// Clyth serial-session 0.1.2 adapter. Poll/retry policy belongs to Clyth.
++#include <dirent.h>
++#include <sys/file.h>
++#include <sys/ioctl.h>
++#include <sys/stat.h>
++#include <termios.h>
++
++int32_t clyth_tty_state_size(void) { return (int32_t)sizeof(struct termios); }
++
++static int tty_speed(int value,speed_t *speed) {
++    static const struct { int n; speed_t speed; } rates[]={
++        {1200,B1200},{2400,B2400},{4800,B4800},{9600,B9600},{19200,B19200},
++        {38400,B38400},{57600,B57600},{115200,B115200},{230400,B230400}
++    };
++    for (size_t i=0;i<sizeof rates/sizeof rates[0];i++)
++        if (rates[i].n==value) { *speed=rates[i].speed;return 0; }
++    return -EINVAL;
++}
++static int tty_matches(int fd,const struct termios *expected) {
++    struct termios actual={0};
++    if (tcgetattr(fd,&actual)) return -errno;
++    return cfgetispeed(&actual)==cfgetispeed(expected) && cfgetospeed(&actual)==cfgetospeed(expected) &&
++           actual.c_cflag==expected->c_cflag && actual.c_iflag==expected->c_iflag &&
++           actual.c_oflag==expected->c_oflag && actual.c_lflag==expected->c_lflag &&
++           !memcmp(actual.c_cc,expected->c_cc,NCCS) ? 0 : -EIO;
++}
++static int tty_release(int fd,const struct termios *saved) {
++    int status=0;
++    if (saved) status=tcsetattr(fd,TCSANOW,saved)<0?-errno:tty_matches(fd,saved);
++    if (ioctl(fd,TIOCNXCL)<0 && !status) status=-errno;
++    if (close(fd)<0 && !status) status=-errno;
++    return status;
++}
++int32_t clyth_tty_open(const ByteVector *path,const Vector *format,ByteVector *state) {
++    if (!path || path->size<1 || !path->data || !format || format->size!=5 || !format->data ||
++        !state || state->size!=(int32_t)sizeof(struct termios) || !state->data) return -EINVAL;
++    char name[4096];
++    if ((size_t)path->size>=sizeof name) return -ENAMETOOLONG;
++    if (memchr(path->data,0,(size_t)path->size)) return -EINVAL;
++    memcpy(name,path->data,(size_t)path->size); name[path->size]=0;
++    const int32_t *v=format->data;
++    speed_t speed;
++    if (tty_speed(v[0],&speed)<0 || (v[1]!=7 && v[1]!=8) || v[2]<0 || v[2]>2 ||
++        (v[3]!=1 && v[3]!=2) || v[4]<0 || v[4]>2) return -EINVAL;
++    int fd=open(name,O_RDWR|O_NOCTTY|O_CLOEXEC|O_NONBLOCK);
++    if (fd<0) return -errno;
++    int previous_exclusive=0;
++    if (flock(fd,LOCK_EX|LOCK_NB)<0 || ioctl(fd,TIOCGEXCL,&previous_exclusive)<0) return close_error(fd);
++    if (previous_exclusive) { close(fd); return -EBUSY; }
++    if (ioctl(fd,TIOCEXCL)<0) return close_error(fd);
++    struct termios saved={0};
++    if (tcgetattr(fd,&saved)<0) { int error=-errno; tty_release(fd,NULL); return error; }
++    struct termios line=saved;cfmakeraw(&line);
++    line.c_cflag&=~(CSIZE|PARENB|PARODD|CSTOPB|CRTSCTS|CMSPAR);
++    line.c_cflag|=CLOCAL|CREAD|(v[1]==7?CS7:CS8);
++    if (v[2]) { line.c_cflag|=PARENB;line.c_iflag|=INPCK; }
++    else line.c_iflag&=~INPCK;
++    if (v[2]==2) line.c_cflag|=PARODD;
++    if (v[3]==2) line.c_cflag|=CSTOPB;
++    line.c_iflag&=~(IXOFF|IXON|IXANY);
++    if (v[4]==1) line.c_cflag|=CRTSCTS;
++    if (v[4]==2) line.c_iflag|=IXON|IXOFF;
++    int result=0;
++    if (cfsetispeed(&line,speed)<0 || cfsetospeed(&line,speed)<0 || tcsetattr(fd,TCSANOW,&line)<0) result=-errno;
++    else result=tty_matches(fd,&line);
++    if (result<0) { tty_release(fd,&saved); return result; }
++    memcpy(state->data,&saved,sizeof saved);return fd;
++}
++int32_t clyth_tty_restore(int32_t fd,const ByteVector *state) {
++    if (fd<0) return 0;
++    if (!state || !state->data || state->size!=(int32_t)sizeof(struct termios)) {
++        tty_release(fd,NULL); return -EINVAL;
++    }
++    struct termios saved;memcpy(&saved,state->data,sizeof saved);return tty_release(fd,&saved);
++}
++int32_t clyth_tty_wait(int32_t fd,int32_t writing,int32_t timeout) {
++    if (fd<0 || (writing!=0 && writing!=1) || timeout<0 || timeout>600000) return -EINVAL;
++    struct pollfd p={.fd=fd,.events=writing?POLLOUT:POLLIN};
++    int n=poll(&p,1,timeout);if (n<0) return -errno;if (!n) return 0;
++    if (p.revents&p.events) return 1;
++    if (p.revents&(POLLERR|POLLHUP|POLLNVAL)) return -EIO;
++    return -EAGAIN;
++}
++int32_t clyth_tty_read(int32_t fd,ByteVector *v,int32_t at,int32_t n) {
++    if (fd<0 || !v || !net_span(v,at,n)) return -EINVAL;
++    ssize_t result=read(fd,n?v->data+at:NULL,(size_t)n);return result<0?-errno:(int32_t)result;
++}
++int32_t clyth_tty_write(int32_t fd,const ByteVector *v,int32_t at,int32_t n) {
++    if (fd<0 || !v || !net_span(v,at,n)) return -EINVAL;
++    ssize_t result=write(fd,n?v->data+at:NULL,(size_t)n);return result<0?-errno:(int32_t)result;
++}
++int32_t clyth_tty_devices(ByteVector *buffer) {
++    if (!buffer || !buffer->data || buffer->size<1) return -EINVAL;
++    DIR *dir=opendir("/sys/class/tty");if (!dir) return -errno;
++    int used=0;
++    for (;;) {
++        errno=0;
++        struct dirent *entry=readdir(dir);
++        if (!entry) { if (errno) used=-errno; break; }
++        if (entry->d_name[0]=='.') continue;
++        char device[4096],node[4096];struct stat st;
++        int a=snprintf(device,sizeof device,"/sys/class/tty/%s/device",entry->d_name);
++        int b=snprintf(node,sizeof node,"/dev/%s",entry->d_name);
++        if (a<0 || b<0 || (size_t)a>=sizeof device || (size_t)b>=sizeof node) continue;
++        if (access(device,F_OK)<0 || stat(node,&st)<0 || !S_ISCHR(st.st_mode)) continue;
++        if (b>=buffer->size-used) { used=-ENOSPC;break; }
++        memcpy(buffer->data+used,node,(size_t)b+1);used+=b+1;
++    }
++    if (closedir(dir)<0 && used>=0) return -errno;
++    return used;
++}

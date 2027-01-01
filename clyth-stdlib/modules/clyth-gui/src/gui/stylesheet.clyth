@@ -1,0 +1,83 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Read one sheet at setup. No file access, matching or parsing in the draw loop.
+struct GuiStyleSheet {
+    private Vector<string> names;
+    private Vector<string> appearances;
+    private int64 cursor;
+    private int32 palette;
+
+    private void space(string source) {
+        while (this.cursor<source.length) {
+            uint8 b=cast<uint8>(source[this.cursor]);
+            if (b!=32 && b!=9 && b!=10 && b!=13) { break; }
+            this.cursor=this.cursor+1;
+        }
+    }
+    private void expect(string source,uint8 token,string message) {
+        this.space(source);
+        if (this.cursor>=source.length || cast<uint8>(source[this.cursor])!=token) { raise GuiError(message); }
+        this.cursor=this.cursor+1;
+    }
+    private string word(string source) {
+        this.space(source);
+        int64 start=this.cursor;
+        while (this.cursor<source.length) {
+            uint8 c=cast<uint8>(source[this.cursor]);
+            if (!guiLetter(c) && (this.cursor==start || (!guiDigit(c) && c!=45))) { break; }
+            this.cursor=this.cursor+1;
+        }
+        if (start==this.cursor || this.cursor-start>64) { raise GuiError("Expected a style name of 1 to 64 characters"); }
+        return source.slice(start,this.cursor-start);
+    }
+    constructor(string path) {
+        Vector<uint8> bytes=new Vector<uint8>();
+        FileStream file=new FileStream(path,"rb");
+        Vector<uint8> chunk=new Vector<uint8>();
+        chunk.resize(1024);
+        while (true) {
+            int32 taken=file.read(chunk,0,1024);
+            if (taken<0) { raise GuiError("Cannot read the stylesheet"); }
+            if (taken==0) { break; }
+            if (bytes.size()>65536-taken) { raise GuiError("Stylesheet exceeds 64 KiB"); }
+            int32 i=0;
+            while (i<taken) { bytes.push(chunk[i]); i=i+1; }
+        }
+        string source=string_from_bytes(bytes);
+        this.space(source);
+        while (this.cursor<source.length) {
+            bool named=source[this.cursor]=='.';
+            if (named) { this.cursor=this.cursor+1; }
+            string key=this.word(source);
+            if (!named && key!="window") { raise GuiError("Use window or a .class selector"); }
+            this.expect(source,123,"Expected '{' after the selector");
+            string property=this.word(source);
+            this.expect(source,58,"Expected ':' after the style property");
+            string value=this.word(source);
+            this.expect(source,59,"Expected ';' after the style value");
+            this.expect(source,125,"Expected '}' after the rule");
+            if (named) {
+                int32 role=guiRole(value);
+                if (property!="appearance" || role<1 || role==5 || role>13) { raise GuiError("Expected a panel, label or button appearance"); }
+                if (this.names.size()>=256) { raise GuiError("More than 256 class rules"); }
+                this.names.push(key); this.appearances.push(value);
+            } else {
+                if (property!="theme" || (value!="light" && value!="dark")) { raise GuiError("Use theme: light or theme: dark for window"); }
+                this.palette=1;
+                if (value=="light") { this.palette=2; }
+            }
+            this.space(source);
+        }
+    }
+    void applyTheme(view<GuiWindow> window) {
+        if (this.palette!=0) { window.theme(this.palette==2); }
+    }
+    void apply(view<GuiWindow> window,int32 id,string name) {
+        int32 i=this.names.size();
+        while (i>0) {
+            i=i-1;
+            if (this.names[i]==name) { window.style(id,this.appearances[i]); return; }
+        }
+        raise GuiError("No such style class: "+name);
+    }
+}

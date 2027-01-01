@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: MIT
+import clyth-logging
+int32 main() {
+    Vector<string> args=["Tea","coffee"];
+    stdout.printf("%s & %s 100%%\n",args);
+    stderr.println("one");
+    stderr.println("two");
+    try { stdout.printf("%s",args); return 1; } catch (LogError.Format err) {}
+    try { FileLogger bad=new FileLogger("events","{}"); return 2; } catch (LogError.Config err) {}
+    FileLogger log=new FileLogger("events",readTextFile("config.json"));
+    log.debug("skipped");
+    try { log.info("too long to fit in the file"); return 3; } catch (LogError.Limit err) {}
+    log.info("a"); log.info("b");
+    if (readTextFile("events.0")!="INFO a\nINFO b\n") { return 4; }
+    log.warn("c"); log.error("d"); log.close();
+    if (readTextFile("events.0")!="ERROR d\n" || readTextFile("events.1")!="WARN c\n") { return 5; }
+    try { log.warn("closed"); return 6; } catch (LogError.Closed err) {}
+    return 0;
+}

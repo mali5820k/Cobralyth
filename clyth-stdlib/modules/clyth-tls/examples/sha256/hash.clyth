@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+int32 main() {
+    Vector<uint8> bytes = string_to_bytes("part\0two");
+    Sha256 hash = new Sha256();
+    hash.update(bytes, 0, 5);
+    hash.update(bytes, 5, bytes.size() - 5);
+    emitText(hash.finishHex());
+    emitByte(10);
+    return 0;
+}

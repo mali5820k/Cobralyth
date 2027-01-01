@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-kafka
+
+int32 main() {
+    ProcessControl args=new ProcessControl();
+    int32 port=0; int32 i=0;
+    while (args.argumentByte(1,i)>=0) {
+        int32 digit=args.argumentByte(1,i)-48;
+        if (digit<0 || digit>9 || i>=5) { return 1; }
+        port=port*10+digit; i=i+1;
+    }
+    try {
+        int32 partition=0;
+        while (partition<3) {
+            KafkaPartition log=new KafkaPartition(2130706433,port,"events",partition);
+            if (log.refreshLeader()!=partition) { return 2; }
+            int64 start=log.endOffset();
+            Vector<string> values=new Vector<string>();
+            values.push("created"); values.push(""); values.push("paid");
+            int64 timestamp=1700000000000+start;
+            if (log.produceMany(values,timestamp)!=start) { return 3; }
+            if (log.earliestOffset()!=0 || log.endOffset()!=start+3) { return 4; }
+            if (log.offsetAt(timestamp)!=start || log.fetch(start)!="created" ||
+                log.fetch(start+1)!="" || log.fetch(start+2)!="paid") { return 5; }
+            bool missing=false;
+            try { log.offsetAt(timestamp+1); } catch (KafkaError.Empty e) { missing=true; }
+            if (!missing) { return 6; }
+            Vector<KafkaRecord> records=new Vector<KafkaRecord>();
+            KafkaRecord write=new KafkaRecord();
+            write.hasKey=true; write.key="item"; write.value="";
+            write.addHeader("trace","first",false); write.addHeader("trace","",true);
+            records.push(write);
+            KafkaRecord remove=new KafkaRecord();
+            remove.hasKey=true; remove.key="item"; remove.tombstone=true;
+            records.push(remove);
+            int64 keyStart=log.produceRecords(records,timestamp);
+            if (keyStart!=start+3 || log.endOffset()!=start+5) { return 9; }
+            KafkaRecord put=log.fetchRecord(keyStart);
+            if (put.tombstone || !put.hasKey || put.key!="item" || put.value!="" || put.headers.size()!=2) { return 10; }
+            if (put.headers[0].name!="trace" || put.headers[0].value!="first" ||
+                put.headers[1].name!="trace" || !put.headers[1].isNull) { return 11; }
+            KafkaRecord deleted=log.fetchRecord(keyStart+1);
+            if (!deleted.tombstone || deleted.key!="item") { return 12; }
+            bool empty=false;
+            try { log.fetch(keyStart+1); } catch (KafkaError.Empty e) { empty=true; }
+            if (!empty) { return 13; }
+            partition=partition+1;
+        }
+        KafkaPartition absent=new KafkaPartition(2130706433,port,"events",8);
+        try { absent.refreshLeader(); }
+        catch (KafkaError.Broker e) { emitText("Three leaders and offsets passed"); emitByte(10); return 0; }
+    } catch (Exception e) { emitText(e.message); return 7; }
+    return 8;
+}

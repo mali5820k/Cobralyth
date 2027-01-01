@@ -1,0 +1,202 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cdb
+import clyth-cli
+void cdbPrint(string value) {
+    string digits="0123456789abcdef"; int64 i=0;
+    while (i<value.length) {
+        int32 c=cast<int32>(value[i]);
+        if (c>=32 && c<=126 && c!=92) { emitByte(c); }
+        else { emitText("\\x"); emitByte(textByte(digits,c/16)); emitByte(textByte(digits,c%16)); }
+        i=i+1;
+    }
+}
+void cdbLine(int32 step,view<CdbEvent> e) {
+    emitText("step "); emitNumber(step); emitText("  "); cdbPrint(e.file); emitText(":"); emitNumber(e.line);
+    emitText(":"); emitNumber(e.column); emitText("  "); emitText(cdbKindName(e.kind));
+    emitText("  thread "); emitNumber(e.thread); emitText("  frame "); emitNumber(e.frame);
+    if (e.object!=0) { emitText("  object "); emitNumber(e.object); }
+    if (e.target!=0) { emitText("  to frame "); emitNumber(e.target); }
+    if (e.name.length>0) { emitText("  "); cdbPrint(e.name); }
+    if (e.value.length>0) { emitText(" = "); cdbPrint(e.value); }
+    emitByte(10);
+}
+int32 cdbUsage() {
+    emitText("cdb [--record FILE] [--tui] run PROGRAM [ARG ...]\ncdb [--record FILE] [--tui] attach PID\ncdb replay FILE\n");
+    emitText("cdb tui TRACE [--at STEP]\n");
+    emitText("cdb explore TRACE [--at STEP] [--rows COUNT] [--once] [--plain]\n");
+    emitText("cdb timeline|verify TRACE\ncdb where|next|back TRACE STEP\ncdb line-next|line-back|line-over|line-out TRACE STEP [THREAD]\ncdb threads TRACE STEP\n");
+    emitText("cdb break|rbreak TRACE FILE LINE [AFTER]\ncdb stack TRACE STEP THREAD\n");
+    emitText("cdb get TRACE STEP FRAME NAME\ncdb object TRACE STEP OBJECT\ncdb export TRACE DEST\n");
+    emitText("cdb session TRACE STEP FILE LINE SESSION\ncdb resume TRACE SESSION\n");
+    emitText("cdb locals TRACE STEP FRAME\ncdb lifetime TRACE STEP OBJECT\ncdb over|out TRACE STEP\ncdb diff TRACE OTHER\n");
+    emitText("cdb verify-branch|verify-tape ORIGINAL INPUT-STEP NEW-VALUE BRANCH\n");
+    return 0;
+}
+int32 cdbExplore(bool tui) {
+    CliParser args=new CliParser();
+    if (tui) { args.flag("live-stop","","Return a source command to the live CDB controller"); }
+    args.flag("help","h","Show options");
+    if (!tui) { args.flag("once","o","Print the selected page and exit");
+    args.flag("plain","p","Keep previous pages and omit terminal controls"); }
+    args.option("at","a","Select a zero-based trace step");
+    if (!tui) { args.option("rows","r","Number of events to display (default 9)"); }
+    args.read(2);
+    if (args.has("help") || args.positionals.size()!=1) {
+        if (tui) { emitText(args.help("cdb tui TRACE [OPTIONS]")); } else { emitText(args.help("cdb explore TRACE [OPTIONS]")); }
+        if (args.has("help")) { return 0; }
+        return 2;
+    }
+    CdbTrace trace=cdbLoad(args.positionals[0]);
+    if (tui) { return cdbTerminal(trace,args.number("at",0),args.has("live-stop"),false,false); }
+    TerminalList list=new TerminalList("CDB  /  Recorded events",args.number("rows",9));
+    int32 i=0;
+    while (i<trace.count()) {
+        CdbEvent event=trace.event(i);
+        string name=event.name;
+        string value=event.value;
+        string file=event.file;
+        if (file.length>96) { file=file.slice(file.length-96,96); }
+        if (value.length>96) { value=value.slice(0,96)+"..."; }
+        if (name.length>64) { name=name.slice(0,64)+"..."; }
+        string row=cdbDecimal(i)+"  "+file+":"+cdbDecimal(event.line)+"  "+cdbKindName(event.kind)+"  "+name;
+        if (value!="") { row=row+" = "+value; }
+        list.rows.push(row); i=i+1;
+    }
+    list.select(args.number("at",0));
+    if (args.has("once")) { emitText(list.render(false)); }
+    else { list.run(!args.has("plain")); }
+    return 0;
+}
+int32 cdbCommand() {
+    ProcessControl proc=new ProcessControl();
+    string command=cdbArg(proc,1); if (command=="" || command=="--help" || command=="help" || command=="-h") { return cdbUsage(); }
+    if (command=="verify" || command=="timeline") {
+        FileStream header=new FileStream(cdbArg(proc,2),"rb");
+        Vector<uint8> sig=new Vector<uint8>(); sig.resize(6);
+        if (header.read(sig,0,6)==6 && string_from_bytes(sig)=="CDBR2\n") {
+            header.close(); Console verifier=new Console();
+            verifier.verify=true; verifier.dump=command=="timeline"; verifier.replay=true;
+            return verifier.runSession(cdbArg(proc,2),"/dev/null");
+        }
+    }
+    if (command=="__console" || command=="replay" || command=="__replay_tui") {
+        Console session=new Console();
+        if (command!="__console") {
+            session.tui=command=="__replay_tui";
+            if (cdbArg(proc,2)=="" || cdbArg(proc,3)!="") { cdbUsage(); return 2; }
+            session.replay=true; return session.runSession(cdbArg(proc,2),"/dev/null");
+        }
+        if (!beginsCmd(cdbArg(proc,2),"/proc/self/fd/") || !beginsCmd(cdbArg(proc,3),"/proc/self/fd/")) { return 2; }
+        session.attached=beginsCmd(cdbArg(proc,4),"attach");
+        session.record=cdbArg(proc,4)=="record" || cdbArg(proc,4)=="attach-record"; session.tui=cdbArg(proc,5)=="tui";
+        return session.runSession(cdbArg(proc,2),cdbArg(proc,3));
+    }
+    if (command=="explore" || command=="tui") { return cdbExplore(command=="tui"); }
+    string path=cdbArg(proc,2);
+    if (path.length==0) { cdbUsage(); return 2; }
+    CdbTrace trace=cdbLoad(path); int32 n=trace.count();
+    if (command=="verify") { emitText("CDBT v1: "); emitNumber(n); emitText(" valid events\n"); return 0; }
+    if (command=="timeline") {
+        int32 i=0;
+        while (i<n) { CdbEvent e=trace.event(i); cdbLine(i,e); i=i+1; }
+        return 0;
+    }
+    string first=cdbArg(proc,3);
+    if (command=="diff") {
+        CdbTrace other=cdbLoad(first); int32 change=cdbDifference(trace,other);
+        if (change<0) { emitText("Recordings agree at every step.\n"); return 0; }
+        emitText("First divergence at step "); emitNumber(change); emitByte(10);
+        emitText("  original: ");
+        if (change<n) { CdbEvent a=trace.event(change); cdbLine(change,a); }
+        else { emitText("end of trace\n"); }
+        emitText("  compared: ");
+        if (change<other.count()) { CdbEvent b=other.event(change); cdbLine(change,b); }
+        else { emitText("end of trace\n"); }
+        return 3;
+    }
+    if (command=="verify-branch" || command=="verify-tape") {
+        int32 branch=cdbNumber(first); string value=cdbArg(proc,4);
+        CdbTrace child=cdbLoad(cdbArg(proc,5));
+        if (command=="verify-tape") { cdbVerifyTape(trace,child,branch,value); }
+        else { cdbVerifyBranch(trace,child,branch,value); }
+        emitText("Recorded prefix and changed input verified.\n"); return 0;
+    }
+    if (command=="session") {
+        CdbSession s=new CdbSession(); s.cursor=cdbNumber(first); s.source=cdbArg(proc,4);
+        s.line=cdbNumber(cdbArg(proc,5)); string dest=cdbArg(proc,6);
+        if (dest.length==0 || dest==path) { raise CdbError.Format("choose a distinct session output"); }
+        s.save(trace,dest); return 0;
+    }
+    if (command=="resume") {
+        CdbSession s=cdbLoadSession(trace,first); CdbEvent current=trace.event(s.cursor);
+        cdbLine(s.cursor,current); emitText("  breakpoint "); cdbPrint(s.source); emitText(":"); emitNumber(s.line); emitByte(10);
+        return 0;
+    }
+    if (command=="export") {
+        if (first.length==0 || first==path) { raise CdbError.Format("provide a distinct output path"); }
+        trace.save(first); return 0;
+    }
+    if (command=="break" || command=="rbreak") {
+        bool back=command=="rbreak"; int32 after= -1; if (back) { after=n; }
+        string start=cdbArg(proc,5); if (start.length>0) { after=cdbNumber(start); }
+        int32 hit=trace.find(first,cdbNumber(cdbArg(proc,4)),after,back);
+        if (hit<0) { emitText("No matching recorded source location.\n"); return 3; }
+        CdbEvent stop=trace.event(hit); cdbLine(hit,stop); return 0;
+    }
+    bool sourceStep=command=="line-next" || command=="line-back" || command=="line-over" || command=="line-out";
+    if (!sourceStep && command!="threads" && command!="where" && command!="next" && command!="back" && command!="stack" &&
+        command!="get" && command!="object" && command!="locals" && command!="lifetime" && command!="over" && command!="out") { cdbUsage(); return 2; }
+    int32 step=cdbNumber(first);
+    if (step>=n) { raise CdbError.Format("cursor outside recorded timeline"); }
+    if (command=="threads") {
+        Vector<int32> heads=cdbThreadHeads(trace,step); int32 i=0;
+        while (i<heads.size()) { CdbEvent e=trace.event(heads[i]); cdbLine(heads[i],e); i=i+1; }
+        return 0;
+    }
+    if (sourceStep) {
+        CdbEvent from=trace.event(step); int32 thread=from.thread; string requested=cdbArg(proc,4);
+        if (requested.length>0) { thread=cdbNumber(requested); }
+        step=cdbObservationStep(trace,step,thread,command=="line-back",true,command=="line-over",command=="line-out");
+    }
+    if (command=="over" || command=="out") { step=cdbFrameStep(trace,step,command=="out"); }
+    if (command=="next") { step=step+1; }
+    if (command=="back") { step=step-1; }
+    if (step<0 || step>=n) { emitText("End of recorded timeline.\n"); return 3; }
+    if (command=="locals" || command=="lifetime") {
+        int32 identity=cdbNumber(cdbArg(proc,4)); int32 panel=1;
+        if (command=="lifetime") { panel=2; }
+        Vector<int32> hits=cdbInspectionRows(trace,step,identity,identity,panel);
+        int32 i=0;
+        while (i<hits.size()) {
+            CdbEvent e=trace.event(hits[i]); cdbLine(hits[i],e); i=i+1;
+        }
+        return 0;
+    }
+    if (command=="stack") {
+        Vector<int32> frames=cdbStack(trace,step,cdbNumber(cdbArg(proc,4))); int32 i=0;
+        while (i<frames.size()) { CdbEvent e=trace.event(frames[i]); cdbLine(frames[i],e); i=i+1; }
+        return 0;
+    }
+    if (command=="get" || command=="object") {
+        int32 id=cdbNumber(cdbArg(proc,4)); int32 at= -1;
+        if (command=="get") { at=cdbBindingStep(trace,step,id,cdbArg(proc,5)); }
+        else { at=cdbObjectStep(trace,step,id); }
+        if (at<0) { emitText("No recorded binding or object at this step.\n"); return 3; }
+        CdbEvent e=trace.event(at); cdbLine(at,e);
+        if (command=="get" && e.object>0) {
+            int32 owner=cdbObjectStep(trace,step,e.object);
+            CdbEvent last=trace.event(owner);
+            if (last.kind==7) { emitText("  backing destroyed at step "); }
+            else { if (e.kind!=5 && owner!=at) { emitText("  binding moved at step "); }
+                   else { emitText("  live owner at step "); } }
+            emitNumber(owner); emitByte(10);
+        }
+        return 0;
+    }
+    CdbEvent cursor=trace.event(step); cdbLine(step,cursor); return 0;
+}
+int32 main() {
+    try { return cdbCommand(); }
+    catch (Exception e) { emitText("cdb: "); cdbPrint(e.message); emitByte(10); return 1; }
+}

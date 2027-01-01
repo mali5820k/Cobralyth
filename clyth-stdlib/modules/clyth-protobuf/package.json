@@ -1,0 +1,31 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [],
+  "description": "Proto3 wire reader, direct generated encoders, checked packed fields and RPC paths for flat messages.",
+  "license": "MIT",
+  "name": "clyth-protobuf",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/event.clyth",
+    "examples/schema/events.proto",
+    "examples/schema/main.clyth",
+    "licenses/protobuf/LICENSE",
+    "scripts/render-licenses.py",
+    "tests/all.proto",
+    "tests/check.clyth",
+    "tests/compare.py",
+    "tests/roundtrip.clyth",
+    "tests/run.sh",
+    "tests/schema.sh",
+    "tools/protoc-gen-clyth"
+  ],
+  "version": "1.1.0"
+}

@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND Zlib
+// SPDX-FileCopyrightText: Copyright (c) 2013-2024 Ramon Santamaria (@raysan5)
+// Provenance (raylib): raymath Clamp and rshapes point/rectangle, point/circle and rectangle intersection, adapted to widened logical pixel arithmetic.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Altered native Clyth port. raylib 5.5 rshapes rectangle/point collision and
+// overlap, plus raymath Clamp. Integer logical pixels and wide extent arithmetic.
+// The full original notice is in licenses/raylib-LICENSE.
+struct RayBox {
+    int32 x; int32 y; int32 width; int32 height;
+    constructor(int32 x,int32 y,int32 width,int32 height) {
+        this.x=x; this.y=y; this.width=width; this.height=height;
+    }
+}
+
+int64 rayBound(int64 n,int64 low,int64 high) {
+    if(n<low){n=low;}
+    if(n>high){n=high;}
+    return n;
+}
+
+bool rayContains(view<RayBox> r,int32 x,int32 y) {
+    return x>=r.x && y>=r.y && cast<int64>(x)<cast<int64>(r.x)+cast<int64>(r.width) &&
+           cast<int64>(y)<cast<int64>(r.y)+cast<int64>(r.height);
+}
+
+bool rayCircleContains(int32 cx,int32 cy,int32 radius,int32 x,int32 y) {
+    if(radius<0){return false;}
+    int64 dx=cast<int64>(x)-cast<int64>(cx); int64 dy=cast<int64>(y)-cast<int64>(cy); int64 r=cast<int64>(radius);
+    if(dx<0-r || dx>r || dy<0-r || dy>r){return false;}
+    return dx*dx+dy*dy<=r*r;
+}
+
+RayBox rayIntersection(view<RayBox> a,view<RayBox> b) {
+    int32 left=a.x; if(b.x>left){left=b.x;}
+    int32 top=a.y; if(b.y>top){top=b.y;}
+    int64 right=cast<int64>(a.x)+cast<int64>(a.width);
+    int64 edge=cast<int64>(b.x)+cast<int64>(b.width); if(edge<right){right=edge;}
+    int64 bottom=cast<int64>(a.y)+cast<int64>(a.height);
+    edge=cast<int64>(b.y)+cast<int64>(b.height); if(edge<bottom){bottom=edge;}
+    if(cast<int64>(left)<right && cast<int64>(top)<bottom){
+        return new RayBox(left,top,cast<int32>(right-cast<int64>(left)),cast<int32>(bottom-cast<int64>(top)));
+    }
+    return new RayBox(0,0,0,0);
+}

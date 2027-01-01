@@ -1,0 +1,237 @@
+--- a/compiler/selfhost/net_adapters.clyth
++++ b/compiler/selfhost/net_adapters.clyth
+@@ -22,6 +22,12 @@
+     if (named(name,"intrinsic_NetListenIPv4")) { return 16; }
+     if (named(name,"intrinsic_NetRequestStop")) { return 17; }
+     if (named(name,"intrinsic_NetConnectIPv4")) { return 18; }
++    if (named(name,"intrinsic_ProcessSpawn")) { return 32; }
++    if (named(name,"intrinsic_ProcessPoll")) { return 33; }
++    if (named(name,"intrinsic_ProcessSignal")) { return 34; }
++    if (named(name,"intrinsic_ProcessDispose")) { return 35; }
++    if (named(name,"intrinsic_ProcessPause")) { return 36; }
++    if (named(name,"intrinsic_ProcessWatch")) { return 37; }
+     return 0;
+ }
+ string netSymbol(int32 op) {
+@@ -42,6 +48,12 @@
+     if (op==16) { return "listen_ipv4"; }
+     if (op==17) { return "request_stop"; }
+     if (op==18) { return "connect_ipv4"; }
++    if (op==32) { return "spawn"; }
++    if (op==33) { return "poll"; }
++    if (op==34) { return "signal"; }
++    if (op==35) { return "dispose"; }
++    if (op==36) { return "pause"; }
++    if (op==37) { return "watch"; }
+     return "";
+ }
+ string netSignature(int32 op) {
+@@ -58,6 +70,9 @@
+     if (op==9) { return ""; }
+     if (op==10) { return "iiiui"; }
+     if (op==11) { return "iwvi"; }
++    if (op==32) { return "b"; }
++    if (op==34) { return "ii"; }
++    if (op==33 || op==35 || op==36) { return "i"; }
+     return "";
+ }
+ int32 netKind(int32 code) {
+@@ -67,10 +82,15 @@
+     if (code==68) { return internDirectory(byteVector,false)+1; }
+     return internDirectory(byteVector+1,false)+1;
+ }
+-int32 netDeclarations() {
+-    int32 op=1; while (op<=18) {
++int32 platformSymbol(int32 op) {
++    if (op>=32) { emitText("@clyth_process_"); } else { emitText("@clyth_net_"); }
++    return emitText(netSymbol(op));
++}
++int32 netDeclarations() { platformDeclarations(1,18); return platformDeclarations(32,37); }
++int32 platformDeclarations(int32 first,int32 last) {
++    int32 op=first; while (op<=last) {
+         if (op==12) { op=op+1; }
+-        string sig=netSignature(op); emitText("declare i32 @clyth_net_"); emitText(netSymbol(op)); emitText("(");
++        string sig=netSignature(op); emitText("declare i32 "); platformSymbol(op); emitText("(");
+         int32 i=0; while (textByte(sig,i)>=0) {
+             if (i!=0) { emitText(","); } int32 code=textByte(sig,i);
+             if (code==105) { emitText("i32"); } else { if (code==117) { emitText("i64"); } else { emitText("ptr"); } }
+@@ -87,7 +107,7 @@
+         } else { value=expression(1); value=contextual(value,currentType,t); }
+         planPut(argValues,argDepth,value); argDepth=argDepth+1; i=i+1;
+     }
+-    need(41); int32 id=fresh(); result(id); emitText("call i32 @clyth_net_"); emitText(netSymbol(op)); emitText("(");
++    need(41); int32 id=fresh(); result(id); emitText("call i32 "); platformSymbol(op); emitText("(");
+     i=0; while (textByte(sig,i)>=0) {
+         if (i!=0) { emitText(","); } int32 t=netKind(textByte(sig,i)); llvmType(t); emitText(" ");
+         if (isBorrow(t)) { managedAddress(argValues[base+i]); } else { reg(argValues[base+i]); } i=i+1;
+--- a/runtime/platform.c
++++ b/runtime/platform.c
+@@ -428,3 +428,136 @@
+ int32_t clyth_net_termination_requested(void) {
+     return atomic_load_explicit(&termination_requested,memory_order_relaxed);
+ }
++
++// Linux child handles. The caller owns a pidfd, never a borrowed process ID.
++// Policy (worker count, stop ordering and the grace period) belongs to Clyth.
++#include <limits.h>
++#include <poll.h>
++#include <sys/prctl.h>
++#include <sys/syscall.h>
++#include <sys/wait.h>
++
++extern char **environ;
++
++static void exec_on_path(char *const argv[], const char *path) {
++    if (strchr(argv[0], '/')) {
++        execve(argv[0], argv, environ);
++        _exit(126);
++    }
++    size_t name = strlen(argv[0]);
++    char file[PATH_MAX];
++    for (;;) {
++        const char *end = strchr(path, ':');
++        size_t dir = end ? (size_t)(end - path) : strlen(path);
++        if (name < sizeof file && dir < sizeof file - name - 1) {
++            size_t prefix = dir;
++            if (dir) {
++                memcpy(file, path, dir);
++                file[prefix++] = '/';
++            }
++            memcpy(file + prefix, argv[0], name + 1);
++            execve(file, argv, environ);
++            if (errno != EACCES && errno != ENOTDIR && errno != ENOENT) _exit(126);
++        }
++        if (!end) break;
++        path = end + 1;
++    }
++    _exit(126);
++}
++
++int32_t clyth_process_spawn(const ByteVector *packed) {
++    if (!packed || packed->size <= 1 || !packed->data || !packed->data[0] ||
++        packed->data[packed->size - 1] != 0) return -EINVAL;
++    struct sigaction disposition;
++    if (sigaction(SIGCHLD,NULL,&disposition)) return -errno;
++    if (disposition.sa_handler != SIG_DFL || (disposition.sa_flags & SA_NOCLDWAIT)) return -ECHILD;
++    size_t count = 0;
++    for (int32_t i = 0; i < packed->size; ++i) count += packed->data[i] == 0;
++    char **argv = calloc(count + 1, sizeof *argv);
++    if (!argv) return -ENOMEM;
++    size_t next = 1;
++    argv[0] = (char *)packed->data;
++    for (int32_t i = 0; i + 1 < packed->size; ++i) {
++        if (!packed->data[i]) argv[next++] = (char *)packed->data + i + 1;
++    }
++    const char *env_path = getenv("PATH");
++    char *path = strdup(env_path ? env_path : "/usr/local/bin:/bin:/usr/bin");
++    if (!path) { free(argv); return -ENOMEM; }
++    sigset_t unblock;
++    sigemptyset(&unblock);
++    sigaddset(&unblock, SIGINT); sigaddset(&unblock, SIGTERM); sigaddset(&unblock, SIGHUP);
++    struct sigaction def = {.sa_handler = SIG_DFL};
++    sigemptyset(&def.sa_mask);
++    pid_t parent = getpid();
++    pid_t child = fork();
++    if (child == 0) {
++        // Only async-signal-safe calls and the two Linux process syscalls are
++        // used in the child until exec. Argument and PATH storage is ready.
++        if (prctl(PR_SET_PDEATHSIG, SIGKILL) || getppid() != parent ||
++            sigaction(SIGTERM, &def, NULL) || sigaction(SIGINT, &def, NULL) ||
++            sigaction(SIGHUP, &def, NULL) || sigaction(SIGCHLD, &def, NULL) ||
++            sigprocmask(SIG_UNBLOCK, &unblock, NULL)) _exit(125);
++        exec_on_path(argv, path);
++    }
++    int err = errno;
++    free(path); free(argv);
++    if (child < 0) return -err;
++    int fd = (int)syscall(SYS_pidfd_open, child, 0);
++    if (fd >= 0) {
++        // pidfd_open first shipped in Linux 5.3. Reaping via P_PIDFD
++        // requires 5.4. Check the full contract before publishing the handle.
++        siginfo_t info = {0};
++        int checked;
++        do { checked = waitid(P_PIDFD, (id_t)fd, &info, WEXITED | WNOHANG | WNOWAIT); }
++        while (checked < 0 && errno == EINTR);
++        if (checked == 0) return fd;
++        err = errno;
++        close(fd);
++    } else {
++        err = errno;
++    }
++    // An unreaped child retains its PID. the caller must retain exclusive reaping responsibility.
++    kill(child, SIGKILL);
++    while (waitpid(child, NULL, 0) < 0 && errno == EINTR) {}
++    return -err;
++}
++
++int32_t clyth_process_signal(int32_t fd, int32_t force) {
++    if (fd < 0 || (force != 0 && force != 1)) return -EINVAL;
++    return syscall(SYS_pidfd_send_signal,fd,force ? SIGKILL : SIGTERM,NULL,0) < 0 ? -errno : 0;
++}
++
++int32_t clyth_process_poll(int32_t fd) {
++    if (fd < 0) return -EBADF;
++    siginfo_t info = {0};
++    int rc;
++    do { rc = waitid(P_PIDFD,(id_t)fd,&info,WEXITED|WNOHANG); } while (rc < 0 && errno == EINTR);
++    if (rc < 0) return -errno;
++    if (!info.si_pid) return -EAGAIN;
++    return info.si_code == CLD_EXITED ? info.si_status : 128 + info.si_status;
++}
++
++int32_t clyth_process_dispose(int32_t fd) {
++    if (fd < 0) return 0;
++    // A successful poll reaps the child; a pidfd cannot name a reused PID.
++    int status = clyth_process_poll(fd);
++    if (status == -EAGAIN) {
++        clyth_process_signal(fd, 1);
++        siginfo_t info;
++        while (waitid(P_PIDFD,(id_t)fd,&info,WEXITED) < 0 && errno == EINTR) {}
++    }
++    return close(fd) < 0 ? -errno : 0;
++}
++
++int32_t clyth_process_pause(int32_t ms) {
++    if (ms < 0) return -EINVAL;
++    return poll(NULL,0,ms) < 0 ? -errno : 0;
++}
++int32_t clyth_process_watch(void) {
++    struct sigaction hup = {.sa_handler=request_termination}, old_hup;
++    sigemptyset(&hup.sa_mask);
++    if (sigaction(SIGHUP,&hup,&old_hup)) return -errno;
++    int status = clyth_net_watch_termination();
++    if (status) sigaction(SIGHUP,&old_hup,NULL);
++    return status;
++}
+--- a/stdlib/sources.txt
++++ b/stdlib/sources.txt
+@@ -18,3 +18,4 @@
+ json_model.clyth
+ exceptions.clyth
+ secret_bytes.clyth
++process.clyth
+--- /dev/null
++++ b/stdlib/process.clyth
+@@ -0,0 +1,22 @@
++// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
++// SPDX-License-Identifier: MIT
++// The private descriptor identifies one child until reaped. An original
++// Exit code or 128 + signal is available on success. -11 means still running.
++struct ChildProcess {
++    private int32 handle;
++    int32 start(view<Vector<uint8>> arguments) {
++        if (this.handle!=0) { return -16; }
++        int32 fd=intrinsic_ProcessSpawn(arguments);
++        if (fd<0) { return fd; }
++        this.handle=fd+1; return 0;
++    }
++    int32 pollExit() { return intrinsic_ProcessPoll(this.handle-1); }
++    int32 requestTermination() { return intrinsic_ProcessSignal(this.handle-1,0); }
++    int32 forceTermination() { return intrinsic_ProcessSignal(this.handle-1,1); }
++    void close() { intrinsic_ProcessDispose(this.handle-1); this.handle=0; }
++    void on_free() { intrinsic_ProcessDispose(this.handle-1); }
++}
++struct SupervisorControl {
++    int32 watchTermination() { return intrinsic_ProcessWatch(); }
++    int32 pause(int32 milliseconds) { return intrinsic_ProcessPause(milliseconds); }
++}

@@ -8,16 +8,17 @@ import shutil
 import subprocess
 import tarfile
 from pathlib import Path
-from common import BENCH,ROOT,WORK,digest,environment
+from common import COMPILER, bundled_http_inputs, adapt_http_imports, BENCH, ROOT, WORK, digest, environment
 
 
 def write_receipt(out,cli,outputs):
-    files=[*sorted((ROOT/'packages/native/h2o').glob('*.clyth')),ROOT/'packages/native/h2o/sources.txt',BENCH/'clyth/h2o/plaintext.clyth']
+    files=[BENCH/'clyth/h2o/plaintext.clyth']
     release=cli.resolve().parents[1]
     flags=['-O2','linux-musl','LTO off']
     provenance={digest(out/'clyth-server'):dict(language='clyth',implementation='h2o-clyth',release=release.name,
-              frontend_sha256=digest(release/'libexec/frontend'),flags=flags,version='Clyth V1.0.0 / Zig 0.16.0',
+              frontend_sha256=digest(release/'libexec/frontend'),flags=flags,version=subprocess.check_output([cli,'--version'],text=True).strip()+' / Zig 0.16.0',
               source_sha256={str(f.relative_to(ROOT)):digest(f) for f in files})}
+    provenance[digest(out/'clyth-server')]['source_sha256'].update(bundled_http_inputs(), adapted=digest(out/'plaintext.clyth'))
     if 'c-file' in outputs:
         vendor=ROOT/'third-party/h2o-bench'
         for name,kind in [('c-file','h2o-c-file'),('c-inline','h2o-c-inline')]:
@@ -33,7 +34,7 @@ def write_receipt(out,cli,outputs):
 def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--native',action='store_true');ap.add_argument('--keep-build',action='store_true')
     ap.add_argument('--out',type=Path,default=WORK/'h2');ap.add_argument('-j',type=int,default=4)
-    ap.add_argument('--compiler',type=Path,default=ROOT/'dist/clythc')
+    ap.add_argument('--compiler',type=Path,default=COMPILER)
     args=ap.parse_args();out=args.out.resolve()
     if out.exists() and any(out.iterdir()):ap.error('use a fresh output directory for a source build')
     if args.j<1:ap.error('job count must be positive')
@@ -45,9 +46,11 @@ def main():
         with log.open('a') as stream:
             subprocess.run(step,env=env,cwd=cwd,stdout=stream,stderr=subprocess.STDOUT,check=True)
     cli=args.compiler.resolve(strict=True)
-    run(cli,'build-module',ROOT/'packages/native/h2o','--name','h2wire','-o',out/'h2wire.cmod')
-    run(cli,'build',BENCH/'clyth/h2o/plaintext.clyth','--module','h2wire='+str(out/'h2wire.cmod'),'--emit-llvm',out/'server.ll','-o',out/'clyth-server')
-    outputs=['h2wire.cmod','server.ll','clyth-server']
+    if cli != COMPILER.resolve(strict=True):
+        raise ValueError('different SDK selected for HTTP and collections')
+    adapted=adapt_http_imports(BENCH/'clyth/h2o/plaintext.clyth',out)
+    run(cli,'build',adapted,'--emit-llvm',out/'server.ll','-o',out/'clyth-server')
+    outputs=['plaintext.clyth','server.ll','clyth-server']
     if args.native:
         vendor=ROOT/'third-party/h2o-bench';sources={}
         for line in (vendor/'SHA256SUMS').read_text().splitlines():

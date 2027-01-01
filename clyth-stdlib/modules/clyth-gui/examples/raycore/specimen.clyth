@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-gui
+
+// Render raylib's built-in bitmap glyphs and a clipped line into a portable pixmap.
+// The program writes P6 image bytes to stdout and requires no display.
+int32 main(){
+    RayCanvas canvas=new RayCanvas(200,70,rayRgba(19,32,52,255));
+    RayBitmapFont font=new RayBitmapFont();
+    RayBox panel=new RayBox(4,4,192,60);
+    canvas.fill(panel,rayRgba(30,50,73,255));
+    uint32 accent=rayBlend(rayRgba(30,50,73,255),rayRgba(106,211,168,210),rayRgba(255,255,255,255));
+    canvas.line(-3,58,198,58,accent);
+    font.draw(canvas,"Clyth",12,10,2,2,0,rayRgba(240,245,255,255));
+    font.draw(canvas,"Native bitmap atlas",12,36,1,1,0,accent);
+    Vector<uint8> data=new Vector<uint8>();string header="P6\n200 70\n255\n";
+    int32 i=0;while(cast<int64>(i)<header.length){data.push(cast<uint8>(header[i]));i=i+1;}
+    int32 y=0;while(y<canvas.height()){int32 x=0;while(x<canvas.width()){
+        uint32 rgba=canvas.pixel(x,y);data.push(rayChannel(rgba,0));data.push(rayChannel(rgba,1));data.push(rayChannel(rgba,2));x=x+1;
+    }y=y+1;}
+    FileStream file=new FileStream("/dev/stdout","wb");if(file.write(data,0,data.size())!=data.size()){return 1;}file.flush();return 0;
+}

@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+int32 ipv4Exchange(uint32 address,bool legacy) {
+    TcpSocket server=new TcpSocket();
+    TcpSocket client=new TcpSocket();
+    TcpSocket peer=new TcpSocket();
+    if (server.listenIPv4(address,0)!=0) { return 1; }
+    int32 port=server.port();
+    int32 result=0;
+    if (legacy) {
+        result=client.connectLoopback(port);
+    } else {
+        result=client.connectIPv4(address,port,1000);
+    }
+    if (result!=0 || !client.open() || client.connectIPv4(address,port,1000)!=-16) { return 2; }
+    if (server.acceptInto(peer)!=0) { return 3; }
+    Vector<uint8> bytes=new Vector<uint8>();
+    bytes.push(73);
+    if (client.write(bytes,0,1)!=1) { return 4; }
+    bytes[0]=0;
+    if (peer.read(bytes,0,1)!=1 || bytes[0]!=73) { return 5; }
+    peer.close();
+    client.close();
+    server.close();
+    if (client.connectIPv4(address,port,1000)!=-111 || client.open()) { return 6; }
+    if (client.connectIPv4(address,0,1000)!=-22 || client.connectIPv4(address,port,0)!=-22) { return 7; }
+    return 0;
+}
+
+int32 main() {
+    int32 result=ipv4Exchange(2130706433,true);
+    if (result!=0) {
+        return result;
+    }
+    result=ipv4Exchange(2130706433,false);
+    if (result!=0) {
+        return result+10;
+    }
+    result=ipv4Exchange(2130706434,false);
+    if (result!=0) {
+        return result+20;
+    }
+    emitText("TCP: legacy loopback and numeric IPv4 exchanges passed\n");
+    return 0;
+}

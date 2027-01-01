@@ -3,7 +3,7 @@
 """Matched native suites through the public production CLI."""
 import argparse,json,os,shutil,subprocess,sys,time
 from pathlib import Path
-from common import active, ROOT,digest
+from common import COMPILER, active, ROOT, digest
 
 def save_json(path,value):
     pending=path.with_suffix(".pending");pending.write_text(json.dumps(value,indent=2)+"\n");pending.replace(path)
@@ -11,7 +11,7 @@ def save_json(path,value):
 def main(argv):
     """Run the public compiler's offline workload matrix in a fresh output tree."""
     parser = argparse.ArgumentParser(description=main.__doc__)
-    parser.add_argument('--compiler', type=Path, default=ROOT / 'dist/clythc')
+    parser.add_argument('--compiler', type=Path, default=COMPILER)
     parser.add_argument('--output', type=Path, default=ROOT / '.build/benchmarks/native')
     parser.add_argument('--pairs', type=int, default=24)
     parser.add_argument('--resume',action='store_true')

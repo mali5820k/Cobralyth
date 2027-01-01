@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Trusted target prelude. The pool handle never leaves the owning resource.
+extern C int32* clyth_store_open();
+extern C void clyth_store_close(int32* arena);
+
+struct MemoryArena {
+    int32* memory;
+    constructor() {
+        memory=clyth_store_open();
+        intrinsic_OnFree(memory,clyth_store_close);
+    }
+}

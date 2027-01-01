@@ -1,0 +1,70 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import clyth-tls
+string testArg(view<ProcessControl> p,int32 n) {
+    Vector<uint8> bytes=new Vector<uint8>(); int32 i=0; int32 b=p.argumentByte(n,i);
+    while (b>=0) { bytes.push(cast<uint8>(b)); i=i+1; b=p.argumentByte(n,i); }
+    return string_from_bytes(bytes);
+}
+int32 main() {
+    try {
+        ProcessControl process=new ProcessControl();
+        Vector<uint8> root=new Vector<uint8>(); Vector<uint8> leaf=new Vector<uint8>();
+        readBytes("root.der",root); readBytes("leaf.der",leaf);
+        string mode=testArg(process,3);
+        if (mode=="hash384" || mode=="hash512") {
+            int32 width=48; if (mode=="hash512") { width=64; }
+            Vector<uint8> h=pkixWideHash(leaf,width); FileStream out=new FileStream("hash.bin","wb");
+            out.write(h,0,width); out.close(); return 0;
+        }
+        if (mode=="proof256" || mode=="proof384" || mode=="proofrsa" || mode=="key") {
+            Vector<uint8> pool=new Vector<uint8>(); readBytes("pool.der",pool);
+            X509ServerKey key=x509AuthenticateServer(leaf,pool,root,testArg(process,1),testArg(process,2));
+            if (mode!="key") {
+                Vector<uint8> input=new Vector<uint8>(); Vector<uint8> signature=new Vector<uint8>();
+                readBytes("input.bin",input); readBytes("signature.bin",signature);
+                int32 scheme=2052; if (mode=="proof256") { scheme=1027; } if (mode=="proof384") { scheme=1283; }
+                x509VerifyServerProof(key,scheme,input,signature);
+            }
+            FileStream out=new FileStream("authenticated.bin","wb"); out.write(key.bytes,0,key.bytes.size()); out.close(); return 0;
+        }
+        if (mode=="policy") {
+            Vector<uint8> pool=new Vector<uint8>(); readBytes("pool.der",pool);
+            Vector<uint8> lists=new Vector<uint8>(); readBytes("crls.der",lists);
+            X509ServerKey key=x509AuthenticateServerPolicy(leaf,pool,root,testArg(process,1),testArg(process,2),lists,testArg(process,4));
+            return 0;
+        }
+        if (mode=="crl") {
+            Vector<uint8> pool=new Vector<uint8>(); readBytes("pool.der",pool);
+            Vector<uint8> lists=new Vector<uint8>(); readBytes("crls.der",lists);
+            X509ServerKey key=x509AuthenticateServerWithCrls(leaf,pool,root,testArg(process,1),testArg(process,2),lists);
+            return 0;
+        }
+        if (mode=="ip") {
+            Vector<uint8> pool=new Vector<uint8>(); Vector<uint8> address=new Vector<uint8>();
+            readBytes("pool.der",pool); readBytes("address.bin",address);
+            X509ServerKey key=x509AuthenticateAddress(leaf,pool,root,address,testArg(process,2));
+            return 0;
+        }
+        if (mode=="path") {
+            Vector<uint8> pool=new Vector<uint8>(); readBytes("pool.der",pool);
+            Vector<uint8> authenticated=x509VerifyServerPath(leaf,pool,root,testArg(process,1),testArg(process,2));
+            leaf.clear(); root.clear(); pool.clear();
+            FileStream output=new FileStream("authenticated.bin","wb");
+            output.write(authenticated,0,authenticated.size()); output.close(); return 0;
+        }
+        Vector<uint8> key=x509VerifyDirectServer(leaf,root,testArg(process,1),testArg(process,2));
+        if (mode=="verify") {
+            Vector<uint8> digest=new Vector<uint8>(); Vector<uint8> sig=new Vector<uint8>();
+            readBytes("transcript.bin",digest); readBytes("signature.bin",sig);
+            leaf.clear(); root.clear();
+            x509VerifyTls13Server(key,digest,sig);
+        }
+        if (mode=="math") {
+            Vector<uint8> operand=new Vector<uint8>(); readBytes("operand.bin",operand);
+            Vector<uint8> res=x509RsaPublic(key,0,key.size(),operand,0);
+            FileStream out=new FileStream("power.bin","wb"); out.write(res,0,res.size()); out.close();
+        }
+        return 0;
+    } catch (Exception error) { emitText(error.message); emitByte(10); return 1; }
+}

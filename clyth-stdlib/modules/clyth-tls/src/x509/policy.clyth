@@ -1,0 +1,137 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Original Clyth bounded forward policy processing for one local initial policy, based on RFC 5280 and RFC 9618.
+void pkixReadPolicies(view<Vector<uint8>> raw,view<X509Field> sequence,bool critical,view<X509PublicCert> cert) {
+    X509Reader policies=new X509Reader(sequence.body,sequence.end);
+    Set<string> seen=new Set<string>(); int32 count=0;
+    while (policies.position<policies.end) {
+        count=count+1; x509Require(count<=32,"too many certificate policies");
+        X509Field row=policies.field(raw,48);
+        X509Reader info=new X509Reader(row.body,row.end);
+        X509Field type=info.field(raw,6); string policy=x509Oid(raw,type);
+        x509Require(seen.add(policy),"duplicate certificate policy identifier");
+        if (info.position<info.end) {
+            X509Field qualifiers=info.field(raw,48); X509Reader entries=new X509Reader(qualifiers.body,qualifiers.end);
+            x509Require(entries.position<entries.end,"empty certificate policy qualifiers");
+            // A critical qualifier can impose a condition that this API cannot interpret.
+            x509Require(!critical,"unsupported qualifier on critical certificate policy");
+            while (entries.position<entries.end) {
+                X509Field item=entries.field(raw,48); X509Reader entry=new X509Reader(item.body,item.end);
+                X509Field id=entry.field(raw,6); string qualifier=x509Oid(raw,id);
+                X509Field value=entry.field(raw,-1); entry.done();
+                if (qualifier=="2b06010505070201") {
+                    x509Require(value.tag==22 && value.end>value.body,"invalid CPS URI qualifier");
+                } else {
+                    x509Require(policy!="551d2000" || (qualifier=="2b06010505070202" && value.tag==48),
+                                "unsupported anyPolicy qualifier");
+                }
+            }
+        }
+        info.done();
+    }
+    x509Require(count>0,"empty certificate policies"); cert.policiesStart=sequence.body; cert.policiesEnd=sequence.end;
+}
+
+// Depth is bounded to eight intermediate certificates; larger SkipCerts values
+// cannot expire within an admitted path. Saturate before integer multiplication.
+int32 pkixSkipCount(view<Vector<uint8>> raw,view<X509Field> value) {
+    int32 size=value.end-value.body;
+    x509Require(size>=1 && size<=20 && raw[value.body]<128,"invalid certificate policy skip count");
+    if (size>1) { x509Require(raw[value.body]!=0 || raw[value.body+1]>=128,"nonminimal policy skip count"); }
+    int32 count=0; int32 i=value.body;
+    while (i<value.end && count<10) { count=count*256+cast<int32>(raw[i]); i=i+1; }
+    if (count>10) { return 10; } return count;
+}
+void pkixPolicyConstraints(view<Vector<uint8>> raw,view<X509Field> sequence,view<X509PublicCert> cert) {
+    X509Reader fields=new X509Reader(sequence.body,sequence.end);
+    x509Require(fields.position<fields.end,"empty policyConstraints");
+    if (raw[fields.position]==128) {
+        X509Field n=fields.field(raw,128); pkixSkipCount(raw,n);
+        // The caller's concrete policy already requires explicit validity at every level.
+    }
+    if (fields.position<fields.end) { X509Field n=fields.field(raw,129); cert.mappingAfter=pkixSkipCount(raw,n); }
+    fields.done();
+}
+void pkixReadMappings(view<Vector<uint8>> raw,view<X509Field> seq,view<X509PublicCert> cert) {
+    X509Reader rows=new X509Reader(seq.body,seq.end); int32 count=0; Set<string> seen=new Set<string>();
+    while (rows.position<rows.end) {
+        count=count+1; x509Require(count<=32,"too many policy mappings");
+        X509Field pair=rows.field(raw,48); X509Reader fields=new X509Reader(pair.body,pair.end);
+        X509Field from=fields.field(raw,6); X509Field to=fields.field(raw,6); fields.done();
+        string issuer=x509Oid(raw,from); string subject=x509Oid(raw,to);
+        x509Require(issuer!="551d2000" && subject!="551d2000","anyPolicy cannot be mapped");
+        x509Require(seen.add(issuer+":"+subject),"duplicate policy mapping");
+    }
+    x509Require(count>0,"empty policyMappings"); cert.mappingsStart=seq.body; cert.mappingsEnd=seq.end;
+}
+void pkixNextPolicy(view<Vector<string>> states,view<Set<string>> seen,string value) {
+    if (seen.add(value)) { states.push(value); }
+}
+bool pkixPoliciesPermit(view<Vector<uint8>> raw,view<Vector<X509PublicCert>> nodes,view<Vector<int32>> path,
+                        int32 depth,view<X509PublicCert> anchor,string required) {
+    // The unconstrained legacy API cannot express an acceptable user policy set.
+    // Preserve its fail-closed handling of critical policy restrictions.
+    if (required.length==0) {
+        if (anchor.policyRestricted) { return false; }
+        int32 pos=0;
+        while (pos<=depth) { if (nodes[path[pos]].policyRestricted) { return false; } pos=pos+1; }
+        return true;
+    }
+    Vector<string> expected=new Vector<string>(); expected.push(required);
+    int32 mapCounter=anchor.mappingAfter; int32 anyCounter=anchor.anyAfter; int32 level=depth;
+    while (level>=0) {
+        view<X509PublicCert> cert=nodes[path[level]];
+        Set<string> asserted=new Set<string>();
+        X509Reader policies=new X509Reader(cert.policiesStart,cert.policiesEnd);
+        while (policies.position<policies.end) {
+            X509Field policy=policies.field(raw,48); X509Reader info=new X509Reader(policy.body,policy.end);
+            X509Field id=info.field(raw,6); asserted.add(x509Oid(raw,id));
+        }
+        bool selfIssued=x509SelfIssued(raw,cert);
+        bool any=asserted.contains("551d2000") && (anyCounter>0 || (level>0 && selfIssued));
+        Vector<string> next=new Vector<string>(); Set<string> seen=new Set<string>();
+        int32 i=0;
+        while (i<expected.size()) {
+            string state=expected[i]; i=i+1;
+            if (!any && !asserted.contains(state)) { continue; }
+            if (level==0) { return true; }
+            bool mapped=false; X509Reader maps=new X509Reader(cert.mappingsStart,cert.mappingsEnd);
+            while (maps.position<maps.end) {
+                X509Field pair=maps.field(raw,48); X509Reader fields=new X509Reader(pair.body,pair.end);
+                X509Field from=fields.field(raw,6); X509Field to=fields.field(raw,6);
+                if (x509Oid(raw,from)==state) {
+                    mapped=true;
+                    if (mapCounter>0) { pkixNextPolicy(next,seen,x509Oid(raw,to)); }
+                }
+            }
+            if (!mapped) { pkixNextPolicy(next,seen,state); }
+        }
+        if (next.size()==0) { return false; }
+        if (!selfIssued) {
+            if (mapCounter>0) { mapCounter=mapCounter-1; }
+            if (anyCounter>0) { anyCounter=anyCounter-1; }
+        }
+        if (cert.mappingAfter<mapCounter) { mapCounter=cert.mappingAfter; }
+        if (cert.anyAfter<anyCounter) { anyCounter=cert.anyAfter; }
+        expected.clear(); int32 n=0;
+        while (n<next.size()) { expected.push(next[n]); n=n+1; }
+        level=level-1;
+    }
+    return false;
+}
+void pkixRequireConcretePolicy(string required) {
+    x509Require(required.length>0 && required.length<=128 && required.length%2==0 &&
+                required!="551d2000","expected a concrete DER policy OID in lowercase hexadecimal");
+    int64 i=0; int32 octet=0; bool start=true;
+    while (i<required.length) {
+        int32 b=cast<int32>(required[i]); int32 digit=b-48;
+        if (b>=97 && b<=102) { digit=b-87; }
+        else { x509Require(b>=48 && b<=57,"policy OID is not lowercase hexadecimal"); }
+        if (i%2==0) { octet=digit*16; }
+        else {
+            octet=octet+digit; x509Require(!start || octet!=128,"nonminimal policy OID"); start=octet<128;
+        }
+        i=i+1;
+    }
+    x509Require(start,"truncated policy OID");
+}

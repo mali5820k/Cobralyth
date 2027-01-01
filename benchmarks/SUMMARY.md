@@ -8,7 +8,7 @@ Clyth tracked native CC on linked-list append and prepend and matched native C o
 
 Median **ns/op**, lower is faster. This table records the preceding release. Each cell comes from the same 16,384-element, seed-173 run on CPU 0. Seven shuffled blocks contributed one median each after four in-process warmups and three measured iterations. Array scatter counts a read and a write as two operations. Copies and sorts report time per element. These are measured warm kernels. JVM, .NET and V8 tiering, boxing, collection layout, allocator behavior and algorithm choice affect their numbers. Node used BigInt for the integer recurrence. The [original run](results/history/v1/2026-11-28-a987c0e95e9a1be3c6a02bd6e43e0da4ff9ac5e15e3c3a95094bcce3a40ca0a7.json) also gives 1,024-element results, cold samples and uncertainty.
 
-| Operation | Clyth | C | C++ | Go | Java | C# | Node |
+| Operation | Clyth (ns/op) | C (ns/op) | C++ (ns/op) | Go (ns/op) | Java (ns/op) | C# (ns/op) | Node (ns/op) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | array.scatter | 0.50 | 0.48 | 0.50 | 0.57 | 11.73 | 1.03 | 6.21 |
 | array.sort | 56.27 | 64.05 | 28.59 | 36.70 | 124.35 | 101.92 | 29.52 |
@@ -29,7 +29,7 @@ Set misses were particularly fast in Clyth on these disjoint integer queries. Un
 
 Median ns per append, one core, empty vector, full sequence checked after timing. Each campaign used 24 interleaved blocks covering all four-program execution orders. Timings exclude four warmups and use the median of seven subsequent iterations per block. C uses the pinned CC append macro. C++ uses `std::vector<int>::push_back`. Both controls keep their normal release optimizer.
 
-| Applications and seed | Elements | Previous Clyth | New Clyth | C | C++ |
+| Applications and seed | Elements | Previous Clyth (ns/append) | New Clyth (ns/append) | C (ns/append) | C++ (ns/append) |
 |---|---:|---:|---:|---:|---:|
 | Original snapshot, 173 | 1,024 | 2.261 | 0.835 | 1.792 | 0.404 |
 | Original snapshot, 173 | 16,384 | 2.469 | 1.147 | 1.915 | 0.319 |
@@ -44,7 +44,7 @@ On the original 16,384-element workload the paired new/previous ratio was 0.462 
 
 Warm medians on the expanded applications, 16,384 elements or queries, seed 173, 12 shuffled blocks. Ratios across these operations have different meanings. Copy timings are per element. Search timings are per query.
 
-| Operation | Clyth | C | C++ | What the clock includes |
+| Operation | Clyth (ns/op) | C (ns/op) | C++ (ns/op) | What the clock includes |
 |---|---:|---:|---:|---|
 | Independent array copy | 1.010 | 1.020 | 0.512 | Acquire independent destination, copy, mutate, check every destination element and release. Check source afterward. |
 | Preallocated array copy | 0.066 | 0.071 | 0.068 | Copy into an existing destination. Independently verify source and destination after timing. |

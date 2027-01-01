@@ -17,7 +17,7 @@ import sys
 import time
 from datetime import datetime, timezone
 
-from common import BENCH, CONFIG, LANGS, ROOT, WORK, atomic_json, digest, encode, environment, host
+from common import COMPILER, benchmark_release, bundled_http_inputs, BENCH, RESULTS, CONFIG, LANGS, ROOT, WORK, atomic_json, digest, encode, environment, host
 from http1 import LANES as SEQUENTIAL
 from http_prepare import AREA, SPEC
 from http_portfolio import SYNC, topology
@@ -40,7 +40,7 @@ def csv_arg(value):
 def cpus(value):
     return [int(i) for i in csv_arg(value)]
 
-def parse():
+def parse(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', nargs='?', default='run', choices=('prepare','run','publish','plan'))
     parser.add_argument('--id',help='persistent resume ID; defaults to a new timestamped run')
@@ -51,10 +51,18 @@ def parse():
     parser.add_argument('--server-cpus',type=cpus)
     parser.add_argument('--client-cpus',type=cpus)
     parser.add_argument('--samples',type=int)
+    parser.add_argument('--efficiency-seconds',type=cpus,default=[12],metavar='N[,N]',
+                        help='measured seconds per sustained test (default 12, use 4,12 for historical comparison)')
     parser.add_argument('--maven',type=Path)
     parser.add_argument('--fetch',action='store_true',help='permit dependency downloads during prepare')
     parser.add_argument('--require-all',action='store_true',help='fail preparation if a selected implementation is unavailable')
-    a=parser.parse_args()
+    parser.add_argument('--export-dir', type=Path, help="Import results and build a trusted clyth-docs checkout")
+    a=parser.parse_args(argv)
+    if a.export_dir and a.action not in ('run', 'publish'):
+        parser.error('--export-dir requires run or publish')
+    if (not a.efficiency_seconds or min(a.efficiency_seconds)<1 or
+            len(set(a.efficiency_seconds))!=len(a.efficiency_seconds)):
+        parser.error('use distinct positive whole seconds for --efficiency-seconds')
     if a.fetch and a.action!='prepare':parser.error('only prepare may download dependencies')
     if a.require_all and a.action!='prepare':parser.error('--require-all applies to prepare')
     if a.action=='publish':
@@ -118,10 +126,11 @@ def code_identity():
     h=hashlib.sha256()
     for path in [ROOT/'benchmark.sh',ROOT/'third-party.lock',ROOT/'third-party/cc/cc.h',ROOT/'third-party/rapidhash/rapidhash.h',ROOT/'third-party/h2o-bench/SHA256SUMS']:
         h.update(encode([str(path.relative_to(ROOT)),digest(path)]))
-    web=ROOT/'packages/incubator/http'
-    for name in ['package.json','sources.txt',*(web/'sources.txt').read_text().splitlines()]:
-        if name:h.update(encode([str((web/name).relative_to(ROOT)),digest(web/name)]))
-    for root in [HARNESS,BENCH/'configs',*(BENCH/k for k in LANGS if (BENCH/k).is_dir()),ROOT/'packages/native/h2o']:
+    h.update(encode(bundled_http_inputs()))
+    release=benchmark_release()
+    for f in (COMPILER, release/'libexec/clythc-core', release/'target-library.json'):
+        h.update(encode([f.name, digest(f)]))
+    for root in [HARNESS,BENCH/'configs',*(BENCH/k for k in LANGS if (BENCH/k).is_dir())]:
         for p in sorted(root.rglob('*')):
             if p.is_file() and '__pycache__' not in p.parts:
                 h.update(encode([str(p.relative_to(ROOT)),digest(p)]))
@@ -184,9 +193,12 @@ def main():
         if a.action=='publish':
             from campaign_export import export
             export(area)
-            print(BENCH/'results/latest.json')
+            print(RESULTS/'latest.json')
         else:
             execute(a,area,runid,lock)
+        if a.export_dir:
+            from website_export import export_site
+            export_site(a.export_dir, campaign=runid)
 
 def execute(a,area,runid,lock):
     env=environment()|{'PYTHONDONTWRITEBYTECODE':'1'}
@@ -207,7 +219,7 @@ def execute(a,area,runid,lock):
                 '--cpu',cpu,'--samples',a.samples,'--sizes','16384','--iterations',32,'--warmups',4,'--steady-window',8,
                 *(['--jit-startup'] if i==0 else []),weight=2)
     if 'native' in a.tracks and {'clyth','c'}<=set(lanes):
-        add('matched','native_suite.py','--resume','--output',area/'native','--pairs',6*math.ceil(a.samples/6),weight=24,mask=cpu)
+        add('matched','native_suite.py','--compiler',COMPILER,'--resume','--output',area/'native','--pairs',6*math.ceil(a.samples/6),weight=24,mask=cpu)
         add('matched-import','import_campaign.py',area/'native')
     if 'h2o' in a.tracks and 'clyth-h2o' in servers:
         add('h2o','h2/benchmark_h2o.py','--resume','--work',area/'h2o','--clyth','@h2o','--server-cpu',cpu,'--client-cpu',a.client_cpus[0],'--pairs',a.samples,*(['--upstream',area/'h2-apps/c-file','--upstream-inline',area/'h2-apps/c-inline'] if 'c-h2o' in servers else []),weight=a.samples)
@@ -216,7 +228,7 @@ def execute(a,area,runid,lock):
         add('concurrent','http_portfolio.py','--lanes',','.join(servers),'--name',runid+'-concurrent','--workers','1,4',
             '--samples',a.samples,'--connections','8','--one-load','--warm','0.25','--duration','0.5',
             '--server-cpus',server_mask,'--client-cpus',client_mask,weight=len(servers)*a.samples*4.8)
-    durations=[4]
+    durations=a.efficiency_seconds
     for track,impl,protocol in [('collection',lanes,None),('http',[k for k in servers if k not in SYNC],'h2'),('http',[k for k in servers if k not in SYNC],'http1')]:
         if 'sustained-'+track not in a.tracks or not impl:continue
         for duration in durations:
@@ -227,8 +239,8 @@ def execute(a,area,runid,lock):
     if a.action=='plan':
         for name,command,_ in jobs:print(name,subprocess.list2cmdline(command))
         return
-    subprocess.run([*PYTHON,ROOT/'scripts/verify-release.py'],env=env,check=True)
-    release=(ROOT/'dist/clythc').resolve(strict=True).parents[1]
+    release=benchmark_release()
+    print('Benchmark compiler', COMPILER, release.name, digest(release/'libexec/frontend'), flush=True)
     manifest=area/'inputs.json'
     tools={}
     for tool,flag in [('go','version'),('gcc','--version'),('g++','--version'),('rustc','-Vv'),('java','--version'),('dotnet','--info'),('node','--version')]:
@@ -306,7 +318,7 @@ def execute(a,area,runid,lock):
     if reused:
         print(f"Resuming {runid}: {reused}/{len(jobs)} groups already completed; {len(jobs)-reused} groups to execute.",flush=True)
     telemetry=area/'resources.json'
-    resources=read(telemetry) if telemetry.exists() else dict(first_started=now(),active_seconds=0,disk_start=disk_bytes(ROOT))
+    resources=read(telemetry) if telemetry.exists() else dict(first_started=now(),active_seconds=0,disk_scope='campaign',disk_start=disk_bytes(area))
     atomic_json(telemetry,resources)
     for ix,(name,command,weight) in enumerate(jobs):
         done=receipts/(name+'.json')
@@ -355,7 +367,8 @@ def execute(a,area,runid,lock):
     if reused==len(jobs) and (area/'finished.json').exists():
         print(f"Verified and republished saved measurements for {runid}. No benchmark groups ran. For a fresh run use ./benchmark.sh run without --id.",flush=True)
         return
+    end_bytes=disk_bytes(area)
     atomic_json(area/'finished.json',dict(**resources,finished=now(),elapsed_wall_seconds=time.monotonic()-started,
-        disk_end=disk_bytes(ROOT),campaign_bytes=disk_bytes(area),publication=str(BENCH/'results')))
-    print(f"Complete in {time.monotonic()-started:.1f}s | {BENCH/'results/latest.json'}",flush=True)
+        disk_end=end_bytes,campaign_bytes=end_bytes,publication=str(RESULTS)))
+    print(f"Complete in {time.monotonic()-started:.1f}s | {RESULTS/'latest.json'}",flush=True)
 if __name__=='__main__':main()

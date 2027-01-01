@@ -1,0 +1,701 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Type IDs are internal keys. They index parallel tables for records,
+// parameters, methods and imported signatures. Use the predicates below
+// to distinguish a managed value, its borrowed form and a scalar.
+int32 voidType = 10;
+int32 simpleType(int32 t) {
+    if (named(t,"float32")) { return singleType; }
+    if (named(t,"float64")) { return doubleType; }
+    if (named(t,"int")) { return scalar; }
+    if (named(t,"int8")) { return i8Type; }
+    if (named(t,"uint8")) { return u8Type; }
+    if (named(t,"int16")) { return i16Type; }
+    if (named(t,"uint16")) { return u16Type; }
+    if (named(t,"int64")) { return i64Type; }
+    if (named(t,"uint32")) { return u32Type; }
+    if (named(t,"char")) { return charType; }
+    if (named(t,"void")) { return voidType; }
+    if (named(t,"uintptr")) { return wide; }
+    if (named(t, "uint64")) {
+        return wide;
+    }
+    if (named(t, "int32")) {
+        return scalar;
+    }
+    if (named(t, "bool")) {
+        return truth;
+    }
+    if (named(t, "string")) {
+        return textType;
+    }
+    return 0;
+}
+
+int32 sequenceKind(int32 item, bool fixed) {
+    if (floating(item) || integerBits(item)>0) { return denseKind(item,fixed); }
+    if (item==truth) { return denseKind(item,fixed); }
+    if (item==textType) { return denseKind(item,fixed); }
+    return internDirectory(item,fixed);
+}
+
+int32 parseType() {
+    int32 t=parseTypeBase();
+    while (accept(91)) {
+        need(93);
+        t=sequenceKind(t,true);
+    }
+    return t;
+}
+
+int32 parseTypeBase() {
+    if (keyword("view")) {
+        need(60);
+        int32 t = parseType();
+        if (!owns(t)) {
+            return error("expected view referent");
+        }
+        need(62);
+        return t + 1;
+    }
+    bool fixed = keyword("array");
+    bool sequenceType = fixed;
+    if (!fixed) {
+        sequenceType = keyword("vector");
+        if (!sequenceType) {
+            sequenceType = keyword("Vector");
+        }
+    }
+    if (sequenceType) {
+        need(60);
+        int32 item = parseType();
+        need(62);
+        return sequenceKind(item,fixed);
+    }
+    int32 resource = resourceType(cursor);
+    if (resource != 0) {
+        cursor = cursor + 1;
+        return resource;
+    }
+    int32 t = simpleType(cursor);
+    if (t == 0) {
+        if (named(cursor, "CPointer")) {
+            return error("CPointer requires an approved native adapter");
+        }
+        return error("expected type");
+    }
+    cursor = cursor + 1;
+    if (accept(40)) { return callbackSignature(t); }
+    return t;
+}
+
+// First pass collects opaque function signatures and storage shapes. Body emission
+// looks up the same declarations for forward calls and mutual recursion.
+vector<int32> declName = new vector<int32>();
+vector<int32> declType = new vector<int32>();
+vector<int32> declKind = new vector<int32>();
+vector<int32> paramBase = new vector<int32>();
+vector<int32> paramCount = new vector<int32>();
+vector<int32> paramName = new vector<int32>();
+vector<int32> paramType = new vector<int32>();
+vector<int32> bodyBegin = new vector<int32>();
+vector<int32> bodyEnd = new vector<int32>();
+int32 findName(view<vector<int32>> names, int32 start, int32 token) {
+    int32 i = start;
+    while (i < names.size()) {
+        if (sameName(names[i], token)) {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+// Noncapturing lexical routines retain their declaration block. Symbols outside
+// that interval cannot resolve the declaration, including importing modules.
+vector<int32> routineScope=new vector<int32>();
+vector<int32> routineLimit=new vector<int32>();
+int32 collectingScope=0;
+int32 lexicalScopeOf(int32 fn) {
+    if (fn>=routineScope.size()) { return -1; }
+    return routineScope[fn];
+}
+
+int32 top(int32 n) {
+    int32 best= -2;
+    int32 found = -1;
+    int32 i = 0;
+    while (i < declName.size()) {
+        if (methodOwner[i] == 0) {
+            if (sameName(declName[i], n)) {
+                if (visible(n, declName[i])) {
+                    int32 scope=lexicalScopeOf(i);
+                    bool inside=scope<0;
+                    if (scope>=0) { if (n>scope) { inside=n<routineLimit[i]; } }
+                    if (inside) {
+                        if (scope==best) { return error("ambiguous imported declaration"); }
+                        if (scope>best) {
+                            found=i;
+                            best=scope;
+                        }
+                    }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    return found;
+}
+
+int32 ioKind(int32 n) {
+    if (named(n,"multiplyHigh")) { return 24; }
+    if (named(n,"nativeMonotonicNanos")) { return 23; }
+    if (named(n,"hash_value")) { return 22; }
+    if (named(n,"nativeReadBytes")) { return 19; }
+    if (named(n,"nativeWriteBytes")) { return 20; }
+    if (named(n,"nativeHashBytes")) { return 21; }
+    if (named(n,"bit_and")) { return 16; }
+    if (named(n,"bit_or")) { return 17; }
+    if (named(n,"bit_xor")) { return 18; }
+    if (named(n, "nativeMap")) {
+        return 15;
+    }
+    if (named(n, "nativeRapidHash")) {
+        return 11;
+    }
+    if (named(n, "emitUnsigned")) {
+        return 12;
+    }
+    if (named(n, "nativeWriteFile")) {
+        return 13;
+    }
+    if (named(n, "nativeReadFile")) {
+        return 14;
+    }
+    if (named(n, "sourceByte")) {
+        return 1;
+    }
+    if (named(n, "emitByte")) {
+        return 2;
+    }
+    if (named(n, "emitText")) {
+        return 3;
+    }
+    if (named(n, "emitNumber")) {
+        return 4;
+    }
+    if (named(n, "failAt")) {
+        return 5;
+    }
+    if (named(n, "textByte")) {
+        return 6;
+    }
+    if (named(n, "trustedLength")) {
+        return 7;
+    }
+    if (named(n, "trustedByte")) {
+        return 8;
+    }
+    if (named(n, "contractCount")) {
+        return 9;
+    }
+    if (named(n, "contractByte")) {
+        return 10;
+    }
+    return 0;
+}
+
+bool reserved(int32 n) {
+    string prefix = "intrinsic_";
+    int32 i = 0;
+    while (textByte(prefix, i) >= 0) {
+        if (starts[n] + i >= ends[n]) {
+            return false;
+        }
+        if (moduleByte(starts[n] + i) != textByte(prefix, i)) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+int32 inventory() {
+    while (kinds[cursor] != 0) {
+        declaration();
+    }
+    int32 fn=0;
+    while (fn<declName.size()) {
+        if (declKind[fn]==1) { collectNestedRoutines(fn); }
+        fn=fn+1;
+    }
+    return 0;
+}
+
+int32 declaration() {
+    if (keyword("exception")) {
+        exceptionDeclaration( -1);
+        accept(59);
+        return 0;
+    }
+    if (keyword("protocol")) { return copyProtocol(); }
+    if (keyword("import")) {
+        need(1);
+        accept(59);
+        return 0;
+    }
+    if (registersNativeCleanup(cursor)) { return nativeCleanupDeclaration(); }
+    if (keyword("struct")) { return recordDeclaration(); }
+    if (named(cursor, "extern")) {
+        return foreignDeclaration();
+    }
+    bool table=named(cursor,"readonly") && named(cursor+1,"array");
+    if (table) { cursor=cursor+1; }
+    bool routine=keyword("clythroutine");
+    int32 t=scalar;
+    if (!routine) { t=parseType(); }
+    int32 n = need(1);
+    int32 prior=top(n);
+    if (prior>=0) {
+        bool duplicate=collectingScope==0;
+        if (lexicalScopeOf(prior)==collectingScope) {
+            duplicate=true;
+        }
+        if (duplicate) {
+            return error("duplicate top-level declaration");
+        } }
+    if (collectingScope>0) { if (named(n,"main")) { return error("main is reserved for the program entry"); } }
+    if (ioKind(n) > 0) {
+        return error("compiler-owned name");
+    }
+    if (reserved(n)) {
+        return error("compiler-reserved name");
+    }
+    declareEffects();
+    if (table) {
+        if (!fixedArray(t) || kinds[cursor]!=61) { return error("readonly requires a module array literal"); }
+        readOnlyTable[declName.size()]=1;
+    }
+    methodOwner.push(0);
+    declName.push(n);
+    declType.push(t);
+    paramBase.push(paramName.size());
+    if (accept(40)) {
+        if (checkedCallback(t)) {
+            return error("callback may not escape its contract");
+        }
+        declKind.push(1);
+        if (!accept(41)) {
+            int32 more = 1;
+            while (more == 1) {
+                int32 pt = parseType();
+                if (routine && vectorCallback(pt)) {
+                    // The receiver must be the unique loan to this worker.
+                    // No closure environment or captured receiver escapes.
+                    int32 base=paramBase[paramBase.size()-1];
+                    if (paramType.size()!=base+1 || visitorCount(pt)!=1 ||
+                        visitorKind(pt)!=paramType[base] || !isBorrow(paramType[base]) ||
+                        !ordinary(backingType(paramType[base])) || visitorClearMask(pt)!=0) {
+                        return error("callback without a matching record loan cannot cross a thread boundary");
+                    }
+                }
+                if (pt == voidType) { return error("void parameter"); }
+                if (owns(pt)) {
+                    if (!routine) {
+                        if (!sharedIdentity(pt,n)) { return error("use view<T> to borrow a managed parameter in copy mode"); }
+                        pt=pt+1;
+                    }
+                }
+                // A scalar callback can only be forwarded to another checked
+                // callback parameter. Returns, fields and globals cannot retain it.
+                paramType.push(pt);
+                paramName.push(need(1));
+                if (accept(41)) {
+                    more = 0;
+                } else {
+                    need(44);
+                }
+            }
+        }
+        int32 arity=paramName.size()-paramBase[paramBase.size()-1];
+        if (routine) {
+            if (arity>2 && vectorCallback(paramType[paramType.size()-arity+1])) {
+                return error("worker callback requires one receiver and one named target");
+            }
+            need(45);
+            need(62);
+            t=parseType();
+            declType[declType.size()-1]=t;
+            // The callable's worker effect is part of its public contract,
+            // including when this module never starts the routine itself.
+            workerFunctions.push(declName.size()-1);
+            workerLocations.push(n);
+        }
+        paramCount.push(arity);
+        readWorkerEffect();
+        bodyBegin.push(cursor);
+        need(123);
+        int32 depth = 1;
+        while (depth > 0) {
+            if (kinds[cursor] == 0) {
+                return error("unterminated function");
+            }
+            if (accept(123)) {
+                depth = depth + 1;
+            } else {
+                if (accept(125)) {
+                    depth = depth - 1;
+                } else {
+                    cursor = cursor + 1;
+                }
+            }
+        }
+        bodyEnd.push(cursor);
+    } else {
+        if (vectorCallback(t)) { return error("vector callback cannot be stored globally"); }
+        if (routine) { return error("expected routine parameter list"); }
+        declKind.push(2);
+        paramCount.push(0);
+        need(61);
+        bodyBegin.push(cursor);
+        if (fixedArray(t)) {
+            if (kinds[cursor]!=91) { return error("module-scope fixed array needs a constant literal"); }
+            readStaticArray(t,false);
+            bodyEnd.push(cursor);
+            accept(59);
+            return 0;
+        }
+        if (ordinary(t)) {
+            // A stateless receiver has no dynamic initialization or finalizer.
+            // Keep a distinct address for its module-lifetime identity.
+            if (recordFields(t)!=0) { return error("module record requires initialization"); }
+            if (constructorOf(t)>=0) { return error("module record has a constructor"); }
+            if (cleanupFn[(t-100)/4]>=0) { return error("module record has a cleanup hook"); }
+            if (!keyword("new")) { return error("expected construction"); }
+            require(parseType(),t);
+            need(40);
+            need(41);
+            bodyEnd.push(cursor);
+            accept(59);
+            return 0;
+        }
+        if (denseVector(t)) {
+            if (!keyword("new")) {
+                return error("expected construction");
+            }
+            if (parseType() != t) {
+                return error("wrong element type");
+            }
+            need(40);
+            need(41);
+        } else {
+            if (t == truth) {
+                if (!keyword("true")) {
+                    if (!keyword("false")) {
+                        return error("invalid boolean initializer");
+                    }
+                }
+            } else {
+                if (integerBits(t) == 0) { return error("unsupported global type"); }
+                if (t == charType) {
+                    if (accept(4)) {
+                        bodyEnd.push(cursor);
+                        accept(59);
+                        return 0;
+                    }
+                }
+                bool neg = accept(45);
+                int32 lit = need(2);
+                if (!fitsNumber(lit,t,neg)) { return error("integer literal outside declared range"); }
+            }
+        }
+        bodyEnd.push(cursor);
+        accept(59);
+    }
+    return 0;
+}
+
+// Local symbol slots are reused after lexical scope exit.
+vector<int32> localName = new vector<int32>();
+vector<int32> localType = new vector<int32>();
+int32 liveLocals = 0;
+int32 scopeBegin = 0;
+int32 addLocal(int32 name, int32 t) {
+    int32 i = scopeBegin;
+    while (i < liveLocals) {
+        if (sameName(name, localName[i])) {
+            return error("duplicate local");
+        }
+        i = i + 1;
+    }
+    if (diagnosticMode) {
+        int32 shadow=scopeBegin;
+        while (shadow>0) {
+            shadow=shadow-1;
+            if (sameName(name,localName[shadow])) {
+                diagnosticSpan(localName[shadow],"shadow-origin");
+                diagnosticSpan(name,"shadow");
+                shadow=0;
+            }
+        }
+    }
+    return bindLocal(name,t);
+}
+// A later occurrence of the spelling (including a shadow) suppresses this
+// advisory. Only report a local when its entire remaining scope was examined.
+int32 diagnoseUnusedScalar(int32 name) {
+    if (!diagnosticMode) { return 0; }
+    if (starts[name]<=trustedLength()) { return 0; }
+    int32 i=cursor;
+    int32 depth=0;
+    while (i<=bodyEnd[activeFunction]) {
+        if (i-cursor>512) { return 0; }
+        if (kinds[i]==1) { if (sameName(i,name)) { return 0; } }
+        if (kinds[i]==123) { depth=depth+1; }
+        if (kinds[i]==125) {
+            if (depth==0) { return diagnosticSpan(name,"unused-local"); }
+            depth=depth-1;
+        }
+        i=i+1;
+    }
+    return 0;
+}
+
+int32 bindLocal(int32 name, int32 t) {
+    if (liveLocals<expiredAt.size()) { expiredAt[liveLocals]= -1; }
+    if (liveLocals<joinedRoutine.size()) { joinedRoutine[liveLocals]=0; }
+    if (liveLocals == localName.size()) {
+        localName.push(name);
+        localType.push(t);
+        localStorage.push(emptySite);
+    } else {
+        localName[liveLocals] = name;
+        localType[liveLocals] = t;
+        localStorage[liveLocals] = emptySite;
+    }
+    liveLocals = liveLocals + 1;
+    return 0;
+}
+
+int32 bindingType = 0;
+int32 binding(int32 name) {
+    if (methodOwner[activeFunction] != 0) {
+        if (named(name, "this")) {
+            bindingType = methodOwner[activeFunction] + 1;
+            return paramName[paramBase[activeFunction]];
+        }
+    }
+    int32 i = liveLocals;
+    while (i > 0) {
+        i = i - 1;
+        if (sameName(localName[i], name)) {
+            bindingType = localType[i];
+            if (managedType(bindingType)) {
+                if (carryBase>=0) {
+                    int32 plan=carryDestination(i);
+                    if (plan>=0) { return loadJoinedOwner(carrySlots[plan],name); }
+                }
+                if (joinedOwner(i)) { return joinedOwnerUse(i,name); }
+                if (carriedView(i)) { return readCarriedView(i,name); }
+                if (name==guardedAccess && localStorage[i]==emptySite && guardedSlot>=0 &&
+                    localName[guardedSlot]==guardedMarker && localStorage[guardedSlot]!=emptySite &&
+                    (!isBorrow(localType[i]) || retainedBinding(i)==localStorage[guardedSlot])) {
+                    bindingType=localType[guardedSlot]+1;
+                    return localStorage[guardedSlot];
+                }
+                int32 site=liveSite(i);
+                if (selectedVectorSites.size()>0 && selectedVectorChoice(site)>=0 && name!=selectedInputToken &&
+                    !(kinds[name+1]==46 && named(name+2,"size") && kinds[name+3]==40 && kinds[name+4]==41)) {
+                    cursor=name;
+                    return error("a branch-selected vector alias requires a verified call or a size query");
+                }
+                if (iterLoan>=0 && isBorrow(bindingType) && iterMarkerSlot(site)>0) {
+                    bool scalarUse=false;
+                    if (kinds[name+1]==46 && kinds[name+2]==1 && kinds[name+3]!=40) {
+                        int32 f=fieldLookup(bindingType,name+2);
+                        if (f>=0) { scalarUse=guardScalar(fieldType[f]); }
+                    }
+                    if (name!=iterViewInput && !scalarUse) { return error("captured borrow requires a local borrow or direct scalar access"); }
+                    iterReadPlace(site,name);
+                }
+                return site;
+            }
+            return localName[i];
+        }
+    }
+    i = top(name);
+    if (i >= 0) {
+        if (declKind[i] == 2) {
+            if (readOnlyTable[i]!=0) {
+                // No descriptor escapes. The only allowed results are scalar
+                // or counted-string values, and the fixed extent.
+                bool extent=kinds[name+1]==46 && (named(name+2,"length") ||
+                    (named(name+2,"size") && kinds[name+3]==40 && kinds[name+4]==41));
+                if ((!extent && kinds[name+1]!=91) || fieldAssignment(name+1)) {
+                    cursor=name;
+                    return error("readonly table permits only indexed reads and size queries");
+                }
+            } else {
+                usesSharedState[activeFunction] = 1;
+            }
+            bindingType = declType[i];
+            return 0 - declName[i] - 1;
+        }
+    }
+    return unresolvedName(name,false);
+}
+
+// Export only actual in-scope declarations. The diagnostic consumer compares
+// spellings; it cannot introduce a name absent from this resolution context.
+int32 unresolvedName(int32 name,bool callable) {
+    if (diagnosticMode) {
+        if (!callable) {
+            int32 index=liveLocals;
+            while (index>0) {
+                index=index-1;
+                diagnosticSpan(localName[index],"name-option");
+            }
+        }
+        int32 category=2;
+        if (callable) {
+            category=1;
+        }
+        int32 i=0;
+        while (i<declName.size()) {
+            if (declKind[i]==category) { if (methodOwner[i]==0) {
+                    if (visible(name,declName[i])) { diagnosticSpan(declName[i],"name-option"); }
+                    else { if (sameName(name,declName[i])) { diagnosticSpan(declName[i],"unimported"); } }
+                } }
+            i=i+1;
+        }
+        diagnosticSpan(name,"token");
+    }
+    if (callable) { return sourceError(starts[name],"unknown function"); }
+    return sourceError(starts[name],"unknown binding");
+}
+
+// Resolve ordinary synchronous signatures before layout and call lowering.
+// A borrowed result changes the calling convention. This pass classifies
+// expressions only. verifyReturnView must still prove each actual origin.
+bool sharedIdentity(int32 kind,int32 name) {
+    if (!owns(kind) || !shareSemantics(name)) { return false; }
+    return (ordinary(kind) || mutableSequence(kind)) && !routineHandle(kind);
+}
+vector<int32> impliedResults=new vector<int32>();
+bool sharedReturnExpression(int32 fn,int32 start) {
+    int32 at=start;
+    int32 begin=bodyBegin[fn]+1;
+    while (at>=begin && at<bodyEnd[fn] && kinds[at]==1) {
+        if (named(at,"new") || named(at,"run")) { return false; }
+        if (named(at,"view")) { return true; }
+        if (kinds[at+1]==40) {
+            int32 target=top(at);
+            if (target<0) { return false; }
+            return isBorrow(declType[target]);
+        }
+        int32 root=0;
+        if (methodOwner[fn]!=0 && named(at,"this")) { root=methodOwner[fn]+1; }
+        int32 i=paramBase[fn];
+        int32 end=i+paramCount[fn];
+        while (i<end) {
+            if (sameName(at,paramName[i])) { root=paramType[i]; }
+            i=i+1;
+        }
+        // A field or an element is a place. A method call takes its own
+        // declared result contract, including copy and transfer operations.
+        int32 pos=at+1;
+        while (pos<bodyEnd[fn] && (kinds[pos]==46 || kinds[pos]==91)) {
+            if (kinds[pos]==46) {
+                if (pos+2>=bodyEnd[fn]) { return false; }
+                if (kinds[pos+2]==40) {
+                    if (directory(backingType(root)) && named(pos+1,"push")) { return true; }
+                    if (!ordinary(root)) { return false; }
+                    int32 method=methodLookup(root,pos+1);
+                    if (method<0) { return false; }
+                    return isBorrow(declType[method]);
+                }
+                if (ordinary(root)) {
+                    int32 f=fieldJoinField(backingType(root),pos+1);
+                    if (f<0) { return false; }
+                    root=fieldType[f];
+                }
+                pos=pos+2;
+            } else {
+                if (ordinary(root)) {
+                    int32 reader=readIndexMethod[(backingType(root)-100)/4];
+                    if (reader<0) { return false; }
+                    return isBorrow(declType[reader]);
+                }
+                if (directory(backingType(root))) { root=element(backingType(root)); }
+                int32 nested=1;
+                pos=pos+1;
+                while (nested>0 && pos<bodyEnd[fn]) {
+                    if (kinds[pos]==91) { nested=nested+1; }
+                    if (kinds[pos]==93) { nested=nested-1; }
+                    pos=pos+1;
+                }
+            }
+        }
+        if (pos>at+1) { return true; }
+        if (root!=0) { return isBorrow(root); }
+        // Follow a local's declaration, never a later reassignment. The
+        // local's actual selected origins are resolved by the body checker.
+        int32 p=at-1;
+        int32 next= -1;
+        int32 depth=0;
+        while (p>begin && next<0) {
+            if (kinds[p]==125) { depth=depth+1; }
+            if (kinds[p]==123 && depth>0) { depth=depth-1; }
+            if (depth==0 && kinds[p]==1 && kinds[p+1]==61 && sameName(at,p)) {
+                if (kinds[p-1]==1 || kinds[p-1]==62 || kinds[p-1]==93) {
+                    if (p+2<at) { next=p+2; }
+                }
+            }
+            p=p-1;
+        }
+        at=next;
+    }
+    return false;
+}
+
+int32 resolveSharedResults() {
+    int32 fn=0;
+    while (fn<declName.size()) {
+        impliedResults.push(0);
+        fn=fn+1;
+    }
+    // Forwarding calls can point to later declarations. Each result changes
+    // at most once. Cycles without a borrowed source acquire no guarantee.
+    bool changed=true;
+    while (changed) {
+        changed=false;
+        fn=0;
+        while (fn<declName.size()) {
+            if (declKind[fn]==1 && !routineFunction(fn) && sharedIdentity(declType[fn],declName[fn])) {
+                int32 at=bodyBegin[fn]+1;
+                bool borrow=false;
+                if (modulePrototype(fn)) {
+                    if (named(at,"__kite_returns")) { borrow=named(at+1,"borrowed"); }
+                } else {
+                    while (at<bodyEnd[fn] && !borrow) {
+                        if (named(at,"clythroutine")) {
+                            int32 nested=top(at+1);
+                            if (nested<0 || declName[nested]!=at+1) { return error("unknown lexical routine declaration"); }
+                            at=bodyEnd[nested];
+                        } else {
+                            if (named(at,"return")) { borrow=sharedReturnExpression(fn,at+1); }
+                            at=at+1;
+                        }
+                    }
+                }
+                if (borrow) {
+                    declType[fn]=declType[fn]+1;
+                    impliedResults[fn]=1;
+                    changed=true;
+                }
+            }
+            fn=fn+1;
+        }
+    }
+    return 0;
+}

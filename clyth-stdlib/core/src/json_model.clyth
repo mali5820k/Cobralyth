@@ -1,0 +1,72 @@
+// The public model owns its document. Subvalues and replacements commit
+// independent token storage. A missing member differs from a JSON null value.
+struct JSONValue : Protocols(Copyable<JSONValue>,Indexable) {
+    private JsonDocument document;
+    constructor(JsonDocument value) { this.document=value.transfer(); }
+    JSONValue deepCopy() { JsonDocument copy=this.document.snapshot(); return new JSONValue(copy); }
+    bool copyTo(view<JsonDocument> target) { return target.assign(this.document); }
+    bool valid() { return this.document.isValid(); }
+    int32 kind() { return this.document.rootKind(); }
+    bool contains(string key) { return this.document.contains(key); }
+    JSONValue on_read_index(string key) {
+        JsonDocument child=this.document.field(key); return new JSONValue(child);
+    }
+    void on_write_index(string key,JSONValue value) { this.put(key,value); }
+    bool put(string key,view<JSONValue> value) {
+        JsonDocument next=this.document.insertingField(key,value.document);
+        if (!next.isValid()) { return false; } return this.document.assign(next);
+    }
+    int32 size() { return this.document.count(); }
+    Vector<string> keys() { return this.document.keys(); }
+    Vector<JSONEntry> entries() {
+        Vector<JSONEntry> result=new Vector<JSONEntry>();
+        if (this.kind()!=7) { return result; }
+        JsonDocument reader=this.document.snapshot();
+        while (reader.hasChild()) {
+            string key=reader.childKey(); JsonDocument child=reader.nextChild();
+            JSONValue value=new JSONValue(child);
+            JSONEntry pair=new JSONEntry(key,value); result.push(pair);
+        }
+        return result;
+    }
+    Vector<JSONValue> values() {
+        Vector<JSONValue> result=new Vector<JSONValue>();
+        if (this.kind()!=6) { return result; }
+        JsonDocument reader=this.document.snapshot();
+        while (reader.hasChild()) {
+            JsonDocument child=reader.nextChild();
+            JSONValue value=new JSONValue(child); result.push(value);
+        }
+        return result;
+    }
+    JSONValue at(int32 index) {
+        JsonDocument child=this.document.item(index); return new JSONValue(child);
+    }
+    bool replaceField(string key,view<JSONValue> value) {
+        JsonDocument next=this.document.replacingField(key,value.document);
+        if (!next.isValid()) { return false; } return this.document.assign(next);
+    }
+    bool replaceElement(int32 index,view<JSONValue> value) {
+        JsonDocument next=this.document.replacingElement(index,value.document);
+        if (!next.isValid()) { return false; } return this.document.assign(next);
+    }
+    string write() { return this.document.write(); }
+}
+struct JSONEntry {
+    string key;
+    JSONValue value;
+    constructor(string name,JSONValue child) { this.value=child.transfer(); this.key=name; }
+}
+struct JSONModel {
+    private JsonDocument document;
+    constructor(string text) { this.document.parse(text); }
+    bool valid() { return this.document.isValid(); }
+    JSONValue root() { JsonDocument copy=this.document.snapshot(); return new JSONValue(copy); }
+    string write() { return this.document.write(); }
+    bool setRoot(view<JSONValue> value) { return value.copyTo(this.document); }
+}
+struct JsonCodec {
+    JSONModel parse(string text) { return new JSONModel(text); }
+    string stringify(view<JSONModel> model) { return model.write(); }
+}
+JsonCodec JSON=new JsonCodec();

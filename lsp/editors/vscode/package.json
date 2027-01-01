@@ -2,7 +2,7 @@
   "name": "clyth-language-support",
   "displayName": "Clyth Language Support",
   "description": "Syntax highlighting and LSP support for Clyth.",
-  "version": "0.1.4",
+  "version": "1.1.0",
   "publisher": "clyth",
   "engines": {
     "vscode": "^1.95.0"

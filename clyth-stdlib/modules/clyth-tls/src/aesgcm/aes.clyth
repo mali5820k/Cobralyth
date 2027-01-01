@@ -1,0 +1,62 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// AES-128 encryption and key expansion following FIPS 197 (2023), sections 5.1 and 5.2.
+// Big-endian words hold columns. All array positions depend on public round and lane indices.
+exception AesError { Extent, Authentication }
+uint32 aesWord(view<SecretBytes> bytes,int32 at) {
+    return cast<uint32>(bytes.get(at))*16777216+cast<uint32>(bytes.get(at+1))*65536+
+           cast<uint32>(bytes.get(at+2))*256+cast<uint32>(bytes.get(at+3));
+}
+void aesPutWord(view<SecretBytes> bytes,int32 at,uint32 word) {
+    bytes.set(at,cast<uint8>(word/16777216)); bytes.set(at+1,cast<uint8>(word/65536));
+    bytes.set(at+2,cast<uint8>(word/256)); bytes.set(at+3,cast<uint8>(word));
+}
+uint32 aesDouble(uint32 b) {
+    return bit_xor(bit_and(b*2,cast<uint32>(255)),(b/128)*27);
+}
+struct Aes128 {
+    private SecretBytes schedule;
+    constructor(SecretBytes schedule,view<SecretBytes> key) {
+        this.schedule=schedule.transfer();
+        if (this.schedule.size()!=176) { raise AesError.Extent("invalid expanded AES key storage"); }
+        if (key.size()!=16) { raise AesError.Extent("AES-128 requires a 16-byte key"); }
+        int32 i=0;
+        while (i<16) { this.schedule.set(i,key.get(i)); i=i+1; }
+        uint32 rcon=1;
+        while (i<176) {
+            uint32 w=aesWord(this.schedule,i-4);
+            if (i%16==0) {
+                w=bit_xor(aesSubWord(w*256+w/16777216),rcon*16777216);
+                rcon=aesDouble(rcon);
+            }
+            aesPutWord(this.schedule,i,bit_xor(aesWord(this.schedule,i-16),w)); i=i+4;
+        }
+    }
+    void erase() { this.schedule.erase(); }
+    void block(view<SecretBytes> input,view<SecretBytes> output,view<SecretBytes> scratch) {
+        if (input.size()!=16 || output.size()!=16 || scratch.size()!=16) { raise AesError.Extent("expected 16-byte AES state"); }
+        int32 i=0;
+        while (i<16) { output.set(i,cast<uint8>(bit_xor(cast<uint32>(input.get(i)),cast<uint32>(this.schedule.get(i))))); i=i+1; }
+        int32 round=1;
+        while (round<=10) {
+            i=0;
+            while (i<16) { aesPutWord(scratch,i,aesSubWord(aesWord(output,i))); i=i+4; }
+            i=0;
+            while (i<16) {
+                uint32 a=cast<uint32>(scratch.get(i)); uint32 b=cast<uint32>(scratch.get((i+5)%16));
+                uint32 c=cast<uint32>(scratch.get((i+10)%16)); uint32 d=cast<uint32>(scratch.get((i+15)%16));
+                uint32 word=a*16777216+b*65536+c*256+d;
+                if (round<10) {
+                    uint32 t=bit_xor(bit_xor(a,b),bit_xor(c,d));
+                    uint32 m0=bit_xor(bit_xor(a,t),aesDouble(bit_xor(a,b)));
+                    uint32 m1=bit_xor(bit_xor(b,t),aesDouble(bit_xor(b,c)));
+                    uint32 m2=bit_xor(bit_xor(c,t),aesDouble(bit_xor(c,d)));
+                    uint32 m3=bit_xor(bit_xor(d,t),aesDouble(bit_xor(d,a)));
+                    word=m0*16777216+m1*65536+m2*256+m3;
+                }
+                aesPutWord(output,i,bit_xor(word,aesWord(this.schedule,round*16+i))); i=i+4;
+            }
+            round=round+1;
+        }
+    }
+}

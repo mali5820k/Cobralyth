@@ -1,0 +1,102 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND Zlib
+// SPDX-FileCopyrightText: Copyright (c) 2013-2024 Ramon Santamaria (@raysan5)
+// Provenance (raylib): rtextures RGBA packing, integer ColorAlphaBlend, ImageDrawLine and clipped rectangle filling, adapted to a native owned Clyth RGBA canvas.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Altered native Clyth translation of raylib 5.5 rtextures.c. Includes the
+// integer ColorAlphaBlend path, packed GetColor/ColorToInt, rectangle clipping
+// and the 16.16 major-axis ImageDrawLine. Owned Vector storage replaces Image.
+// Full original notice in licenses/raylib-LICENSE.
+uint32 rayRgba(uint8 r,uint8 g,uint8 b,uint8 a) {
+    return cast<uint32>(r)*16777216 + cast<uint32>(g)*65536 + cast<uint32>(b)*256 + cast<uint32>(a);
+}
+
+uint8 rayChannel(uint32 rgba,int32 channel) {
+    if(channel<0 || channel>3){return 0;}
+    if(channel==0){return cast<uint8>(rgba/16777216);}
+    if(channel==1){return cast<uint8>(rgba/65536);}
+    if(channel==2){return cast<uint8>(rgba/256);}
+    return cast<uint8>(rgba);
+}
+
+uint32 rayBlend(uint32 dst,uint32 src,uint32 tint) {
+    uint32 srcAlpha=cast<uint32>(rayChannel(src,3))*(cast<uint32>(rayChannel(tint,3))+1)/256;
+    if(srcAlpha==0){return dst;}
+    if(srcAlpha==255){
+        uint32 opaque=0; int32 i=0;
+        while(i<3){
+            uint32 c=cast<uint32>(rayChannel(src,i))*(cast<uint32>(rayChannel(tint,i))+1)/256;
+            opaque=opaque*256+c; i=i+1;
+        }
+        return opaque*256+255;
+    }
+    uint32 alpha=srcAlpha+1;
+    uint32 dstAlpha=cast<uint32>(rayChannel(dst,3));
+    uint32 outAlpha=(alpha*256+dstAlpha*(256-alpha))/256;
+    uint32 result=0;
+    int32 k=0;
+    while(k<3){
+        uint32 s=cast<uint32>(rayChannel(src,k))*(cast<uint32>(rayChannel(tint,k))+1)/256;
+        uint32 d=cast<uint32>(rayChannel(dst,k));
+        uint32 c=((s*alpha*256+d*dstAlpha*(256-alpha))/outAlpha)/256;
+        result=result*256+c;
+        k=k+1;
+    }
+    return result*256+outAlpha;
+}
+
+struct RayCanvas {
+    private int32 columns; private int32 rows;
+    private Vector<uint32> pixels;
+    constructor(int32 width,int32 height,uint32 background) {
+        if(width>0 && height>0 && cast<int64>(width)*cast<int64>(height)<=2147483647) {
+            this.columns=width; this.rows=height;
+            int32 n=width*height; this.pixels.reserve(n);
+            int32 i=0; while(i<n){this.pixels.push(background);i=i+1;}
+        }
+    }
+    int32 width(){return this.columns;}
+    int32 height(){return this.rows;}
+    uint32 pixel(int32 x,int32 y) {
+        if(x<0 || y<0 || x>=this.columns || y>=this.rows){return 0;}
+        return this.pixels[y*this.columns+x];
+    }
+    void put(int64 x,int64 y,uint32 rgba) {
+        if(x>=0 && y>=0 && x<cast<int64>(this.columns) && y<cast<int64>(this.rows)) {
+            this.pixels[cast<int32>(y*cast<int64>(this.columns)+x)]=rgba;
+        }
+    }
+    void fill(view<RayBox> rect,uint32 rgba) {
+        int64 x0=rayBound(cast<int64>(rect.x),0,cast<int64>(this.columns)); int64 y=rayBound(cast<int64>(rect.y),0,cast<int64>(this.rows));
+        int64 x1=rayBound(cast<int64>(rect.x)+cast<int64>(rect.width),0,cast<int64>(this.columns));
+        int64 y1=rayBound(cast<int64>(rect.y)+cast<int64>(rect.height),0,cast<int64>(this.rows));
+        while(y<y1){
+            int64 x=x0; while(x<x1){this.pixels[cast<int32>(y*cast<int64>(this.columns)+x)]=rgba;x=x+1;}
+            y=y+1;
+        }
+    }
+    void line(int32 ax,int32 ay,int32 bx,int32 by,uint32 rgba) {
+        int64 dx=cast<int64>(bx)-cast<int64>(ax); int64 dy=cast<int64>(by)-cast<int64>(ay);
+        int64 absX=dx; if(absX<0){absX=0-absX;}
+        int64 absY=dy; if(absY<0){absY=0-absY;}
+        bool vertical=absY>absX;
+        int64 start=cast<int64>(ax); int64 extent=cast<int64>(this.columns); int64 major=dx; int64 minor=dy;
+        if(vertical){start=cast<int64>(ay);extent=cast<int64>(this.rows);major=dy;minor=dx;}
+        if(major==0 || extent==0){return;}
+        int64 step=1; int64 length=major;
+        if(major<0){step=cast<int64>(0)-1;length=0-major;}
+        int64 increment=(minor*65536)/length;
+        // Skip invisible major-axis pixels without changing the fixed-point phase.
+        int64 first=0-start; int64 end=extent-start;
+        if(step<0){first=start-extent+1;end=start+1;}
+        int64 i=rayBound(first,0,length); end=rayBound(end,0,length);
+        while(i<end){
+            int64 frac=i*increment;
+            int64 offset=frac/65536;
+            if(frac<0 && frac%65536!=0){offset=offset-1;}
+            if(vertical){this.put(cast<int64>(ax)+offset,start+i*step,rgba);}
+            else{this.put(start+i*step,cast<int64>(ay)+offset,rgba);}
+            i=i+1;
+        }
+    }
+}

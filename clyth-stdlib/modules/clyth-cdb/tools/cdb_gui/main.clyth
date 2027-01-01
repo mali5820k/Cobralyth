@@ -1,0 +1,378 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+void commands(view<Vector<uint8>> f,view<Workbench> s,view<CdbProject> p,int32 width) {
+    guiWidget(f,"toolbar",0,0,0,width,59,"",0);
+    guiWidget(f,"title",0,18,9,70,36,"CDB",0);
+    guiWidget(f,"rule",0,88,16,1,25,"",0);
+    guiWidget(f,"menu",30,99,14,68,30,"Session",flag(s.menu==1));
+    guiWidget(f,"menu",31,170,14,84,30,"Navigate",flag(s.menu==2));
+    if (width>=960 && !s.nativeCapture) {
+        if (p.hasRecorder && !s.branch) {
+            guiWidget(f,"button",33,278,14,76,30,"Replay",0);
+            if (p.outputPath.length>0 && !s.hasBranch) { guiWidget(f,"button",34,360,14,120,30,"Branch input",0); }
+        }
+        if (s.hasBranch) {
+            string swap="View branch"; if (s.branch) { swap="View original"; }
+            guiWidget(f,"button",35,360,14,130,30,swap,0);
+        }
+    }
+    guiWidget(f,"button",32,width-82,15,66,29,"Theme",0);
+}
+void drawMenu(view<Vector<uint8>> f,view<Workbench> s,view<CdbProject> p,int32 width) {
+    if (p.live && s.menu==1) {
+        guiWidget(f,"surface",0,97,47,223,64,"",0);
+        guiWidget(f,"row",38,103,52,210,27,"Clear all breakpoints",0);
+        guiWidget(f,"row",36,103,80,210,27,"End debug session",0);
+        return;
+    }
+    if (s.menu==1) {
+        guiWidget(f,"surface",0,97,47,204,155,"",0);
+        guiWidget(f,"row",33,103,52,192,27,"Replay original input",0);
+        guiWidget(f,"row",34,103,81,192,27,"Branch with new input",0);
+        guiWidget(f,"row",35,103,110,192,27,"Switch recording",0);
+        guiWidget(f,"row",37,103,139,192,27,"Native debugging",0);
+        guiWidget(f,"row",36,103,168,192,27,"Close",0);
+    }
+    if (s.menu==2 && p.live) {
+        guiWidget(f,"surface",0,168,47,228,90,"",0);
+        guiWidget(f,"row",12,174,52,205,26,"Previous observation",0);
+        guiWidget(f,"row",13,174,80,205,26,"Next observation",0);
+        guiWidget(f,"row",85,174,108,205,26,"Back to live stop",0);
+        return;
+    }
+    if (s.menu==2) {
+        guiWidget(f,"surface",0,168,47,226,213,"",0);
+        guiWidget(f,"row",11,174,52,187,26,"Previous breakpoint",0);
+        guiWidget(f,"row",3,174,80,187,26,"Next breakpoint",0);
+        guiWidget(f,"row",12,174,108,205,26,"Previous source line",0);
+        guiWidget(f,"row",13,174,136,205,26,"Next source line",0);
+        guiWidget(f,"row",14,174,164,187,26,"Source step over",0);
+        guiWidget(f,"row",15,174,192,205,26,"Source step out",0);
+        guiWidget(f,"row",38,174,221,205,26,"Clear all breakpoints",0);
+    }
+    if (s.menu==3) {
+        int32 count=p.sourceNames.size(); int32 page=bounded(s.filePage,0,bounded(count-1,0,64));
+        int32 n=bounded(count-page,0,7); int32 x=width*57/100-210;
+        guiWidget(f,"surface",0,x,178,214,64+n*26,"",0);
+        int32 i=0; while (i<n) {
+            guiWidget(f,"row",4000+page+i,x+5,182+i*26,204,25,cdbDisplay(p.sourceNames[page+i],100),0); i=i+1;
+        }
+        if (count==0) { guiWidget(f,"muted",0,x+5,183,200,24,"No source files supplied",0); }
+        if (count>7) {
+            guiWidget(f,"button",49,x+8,184+n*26,68,25,"Previous",0);
+            guiWidget(f,"button",50,x+82,184+n*26,60,25,"Next",0);
+        }
+    }
+}
+void runDialog(view<Vector<uint8>> f,view<Workbench> s,view<CdbProject> p,view<CdbTrace> t,int32 w,int32 h) {
+    int32 x=(w-462)/2; int32 y=(h-255)/2;
+    guiWidget(f,"surface",0,x,y,462,255,"",0);
+    if (s.dialog==3) {
+        guiWidget(f,"heading",0,x+17,y+14,420,30,"Live native debugging",0);
+        guiWidget(f,"label",0,x+17,y+58,420,25,"Build a Clyth debug companion, then run",0);
+        guiWidget(f,"mono",0,x+17,y+95,420,25,"cdb-debug --gui ./your-debug-executable",0);
+        guiWidget(f,"muted",0,x+17,y+137,420,23,"Use --gdb for a foreign executable.",0);
+        guiWidget(f,"button",52,x+348,y+204,90,31,"Close",0);
+        return;
+    }
+    if (s.dialog==1) {
+        guiWidget(f,"heading",0,x+17,y+14,418,30,"Replay original input",0);
+        guiWidget(f,"label",0,x+17,y+68,424,25,"Run the configured recorder again.",0);
+        guiWidget(f,"muted",0,x+17,y+101,424,24,"CDB compares every observation with the original trace.",0);
+    } else {
+        CdbEvent input=t.event(s.inputStep);
+        guiWidget(f,"heading",0,x+17,y+14,420,30,"Rerun with a different input",0);
+        guiWidget(f,"label",0,x+17,y+52,306,25,"Step "+cdbDecimal(s.inputStep)+"  /  "+cdbDisplay(input.name,50),0);
+        guiWidget(f,"button",56,x+328,y+52,50,25,"Prior",0);
+        guiWidget(f,"button",57,x+384,y+52,53,25,"Next",0);
+        guiWidget(f,"muted",0,x+17,y+84,418,21,"Replacement value",0);
+        guiWidget(f,"input",51,x+18,y+109,424,33,cdbDisplay(s.edit,200),0);
+        guiWidget(f,"muted",0,x+17,y+153,425,25,"Save to   "+cdbDisplay(leafName(p.outputPath),80),0);
+    }
+    guiWidget(f,"button",52,x+241,y+204,78,31,"Cancel",0);
+    string action="Run replay"; if (s.dialog==2) { action="Create branch"; }
+    guiWidget(f,"primary",53,x+327,y+204,116,31,action,0);
+}
+void paint(view<Vector<uint8>> f,view<Workbench> s,view<CdbTrace> t,view<CdbProject> p,view<GuiInput> input) {
+    int32 width=bounded(input.width,740,16000); int32 height=bounded(input.height,520,16000);
+    int32 side=width*57/100; int32 top=119; int32 timelineY=height-78; int32 body=timelineY-top-10;
+    CdbEvent e=t.event(s.step); guiStudio(f,s.light);
+    commands(f,s,p,width);
+    string mode="Recorded trace"; if (p.hasRecorder) { mode="Semantic trace"; } if (p.nativeCapture) { mode="Native snapshot"; }
+    string recordingName=leafName(p.originalPath);
+    if (p.live) {
+        mode="Live / paused"; if (s.playing) { mode="Live / playing"; } recordingName=leafName(e.file)+"   /   Line "+cdbDecimal(e.line);
+        if (s.step!=t.count()-1) { mode="History"; }
+    }
+    if (s.branch) { mode="Semantic branch"; recordingName=leafName(p.outputPath); }
+    if (p.attached && !s.playing) { mode="Attached / paused"; }
+    guiWidget(f,"badge",0,width-250,17,156,25,mode,2);
+    int32 x=width-446;
+    if (p.live) {
+        guiWidget(f,"heading",0,16,70,width-478,34,cdbDisplay(recordingName,40),0);
+        if (s.step==t.count()-1) {
+            guiWidget(f,"button",81,x,73,100,30,"Step into",0);
+            guiWidget(f,"button",82,x+106,73,100,30,"Step over",0);
+            guiWidget(f,"button",83,x+212,73,95,30,"Step out",0);
+            guiWidget(f,"primary",84,x+313,73,116,30,"Continue",0);
+        } else {
+            guiWidget(f,"primary",85,x+256,73,171,30,"Back to live stop",0);
+        }
+        if (s.playing) { guiWidget(f,"button",61,264,14,70,30,"Pause",0); }
+        else { guiWidget(f,"primary",60,264,14,70,30,"Play",0); }
+        if (p.attached) {
+            guiWidget(f,"button",36,339,14,83,30,"Detach",0);
+        } else {
+            guiWidget(f,"button",87,339,14,77,30,"Restart",0);
+            guiWidget(f,"button",36,421,14,60,30,"Stop",0);
+        }
+    } else {
+        int32 pos=14;
+        if (width>=1020) {
+            pos=width-780;
+            guiWidget(f,"heading",0,16,70,pos-25,34,cdbDisplay(recordingName,40),0);
+        }
+        guiWidget(f,"primary",60,pos,73,66,30,"Play",8*flag(s.playing));
+        guiWidget(f,"button",61,pos+71,73,67,30,"Pause",8*flag(!s.playing));
+        guiWidget(f,"button",62,pos+143,73,75,30,"Restart",0);
+        guiWidget(f,"button",63,pos+223,73,61,30,"Stop",0);
+        guiWidget(f,"rule",0,pos+295,75,1,26,"",0);
+        int32 nav=pos+307;
+        guiWidget(f,"button",2,nav,73,90,30,"Step into",0);
+        guiWidget(f,"button",9,nav+95,73,93,30,"Step over",0);
+        guiWidget(f,"button",10,nav+193,73,83,30,"Step out",0);
+        guiWidget(f,"button",3,nav+281,73,width-nav-295,30,"To breakpoint",0);
+    }
+    drawSource(f,s,p,e,12,top,side-18,body);
+    int32 graphH=bounded(body*38/100,132,184);
+    if (s.folded || body<390) { graphH=36; }
+    else { graphH=bounded(graphH,132,body-270); }
+    if (p.nativeCapture) { drawNative(f,s,t,e,side+4,top,width-side-16,graphH); }
+    else { drawGraph(f,s,t,side+4,top,width-side-16,graphH); }
+    string foldLabel="Collapse"; if (graphH==36) { foldLabel="Expand"; }
+    if (body>=390) { guiWidget(f,"button",93,width-105,top+6,79,24,foldLabel,0); }
+    drawInspector(f,s,t,e,side+4,top+graphH+8,width-side-16,body-graphH-8);
+    drawTimeline(f,s,t,e,12,timelineY,width-24,40);
+    guiWidget(f,"status",0,0,height-30,width,30,"",0);
+    string status=s.status;
+    if (p.live && status.length==0) {
+        status="Paused at "+leafName(e.file)+":"+cdbDecimal(e.line)+"    /    Click a compiled line to toggle a stop";
+        if (s.step!=t.count()-1) { status="Viewing history. Return to the latest stop to resume."; }
+    }
+    if (status.length==0) { status=cdbDisplay(e.file,92)+":"+cdbDecimal(e.line)+":"+cdbDecimal(e.column); }
+    guiWidget(f,"muted",0,12,height-29,width-197,27,status,0);
+    guiWidget(f,"muted",0,width-191,height-29,185,27,"Thread "+cdbDecimal(e.thread)+"    Frame "+cdbDecimal(e.frame),0);
+    if (s.menu!=0) { drawMenu(f,s,p,width); }
+    if (s.dialog!=0) { runDialog(f,s,p,t,width,height); }
+}
+string appendCodePoint(string value,int32 cp) {
+    if (cp<32 || cp==127 || cp>1114111 || (cp>=55296 && cp<=57343) || value.length>4092) { return value; }
+    Vector<uint8> bytes=new Vector<uint8>();
+    if (cp<128) { bytes.push(cast<uint8>(cp)); }
+    else { if (cp<2048) { bytes.push(cast<uint8>(192+cp/64)); }
+    else { if (cp<65536) { bytes.push(cast<uint8>(224+cp/4096)); }
+    else { bytes.push(cast<uint8>(240+cp/262144)); bytes.push(cast<uint8>(128+(cp/4096)%64)); }
+    bytes.push(cast<uint8>(128+(cp/64)%64)); } bytes.push(cast<uint8>(128+cp%64)); }
+    return value+string_from_bytes(bytes);
+}
+void interact(view<Workbench> s,view<CdbProject> p,view<CdbTrace> t,view<GuiInput> event) {
+    int32 id=event.id; int32 kind=event.kind; int32 key=event.value; CdbEvent current=t.event(s.step);
+    if (kind==0) { s.quit=true; return; }
+    if (kind==2) {
+        if (s.playing && key==1 && !p.live) {
+            if (s.step<t.count()-1) { s.selectStep(t,s.step+1); }
+            CdbEvent at=t.event(s.step);
+            if (s.step==t.count()-1 || ((!s.nativeCapture || at.kind==10) && s.stopIndex(at.file,at.line)>=0)) {
+                s.playing=false;
+            }
+        }
+        return;
+    }
+    if (kind==1 || kind==5) { s.playing=false; }
+    if (s.dialog!=0) {
+        if ((kind==1 && id==52) || (kind==5 && key==3)) { s.dialog=0; return; }
+        if ((kind==1 && id==53) || (kind==5 && key==2 && id==51)) { s.submit(p,t); return; }
+        if (kind==1 && (id==56 || id==57)) { int32 direction=1; if (id==56) { direction= -1; } s.inputSite(t,direction); return; }
+        if (s.dialog==2 && id==51) {
+            if (kind==4) { s.edit=appendCodePoint(s.edit,key); }
+            if (kind==5 && key==1 && s.edit.length>0) {
+                int64 at=s.edit.length-1; while (at>0 && cast<uint8>(s.edit[at])>=128 && cast<uint8>(s.edit[at])<192) { at=at-1; }
+                s.edit=s.edit.slice(0,at);
+            }
+        }
+        return;
+    }
+    if (s.tab==4 && (id==91 || id==92)) {
+        if ((kind==1 && id==92) || (kind==5 && key==2)) { s.addExpression(t,current); return; }
+        if (id==91 && kind==4 && key>=32 && key<127 && s.watchInput.length<256) {
+            s.watchInput=appendCodePoint(s.watchInput,key);
+        }
+        if (kind==5 && key==1 && s.watchInput.length>0) { s.watchInput=s.watchInput.slice(0,s.watchInput.length-1); }
+        if (kind==5 && key==3) { s.watchInput=""; s.status=""; }
+        return;
+    }
+    if (kind==3) {
+        int32 delta=bounded(key,-16,16)*3;
+        if (event.x<event.width*57/100) { s.sourceTop=bounded(s.sourceTop-delta,1,200001); }
+        else { if (s.tab==4 && event.y>=s.localY) { s.localTop=bounded(s.localTop-delta,0,262144); }
+        else { s.inspectTop=bounded(s.inspectTop-delta,0,262144); } }
+        return;
+    }
+    if (kind==5) {
+        if (key==3) { s.menu=0; }
+        if (key==4) { s.move(t,1); } if (key==5) { s.move(t,2); }
+        if (key==8 || key==9) { int32 dir=s.sourceRows; if (key==8) { dir=0-dir; } s.sourceTop=bounded(s.sourceTop+dir,1,200001); }
+        if (key==10) { s.selectStep(t,0); } if (key==11) { s.selectStep(t,t.count()-1); }
+        return;
+    }
+    if (kind!=1) { return; }
+    if (p.live && id==60) { s.selectStep(t,t.count()-1); s.playing=true; return; }
+    if (!p.live && id>=60 && id<=63) {
+        if (id==62 || id==63 || (id==60 && s.step==t.count()-1)) { s.selectStep(t,0); }
+        s.playing=(id==60 || id==62) && t.count()>1;
+        if (id==63) { s.status="Playback stopped"; }
+        return;
+    }
+    if (id==64) {
+        int32 span=bounded(event.width,740,16000)-214;
+        int32 offset=bounded(event.x-30,0,span);
+        s.selectStep(t,cast<int32>((cast<int64>(offset)*cast<int64>(t.count()-1)+cast<int64>(span/2))/cast<int64>(span)));
+        return;
+    }
+    if (id==93) { s.folded=!s.folded; return; }
+    if (s.tab==4 && id>=3100 && id<3150) {
+        Vector<int32> other=s.rows(t,current); int32 ix=s.localTop+id-3100;
+        if (ix<other.size()) { CdbEvent local=t.event(other[ix]); s.track(local); s.inspectTop=s.tracked.size()-1; }
+        return;
+    }
+    if (id==94) { s.localTop=bounded(s.localTop-1,0,262144); return; }
+    if (id==95) { s.localTop=s.localTop+1; return; }
+    if (id==24) { s.tab=4; s.inspectTop=0; s.menu=0; return; }
+    if (id>=3000 && id<3050) {
+        int32 index=s.inspectTop+id-3000;
+        if (s.tab==4) { s.untrack(index); }
+        if (s.tab==0) {
+            Vector<int32> rows=s.rows(t,current);
+            if (index<rows.size()) { CdbEvent selected=t.event(rows[index]); s.track(selected); }
+        }
+        return;
+    }
+    if (p.live && id==85) { s.selectStep(t,t.count()-1); return; }
+    if (id==1 || id==2 || id==3 || (id>=9 && id<=15)) { s.move(t,id); return; }
+    if (id>=20 && id<=23) { s.tab=id-20; s.inspectTop=0; s.menu=0; return; }
+    if (id==30 || id==31 || id==41) {
+        int32 menu=1; if (id==31) { menu=2; } if (id==41) { menu=3; }
+        if (s.menu==menu) { s.menu=0; } else { s.menu=menu; } return;
+    }
+    if (id==32) { s.light=!s.light; s.menu=0; return; }
+    if (id==33 || id==34) { s.openRun(p,t,id-32); return; }
+    if (id==35) { if (s.hasBranch) { s.status=""; s.branch=!s.branch; } else { s.status="No verified branch has been created in this session."; } s.menu=0; return; }
+    if (id==37) { s.dialog=3; s.menu=0; return; }
+    if (id==36) { s.quit=true; return; }
+    if (id==46) { s.selectStep(t,s.step); return; }
+    if (id==38) { s.stopLines.clear(); s.stopFiles.clear(); s.status="Breakpoints cleared."; s.menu=0; return; }
+    if (id==42) { s.sourceTop=bounded(s.sourceTop-s.sourceRows,1,200001); }
+    if (id==43) { s.sourceTop=bounded(s.sourceTop+s.sourceRows,1,200001); }
+    if (id==44) { s.sourceX=bounded(s.sourceX-24,0,8388608); }
+    if (id==45) { s.sourceX=bounded(s.sourceX+24,0,8388608); }
+    if (id==49) { s.filePage=bounded(s.filePage-7,0,63); }
+    if (id==50) { s.filePage=bounded(s.filePage+7,0,bounded(p.sourceNames.size()-7,0,63)); }
+    if (id==47) { s.inspectTop=bounded(s.inspectTop-1,0,262144); }
+    if (id==48) { s.inspectTop=bounded(s.inspectTop+1,0,262144); }
+    if (id>=1000 && id<=1045) {
+        int32 file=s.sourceFile; if (file<0) { file=p.sourceIndex(current.file); }
+        if (file>=0) {
+            string name=p.sourceNames[file]; int32 line=s.sourceTop+id-1000;
+            if (p.live && !p.supported(line+p.starts[file])) { s.status="No stop here. Rebuild with --line "+cdbDecimal(line)+"."; }
+            else { s.toggleStop(name,line); }
+        }
+    }
+    if (s.tab!=4 && id>=2000 && id<2050) {
+        Vector<int32> rows=s.rows(t,current); int32 index=s.inspectTop+id-2000;
+        if (index<rows.size()) {
+            CdbEvent hit=t.event(rows[index]);
+            if (s.tab==1) { s.frame=hit.frame; s.tab=0; s.inspectTop=0; }
+            else { if (s.tab==2) { s.thread=hit.thread; s.frame=hit.frame; s.tab=1; s.inspectTop=0; }
+                   else { s.selectStep(t,rows[index]); } }
+        }
+    }
+    if (id>=4000 && id<4064 && id-4000<p.sourceNames.size()) { s.sourceFile=id-4000; s.sourceTop=0; s.sourceX=0; s.menu=0; }
+    if (id>=10000 && id<272144) { s.selectStep(t,id-10000); }
+    if (id>=500000 && id<762144) { s.selectStep(t,id-500000); }
+}
+int32 workbench() {
+    ProcessControl process=new ProcessControl(); CdbProject project=new CdbProject(process);
+    CdbTrace original=cdbLoad(project.originalPath); if (original.count()==0) { return 2; }
+    if (project.initialStep>=original.count()) { raise CdbError.Format("Starting step is outside this recording."); }
+    Workbench state=new Workbench(); state.nativeCapture=project.nativeCapture; state.light=project.light;
+    if (project.breakpointLine>0) { state.toggleStop(project.breakpointFile,project.breakpointLine); }
+    state.selectStep(original,project.initialStep);
+    if (project.live) {
+        state.live=true; state.playing=project.playing;
+        int32 k=0;
+        while (k<project.trackNames.size()) { state.tracked.push(project.trackNames[k]); state.frames.push(project.trackFrames[k]); k=k+1; }
+        state.folded=project.collapsed;
+        if (project.trackedTab) { state.tab=4; }
+        if (project.sourceNames.size()==0 || project.commandFd<3) { raise CdbError.Format("Launch with cdb-debug --gui."); }
+        int32 si=0;
+        while (si<project.enabled.size()) {
+            int32 file=0;
+            while (file+1<project.starts.size() && project.enabled[si]>project.starts[file+1]) { file=file+1; }
+            state.stopFiles.push(project.sourceNames[file]);
+            state.stopLines.push(project.enabled[si]-project.starts[file]); si=si+1;
+        }
+    }
+    FileStream input=new FileStream("/dev/stdin","rb"); FileStream output=new FileStream("/dev/stdout","wb");
+    Vector<uint8> frame=new Vector<uint8>(); GuiInput event=new GuiInput();
+    while (!state.quit) {
+        paint(frame,state,original,project,event);
+        if (!guiShow(frame,input,output,event)) { return 1; }
+        if (project.live && state.playing && event.kind==2 && event.value==1) { event.kind=1; event.id=86; }
+        if (project.attached && event.id==87) { continue; }
+        if (project.live && (state.step==original.count()-1 || event.id==87) && state.dialog==0 && state.menu==0 && event.kind==1 && ((event.id>=81 && event.id<=84) || event.id==86 || event.id==87)) {
+            FileStream control=new FileStream("/proc/self/fd/"+cdbDecimal(project.commandFd),"wb");
+            Vector<uint8> packet=new Vector<uint8>();
+            guiWord(packet,flag(state.light));
+            int32 si=0;
+            guiWord(packet,state.tab+8*flag(state.folded)); guiWord(packet,state.stopLines.size()); guiWord(packet,state.tracked.size());
+            while (si<state.stopLines.size()) {
+                int32 file=project.sourceIndex(state.stopFiles[si]);
+                if (file<0) { return 1; }
+                guiWord(packet,state.stopLines[si]+project.starts[file]); si=si+1;
+            }
+            si=0;
+            while (si<state.tracked.size()) {
+                string key=state.tracked[si];
+                guiWord(packet,state.frames[si]); guiWord(packet,cast<int32>(key.length));
+                int64 offset=0;
+                while (offset<key.length) { packet.push(cast<uint8>(key[offset])); offset=offset+1; }
+                while (packet.size()%4!=0) { packet.push(0); }
+                si=si+1;
+            }
+            if (control.write(packet,0,packet.size())!=packet.size()) { return 1; }
+            control.close();
+            return event.id;
+        }
+        interact(state,project,original,event);
+        if (state.branch) {
+            state.parentStep=state.step;
+            string notice=state.status;
+            CdbTrace child=cdbLoad(project.outputPath); state.selectStep(child,state.childStep);
+            state.status=notice;
+            while (state.branch && !state.quit) {
+                paint(frame,state,child,project,event);
+                if (!guiShow(frame,input,output,event)) { return 1; }
+                interact(state,project,child,event);
+            }
+            state.childStep=state.step; state.selectStep(original,state.parentStep);
+        }
+    }
+    return 0;
+}
+int32 main() {
+    try { return workbench(); }
+    catch (Exception e) {
+        FileStream errors=new FileStream("/dev/stderr","wb");
+        Vector<uint8> bytes=string_to_bytes("CDB: "+e.message+"\n"); errors.write(bytes,0,bytes.size()); return 1;
+    }
+}

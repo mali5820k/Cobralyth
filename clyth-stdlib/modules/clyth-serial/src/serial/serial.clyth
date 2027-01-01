@@ -1,0 +1,117 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+exception SerialError { InvalidRequest, Disconnected }
+
+struct SerialPort {
+    private FileStream requests;
+    private FileStream replies;
+    private Vector<uint8> header;
+    private bool active;
+    int32 lastStatus;
+
+    constructor(FileStream requests, FileStream replies) {
+        this.requests = requests.transfer();
+        this.replies = replies.transfer();
+        this.header.resize(3);
+        this.active = true;
+        this.request(0,0);
+        this.result(0);
+        if (this.lastStatus != 0) {
+            this.disconnect();
+            raise SerialError.Disconnected("The serial adapter refused the session.");
+        }
+    }
+    private void disconnect() {
+        this.active = false;
+        this.lastStatus = 2;
+        // Keep the original transport failure even if a buffered close fails.
+        try { this.requests.close(); } catch (Exception ignored) {}
+        try { this.replies.close(); } catch (Exception ignored) {}
+    }
+    private void sendBytes(view<Vector<uint8>> data, int32 offset, int32 count) {
+        try {
+            if (this.requests.write(data,offset,count) == count) { return; }
+        } catch (Exception fault) {
+            this.disconnect();
+            raise SerialError.Disconnected(fault.message);
+        }
+        this.disconnect();
+        raise SerialError.Disconnected("The serial request was truncated.");
+    }
+    private void receiveBytes(view<Vector<uint8>> data, int32 offset, int32 count) {
+        try {
+            if (this.replies.read(data,offset,count) == count) { return; }
+        } catch (Exception fault) {
+            this.disconnect();
+            raise SerialError.Disconnected(fault.message);
+        }
+        this.disconnect();
+        raise SerialError.Disconnected("The serial adapter closed during a reply.");
+    }
+    private void request(int32 operation, int32 count) {
+        if (!this.active || count < 0 || count > 4096) {
+            raise SerialError.InvalidRequest("Serial operations accept 0 to 4096 bytes on a live session.");
+        }
+        this.header[0] = cast<uint8>(operation);
+        this.header[1] = cast<uint8>(count % 256);
+        this.header[2] = cast<uint8>(count / 256);
+        this.sendBytes(this.header,0,3);
+    }
+    private int32 result(int32 limit) {
+        try { this.requests.flush(); }
+        catch (Exception fault) {
+            this.disconnect();
+            raise SerialError.Disconnected(fault.message);
+        }
+        this.receiveBytes(this.header,0,3);
+        this.lastStatus = cast<int32>(this.header[0]);
+        int32 count = cast<int32>(this.header[1]) + 256*cast<int32>(this.header[2]);
+        if (count > limit || this.lastStatus > 2) {
+            this.disconnect();
+            raise SerialError.Disconnected("The serial adapter sent an invalid response.");
+        }
+        return count;
+    }
+    int32 read(view<Vector<uint8>> bytes, int32 offset, int32 limit) {
+        if (offset < 0 || offset > bytes.size() || limit > bytes.size()-offset) {
+            raise SerialError.InvalidRequest("The receive range exceeds the destination buffer.");
+        }
+        this.request(1,limit);
+        int32 count = this.result(limit);
+        if (count > 0) { this.receiveBytes(bytes,offset,count); }
+        if (this.lastStatus == 2) { this.disconnect(); }
+        return count;
+    }
+    int32 write(view<Vector<uint8>> bytes, int32 offset, int32 count) {
+        if (offset < 0 || offset > bytes.size() || count > bytes.size()-offset) {
+            raise SerialError.InvalidRequest("The transmit range exceeds the source buffer.");
+        }
+        this.request(2,count);
+        this.sendBytes(bytes,offset,count);
+        int32 sent = this.result(count);
+        if (this.lastStatus == 2) { this.disconnect(); }
+        return sent;
+    }
+    void close() {
+        if (this.active) {
+            this.request(3,0);
+            this.result(0);
+            if (this.lastStatus != 0) {
+                this.disconnect();
+                raise SerialError.Disconnected("The adapter could not restore the serial device.");
+            }
+            this.active = false;
+            try { this.requests.close(); this.replies.close(); }
+            catch (Exception fault) {
+                this.disconnect();
+                raise SerialError.Disconnected(fault.message);
+            }
+        }
+    }
+}
+
+SerialPort openSerialPort() {
+    FileStream requests = new FileStream("/proc/self/fd/3", "wb");
+    FileStream replies = new FileStream("/proc/self/fd/4", "rb");
+    return new SerialPort(requests, replies);
+}

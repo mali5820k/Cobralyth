@@ -1,0 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+struct Packet {
+    Vector<uint8> bytes;
+    int32 status;
+}

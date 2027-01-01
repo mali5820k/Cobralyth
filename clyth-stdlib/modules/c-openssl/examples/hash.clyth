@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import c-openssl
+
+int32 main() {
+    SecretBytes message=new SecretBytes(3);
+    message.set(0,97);
+    message.set(1,98);
+    message.set(2,99);
+    SecretBytes hash=openSslSha256(message);
+    emitNumber(hash.size());
+    emitByte(10);
+    return 0;
+}

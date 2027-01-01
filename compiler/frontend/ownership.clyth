@@ -1,0 +1,2769 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Each owner names a construction site in this activation. A transfer changes
+// the owner binding. A view retains the site's address without acquiring cleanup.
+int32 viewType = 5;
+vector<int32> localStorage = new vector<int32>();
+int32 findLocal(int32 n) {
+    int32 i = liveLocals;
+    while (i > 0) {
+        i = i - 1;
+        if (sameName(n, localName[i])) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int32 managedAddress(int32 site) {
+    if (site < 0) {
+        return globalSlot(0 - site - 1);
+    }
+    if (localBatchCloneBegin!=0 && site>=localBatchCloneBegin && site<localBatchCloneEnd) {
+        emitText("%batch.view.");
+    } else {
+        emitText("%o");
+    }
+    return emitNumber(site);
+}
+
+int32 storageType(int32 t) {
+    if (denseVector(t)) {
+        return emitText("{ptr,i32,i32}");
+    }
+    if (directory(t)) {
+        return emitText("{ptr,i32,i32}");
+    }
+    emitText("%T.");
+    return nativeName(t);
+}
+
+int32 newStorage(int32 site, int32 t) {
+    recordLifecycle(t);
+    constructStorage(site,t);
+    if (carryBase>=0) { startCarryObject(site,t); }
+    if (directory(t)) {
+        emitText("  store {ptr,i32,i32} zeroinitializer, ptr ");
+        managedAddress(site);
+        emitText("\n");
+    } else {
+        if (denseVector(t)) {
+            emitText("  store {ptr,i32,i32} zeroinitializer, ptr ");
+            managedAddress(site);
+            emitText("\n");
+        }
+    }
+    return site;
+}
+
+int32 emptySite = 2147483647;
+int32 liveSite(int32 i) {
+    if (joinedOwner(i)) { return error("joined owner requires its binding address; direct transfer or projection update is unsupported"); }
+    if (i<joinedRoutine.size()) { if (joinedRoutine[i]!=0) { return error("routine handle already joined"); } }
+    int32 site = localStorage[i];
+    if (site != emptySite) {
+        if (storeNames.size()>0) {
+            int32 slot=storeSlot(i);
+            if (slot>=0) {
+                int32 current=loadJoinedOwner(slot,symbolicSite());
+                includeOrigins(current,site);
+                return current;
+            }
+        }
+        return site;
+    }
+    if (isBorrow(localType[i])) { if (i<expiredAt.size()) { if (expiredAt[i]>=0) {
+                diagnosticSpan(localName[i],"borrow");
+                diagnosticSpan(expiredAt[i],"destruction");
+                int32 use=cursor;
+                if (!sameName(use,localName[i])) { if (cursor>0) { if (sameName(cursor-1,localName[i])) { use=cursor-1; } } }
+                diagnosticSpan(use,"use");
+            } } }
+    return error("use after transfer or destruction");
+}
+
+// The slot owns one live descriptor. Static origins still identify the
+// individual allocations borrowed before and after a rebinding.
+vector<int32> joinedOwnerNames=new vector<int32>();
+vector<int32> joinedOwnerSlots=new vector<int32>();
+int32 joinedOwners=0;
+int32 joinedOwnerSlot(int32 local) {
+    int32 i=0;
+    while (i<joinedOwners) {
+        if (joinedOwnerNames[i]==localName[local]) { return joinedOwnerSlots[i]; }
+        i=i+1;
+    }
+    return -1;
+}
+
+bool joinedOwner(int32 i) { return joinedOwnerSlot(i)>=0; }
+bool canPrepareJoinedOwner(int32 i) {
+    if (localStorage[i]==emptySite) { return false; }
+    if (joinedOwner(i)) { return true; }
+    return storageIndex(localStorage[i])>=0 && !carriesViews(localType[i]) && !joinsOnDrop(localType[i]);
+}
+
+bool prepareJoinedOwner(int32 i) {
+    if (!canPrepareJoinedOwner(i)) { return false; }
+    if (joinedOwner(i)) { return true; }
+    int32 initial=liveSite(i);
+    stableAddress(initial);
+    int32 slot=symbolicSite();
+    planPut(joinedOwnerNames,joinedOwners,localName[i]);
+    planPut(joinedOwnerSlots,joinedOwners,slot);
+    joinedOwners=joinedOwners+1;
+    emitText("  ");
+    managedAddress(slot);
+    emitText(" = alloca ptr\n");
+    publishJoinedOwner(slot,initial);
+    return true;
+}
+
+int32 publishJoinedOwner(int32 slot,int32 site) {
+    emitText("  store ptr ");
+    managedAddress(site);
+    emitText(", ptr ");
+    managedAddress(slot);
+    return emitText("\n");
+}
+
+int32 loadJoinedOwner(int32 slot,int32 use) {
+    int32 id=fresh();
+    result(id);
+    emitText("load ptr, ptr ");
+    managedAddress(slot);
+    emitText("\n");
+    return viewAddress(use,id);
+}
+
+int32 joinedOwnerUse(int32 local,int32 use) {
+    int32 origin=localStorage[local];
+    if (origin==emptySite) { return error("use after transfer or destruction"); }
+    includeOrigins(use,origin);
+    return loadJoinedOwner(joinedOwnerSlot(local),use);
+}
+// A branch can discharge an obligation on one incoming edge. These
+// compiler-only keys preserve the other edge's cleanup position, even
+// when a later construction fails. They never denote a runtime pointer.
+vector<int32> cleanupKey=new vector<int32>();
+vector<int32> cleanupOwner=new vector<int32>();
+vector<int32> cleanupGuard=new vector<int32>();
+vector<int32> cleanupName=new vector<int32>();
+int32 cleanupByName(int32 name) {
+    int32 j=cleanupName.size();
+    while (j>0) {
+        j=j-1;
+        if (cleanupName[j]==name) {
+            return j;
+        }
+    }
+    return -1;
+}
+
+int32 cleanupByKey(int32 key) {
+    int32 j=cleanupKey.size();
+    while (j>0) {
+        j=j-1;
+        if (cleanupKey[j]==key) {
+            return j;
+        }
+    }
+    return -1;
+}
+
+int32 saveEdgeCleanup(int32 name,int32 owner,int32 guard) {
+    cleanupKey.push(symbolicSite());
+    cleanupOwner.push(owner);
+    cleanupGuard.push(guard);
+    cleanupName.push(name);
+    return 0;
+}
+
+int32 beginEdgeCleanup(int32 index) {
+    int32 test=cleanupGuard[index];
+    int32 runDrop=fresh();
+    int32 resume=fresh();
+    if (test>0) { conditional(test,runDrop,resume); }
+    else { conditional(0-test,resume,runDrop); }
+    label(runDrop);
+    return resume;
+}
+
+int32 ownerCleanupSite(int32 local) {
+    int32 edge=cleanupByName(localName[local]);
+    if (edge>=0) { return cleanupKey[edge]; }
+    int32 slot=joinedOwnerSlot(local);
+    if (slot>=0) { return slot; }
+    return localStorage[local];
+}
+// After a partial release, the source binding cannot be read. Its residual
+// cleanup still owns the actual original pointer on the paths that kept it.
+// Only this pointer reaches the destructor. There is no separate live flag.
+vector<int32> residualName=new vector<int32>();
+vector<int32> residualPointer=new vector<int32>();
+vector<int32> residualOrigin=new vector<int32>();
+int32 residualFor(int32 local) {
+    int32 i=residualName.size();
+    while (i>0) {
+        i=i-1;
+        if (residualName[i]==localName[local]) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int32 cleanupPlacement(int32 pointer) {
+    int32 i=0; while (i<residualPointer.size()) {
+        if (residualPointer[i]==pointer) { return residualOrigin[i]; }
+        i=i+1;
+    }
+    return pointer;
+}
+// A public binding is selected by name, but simultaneous renewals
+// are destroyed by position. Usually these are the very same address.
+// Only conflicting orders need a second, position-selected address.
+vector<int32> orderedBinding=new vector<int32>();
+vector<int32> orderedAddress=new vector<int32>();
+int32 orderedSite(int32 site) {
+    int32 j=orderedBinding.size();
+    while (j>0) {
+        j=j-1;
+        if (orderedBinding[j]==site) {
+            return orderedAddress[j];
+        }
+    }
+    return site;
+}
+
+int32 owedCleanup(int32 local) {
+    int32 replacement=replacementDrop(local,false);
+    if (replacement!=emptySite) { return replacement; }
+    if (localStorage[local]!=emptySite) { return orderedSite(ownerCleanupSite(local)); }
+    int32 i=residualFor(local);
+    if (i>=0) {
+        return residualPointer[i];
+    }
+    return emptySite;
+}
+
+int32 materializeOwnerCleanup(int32 site) {
+    int32 i=0;
+    while (i<joinedOwners) {
+        if (site==joinedOwnerSlots[i]) { return loadJoinedOwner(site,symbolicSite()); }
+        i=i+1;
+    }
+    return site;
+}
+
+int32 joinAdoptionSlot(int32 owner,int32 field) {
+    if (field<0) { return -1; }
+    int32 base=liveSite(owner);
+    fieldLeaf(symbolicSite(),base,field);
+    int32 slot=0;
+    while (adoptedParent[slot]!=base || adoptedField[slot]!=field) { slot=slot+1; }
+    return slot;
+}
+
+int32 joinBacking(int32 owner,int32 slot) {
+    if (slot<0) { return localStorage[owner]; }
+    return adoptedSite[slot];
+}
+
+int32 setJoinBacking(int32 owner,int32 slot,int32 backing) {
+    if (slot<0) { localStorage[owner]=backing; }
+    else { adoptedSite[slot]=backing; }
+    return 0;
+}
+
+bool owningFactory(int32 at,int32 kind) {
+    if (!owns(kind) || kinds[at]!=1) { return false; }
+    int32 local=findLocal(at);
+    int32 fn= -1;
+    if (kinds[at+1]==40 && local<0 && ioKind(at)==0) { fn=top(at); }
+    else { if (kinds[at+1]==46 && kinds[at+2]==1 && kinds[at+3]==40) {
+            int32 receiver=0;
+            if (local>=0) { receiver=localType[local]; }
+            else {
+                int32 global=top(at);
+                if (global>=0 && declKind[global]==2) { receiver=declType[global]; }
+            }
+            if (ordinary(receiver)) { fn=methodLookup(receiver,at+2); }
+        } }
+    return fn>=0 && declKind[fn]==1 && declType[fn]==kind && !routineFunction(fn);
+}
+// An ordinary owned result uses a fresh caller-provided return slot.
+// The callee must initialize that slot before success, including across
+// a .cmod boundary. Do not infer this for loans, callbacks, receivers,
+// embedded views or arguments that could transfer the previous owner.
+bool independentResult(int32 at,int32 kind) {
+    if (named(at,"new")) { return true; }
+    if (!ordinary(kind) || carriesViews(kind) || kinds[at+1]!=40 ||
+        !owningFactory(at,kind)) { return false; }
+    int32 fn=top(at);
+    int32 j=0;
+    while (j<paramCount[fn]) {
+        if (!guardScalar(paramType[paramBase[fn]+j])) { return false; }
+        j=j+1;
+    }
+    return true;
+}
+
+int32 replaceJoinedOwner(int32 local) {
+    int32 target=cursor-2;
+    bool factoryCommit=verifiedFactoryWrite(local);
+    bool iteration=iterOwnerWrite(cursor);
+    bool verified=verifiedOwnerWrite(cursor) || factoryCommit || iteration;
+    if (local<scopeBegin && !verified) { return error("conditional outer ownership change requires a joined contract"); }
+    bool clears=keyword("null");
+    int32 replacement=emptySite;
+    int32 kind=localType[local];
+    if (!clears) {
+        if (!verified && !named(cursor,"new") && !owningFactory(cursor,kind)) { return error("joined owner requires a fresh replacement"); }
+        // On either kind of construction failure the slot still owns the old
+        // descriptor. Publication happens after successful checked lowering.
+        replacement=ownedInit(kind);
+        stableAddress(replacement);
+    }
+    int32 old=localStorage[local];
+    int32 slot=joinedOwnerSlot(local);
+    if (old!=emptySite) {
+        int32 at=target;
+        destructionToken=at;
+        endLifetime(old,kind);
+        destructionToken=0;
+        if (factoryCommit) {
+            int32 i=0; while (i<trySites.size()) {
+                if (isBorrow(localType[i]) && localStorage[i]==emptySite && i<expiredAt.size() && expiredAt[i]==at) {
+                    tryClears[i]=at;
+                    tryRoots[i]=old;
+                }
+                i=i+1;
+            }
+        }
+        releaseSite(slot,kind);
+    }
+    if (!clears) { publishJoinedOwner(slot,replacement); }
+    if (factoryCommit) { rememberFactoryOrigin(local,replacement); }
+    // The slot stays live on every edge. The old and new instances of its
+    // origin are distinguished by kill and subsequent bind events.
+    if (iteration) { localStorage[local]=old; }
+    else { localStorage[local]=replacement; }
+    accept(59);
+    return 0;
+}
+
+int32 releaseSite(int32 site, int32 t) {
+    int32 edge=cleanupByKey(site);
+    int32 done= -1;
+    if (edge>=0) {
+        done=beginEdgeCleanup(edge);
+        site=cleanupOwner[edge];
+    }
+    site=materializeOwnerCleanup(site);
+    dropPayload(site, t);
+    releaseDescriptor(site);
+    if (done>=0) {
+        branch(done);
+        label(done);
+    }
+    return 0;
+}
+// A cleanup position can hold different concrete types on different
+// predecessors. Carry the existing branch decision alongside the address.
+// The arm-local predicate is lifted by a phi at each enclosing join. No
+// object carries a tag. Both normal and exceptional destruction use this.
+vector<int32> typedDropSite=new vector<int32>();
+vector<int32> typedDropFirst=new vector<int32>();
+vector<int32> typedDropSecond=new vector<int32>();
+vector<int32> typedDropTest=new vector<int32>();
+int32 typedDrop(int32 site) {
+    int32 i=typedDropSite.size();
+    while (i>0) {
+        i=i-1;
+        if (typedDropSite[i]==site) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int32 mergeDropKinds(int32 site,int32 l,int32 lt,int32 r,int32 rt,int32 lb,int32 rb,int32 test) {
+    int32 a=typedDrop(l);
+    int32 b=typedDrop(r);
+    if (a<0 && b<0 && lt==rt) { return 0; }
+    int32 x=lt;
+    int32 y=rt;
+    if (a>=0) {
+        x=typedDropFirst[a];
+        y=typedDropSecond[a];
+    } else {
+        if (b>=0) {
+            x=typedDropFirst[b];
+            y=typedDropSecond[b];
+        }
+    }
+    // Use a canonical orientation. Two siblings can construct the
+    // same pair in opposite orders and then meet at an outer join.
+    if (x>y) {
+        int32 swap=x;
+        x=y;
+        y=swap;
+    }
+    int32 left=alwaysEdge;
+    int32 right=0-alwaysEdge;
+    if (a>=0) { left=typedDropTest[a]; }
+    else {
+        if (lt!=x && lt!=y) { return error("cleanup position has more than two destructor types"); }
+        if (lt==y) { left=0-alwaysEdge; }
+    }
+    if (b>=0) {
+        if (typedDropFirst[b]!=x || typedDropSecond[b]!=y) {
+            return error("incompatible nested destructor choices");
+        }
+        right=typedDropTest[b];
+    } else {
+        if (rt!=x && rt!=y) { return error("cleanup position has more than two destructor types"); }
+        if (rt==x) { right=alwaysEdge; }
+    }
+    int32 phi=mergeExitTest(left,right,lb,rb,test);
+    if (phi<0) {
+        // A complemented source condition must be a real SSA value
+        // before another join can take it as an incoming operand.
+        phi=fresh();
+        emitText("  ");
+        reg(phi);
+        emitText(" = phi i1 [false, %b");
+        emitNumber(lb);
+        emitText("], [true, %b");
+        emitNumber(rb);
+        emitText("]\n");
+    }
+    typedDropSite.push(site);
+    typedDropFirst.push(x);
+    typedDropSecond.push(y);
+    typedDropTest.push(phi);
+    return 0;
+}
+
+int32 dropPayload(int32 site,int32 t) {
+    if (carrySlots.size()>0 && carryCleanup(site,t)) { return 0; }
+    int32 d=typedDrop(site);
+    if (d<0) { return dropKnownPayload(site,t); }
+    int32 a=fresh();
+    int32 b=fresh();
+    int32 done=fresh();
+    conditional(typedDropTest[d],a,b);
+    label(a);
+    dropKnownPayload(site,typedDropFirst[d]);
+    branch(done);
+    label(b);
+    dropKnownPayload(site,typedDropSecond[d]);
+    branch(done);
+    label(done);
+    return 0;
+}
+
+int32 dropKnownPayload(int32 site, int32 t) {
+    // A residual pointer is the still-owed cleanup on a continuing edge.
+    // With owned children, only the live pointer can be dereferenced.
+    int32 original=cleanupPlacement(site);
+    if (original!=site && !handlerOwnerForDrop(t,false)) {
+        int32 present=fresh();
+        result(present);
+        emitText("icmp ne ptr ");
+        managedAddress(site);
+        emitText(", null\n");
+        int32 cleanup=fresh();
+        int32 done=fresh();
+        conditional(present,cleanup,done);
+        label(cleanup);
+        emitText("  call void @");
+        frameDestructor(original,t);
+        emitText("(ptr ");
+        managedAddress(site);
+        emitText(")\n");
+        branch(done);
+        label(done);
+        return 0;
+    }
+    if (directory(t)) {
+        if (site==localBatchDirectory && localBatchDirectory!=0) { destroyLocalBatch(site,t); }
+        else { destroyMembers(site,t); }
+        emitText("  call void @storage.drop(ptr ");
+        managedAddress(site);
+        return emitText(")\n");
+    }
+    if (denseVector(t)) {
+        int32 i=storageIndex(site);
+        if (i>=0 && arrayStackCount[i]>0) {
+            return 0;
+        }
+        emitText("  call void @");
+        denseDropSymbol(t);
+    } else {
+        emitText("  call void @");
+        frameDestructor(site,t);
+    }
+    emitText("(ptr ");
+    managedAddress(site);
+    return emitText(")\n");
+}
+
+// When the same source name is initialized again, the new owner takes
+// either its old lexical position or the empty placeholder after the
+// surviving aliases. Cache an immutable cleanup key for each position.
+// Placement may need that exact key much later on a construction failure.
+vector<int32> orderMarker=new vector<int32>();
+vector<int32> orderPublic=new vector<int32>();
+vector<int32> orderTest=new vector<int32>();
+vector<int32> partialMarker=new vector<int32>();
+vector<int32> partialTest=new vector<int32>();
+int32 scheduledDrop(int32 owner,int32 test) {
+    int32 i=cleanupKey.size();
+    while (i>0) {
+        i=i-1;
+        if (cleanupOwner[i]==owner && cleanupGuard[i]==test) { return cleanupKey[i]; }
+    }
+    saveEdgeCleanup(-1,owner,test);
+    return cleanupKey[cleanupKey.size()-1];
+}
+
+int32 replacementDrop(int32 i,bool earlier) {
+    int32 j=orderMarker.size();
+    while (j>0) {
+        j=j-1;
+        if (earlier && localName[i]==orderMarker[j]) {
+            int32 slot=liveLocals;
+            while (slot>i+1) {
+                slot=slot-1;
+                if (localName[slot]==orderPublic[j] && owns(localType[slot]) && localStorage[slot]!=emptySite) {
+                    return scheduledDrop(ownerCleanupSite(slot),0-orderTest[j]);
+                }
+            }
+        }
+        if (!earlier && localName[i]==orderPublic[j] && localStorage[i]!=emptySite) {
+            return scheduledDrop(ownerCleanupSite(i),orderTest[j]);
+        }
+    }
+    return emptySite;
+}
+// The old name is still an owner on the opposite arm. End only the
+// obligation belonging to the arm that actually cleared the name.
+bool partialAliasEnd(int32 i,int32 site,int32 kind) {
+    int32 j=partialMarker.size();
+    while (j>0) {
+        j=j-1;
+        if (partialMarker[j]==localName[i]) {
+            if (cleanupByName(localName[i])>=0) { return true; }
+            int32 guard=partialTest[j];
+            releaseSite(scheduledDrop(site,guard),kind);
+            saveEdgeCleanup(localName[i],site,0-guard);
+            return true;
+        }
+    }
+    return false;
+}
+
+int32 dropLocals(int32 base) {
+    int32 i = liveLocals;
+    while (i > base) {
+        i = i - 1;
+        if (localType[i]==textType) {
+            int32 at=findTextSlot(0-localName[i]-1);
+            if (at>=0) {
+                clearTextSlot(at);
+            }
+        }
+        if (owns(localType[i])) {
+            int32 prior=replacementDrop(i,true);
+            if (prior!=emptySite) { releaseSite(prior,localType[i]); }
+            int32 cleanup=owedCleanup(i);
+            if (cleanup!=emptySite) { releaseSite(cleanup,localType[i]); }
+        }
+    }
+    return 0;
+}
+
+int32 failureEdge() { return failureWithDescriptor( -1); }
+// A locally compiled fallible scalar body returns zero on every exceptional
+// exit. Zero is also a legal value, so only that predecessor queries the ABI
+// failure state. The caller still runs its own unwind for a genuine failure.
+int32 scalarResultEdge(int32 value,int32 kind) {
+    int32 ambiguous=fresh();
+    result(ambiguous);
+    emitText("icmp eq ");
+    llvmType(kind);
+    emitText(" ");
+    reg(value);
+    emitText(", 0\n");
+    int32 verify=fresh();
+    int32 success=fresh();
+    conditional(ambiguous,verify,success);
+    label(verify);
+    failureEdge();
+    branch(success);
+    return label(success);
+}
+
+int32 checkCallOutcome(int32 value,int32 kind,int32 site,int32 fn,int32 io) {
+    if (owns(kind)) {
+        if (io==0) { return propagatedPointer(fn,value,site); }
+        return initializerEdge(site);
+    }
+    if (io!=0) { return failureEdge(); }
+    if (kind==textType) { return propagatedPointer(fn,value, -1); }
+    if (kind==truth) { return scalarResultEdge(value,kind); }
+    if (integerBits(kind)>0) { return scalarResultEdge(value,kind); }
+    return failureEdge();
+}
+// A failed constructor has unwound exactly the initialized field prefix.
+int32 constructionResult(int32 ready,int32 site) {
+    if (inCleanupHook()) { return error("cleanup hook contains a potentially failing operation"); }
+    int32 done=fresh();
+    int32 failed=fresh();
+    conditional(ready,done,failed);
+    label(failed);
+    emitFailureExit(site);
+    return label(done);
+}
+
+int32 initializerEdge(int32 site) {
+    return failureWithDescriptor(site);
+}
+
+int32 failureWithDescriptor(int32 raw) {
+    if (inCleanupHook()) { return error("cleanup hook contains a potentially failing operation"); }
+    int32 state = fresh();
+    result(state);
+    emitText("call i32 @clyth_failed()\n");
+    int32 test = fresh();
+    result(test);
+    emitText("icmp ne i32 ");
+    reg(state);
+    emitText(", 0\n");
+    int32 fail = fresh();
+    int32 ok = fresh();
+    conditional(test, fail, ok);
+    label(fail);
+    emitFailureExit(raw);
+    return label(ok);
+}
+
+int32 emitFailureExit(int32 raw) {
+    recordThrow(explicitRaise);
+    // Freeing an uninitialized descriptor or a counted string cannot run
+    // user code. Suspend a packet only when destruction can enter an owner.
+    bool isolate=tempType!=0;
+    int32 i=handlerBase();
+    while (i<liveLocals) {
+        if (owns(localType[i])) { if (owedCleanup(i)!=emptySite) { isolate=true; } }
+        i=i+1;
+    }
+    if (isolate) { emitText("  call void @clyth_exception_save(ptr %pending)\n"); }
+    if (raw >= 0) { releaseDescriptor(raw); }
+    if (tempType != 0) {
+        releaseSite(tempSite, tempType);
+    }
+    dropLocals(handlerBase());
+    if (isolate) { emitText("  call void @clyth_exception_restore(ptr %pending)\n"); }
+    if (catchDepth>0) {
+        drainTextTemps(textStatementBegin);
+        return typedFailureBranch(handlerLabel(),explicitRaise);
+    }
+    return failureReturn(false);
+}
+
+int32 failureReturn(bool deferred) {
+    if (!propagatingResult) { failureSource[activeFunction]=1; }
+    emittedFailure=true;
+    // Deferred descriptor allocation edges originate at an earlier source
+    // point. Their sealed frame includes the named owners live at that point.
+    if (deferred) {
+        emitTextUnwind();
+    } else {
+        drainTextTemps(textStatementBegin);
+    }
+    endBlock();
+    int32 t = declType[activeFunction];
+    int32 field=activeRecordField;
+    if (field>=0) {
+        int32 failed=fresh();
+        result(failed);
+        emitText("insertvalue ");
+        storageType(t);
+        // The private wrapper examines only the discriminator on failure.
+        emitText(" poison,ptr @kite.failed.record,");
+        emitNumber(field);
+        emitText("\n  ret ");
+        storageType(t);
+        emitText(" ");
+        reg(failed);
+        return emitText("\n");
+    }
+    emitText("  ret ");
+    if (scalarOutcome(t)) {
+        outcomeType(t);
+        return emitText(" zeroinitializer\n");
+    }
+    if (t == voidType) { return emitText("i1 false\n"); }
+    llvmType(t);
+    if (pointerResult(t)) {
+        emitText(" null\n");
+    } else {
+        emitText(" 0\n");
+    }
+    return 0;
+}
+
+// The experiment exposes one verified native layout. The returned pointer
+// is a view of the arena's allocation, never a separately dropped descriptor.
+int32 typedArenaPosition(int32 site,int32 kind) {
+    if (!isBorrow(kind) || !ordinary(backingType(kind))) {
+        return error("arenaPosition requires a view of the scalar Position layout");
+    }
+    int32 t=backingType(kind);
+    int32 f=fieldStart(t);
+    int32 field=f;
+    while (field<f+recordFields(t)) {
+        if (owns(fieldType[field])) { return error("arenaPosition cannot place records with owned fields"); }
+        field=field+1;
+    }
+    if (!named(resourceName[(t-100)/4],"Position") || recordFields(t)!=2 ||
+        fieldType[f]!=scalar || !named(fieldName[f],"x") ||
+        fieldType[f+1]!=scalar || !named(fieldName[f+1],"y") ||
+        constructorOf(t)>=0 || cleanupFn[(t-100)/4]>=0) {
+        return error("arenaPosition requires Position with int32 x and y and no constructor or destructor");
+    }
+    need(40);
+    int32 arenaToken=need(1);
+    int32 local=findLocal(arenaToken);
+    if (local<0) { return error("arenaPosition requires a local MemoryArena owner"); }
+    int32 arenaType=localType[local];
+    if (!owns(arenaType) || ordinary(arenaType) || arenaType<100) {
+        return error("arenaPosition requires a local MemoryArena owner");
+    }
+    int32 declaration=resourceName[(arenaType-100)/4];
+    if (!named(declaration,"MemoryArena") || starts[declaration]>=trustedLength()) {
+        return error("arenaPosition requires a local MemoryArena owner");
+    }
+    need(44);
+    int32 x=expression(1);
+    require(currentType,scalar);
+    need(44);
+    int32 y=expression(1);
+    require(currentType,scalar);
+    need(41);
+    int32 owner=liveSite(local);
+    int32 handle=fresh();
+    result(handle);
+    emitText("load ptr,ptr ");
+    managedAddress(owner);
+    emitText("\n");
+    int32 object=fresh();
+    result(object);
+    emitText("call ptr @clyth_arch_arena_position(ptr ");
+    reg(handle);
+    emitText(",i32 ");
+    reg(x);
+    emitText(",i32 ");
+    reg(y);
+    emitText(")\n");
+    int32 ready=fresh();
+    result(ready);
+    emitText("icmp ne ptr ");
+    reg(object);
+    emitText(",null\n");
+    int32 failed=fresh();
+    int32 done=fresh();
+    conditional(ready,done,failed);
+    label(failed);
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitFailureExit(-1);
+    label(done);
+    mayChangeBacking[activeFunction]=1;
+    includeOrigins(site,owner);
+    return viewAddress(site,object);
+}
+
+vector<int32> arenaPathSites=new vector<int32>();
+int32 arenaPathCount=0;
+bool arenaPathSite(int32 site) {
+    int32 i=0;
+    while (i<arenaPathCount) {
+        if (arenaPathSites[i]==site) {
+            return true;
+        }
+        i=i+1;
+    }
+    return false;
+}
+
+bool arenaPathMap(int32 kind) {
+    if (!owns(kind) || !ordinary(kind)) { return false; }
+    int32 token=resourceName[(kind-100)/4];
+    // The trusted Map remains an ordinary child descriptor. Its exact
+    // specialization supplies the constructor and destructor.
+    return starts[token]<trustedLength() && named(token,"Map");
+}
+
+bool arenaPositionVector(int32 vectorKind) {
+    if (!owns(vectorKind) || !directory(vectorKind) || fixedDirectory(vectorKind)) { return false; }
+    int32 item=element(vectorKind);
+    if (!owns(item) || !ordinary(item) || !named(resourceName[(item-100)/4],"Position") || recordFields(item)!=2) {
+        return false;
+    }
+    int32 p=fieldStart(item);
+    return fieldType[p]==scalar && fieldType[p+1]==scalar &&
+    named(fieldName[p],"x") && named(fieldName[p+1],"y") &&
+    cleanupFn[(item-100)/4]<0;
+}
+
+bool arenaPathChild(int32 kind) {
+    if (!owns(kind) || !ordinary(kind)) { return false; }
+    if (!named(resourceName[(kind-100)/4],"PathChild") || recordFields(kind)!=1 ||
+        constructorOf(kind)>=0 || cleanupFn[(kind-100)/4]>=0) { return false; }
+    int32 field=fieldStart(kind);
+    return named(fieldName[field],"positions") && arenaPositionVector(fieldType[field]);
+}
+
+bool arenaPathLayout(int32 kind) {
+    if (!ordinary(kind)) { return false; }
+    int32 fields=recordFields(kind);
+    if (!named(resourceName[(backingType(kind)-100)/4],"Path") || fields<1 || fields>3) { return false; }
+    int32 f=fieldStart(kind);
+    if (fields>=2) {
+        if (!named(fieldName[f+1],"labels") || !arenaPathMap(fieldType[f+1])) { return false; }
+    }
+    if (fields==3) {
+        if (!named(fieldName[f+2],"child") || !arenaPathChild(fieldType[f+2])) { return false; }
+    }
+    return named(fieldName[f],"points") && arenaPositionVector(fieldType[f]) &&
+    cleanupFn[(backingType(kind)-100)/4]<0;
+}
+// Path owns its initialized child descriptor, but its outer descriptor
+// resides in the arena, which must remain live until lexical cleanup.
+int32 placeArenaPath(int32 site,int32 kind) {
+    if (!owns(kind) || !arenaPathLayout(kind) || constructorOf(kind)<0 || copyBinding==0) {
+        return error("arenaPath requires a lexical Path with an owned Vector<Position> and a constructor");
+    }
+    need(40);
+    int32 token=need(1);
+    int32 local=findLocal(token);
+    if (local<0 || local<paramCount[activeFunction]) { return error("arenaPath requires a lexical MemoryArena"); }
+    int32 t=localType[local];
+    if (!owns(t) || ordinary(t) || t<100) { return error("arenaPath requires a lexical MemoryArena"); }
+    int32 name=resourceName[(t-100)/4];
+    if (!named(name,"MemoryArena") || starts[name]>=trustedLength()) { return error("arenaPath requires a lexical MemoryArena"); }
+    need(44);
+    int32 ctor=constructorOf(kind);
+    int32 base=argDepth;
+    int32 fields=recordFields(kind);
+    int32 argumentType=truth;
+    if (fields>=2) { argumentType=scalar; }
+    if (paramCount[ctor]!=2 || paramType[paramBase[ctor]+1]!=argumentType) {
+        return error("arenaPath requires a matching Path constructor");
+    }
+    int32 fail=expression(1);
+    require(currentType,argumentType);
+    need(41);
+    if (kinds[cursor]!=59 || kinds[site-1]!=61 || !sameName(site-2,copyBinding)) {
+        return error("arenaPath must initialize a lexical binding");
+    }
+    // Only another direct Path declaration can mention the pinned arena.
+    // The parser checks its type, owner and lexical initialization separately.
+    int32 p=token+1;
+    while (p<bodyEnd[activeFunction]) {
+        if (kinds[p]==1 && sameName(p,token)) {
+            if (!named(p-5,"Path") || kinds[p-4]!=1 || kinds[p-3]!=61 ||
+                !named(p-2,"arenaPath") || kinds[p-1]!=40 || kinds[p+1]!=44) {
+                return error("arenaPath pins its arena until lexical cleanup");
+            }
+        }
+        p=p+1;
+    }
+    planPut(arenaPathSites,arenaPathCount,site);
+    arenaPathCount=arenaPathCount+1;
+    int32 handle=fresh();
+    result(handle);
+    emitText("load ptr,ptr ");
+    managedAddress(liveSite(local));
+    emitText("\n");
+    int32 location=fresh();
+    result(location);
+    emitText("call ptr @clyth_arch_arena_path(ptr ");
+    reg(handle);
+    emitText(",i32 ");
+    emitNumber(fields);
+    emitText(")\n");
+    int32 ready=fresh();
+    result(ready);
+    emitText("icmp ne ptr ");
+    reg(location);
+    emitText(",null\n");
+    int32 bad=fresh();
+    int32 placed=fresh();
+    conditional(ready,placed,bad);
+    label(bad);
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitFailureExit(-1);
+    label(placed);
+    viewAddress(site,location);
+    int32 initialized=fresh();
+    result(initialized);
+    emitText("call i1 @");
+    nativeLifecycleName(kind,true,false);
+    emitText("(ptr ");
+    managedAddress(site);
+    emitText(",");
+    llvmType(argumentType);
+    emitText(" ");
+    reg(fail);
+    emitText(")\n");
+    recordCall(ctor,0);
+    mayChangeBacking[activeFunction]=1;
+    constructionResult(initialized,-1);
+    argDepth=base;
+    return site;
+}
+
+// The object is a distinct origin. The arena is its lifetime parent, not
+// its alias. Destroying a pool visits the ordinary field/element graph for
+// each allocation site, including derived views returned through helpers.
+vector<int32> storeOwners=new vector<int32>();
+vector<int32> storeObjects=new vector<int32>();
+vector<int32> storeKinds=new vector<int32>();
+vector<int32> storeNames=new vector<int32>();
+vector<int32> storeSlots=new vector<int32>();
+int32 resetStoreProof() {
+    storeOwners.clear();
+    storeObjects.clear();
+    storeKinds.clear();
+    storeNames.clear();
+    storeSlots.clear();
+    return 0;
+}
+
+int32 storeOf(int32 site) {
+    if (site==emptySite) { return -1; }
+    int32 answer= -1;
+    int32 j=0;
+    while (j<storeObjects.size()) {
+        if (hasOrigin(site,storeObjects[j])) {
+            if (answer>=0 && answer!=storeOwners[j]) { return -1; }
+            answer=storeOwners[j];
+        }
+        j=j+1;
+    }
+    // Every possible input must be a committed object of this same pool.
+    if (answer>=0) {
+        j=0;
+        while (j<origins) {
+            if (originSite[j]==site) {
+                int32 k=0;
+                while (k<storeObjects.size() && storeObjects[k]!=originLeaf[j]) { k=k+1; }
+                if (k==storeObjects.size()) { return -1; }
+            }
+            j=j+1;
+        }
+    }
+    return answer;
+}
+// A back-edge may select any generation of this record type. Use a
+// conservative field family for projections within one pool. Distinct
+// fields and distinct pools still have independent invalidation facts.
+int32 storeProjectionParent(int32 parent) {
+    int32 i=0;
+    while (i<storeObjects.size()) {
+        if (storeObjects[i]==parent) {
+            int32 j=0;
+            while (j<i) {
+                if (storeKinds[j]==storeKinds[i] && storeOwners[j]==storeOwners[i]) { return storeObjects[j]; }
+                j=j+1;
+            }
+            return parent;
+        }
+        i=i+1;
+    }
+    return parent;
+}
+
+int32 storeSlot(int32 local) {
+    int32 i=0;
+    while (i<storeNames.size()) {
+        if (storeNames[i]==localName[local]) { return storeSlots[i]; }
+        i=i+1;
+    }
+    return -1;
+}
+// One mutable pointer for a selected name, outside the loop. A rebinding
+// can never shorten the previous object's lifetime or change its aliases.
+int32 prepareStoreBinding(int32 name,int32 kind,int32 site) {
+    if (blockDepth!=1 || !isBorrow(kind) || !ordinary(kind) || storeOf(site)<0) { return 0; }
+    int32 at=cursor;
+    while (at+1<bodyEnd[activeFunction]) {
+        if (kinds[at]==1 && kinds[at+1]==61 && sameName(name,at) && iterStatementStart(at)) {
+            int32 slot=symbolicSite();
+            emitText("  ");
+            managedAddress(slot);
+            emitText(" = alloca ptr\n");
+            publishJoinedOwner(slot,site);
+            storeNames.push(name);
+            storeSlots.push(slot);
+            return 0;
+        }
+        at=at+1;
+    }
+    return 0;
+}
+
+int32 updateStoreBinding(int32 local,int32 slot) {
+    int32 pool=storeOf(localStorage[local]);
+    if (pool<0 || savedLoan(local)>=0 || loanDepth>0) { return error("arena selection requires a live local borrow"); }
+    if (named(cursor,"view")) { cursor=cursor+1; }
+    if (kinds[cursor]!=1 || kinds[cursor+1]!=59) { return error("select a named object from the same arena"); }
+    int32 name=need(1);
+    int32 src=findLocal(name);
+    if (src<0 || localType[src]!=localType[local] || storeOf(localStorage[src])!=pool) {
+        return error("selection must borrow a live object from the same arena");
+    }
+    int32 value=liveSite(src);
+    publishJoinedOwner(slot,value);
+    need(59);
+    return 0;
+}
+
+// The arena owns all committed records. Only a borrowed place is published.
+// Reject hidden loans recursively, even inside independently owned children.
+bool storeLayout(int32 t,int32 depth) {
+    if (guardScalar(t)) { return true; }
+    if (denseVector(t)) { return owns(t); }
+    if (depth<=0 || !owns(t) || routineHandle(t)) { return false; }
+    if (directory(t)) { return storeLayout(element(t),depth-1); }
+    if (!ordinary(t) || carriesViews(t)) { return false; }
+    int32 f=fieldStart(t);
+    int32 limit=f+recordFields(t);
+    while (f<limit) {
+        if (!storeLayout(fieldType[f],depth-1)) { return false; }
+        f=f+1;
+    }
+    return true;
+}
+
+int32 placeStore(int32 site,int32 kind) {
+    if (!isBorrow(kind) || !ordinary(kind) || copyBinding==0 || copyExpression!=site) {
+        return error("arenaStore requires a local record borrow");
+    }
+    int32 t=backingType(kind);
+    if (!storeLayout(t,32) || recordFields(t)==0) {
+        return error("arenaStore requires a self-contained record without borrowed fields or external handles");
+    }
+    need(40);
+    int32 token=need(1);
+    int32 local=findLocal(token);
+    if (local<paramCount[activeFunction] || !owns(localType[local]) ||
+        ordinary(localType[local]) || localType[local]<100 || directory(localType[local])) {
+        return error("arenaStore requires a lexical MemoryArena owner");
+    }
+    int32 declaration=resourceName[(localType[local]-100)/4];
+    if (starts[declaration]>=trustedLength() || !named(declaration,"MemoryArena")) {
+        return error("arenaStore requires a lexical MemoryArena owner");
+    }
+    need(44);
+    if (!keyword("new")) {
+        return error("arenaStore constructs a fresh record in its arena");
+    }
+    require(parseType(),t);
+    need(40);
+    int32 ctor=constructorOf(t);
+    int32 base=argDepth;
+    if (ctor>=0) {
+        int32 j=1;
+        while (j<paramCount[ctor]) {
+            if (!guardScalar(paramType[paramBase[ctor]+j])) { return error("arenaStore constructor inputs must be scalars"); }
+            j=j+1;
+        }
+        readCallArguments(ctor,0,paramCount[ctor],true,site,false);
+        checkConstructorArguments(ctor,base);
+    } else {
+        need(41);
+    }
+    need(41);
+    if (kinds[cursor]!=59) {
+        return error("arenaStore must initialize a local borrow");
+    }
+    recordLifecycle(t);
+    mayChangeBacking[activeFunction]=1;
+    int32 owner=liveSite(local);
+    int32 handle=fresh();
+    result(handle);
+    emitText("load ptr,ptr ");
+    managedAddress(owner);
+    emitText("\n");
+    bool cleanup=!boundedLocalRecord(t);
+    int32 object=fresh();
+    result(object);
+    emitText("call ptr @clyth_arch_store_reserve(ptr ");
+    reg(handle);
+    emitText(",i64 ptrtoint (ptr getelementptr (");
+    storageType(t);
+    emitText(",ptr null,i32 1) to i64),i64 ptrtoint (ptr getelementptr ({i8,");
+    storageType(t);
+    emitText("},ptr null,i32 0,i32 1) to i64),i32 ");
+    if (cleanup) {
+        emitNumber(1);
+    } else {
+        emitNumber(0);
+    }
+    emitText(")\n");
+    int32 ok=fresh();
+    result(ok);
+    emitText("icmp ne ptr ");
+    reg(object);
+    emitText(",null\n");
+    int32 bad=fresh();
+    int32 placed=fresh();
+    conditional(ok,placed,bad);
+    label(bad);
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitFailureExit(-1);
+    label(placed);
+    viewAddress(site,object);
+    int32 ready=fresh();
+    result(ready);
+    emitText("call i1 @");
+    nativeLifecycleName(t,true,false);
+    emitText("(ptr ");
+    managedAddress(site);
+    if (ctor>=0) { emitCallArguments(ctor,0,paramCount[ctor],base,1,true); }
+    emitText(")\n");
+    argDepth=base;
+    // Constructor failure already destroyed its initialized field prefix.
+    // Uncommitted bytes remain in the block and never receive a second drop.
+    constructionResult(ready,-1);
+    if (cleanup) {
+        emitText("  call void @clyth_arch_store_commit(ptr ");
+        reg(handle);
+        emitText(",ptr ");
+        managedAddress(site);
+        emitText(",ptr @");
+        nativeLifecycleName(t,false,false);
+        emitText(")\n");
+    }
+    storeObjects.push(site);
+    storeOwners.push(owner);
+    storeKinds.push(t);
+    return site;
+}
+
+int32 ownedInit(int32 kind) { return placeInit(kind,false); }
+// The initializer is evaluated once. Its resolved place or callee signature
+// determines whether an inferred declaration binds a borrow or owns a result.
+int32 inferredBorrowSite= -1;
+int32 placeInit(int32 kind,bool consuming) { return resolvedInit(kind,consuming,false); }
+int32 resolvedInit(int32 kind,bool consuming,bool infer) {
+    int32 site = cursor;
+    if (keyword("arenaStore")) {
+        if (infer && owns(kind)) {
+            inferredBorrowSite=site;
+            kind=kind+1;
+        }
+        return placeStore(site,kind);
+    }
+    if (keyword("arenaPath")) { return placeArenaPath(site,kind); }
+    if (keyword("arenaPosition")) { return typedArenaPosition(site,kind); }
+    if (stringInitializer(site)) {
+        int32 text=primaryValue();
+        while (kinds[cursor]==46) {
+            int32 member=cursor+1;
+            int32 fn=stringExtension(member);
+            if (fn>=0) { if (owns(declType[fn])) {
+                    require(declType[fn],kind);
+                    cursor=member+1;
+                    need(40);
+                    invoke(member,fn,0,true,text);
+                    return member;
+                } }
+            text=textPostfix(text);
+            require(currentType,textType);
+        }
+        return error("expected owning string method result");
+    }
+    if (named(site,"intrinsic_ValueCopy")) {
+        cursor=cursor+1;
+        return storedRowResult(site,kind,false,false);
+    }
+    if (named(site,"intrinsic_ValueExtract")) {
+        cursor=cursor+1;
+        return storedRowResult(site,kind,false,true);
+    }
+    if (named(site,"intrinsic_KeyCopy")) {
+        cursor=cursor+1;
+        return storedRowResult(site,kind,true,false);
+    }
+    if (named(site,"intrinsic_OwnerCopy")) {
+        cursor=cursor+1;
+        return ownedNodeValue(site,kind,false);
+    }
+    if (named(site,"intrinsic_OwnerExtract")) {
+        cursor=cursor+1;
+        return ownedNodeValue(site,kind,true);
+    }
+    if (named(site,"intrinsic_NodeCopy")) {
+        cursor=cursor+1;
+        return ownedNodeValue(site,kind,false);
+    }
+    if (named(site,"intrinsic_NodeExtract")) {
+        cursor=cursor+1;
+        return ownedNodeValue(site,kind,true);
+    }
+    if (accept(91)) {
+        if (directory(kind)) { return directoryLiteral(site,kind); }
+        if (!denseVector(kind)) { return error("literal requires an owning sequence"); }
+        newStorage(site,kind);
+        int32 localCount=localLiteralExtent(site,kind);
+        int32 initialized=0;
+        if (localCount>0) { initializeStackArray(site,kind,localCount); }
+        // Register the partially built literal before evaluating the next
+        // element. All checked exits unwind it with the lexical owners.
+        bindLocal(site,kind);
+        localStorage[liveLocals - 1] = site;
+        if (!accept(93)) {
+            bool more = true;
+            while (more) {
+                int32 v = expression(1);
+                v = contextual(v,currentType,denseItem(kind));
+                if (localCount>0) {
+                    initializeLiteralElement(site,denseItem(kind),initialized,v);
+                    initialized=initialized+1;
+                } else {
+                    checkedDensePush(site,kind,v);
+                    if (denseItem(kind)==textType) {
+                        takeText(v);
+                    }
+                }
+                if (accept(93)) {
+                    more = false;
+                } else {
+                    need(44);
+                }
+            }
+        }
+        liveLocals = liveLocals - 1;
+        return site;
+    }
+    bool launching=keyword("run");
+    bool construct=launching;
+    if (!launching) { construct=keyword("new"); }
+    if (construct) {
+        if (!owns(kind)) {
+            return error("construction requires owner");
+        }
+        if (launching) {
+            if (!routineHandle(kind)) { return error("run requires a Routine<int32> destination"); }
+            if (findLocal(cursor)>=0) { return error("local binding hides the routine"); }
+            int32 fn=top(cursor);
+            if (!routineFunction(fn)) { return error("run requires a declared clythroutine"); }
+            return launchRoutine(site,kind,fn);
+        } else {
+            int32 constructed=parseType();
+            if (!owns(constructed)) { return error("new requires a non-primitive managed type"); }
+            if (routineHandle(constructed)) { return error("construct a routine handle with run"); }
+            require(constructed,kind);
+            need(40);
+        }
+        if (fixedDirectory(kind)) { return defaultManagedArray(site,kind); }
+        if (fixedArray(kind)) {
+            int32 lengthToken=cursor;
+            int32 size=expression(1);
+            if (currentType==scalar) {
+                int32 wideSize=fresh();
+                result(wideSize);
+                emitText("sext i32 ");
+                reg(size);
+                emitText(" to i64\n");
+                size=wideSize;
+            } else {
+                if (currentType!=wide) {
+                    require(currentType,i64Type);
+                }
+            }
+            need(41);
+            newStorage(site,kind);
+            int32 count=localArrayExtent(site,kind,lengthToken);
+            if (count>0) {
+                initializeStackArray(site,kind,count);
+                return site;
+            }
+            int32 ready=fresh();
+            result(ready);
+            emitText("call i1 @array.init.");
+            emitNumber(denseItem(kind));
+            emitText("(ptr ");
+            managedAddress(site);
+            emitText(", i64 ");
+            reg(size);
+            emitText(")\n");
+            constructionResult(ready,site);
+            return site;
+        }
+        int32 ctor = constructorOf(kind);
+        int32 base = argDepth;
+        int32 locals = liveLocals;
+        if (ctor >= 0) {
+            readCallArguments(ctor,0,paramCount[ctor],true,site,launching);
+            checkConstructorArguments(ctor,base);
+            recordCall(ctor,0);
+        } else { need(41); }
+        newStorage(site, kind);
+        if (directory(kind)) {
+            return site;
+        }
+        if (kind >= 100) {
+            int32 ready=fresh();
+            result(ready);
+            emitText("call i1 @");
+            frameConstructor(site,kind);
+            emitText("(ptr ");
+            managedAddress(site);
+            if (ctor >= 0) { emitCallArguments(ctor,0,paramCount[ctor],base,1,true); }
+            emitText(")\n");
+            if (fallibleFieldSetup(kind)) { constructionResult(ready,site); }
+            else { if (ctor>=0) { requireCalleeResult(ctor,ready,site); } }
+            if (ctor >= 0) {
+                commitConstructor(site,kind,base);
+                liveLocals = locals;
+            }
+            argDepth = base;
+        }
+        return site;
+    }
+    if (resourceType(cursor) != 0) {
+        if (kinds[cursor + 1] == 40) { return error("managed construction requires new"); }
+    }
+    int32 name = need(1);
+    if (accept(40)) {
+
+        int32 value = call(name);
+        if (infer && currentType==kind+1) {
+            kind=currentType;
+            inferredBorrowSite=site;
+        }
+        require(currentType, kind);
+        if (owns(kind)) { return name; }
+        return viewAddress(name, value);
+    }
+    int32 src = binding(name);
+    int32 srcType = bindingType;
+    if (ordinary(srcType)) { if (kinds[cursor]==91) {
+            int32 operation=cursor;
+            int32 value=indexMethodCall(srcType,src,1);
+            if (infer && currentType==kind+1) {
+                kind=currentType;
+                inferredBorrowSite=site;
+            }
+            require(currentType,kind);
+            if (owns(kind)) {
+                return operation;
+            }
+            return viewAddress(operation,value);
+        } }
+    bool projected=false;
+    bool owningRoutineSlot=false;
+    bool walk=true;
+    while (walk) {
+        walk=false;
+        if (directory(backingType(srcType))) {
+            if (kinds[cursor]==91) {
+                srcType=element(backingType(srcType));
+                if (!projected) { owningRoutineSlot=ownedRoutineDirectory(name,src,srcType); }
+                src=kiteIndexedPlace(src,srcType);
+                walk=true;
+                projected=true;
+            } else {
+                if (!projected) { if (kinds[cursor]==46) {
+                        if (backingType(element(backingType(srcType)))==backingType(kind)) {
+                            if (named(cursor+1,"push")) {
+                                if (infer) {
+                                    kind=kind+1;
+                                    inferredBorrowSite=site;
+                                }
+                                if (owns(kind)) { return error("push returns a view"); }
+                                cursor=cursor+2;
+                                return pushElement(name,srcType);
+                            }
+                            if (named(cursor+1,"transfer")) {
+                                if (owns(element(backingType(srcType)))) { if (!owns(kind)) { return error("element transfer returns ownership"); } }
+                                else { if (owns(kind)) { return error("cannot consume a borrowed element"); } }
+                                cursor=cursor+2;
+                                return removeElement(name);
+                            }
+                        }
+                    } }
+            }
+        } else {
+            if (ordinary(srcType)) {
+                if (kinds[cursor]==46) { if (kinds[cursor+2]!=40) {
+                        cursor=cursor+1;
+                        int32 field=need(1);
+                        int32 f=fieldLookup(srcType,field);
+                        src=kiteFieldPlace(src,srcType,field,f);
+                        srcType=fieldType[f];
+                        projected=true;
+                        walk=true;
+                        if (!managedType(srcType)) { return error("expected managed record field"); }
+                    } }
+            } }
+    }
+    if (ordinary(srcType)) {
+        if (kinds[cursor] == 46) {
+            if (kinds[cursor + 2] == 40) {
+                int32 member = cursor + 1;
+                bool methodCall=!named(member,"transfer");
+                if (kinds[cursor+3]!=41) { methodCall=true; }
+                if (methodCall) {
+                    int32 fn = methodLookup(srcType, member);
+                    if (fn >= 0) {
+                        if (infer && declType[fn]==kind+1) {
+                            kind=kind+1;
+                            inferredBorrowSite=site;
+                        }
+                        require(declType[fn], kind);
+                        cursor = cursor + 3;
+                        int32 observing= -1;
+                        if (routineHandle(srcType)) { if (named(member,"join")) { if (!owningRoutineSlot) { observing=joinOwner(name,src); } } }
+                        enterPlace(src);
+                        int32 value = invoke(member, fn, 0, true, src);
+                        leavePlace();
+                        if (observing>=0) { observeJoin(observing); }
+                        if (owns(kind)) { return member; }
+                        return viewAddress(member, value);
+                    }
+                }
+            }
+        }
+    }
+    require(backingType(srcType), backingType(kind));
+    bool shallow = false;
+    bool explicit = false;
+    if (accept(46)) {
+        if (!owns(kind)) {
+            return error("copy or transfer needs an owner");
+        }
+        int32 method = need(1);
+        explicit = true;
+        shallow = named(method, "shallowCopy");
+        need(40);
+        need(41);
+        if (named(method, "transfer")) {
+            if (projected) { return error("cannot move a projected owner without replacing it"); }
+            int32 owner = findLocal(name);
+            bool allowed=owner>=scopeBegin;
+            if (routineFunction(activeFunction)) { if (blockDepth==1) { if (owner>=0) { allowed=true; } } }
+            if (!allowed) {
+                return error("transfer requires a local owner in this scope");
+            }
+            require(localType[owner], kind);
+            if (arenaPathSite(src)) { return error("arena Path cannot transfer out of its lexical binding"); }
+            localStorage[owner] = emptySite;
+            return src;
+        }
+        if (!named(method, "deepCopy")) {
+            if (!named(method, "shallowCopy")) {
+                return error("unknown copy operation");
+            }
+        }
+    }
+    if (infer && !explicit && projected) {
+        kind=kind+1;
+        inferredBorrowSite=site;
+    }
+    if (consuming) { if (owns(kind)) { if (!explicit) {
+                return error("cannot consume a projected view without copying or transferring");
+            } } }
+    return kiteBindPlace(site,src,kind,explicit,shallow);
+}
+
+int32 copyOwnedSite(int32 site,int32 src,int32 kind,bool explicit,bool shallow) {
+    if (directory(kind)) {
+        int32 mode = 0;
+        if (explicit) {
+            mode = 1;
+            if (shallow) {
+                mode = 2;
+            }
+        }
+        return copyDirectory(site, src, kind, mode);
+    }
+    if (ordinary(kind)) {
+        int32 fn = copyStrategy(kind, shallow);
+        if (!explicit) {
+            if (fn < 0) { fn = copyStrategy(kind, true); }
+        }
+        if (fn < 0) { return error("record does not implement requested Copyable method"); }
+        int32 demand= -1;
+        if (!explicit) {
+            int32 ordinaryCopy=fn;
+            fn=selectLocalLayout(fn,kind,site);
+            if (fn==ordinaryCopy) {
+                proveOrdinaryLayout(kind,site);
+            } else {
+                demand=batchScalar(layoutReadLimit);
+            }
+        }
+        if (iterRecordPlace(src)>0 && !exactViewCopy(fn,kind)) { return error("copy of loop-selected field requires a verified field-preserving copy"); }
+        checkCaptures(src, kind, false);
+        recordCall(fn, 0);
+        // A projected source uses its field token; the expression token is
+        // unique storage for the new, independently owned result.
+        newStorage(site, kind);
+        int32 copied=fresh();
+        result(copied);
+        emitText("call ptr @f.");
+        methodSymbol(fn);
+        emitText("(ptr ");
+        managedAddress(site);
+        emitText(", ptr ");
+        managedAddress(src);
+        if (demand>=0) {
+            emitText(", i32 ");
+            reg(demand);
+            if (layoutEnumerated) {
+                emitText(", i1 true");
+            } else {
+                emitText(", i1 false");
+            }
+        }
+        emitText(")\n");
+        if (noFailureExit[fn]==0) { propagatedPointer(fn,copied,site); }
+        composeCapturedCopy(site, kind, src);
+        return site;
+    }
+    if (!denseVector(kind)) {
+        return error("resource does not implement Copyable");
+    }
+    newStorage(site, kind);
+    emitText("  call void @");
+    denseSymbol(kind,"v_copy","copy");
+    emitText("(ptr ");
+    managedAddress(site);
+    emitText(", ptr ");
+    managedAddress(src);
+    emitText(")\n");
+    initializerEdge(site);
+    return site;
+}
+
+bool mutableSequence(int32 t) {
+    return (denseVector(t) && !fixedArray(t)) || (directory(t) && !fixedDirectory(t));
+}
+
+bool boundedLocalRecord(int32 t) {
+    return scalarLocalRecord(t) && cleanupFn[(t-100)/4]<0;
+}
+
+bool scalarLocalRecord(int32 t) {
+    if (!ordinary(t) || !owns(t) || routineHandle(t)) { return false; }
+    int32 f=fieldStart(t);
+    int32 end=f+recordFields(t);
+    while (f<end) {
+        if (!guardScalar(fieldType[f])) {
+            return false;
+        }
+        f=f+1;
+    }
+    return true;
+}
+
+int32 ownedDecl() {
+    if (inCleanupHook()) { return error("cleanup hook cannot construct or adopt a local owner"); }
+    int32 kind = parseType();
+    recordLifecycle(kind);
+    int32 name = need(1);
+    int32 site = emptySite;
+    int32 parentLoan= -1;
+    int32 parentExpiry= -1;
+    int32 creationEvent= -1;
+    bool shared=sharedIdentity(kind,name);
+    if (accept(61)) {
+        bool explicitView=named(cursor,"view") && kinds[cursor+1]==1;
+        if (explicitView) {
+            if (!owns(kind)) { return error("view initializer requires a managed referent type"); }
+            cursor=cursor+1;
+            // Use the same type and place binding as an explicit view<T>.
+            kind=kind+1;
+        }
+        if (!explicitView && shared && kinds[cursor]==1 && kinds[cursor+1]==59) {
+            int32 source=findLocal(cursor);
+            int32 actual=0;
+            if (source>=0) { actual=localType[source]; }
+            else {
+                int32 global=top(cursor);
+                if (global<0 || declKind[global]!=2) { return unresolvedName(cursor,false); }
+                actual=declType[global];
+            }
+            if (actual!=kind && actual!=kind+1) {
+                return error("share-by-default prototype requires a lexical binding of the same type");
+            }
+            // A direct lexical shared binding is the same borrow as view<T>.
+            kind=kind+1;
+        }
+        int32 outer=loanLaunchToken;
+        if (named(cursor,"run")) { loanLaunchToken=cursor; }
+        int32 initializer=cursor;
+        int32 savedName=copyBinding;
+        int32 savedExpr=copyExpression;
+        copyBinding=name;
+        copyExpression=cursor;
+        // An explicit copy or owning result still creates a new owner.
+        // Reject implicit copies of projections under the sharing default.
+        parentLoan=namedSourceLoan(kind);
+        if (parentLoan>=0) {
+            parentExpiry=expiredAt[findLocal(cursor)];
+            creationEvent=eventLoan.size();
+            readLoan(parentLoan,cursor);
+            cursor=cursor+1;
+        } else {
+            if (isBorrow(kind) && named(cursor,"new") && boundedLocalRecord(backingType(kind))) {
+                // Materialize the otherwise ownerless temporary in this lexical
+                // scope. The ordinary owner slot participates in all unwind edges.
+                int32 t=backingType(kind);
+                site=ownedInit(t);
+                bindLocal(name+1,t);
+                localStorage[liveLocals-1]=site;
+                site=kiteBindPlace(name,site,kind,false,false);
+            } else {
+                int32 origin=cursor;
+                int32 savedBorrow=inferredBorrowSite;
+                inferredBorrowSite= -1;
+                bool infer=shared && owns(kind);
+                int32 previousInput=iterViewInput;
+                iterViewInput= -1;
+                if (iterLoan>=0 && (infer || isBorrow(kind)) && kinds[origin]==1) {
+                    if (kinds[origin+1]==59) { iterViewInput=origin; }
+                    if (kinds[origin+1]==46 && kinds[origin+2]==1 && kinds[origin+3]==59) { iterViewInput=origin+2; }
+                }
+                site=resolvedInit(kind,infer,infer);
+                iterViewInput=previousInput;
+                if (infer && inferredBorrowSite==origin) { kind=kind+1; }
+                inferredBorrowSite=savedBorrow;
+            } }
+        // The effective type is known only after collection indexing has
+        // resolved whether a sharing declaration borrows the element.
+        if (diagnosticMode && isBorrow(kind) && kinds[initializer]==1 && kinds[initializer+1]==91) {
+            int32 owner=findLocal(initializer);
+            if (owner>=0 && owns(localType[owner])) {
+                diagnosticSpan(localName[owner],"origin-owner");
+                diagnosticSpan(name,"owner-for-borrow");
+            }
+        }
+        copyBinding=savedName;
+        copyExpression=savedExpr;
+        loanLaunchToken=outer;
+    } else {
+        if (!owns(kind)) { return error("view requires an initialized referent"); }
+        // Declaration reserves a binding. Construction starts its owned lifetime.
+    }
+    addLocal(name, kind);
+    localStorage[liveLocals - 1] = site;
+    if (storeObjects.size()>0) { prepareStoreBinding(name,kind,site); }
+    if (parentLoan>=0) {
+        startBoundLoan(name,loanSites[parentLoan],loanRoots[parentLoan],creationEvent);
+        rememberBindingExpiry(liveLocals-1,parentExpiry);
+    }
+    accept(59);
+    considerLocalBatch(name,kind,site);
+    return 0;
+}
+
+// Restoring a detached name to the same instance is an identity
+// operation on storage. Keep its original lexical position. Matching
+// just a type, a possible origin or a reused local index is insufficient.
+bool restoreSharedOwner(int32 dest,int32 site) {
+    if (localStorage[dest]!=emptySite || site==emptySite || !shareSemantics(localName[dest])) { return false; }
+    int32 k=keptSlots.size();
+    while (k>0) {
+        k=k-1;
+        int32 slot=keptSlots[k];
+        int32 marker=keptTokens[k];
+        if (keptNames[k]==localName[dest] && marker>=0 && slot>=scopeBegin && slot<dest &&
+            localName[slot]==marker && localStorage[slot]==site && localType[slot]==localType[dest] &&
+            cleanupByName(marker)<0 && conditionalNames[k]<0 && !joinedOwner(slot)) {
+            int32 p=partialIndex(dest);
+            if (p>=0) { forgetPartial(p,marker); }
+            int32 order=0;
+            while (order<orderPublic.size()) {
+                if (orderPublic[order]==marker) { orderPublic[order]=localName[dest]; }
+                order=order+1;
+            }
+            keptTokens[k]= -1;
+            localName[slot]=localName[dest];
+            localName[dest]=marker;
+            return true;
+        }
+    }
+    return false;
+}
+
+// A local, non-projected identity has one lexical cleanup domain.
+// Reject conditional duties, loans from outside the frame, and objects
+// whose own cleanup can reach a borrowed child. Never promote an element
+// merely because its address matches a possible origin.
+bool localHandoffDomain(int32 i,int32 site) {
+    if (i<scopeBegin || i<paramCount[activeFunction] || site==emptySite ||
+        localStorage[i]!=site || !sharedIdentity(localType[i],localName[i]) ||
+        !localChoice(site) || joinedOwner(i) || partialIndex(i)>=0 ||
+        cleanupByName(localName[i])>=0 || nestedDropIndex(i)>=0 || residualFor(i)>=0 ||
+        joinsOnDrop(localType[i]) || carriesViews(localType[i])) { return false; }
+    return true;
+}
+// Rebinding an owner to an independent local demotes the public name to
+// a borrow. If another whole name survives, leave the sole old cleanup
+// in its original slot. The new binding never owns the RHS.
+int32 preserveReboundOwner(int32 i,int32 source,int32 site,int32 marker) {
+    int32 old=localStorage[i];
+    int32 t=localType[i];
+    if (source<0 || loanDepth!=0 || iterLoan>=0 || breakTarget!=0 || catchDepth!=0 ||
+        !localHandoffDomain(i,old) || !hasWholeAlias(old,t)) { return -1; }
+    int32 owner=exactLocalOwner(source,t,site);
+    if (owner<0 || !localHandoffDomain(owner,site)) { return -1; }
+    if (!detachSharedName(i,marker,false)) { return -1; }
+    return liveLocals-1;
+}
+
+int32 bindSharedLocal(int32 i,int32 target) {
+    int32 rhs=cursor;
+    int32 t=localType[i];
+    int32 source=findLocal(rhs);
+    if (i<scopeBegin || i<paramCount[activeFunction] || residualFor(i)>=0 ||
+        nestedDropIndex(i)>=0 || joinedOwner(i)) {
+        return error("rebinding an owner as a view requires one local cleanup path");
+    }
+    int32 site=placeInit(t+1,false);
+    int32 old=localStorage[i];
+    if (restoreSharedOwner(i,site)) {
+        need(59);
+        return 0;
+    }
+    if (old!=emptySite) {
+        if (old==site) {
+            need(59);
+            return 0;
+        }
+        if (mayAlias(old,site)) { return error("cannot separate the new view from the owner being replaced"); }
+        int32 publicSlot=preserveReboundOwner(i,source,site,target+1);
+        if (publicSlot>=0) {
+            localType[publicSlot]=t+1;
+            localStorage[publicSlot]=site;
+            need(59);
+            return 0;
+        }
+        int32 token=destructionToken;
+        destructionToken=target;
+        endLifetime(old,t);
+        destructionToken=token;
+        // A borrowed source may itself be an element, or a child of the
+        // outgoing object. Recheck it after all child invalidations.
+        if (source>=0 && isBorrow(localType[source])) { liveSite(source); }
+        releaseSite(old,t);
+    }
+    localType[i]=t+1;
+    localStorage[i]=site;
+    if (i<expiredAt.size()) { expiredAt[i]= -1; }
+    need(59);
+    return 0;
+}
+
+// In sharing modules null removes a name. An alias to the whole object
+// can keep the lexical allocation alive. A view into one of its children
+// alone cannot: ending an owner still invalidates dependent projections.
+// These tables belong to the compiler. Match the declaration token as
+// well as the index, since sibling blocks reuse local indices.
+// During a split, the direct arm has an independent copy of the outer
+// lexical facts. Deeper conditionals still require their own join.
+int32 splitDepth= -1;
+bool splitLocal(int32 i) {
+    if (blockDepth!=splitDepth || i>=scopeBegin || i<paramCount[activeFunction]) { return false; }
+    int32 t=backingType(localType[i]);
+    return sharedIdentity(t,localName[i]) && !joinsOnDrop(t) && !joinedOwner(i);
+}
+vector<int32> keptReplacement=new vector<int32>();
+vector<int32> keptNames=new vector<int32>();
+vector<int32> keptSlots=new vector<int32>();
+vector<int32> keptTokens=new vector<int32>();
+vector<int32> conditionalNames=new vector<int32>();
+// A possible intersection suffices to invalidate a borrow, but cannot
+// justify keeping an otherwise unreferenced owner alive. Require all
+// alternatives of the alias to originate in this owner slot.
+bool wholeOrigin(int32 candidate,int32 site) {
+    if (candidate==site) { return true; }
+    if (!mayAlias(candidate,site)) { return false; }
+    int32 k=0;
+    while (k<origins) {
+        if (originSite[k]==candidate && !hasOrigin(site,originLeaf[k])) { return false; }
+        k=k+1;
+    }
+    return true;
+}
+// A reborrow recovered at handler entry can live in the loan graph
+// instead of localStorage. An ended interval is never a witness. A
+// loop-carried address needs its own edge proof, not the entry site.
+int32 wholeAliasSite(int32 local) {
+    int32 site=localStorage[local];
+    if (site!=emptySite || loanDepth==0) { return site; }
+    int32 n=savedLoan(local);
+    if (n<0 || iterBinding(n)>=0) { return emptySite; }
+    int32 e=eventLoan.size();
+    while (e>0) {
+        e=e-1;
+        if (eventLoan[e]==n && eventToken[e]<0) { return emptySite; }
+    }
+    return loanSites[n];
+}
+
+bool hasWholeAlias(int32 site,int32 kind) {
+    int32 j=liveLocals;
+    while (j>0) {
+        j=j-1;
+        if (localType[j]==kind+1) {
+            int32 origin=wholeAliasSite(j);
+            if (origin!=emptySite && wholeOrigin(origin,site)) { return true; }
+        }
+    }
+    return false;
+}
+
+// Keep the allocation in its original position in the lexical drop order.
+// The '=' token is unnameable. Reserve the old identifier as an empty
+// binding so it cannot reveal a shadowed name, and can be initialized again.
+// No storage, instruction, reference count or owner tag is emitted here.
+// A clear need not be adjacent to the selection. Calculate reachability
+// at the actual clear, after any intervening writes, rebinds or calls.
+// One row per reachable (joined address, physical owner, edge predicate).
+// These are compiler facts. The emitted program has no owner table.
+vector<int32> nestedSelections=new vector<int32>();
+vector<int32> selectionDrops=new vector<int32>();
+int32 selectionGuard(int32 candidate,int32 site) {
+    if (candidate==site) { return alwaysEdge; }
+    int32 k=findReleaseChoice(candidate);
+    if (k<0) {
+        return 0;
+    }
+    int32 j=nestedSelections.size();
+    while (j>0) {
+        j=j-3;
+        if (nestedSelections[j]==candidate && nestedSelections[j+1]==site) { return nestedSelections[j+2]; }
+    }
+    if (site==choiceLeft[k]) { return choiceTest[k]; }
+    if (site==choiceRight[k]) { return 0-choiceTest[k]; }
+    return 0;
+}
+
+int32 retainedOn(int32 site,int32 kind) {
+    int32 guard=0;
+    int32 j=0;
+    while (j<liveLocals) {
+        if (localType[j]==kind+1 && localStorage[j]!=emptySite) {
+            int32 edge=selectionGuard(localStorage[j],site);
+            if (edge!=0) {
+                if (edge==alwaysEdge || guard==0-edge) { return alwaysEdge; }
+                if (guard==0) { guard=edge; }
+                if (guard!=edge) {
+                    int32 lhs=normalizeExit(guard);
+                    int32 rhs=normalizeExit(edge);
+                    guard=fresh();
+                    result(guard);
+                    emitText("or i1 ");
+                    reg(lhs);
+                    emitText(", ");
+                    reg(rhs);
+                    emitText("\n");
+                }
+            }
+        }
+        j=j+1;
+    }
+    return guard;
+}
+
+int32 releaseUnselected(int32 site,int32 kind,int32 test,int32 marker) {
+    // Expire projections that could point into the unselected object.
+    // Keep the choice itself: on the dropping edge it names the other
+    // allocation. The compiler has already proved both addresses live.
+    vector<int32> protectedNames=new vector<int32>();
+    int32 j=0;
+    while (j<liveLocals) {
+        if (localType[j]==kind+1 && findReleaseChoice(localStorage[j])>=0 &&
+            mayAlias(localStorage[j],site)) {
+            protectedNames.push(j);
+            protectedNames.push(localStorage[j]);
+            localStorage[j]=emptySite;
+        }
+        j=j+1;
+    }
+    int32 prior=destructionToken;
+    destructionToken=marker-1;
+    endLifetime(site,kind);
+    destructionToken=prior;
+    j=0; while (j<protectedNames.size()) {
+        localStorage[protectedNames[j]]=protectedNames[j+1];
+        j=j+2;
+    }
+    releaseSite(scheduledDrop(site,0-test),kind);
+    saveEdgeCleanup(marker,site,test);
+    selectionDrops.push(cleanupByName(marker));
+    return 0;
+}
+// An earlier end already released the complement of the old guard.
+// On the next end, discharge old AND NOT remaining and keep only the
+// intersection. Preserve the old cleanup key for existing unwind edges.
+bool narrowSelection(int32 index,int32 site,int32 kind) {
+    int32 j=selectionDrops.size()-1;
+    while (j>=0 && selectionDrops[j]!=index) { j=j-1; }
+    if (j<0 || cleanupOwner[index]!=site) { return false; }
+    int32 remaining=retainedOn(site,kind);
+    if (remaining==0) { return false; }
+    int32 prior=cleanupGuard[index];
+    if (remaining==prior || remaining==alwaysEdge) { return true; }
+    int32 before=normalizeExit(prior);
+    int32 after=normalizeExit(remaining);
+    int32 both=fresh();
+    result(both);
+    emitText("and i1 ");
+    reg(before);
+    emitText(", ");
+    reg(after);
+    emitText("\n");
+    int32 ended=fresh();
+    result(ended);
+    emitText("xor i1 ");
+    reg(before);
+    emitText(", ");
+    reg(both);
+    emitText("\n");
+    releaseSite(scheduledDrop(site,ended),kind);
+    int32 marker=cleanupName[index];
+    cleanupName[index]= -1;
+    saveEdgeCleanup(marker,site,both);
+    selectionDrops[j]=cleanupByName(marker);
+    return true;
+}
+
+bool detachSharedName(int32 i,int32 marker,bool conditionalEnd) {
+    int32 kind=localType[i];
+    int32 name=localName[i];
+    int32 site=localStorage[i];
+    if ((i<scopeBegin && !splitLocal(i)) || site==emptySite || !sharedIdentity(kind,name) ||
+        residualFor(i)>=0 || nestedDropIndex(i)>=0 || joinsOnDrop(kind)) { return false; }
+    int32 previousOrders=orderPublic.size();
+    if (!hasWholeAlias(site,kind)) {
+        if (conditionalEnd || loanDepth!=0 || i<scopeBegin) { return false; }
+        int32 test=retainedOn(site,kind);
+        if (test==0) { return false; }
+        if (test!=emptySite) {
+            releaseUnselected(site,kind,test,marker);
+            orderMarker.push(marker);
+            orderPublic.push(name);
+            orderTest.push(test);
+        }
+    }
+    int32 k=0;
+    while (k<joinedOwners) {
+        if (joinedOwnerNames[k]==name) { joinedOwnerNames[k]=marker; }
+        k=k+1;
+    }
+    keptSlots.push(i);
+    keptTokens.push(marker);
+    keptNames.push(name);
+    keptReplacement.push(emptySite);
+    if (conditionalEnd) { conditionalNames.push(name); }
+    else { conditionalNames.push(-1); }
+    // A second detach renames the storage, not its destruction slot.
+    int32 order=0;
+    while (order<previousOrders) {
+        if (orderPublic[order]==name) { orderPublic[order]=marker; }
+        order=order+1;
+    }
+    localName[i]=marker;
+    bindLocal(name,kind);
+    return true;
+}
+
+// A same-scope rebind or explicit end of the last alias can discharge
+// the obligation early. An inner scope cannot retire an outer obligation.
+// A conditional slot exists only on the edge where the selected
+// reference names it. On that edge a forwarded reference to the same
+// choice is a whole-object witness. A projected field is not.
+// A borrow of the public replacement can see the old instance
+// only on the path where that instance is still owned by its name.
+bool currentSelection(int32 i,int32 site) {
+    int32 u=partialPublic.size();
+    while (u>0) {
+        u=u-1;
+        if (partialSlot[u]==i && partialPublic[u]>=0) {
+            int32 k=cleanupByName(partialPublic[u]);
+            if (k>=0 && cleanupOwner[k]==site && cleanupGuard[k]==partialClear[u]) { return true; }
+        }
+    }
+    return false;
+}
+
+int32 endDetachedLifetime(int32 i,int32 site,int32 kind) {
+    vector<int32> saved=new vector<int32>();
+    int32 j=0;
+    while (j<liveLocals) {
+        if (localType[j]==kind+1 && localStorage[j]!=emptySite && currentSelection(i,localStorage[j])) {
+            saved.push(j);
+            saved.push(localStorage[j]);
+            localStorage[j]=emptySite;
+        }
+        j=j+1;
+    }
+    endLifetime(site,kind);
+    j=0;
+    while (j<saved.size()) {
+        localStorage[saved[j]]=saved[j+1];
+        j=j+2;
+    }
+    return 0;
+}
+vector<int32> anonymousSelection=new vector<int32>();
+vector<int32> originalForSelection=new vector<int32>();
+int32 selectedOriginal(int32 site) {
+    int32 j=anonymousSelection.size();
+    while (j>0) {
+        j=j-1;
+        if (anonymousSelection[j]==site) {
+            return originalForSelection[j];
+        }
+    }
+    return emptySite;
+}
+
+bool keptAlias(int32 i,int32 site,int32 kind) {
+    int32 old=selectedOriginal(site);
+    if (old!=emptySite) {
+        // An alias of only the original cannot retain the new instance.
+        int32 a=0;
+        while (a<liveLocals) {
+            if (localType[a]==kind+1) {
+                int32 from=wholeAliasSite(a);
+                if (from!=emptySite && mayAlias(site,from) && !wholeOrigin(from,old)) { return true; }
+            }
+            a=a+1;
+        }
+        return false;
+    }
+    if (hasWholeAlias(site,kind)) { return true; }
+    if (cleanupByName(localName[i])<0) {
+        int32 test=retainedOn(site,kind);
+        if (test==0) { return false; }
+        if (test!=emptySite) {
+            int32 k=0;
+            while (k<partialMarker.size()) {
+                if (partialMarker[k]==localName[i]) {
+                    int32 a=0;
+                    while (a<liveLocals) {
+                        if (localType[a]==kind+1 && currentSelection(i,localStorage[a])) { return false; }
+                        a=a+1;
+                    }
+                    error("conditional alias end needs a definite owner");
+                }
+                k=k+1;
+            }
+            releaseUnselected(site,kind,test,localName[i]);
+        }
+        return true;
+    }
+    if (narrowSelection(cleanupByName(localName[i]),site,kind)) { return true; }
+    int32 j=0;
+    while (j<liveLocals) {
+        if (localType[j]==kind+1) {
+            if (retainedBinding(j)==site) { return true; }
+            int32 other=wholeAliasSite(j);
+            if (other!=emptySite && mayAlias(other,site)) { return true; }
+        }
+        j=j+1;
+    }
+    return false;
+}
+
+int32 finishSharedAlias(int32 former,int32 kind,int32 at) {
+    if (former==emptySite || !isBorrow(kind)) { return 0; }
+    int32 k=keptSlots.size();
+    while (k>0) {
+        k=k-1;
+        int32 i=keptSlots[k];
+        if ((i>=scopeBegin || splitLocal(i)) && i<liveLocals && localName[i]==keptTokens[k] &&
+            localType[i]==kind-1 && localStorage[i]!=emptySite) {
+            int32 site=localStorage[i];
+            if (mayAlias(former,site) && !keptAlias(i,site,kind-1)) {
+                if (conditionalNames[k]>=0) {
+                    return error("ending the last alias needs a definite owner release on every path");
+                }
+                int32 saved=destructionToken;
+                destructionToken=at;
+                int32 old=selectedOriginal(site);
+                if (old!=emptySite) { endRenewedOrigins(site,old,kind-1); }
+                else { endDetachedLifetime(i,site,kind-1); }
+                destructionToken=saved;
+                // A nested arm still has to export the public slot.
+                // Ending its last alias changes the drop predicate, not
+                // the identity of the declaration in the parent frame.
+                if (!partialAliasEnd(i,site,kind-1)) {
+                    releaseSite(ownerCleanupSite(i),kind-1);
+                    localStorage[i]=emptySite;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+// A partial clear leaves a hidden original slot and an empty public
+// binding. Its name and its storage have different validity predicates.
+// A signed SSA condition describes the arm that cleared the public name.
+vector<int32> partialPublic=new vector<int32>();
+vector<int32> partialSlot=new vector<int32>();
+vector<int32> partialClear=new vector<int32>();
+vector<int32> partialReturn=new vector<int32>();
+// A whole alias may still own a cleanup on the cleared arm after it
+// loses unconditional read permission. This table is never used as
+// ordinary read authority. Ending or rebinding it ends that obligation.
+vector<int32> retainedName=new vector<int32>();
+vector<int32> retainedSite=new vector<int32>();
+int32 retainedBinding(int32 local) {
+    int32 k=retainedName.size();
+    while (k>0) {
+        k=k-1;
+        if (retainedName[k]==localName[local]) { return retainedSite[k]; }
+    }
+    return emptySite;
+}
+
+int32 takeRetainedBinding(int32 local) {
+    int32 k=retainedName.size();
+    while (k>0) {
+        k=k-1;
+        if (retainedName[k]==localName[local]) {
+            retainedName[k]= -1;
+            return retainedSite[k];
+        }
+    }
+    return emptySite;
+}
+
+int32 partialIndex(int32 i) {
+    int32 u=partialPublic.size();
+    while (u>0) {
+        u=u-1;
+        if (partialPublic[u]==localName[i]) { return u; }
+    }
+    return -1;
+}
+
+int32 forgetPartial(int32 u,int32 marker) {
+    if (guardedSlot==partialSlot[u]) { guardedAccess= -1; }
+    partialPublic[u]= -1;
+    int32 j=0; while (j<partialMarker.size()) {
+        if (partialMarker[j]==marker) { partialMarker[j]= -1; }
+        j=j+1;
+    }
+    return 0;
+}
+// A choice aliases the old object exclusively on the cleared edge.
+// The opposite edge selects a distinct instance before overwriting it.
+bool keptOnClear(int32 origin,int32 old,int32 clear) {
+    int32 c=findReleaseChoice(origin);
+    if (c<0) { return false; }
+    return (choiceTest[c]==clear && choiceLeft[c]==old && !mayAlias(choiceRight[c],old)) ||
+    (choiceTest[c]==0-clear && choiceRight[c]==old && !mayAlias(choiceLeft[c],old));
+}
+
+int32 endRenewedOrigins(int32 site,int32 old,int32 t) {
+    if (site==old) { return 0; }
+    if (!mayAlias(site,old)) { return endLifetime(site,t); }
+    int32 c=findReleaseChoice(site);
+    if (c<0) { return error("replacement needs distinct original and incoming storage"); }
+    endRenewedOrigins(choiceLeft[c],old,t);
+    return endRenewedOrigins(choiceRight[c],old,t);
+}
+// Commit only after the RHS succeeds. Before this point a constructor
+// failure must unwind the original obligations, in their original order.
+int32 commitPartial(int32 u,int32 i,int32 site,int32 target) {
+    int32 left=partialSlot[u];
+    int32 marker=localName[left];
+    int32 old=localStorage[left];
+    int32 t=localType[i];
+    int32 clear=partialClear[u];
+    int32 name=localName[i];
+    int32 prev=destructionToken;
+    destructionToken=target;
+    partialPublic[u]= -1;
+    if (guardedSlot==left) { guardedAccess= -1; }
+    int32 inserted=cleanupByName(name);
+    if (inserted>=0) {
+        // One arm filled the cleared name before the join. The public
+        // address is then a phi of a new instance and the original.
+        // Retire only the new instance on that arm, leaving the old
+        // origin available to an independent alias of the original.
+        int32 c=findReleaseChoice(localStorage[i]);
+        if (c<0 || cleanupGuard[inserted]!=clear) {
+            return error("conditional replacement lacks its incoming storage proof");
+        }
+        // The old site can occur at several leaves of nested
+        // selections. Kill every fresh origin without killing the old
+        // witnesses on the arm that only dropped a name.
+        endRenewedOrigins(localStorage[i],old,t);
+        releaseSite(cleanupKey[inserted],t);
+        cleanupName[inserted]= -1;
+    }
+    int32 previous=cleanupByName(marker);
+    int32 retained=clear;
+    if (previous>=0 && cleanupGuard[previous]!=0-clear) {
+        int32 j=0;
+        while (j<partialMarker.size()) {
+            if (partialMarker[j]==marker) {
+                // A later independent branch ended the last alias on
+                // only some cleared paths. The live-name edge still
+                // discharges its own original at this commit.
+                int32 prior=normalizeExit(cleanupGuard[previous]);
+                int32 arm=normalizeExit(clear);
+                retained=fresh();
+                result(retained);
+                emitText("and i1 ");
+                reg(prior);
+                emitText(", ");
+                reg(arm);
+                emitText("\n");
+                cleanupName[previous]= -1;
+            }
+            j=j+1;
+        }
+    }
+    if (cleanupByName(marker)>=0) {
+        // A name detached while an alias was live keeps its later
+        // position even if that alias ended before the new assignment.
+        endLifetime(old,t);
+        releaseSite(ownerCleanupSite(left),t);
+        int32 k=0;
+        bool detached=false;
+        while (k<partialMarker.size()) {
+            if (partialMarker[k]==marker) {
+                detached=true;
+                partialMarker[k]= -1;
+            }
+            k=k+1;
+        }
+        if (detached) {
+            localStorage[left]=emptySite;
+            orderMarker.push(marker);
+            orderPublic.push(name);
+            orderTest.push(clear);
+            localStorage[i]=site;
+        } else {
+            localName[left]=name;
+            localStorage[left]=site;
+            localName[i]=marker;
+            localStorage[i]=emptySite;
+            if (left<expiredAt.size()) { expiredAt[left]= -1; }
+        }
+    } else {
+        // On the cleared edge a whole alias kept the original alive.
+        // On the other edge the overwrite expires every dependent loan.
+        // Preserve a selected loan only if it denotes a different
+        // object on exactly the edge where the original is destroyed.
+        vector<int32> preserve=new vector<int32>();
+        int32 j=0;
+        while (j<liveLocals) {
+            if (localType[j]==t+1 && localStorage[j]!=emptySite) {
+                int32 origin=localStorage[j];
+                if (wholeOrigin(origin,old)) {
+                    retainedName.push(localName[j]);
+                    retainedSite.push(old);
+                    if (partialReturn[u]>=0 && partialReturn[u]>target) {
+                        permitGuardedReturn(partialReturn[u],bodyEnd[activeFunction]-1,left,marker,clear>0,localName[j]);
+                    }
+                } else {
+                    if (keptOnClear(origin,old,clear)) {
+                        preserve.push(j);
+                        preserve.push(origin);
+                        localStorage[j]=emptySite;
+                    } }
+            }
+            j=j+1;
+        }
+        endLifetime(old,t);
+        j=0; while (j<preserve.size()) {
+            localStorage[preserve[j]]=preserve[j+1];
+            j=j+2;
+        }
+        releaseSite(scheduledDrop(old,0-clear),t);
+        saveEdgeCleanup(marker,old,retained);
+        j=0; while (j<partialMarker.size()) {
+            if (partialMarker[j]==marker) { partialMarker[j]= -1; }
+            j=j+1;
+        }
+        orderMarker.push(marker);
+        orderPublic.push(name);
+        orderTest.push(clear);
+        localStorage[i]=site;
+        if (i<expiredAt.size()) { expiredAt[i]= -1; }
+    }
+    destructionToken=prev;
+    return 0;
+}
+// Removing one member of a reversed pair leaves a single unambiguous
+// obligation. A larger permutation must be proved again before editing it.
+// Match by incoming path, including a common outer decision above a
+// reversed pair. A shared leaf set alone would lose the path correlation.
+bool samePair(int32 x,int32 y,int32 u,int32 v) {
+    if ((x==u && y==v) || (x==v && y==u)) { return true; }
+    int32 a=findReleaseChoice(x);
+    int32 b=findReleaseChoice(y);
+    int32 c=findReleaseChoice(u);
+    int32 d=findReleaseChoice(v);
+    if (a<0 || b<0 || c<0 || d<0 || choiceTest[a]!=choiceTest[b] ||
+        choiceTest[a]!=choiceTest[c] || choiceTest[a]!=choiceTest[d]) { return false; }
+    return samePair(choiceLeft[a],choiceLeft[b],choiceLeft[c],choiceLeft[d]) &&
+    samePair(choiceRight[a],choiceRight[b],choiceRight[c],choiceRight[d]);
+}
+// A previously captured throw edge must keep its original destructor
+// address. Snapshot the new correspondence only on successful commit.
+int32 renewDropKey(int32 i,int32 key) {
+    if (key>=0) {
+        cleanupName[key]= -1;
+        saveEdgeCleanup(localName[i],localStorage[i],cleanupGuard[key]);
+    }
+    return 0;
+}
+
+bool dissolvePair(int32 i) {
+    if (blockDepth!=1 || (partialIndex(i)<0 && hasWholeAlias(localStorage[i],localType[i]))) { return false; }
+    int32 j=orderedBinding.size();
+    while (j>0) {
+        j=j-1;
+        if (orderedBinding[j]==localStorage[i]) {
+            int32 k=orderedBinding.size();
+            while (k>0) {
+                k=k-1;
+                if (k!=j && orderedBinding[k]!=orderedAddress[k] &&
+                    samePair(orderedBinding[j],orderedBinding[k],orderedAddress[j],orderedAddress[k])) {
+                    int32 peer=liveLocals;
+                    while (peer>0) {
+                        peer=peer-1;
+                        if (localStorage[peer]==orderedBinding[k] && owns(localType[peer])) {
+                            int32 a=cleanupByName(localName[i]);
+                            int32 b=cleanupByName(localName[peer]);
+                            if ((a<0)!=(b<0) || (a>=0 && cleanupGuard[a]!=cleanupGuard[b])) { return false; }
+                            renewDropKey(i,a);
+                            renewDropKey(peer,b);
+                            orderedAddress[k]=orderedBinding[k];
+                            orderedAddress[j]=orderedBinding[j];
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+// A join pre-scan runs before the arm updates localStorage. Account
+// for straight-line rebindings from a different, known local owner.
+// This only chooses a lowering. The arm must still prove the borrow.
+bool reboundBefore(int32 alias,int32 owner,int32 at) {
+    while (at>=5 && kinds[at-1]==59) {
+        if (kinds[at-4]!=1 || kinds[at-3]!=61 || kinds[at-2]!=1 ||
+            (kinds[at-5]!=123 && kinds[at-5]!=59)) { return false; }
+        if (sameName(at-4,localName[alias])) {
+            int32 other=findLocal(at-2);
+            return other>=0 && localType[other]==localType[owner] &&
+            localStorage[other]!=emptySite && !mayAlias(localStorage[other],localStorage[owner]);
+        }
+        at=at-4;
+    }
+    return false;
+}
+// A post-join assignment can use the same edge cleanup as a clear.
+// Match an actual arm, never just a shared origin leaf. detachSharedName
+// still requires a consistent guard across all live choices.
+bool selectedWholeSite(int32 candidate,int32 site) {
+    int32 k=findReleaseChoice(candidate);
+    return k>=0 && (choiceLeft[k]==site || choiceRight[k]==site);
+}
+
+bool aliasReadAfter(int32 j,int32 at) {
+    int32 k=at;
+    bool straight=true;
+    while (k<bodyEnd[activeFunction]) {
+        if (kinds[k]==123 || kinds[k]==125) { straight=false; }
+        if (kinds[k]==1 && sameName(k,localName[j]) && kinds[k-1]!=46) {
+            if (kinds[k+1]!=61) { return true; }
+            // A simple unconditional rebind kills this use chain.
+            // Never infer that from an assignment in another arm.
+            if (straight && kinds[k+2]==1 && kinds[k+3]==59 && !sameName(k+2,localName[j])) { break; }
+        }
+        k=k+1;
+    }
+    return false;
+}
+// If a name is dead, preserve the ordinary replacement and its drop point.
+bool liveWholeUse(int32 i,int32 site,int32 at,int32 plannedWrite) {
+    if (site==emptySite || i<paramCount[activeFunction] || !sharedIdentity(localType[i],localName[i]) ||
+        joinsOnDrop(localType[i]) || carriesViews(localType[i]) || loanDepth!=0 ||
+        iterLoan>=0 || breakTarget!=0 || catchDepth!=0 || joinedOwner(i)) { return false; }
+    int32 j=liveLocals;
+    while (j>0) {
+        j=j-1;
+        if (localType[j]==localType[i]+1 && localStorage[j]!=emptySite &&
+            (localStorage[j]==site || (partialIndex(i)<0 &&
+            ((plannedWrite<0 && i>=scopeBegin && selectedWholeSite(localStorage[j],site)) ||
+            (boundedLocalRecord(localType[i]) && mayAlias(localStorage[j],site))))) &&
+            (plannedWrite<0 || !reboundBefore(j,i,plannedWrite))) {
+            if (aliasReadAfter(j,at)) { return true; }
+        }
+    }
+    return false;
+}
+// Commit after, never before, the potentially throwing allocation. Give
+// the old object a lexical cleanup slot; new reads use the new address.
+bool retainAssignment(int32 i,int32 token,int32 freshSite) {
+    int32 old=localStorage[i];
+    if (freshSite==emptySite || !independentResult(token+2,localType[i]) ||
+        !liveWholeUse(i,old,cursor,-1) || cleanupByName(localName[i])>=0 ||
+        (i<scopeBegin && !splitLocal(i)) || !localChoice(old) || !localChoice(freshSite)) { return false; }
+    // Every leaf of a stack selection stays in this frame. For records
+    // without resources, no additional destructor position is required.
+    if (boundedLocalRecord(localType[i]) && (stackSelection(old) || extendStack(old))) {
+        localStorage[i]=freshSite;
+        return true;
+    }
+    if (!detachSharedName(i,token+1,false)) { return false; }
+    localStorage[liveLocals-1]=freshSite;
+    return true;
+}
+
+int32 retireOrdered(int32 i) {
+    if (orderedSite(localStorage[i])!=localStorage[i] && !dissolvePair(i)) {
+        return error("reassignment needs a proven remaining destructor order");
+    }
+    return 0;
+}
+
+int32 replace(int32 i) {
+    if (storeNames.size()>0 && !named(cursor,"null")) {
+        int32 slot=storeSlot(i);
+        if (slot>=0) { return updateStoreBinding(i,slot); }
+    }
+    if (carryBase>=0) {
+        int32 plan=carryDestination(i);
+        if (plan>=0) {
+            return carryCommit(plan);
+        }
+    }
+    if (cursor==loopPublish) { return commitLoopLocal(i); }
+    bool reordered=owns(localType[i]) && orderedSite(localStorage[i])!=localStorage[i];
+    if (reordered) {
+        if (named(cursor,"null") && kinds[cursor+1]==59) { retireOrdered(i); }
+        else { if (!named(cursor,"new") && !owningFactory(cursor,localType[i])) {
+                return error("ordered replacement requires a fresh object");
+            } }
+    }
+    int32 partial=partialIndex(i);
+    if (partial>=0) {
+        if (i<scopeBegin || partialSlot[partial]<scopeBegin || loanDepth!=0 || !owns(localType[i])) {
+            return error("conditional overwrite requires a local owner in the current scope");
+        }
+        int32 hidden=partialSlot[partial];
+        int32 original=localStorage[hidden];
+        int32 labelName=localName[hidden];
+        int32 kind=localType[i];
+        int32 write=cursor-2;
+        bool acceptsOwner=named(cursor,"new") || owningFactory(cursor,kind) ||
+        (mutableSequence(kind) && kinds[cursor]==91);
+        if (localStorage[i]!=emptySite && ((!acceptsOwner && !named(cursor,"null")) || cleanupByName(localName[i])<0)) {
+            return error("replacing a conditional instance requires a fresh owned result");
+        }
+        if (named(cursor,"null") && kinds[cursor+1]==59) {
+            if (cleanupByName(labelName)>=0) { commitPartial(partial,i,emptySite,write); }
+            else {
+                if (localStorage[i]!=emptySite) {
+                    int32 key=cleanupByName(localName[i]);
+                    int32 j=0;
+                    bool retained=false;
+                    while (j<liveLocals) {
+                        if (localType[j]==kind+1 && wholeAliasSite(j)==localStorage[i]) { retained=true; }
+                        j=j+1;
+                    }
+                    if (retained) {
+                        // The public selection is now anonymous. The
+                        // original remains at its own lexical position,
+                        // and the new object is still owed only on its edge.
+                        if (!hasWholeAlias(original,kind) || !detachSharedName(i,write+1,false)) {
+                            return error("clearing a selected replacement needs a separate surviving owner");
+                        }
+                        cleanupName[key]=write+1;
+                        anonymousSelection.push(localStorage[i]);
+                        originalForSelection.push(original);
+                        forgetPartial(partial,labelName);
+                        cursor=cursor+2;
+                        return 0;
+                    }
+                    endRenewedOrigins(localStorage[i],original,kind);
+                    releaseSite(cleanupKey[key],kind);
+                    cleanupName[key]= -1;
+                    localStorage[i]=emptySite;
+                }
+                if (!hasWholeAlias(original,kind)) {
+                    int32 test=retainedOn(original,kind);
+                    if (test!=partialClear[partial]) { return error("conditional clear needs a whole surviving alias"); }
+                    releaseUnselected(original,kind,test,labelName);
+                }
+                forgetPartial(partial,labelName);
+            }
+            cursor=cursor+2;
+            return 0;
+        }
+        if (acceptsOwner) {
+            int32 nextSite=placeInit(localType[i],mutableSequence(localType[i]));
+            if (reordered) { retireOrdered(i); }
+            bool keptOriginal=false;
+            // The clear destroyed the object on exactly one edge. A
+            // selected alias names it only on the other. Keep that edge's
+            // existing cleanup and give the new instance its own slot.
+            int32 prior=cleanupByName(labelName);
+            if (!reordered && prior>=0 && localStorage[i]==emptySite &&
+                cleanupGuard[prior]==0-partialClear[partial] && cleanupOwner[prior]==original &&
+                independentResult(write+2,kind) && localChoice(nextSite)) {
+                int32 j=0; while (j<liveLocals) {
+                    if (localType[j]==kind+1 && keptOnClear(localStorage[j],original,cleanupGuard[prior]) &&
+                        aliasReadAfter(j,cursor)) {
+                        forgetPartial(partial,labelName);
+                        localStorage[i]=nextSite;
+                        need(59);
+                        return 0;
+                    }
+                    j=j+1;
+                }
+            }
+            if (independentResult(write+2,kind) && cleanupByName(labelName)<0 && localChoice(nextSite)) {
+                int32 selected=localStorage[i];
+                int32 key=cleanupByName(localName[i]);
+                // A borrow taken after the join follows the selected address,
+                // including the renewed instance on just one predecessor.
+                if (!reordered && key>=0 && liveWholeUse(i,selected,cursor,-1) && hasWholeAlias(original,kind) &&
+                    detachSharedName(i,write+1,false)) {
+                    cleanupName[key]=write+1;
+                    anonymousSelection.push(selected);
+                    originalForSelection.push(original);
+                    forgetPartial(partial,labelName);
+                    localStorage[liveLocals-1]=nextSite;
+                    need(59);
+                    return 0;
+                }
+                // A pre-branch witness retains only the original. Discharge
+                // the prior renewal on its own edge before publishing the new one.
+                if (liveWholeUse(i,original,cursor,-1) &&
+                    (!reordered || !liveWholeUse(i,selected,cursor,-1))) {
+                    if (key>=0) {
+                        endRenewedOrigins(selected,original,kind);
+                        releaseSite(cleanupKey[key],kind);
+                        cleanupName[key]= -1;
+                    }
+                    forgetPartial(partial,labelName);
+                    localStorage[i]=nextSite;
+                    keptOriginal=true;
+                }
+            }
+            if (!keptOriginal) { commitPartial(partial,i,nextSite,write); }
+            if (reordered && localStorage[i]==nextSite) {
+                // The new obligation follows the one remaining renewal.
+                // The non-renewing edge retains the original lexical order.
+                int32 publicName=localName[i];
+                localName[i]=write+1;
+                localStorage[i]=emptySite;
+                bindLocal(publicName,kind);
+                localStorage[liveLocals-1]=nextSite;
+            }
+            need(59);
+            return 0;
+        }
+        if (named(cursor,"view")) { cursor=cursor+1; }
+        if (kinds[cursor]!=1 || kinds[cursor+1]!=59) {
+            return error("conditional overwrite requires an owned result or a named alias");
+        }
+        int32 source=findLocal(cursor);
+        if (source<0 || localStorage[source]==emptySite) {
+            return error("conditional rebinding needs a live local source");
+        }
+        int32 referent=placeInit(kind+1,false);
+        if (!restoreSharedOwner(i,referent)) {
+            if (mayAlias(original,referent) && !keptOnClear(referent,original,partialClear[partial])) {
+                return error("conditional rebinding overlaps the replaced owner");
+            }
+            commitPartial(partial,i,emptySite,write);
+            if (isBorrow(localType[source])) { liveSite(source); }
+            int32 dest=findLocal(write);
+            if (dest<0) { return error("lost conditional assignment target"); }
+            localType[dest]=kind+1;
+            localStorage[dest]=referent;
+        }
+        need(59);
+        return 0;
+    }
+    int32 pending=conditionalNames.size();
+    while (pending>0) {
+        pending=pending-1;
+        if (conditionalNames[pending]==localName[i]) {
+            return error("reassignment needs a definite owner release on every path");
+        }
+    }
+    if (iterLoan>=0 && cursor<iterLimit && iterBinding(savedLoan(i))>=0) { return writeIterBorrow(i); }
+    int32 target=cursor-2;
+    bool explicitView=named(cursor,"view") && kinds[cursor+1]==1 && kinds[cursor+2]==59;
+    if (explicitView) {
+        cursor=cursor+1;
+        if (owns(localType[i])) {
+            if (routineHandle(localType[i]) || (!ordinary(localType[i]) && !mutableSequence(localType[i]))) {
+                return error("a view assignment requires a record or mutable collection");
+            }
+            return bindSharedLocal(i,target);
+        }
+    }
+    int32 saved=savedLoan(i);
+    int32 at=cursor;
+    int32 parent=namedSourceLoan(localType[i]);
+    if (saved>=0 || parent>=0) {
+        if (i<scopeBegin && blockDepth!=handlerBindingDepth && parent>=0 && saved>=0 && loanSites[parent]==loanSites[saved] && loanRoots[parent]==loanRoots[saved]) {
+            // An identical origin can cross a nested scope without an address phi.
+            readLoan(parent,at);
+            readLoan(saved,at);
+            cursor=cursor+1;
+            need(59);
+            return 0;
+        }
+        if (saved>=0 && keyword("null")) {
+            int32 prior=wholeAliasSite(i);
+            endBoundName(localName[i],at);
+            if (shareSemantics(localName[i])) { finishSharedAlias(prior,localType[i],target); }
+            need(59);
+            return 0;
+        }
+        if (i<scopeBegin && (saved<0 || blockDepth!=handlerBindingDepth)) {
+            return error("conditional outer ownership change requires a joined contract");
+        }
+        int32 root=emptySite;
+        int32 backing=emptySite;
+        int32 creation= -1;
+        if (parent>=0) {
+            creation=eventLoan.size();
+            backing=readLoan(parent,at);
+            root=loanRoots[parent];
+            cursor=cursor+1;
+        } else {
+            // A recovered binding may acquire a fresh, directly owned origin.
+            // More complex RHSs use ordinary lexical place analysis below.
+            int32 owner=findLocal(at);
+            if (owner>=0 && kinds[at+1]==59 && owns(localType[owner])) {
+                backing=placeInit(localType[i],false);
+                root=backing;
+            } else {
+                if (i<scopeBegin) { return error("conditional outer ownership change requires a joined contract"); }
+            }
+        }
+        if (backing!=emptySite) {
+            int32 prior=wholeAliasSite(i);
+            if (saved>=0) { endBoundName(localName[i],at); }
+            // Sibling handlers enter from the original throw sites. Their
+            // diagnostic anchor belongs to the pre-handler binding.
+            localStorage[i]=emptySite;
+            if (saved<0) { rememberBindingExpiry(i,at); }
+            startBoundLoan(localName[i],backing,root,creation);
+            if (shareSemantics(localName[i])) { finishSharedAlias(prior,localType[i],target); }
+            need(59);
+            return 0;
+        }
+    }
+    if (named(cursor,"null") && kinds[cursor+1]==59 && detachSharedName(i,target+1,false)) {
+        cursor=cursor+2;
+        return 0;
+    }
+    if (cursor==exitWrite) {
+        exitResult=ownedInit(localType[i]);
+        need(59);
+        if (named(cursor,"raise")) {
+            raisedAfterCommit=fresh();
+            catchLabels[catchDepth-1]=raisedAfterCommit;
+        } else {
+            if (kinds[cursor]!=125) {
+                return error("factory commit must end the protected block");
+            }
+        }
+        return 0;
+    }
+    if (joinedOwner(i)) { return replaceJoinedOwner(i); }
+    if (carriedView(i)) {
+        if (cursor==carriedViewAssignment) { return writeCarriedView(i); }
+        if (!named(cursor,"null")) { return error("loop-carried view requires its verified assignment"); }
+    }
+    if (shareSemantics(localName[i]) && owns(localType[i]) && !routineHandle(localType[i]) &&
+        (ordinary(localType[i]) || mutableSequence(localType[i])) && !named(cursor,"null") && !named(cursor,"new")) {
+        if (kinds[cursor]==1 && kinds[cursor+1]==59) { return bindSharedLocal(i,target); }
+        if (ordinary(localType[i]) && !owningFactory(cursor,localType[i])) {
+            bool move=kinds[cursor]==1 && kinds[cursor+1]==46 && named(cursor+2,"transfer") &&
+            kinds[cursor+3]==40 && kinds[cursor+4]==41 && kinds[cursor+5]==59;
+            if (!move) { return error("use a fresh binding for a projected view or an explicit owned result for replacement"); }
+        }
+    }
+    bool independent=splitLocal(i) && (named(cursor,"null") ||
+        (owns(localType[i]) && ordinary(localType[i]) && !carriesViews(localType[i]) &&
+        cleanupByName(localName[i])<0 && (named(cursor,"new") || owningFactory(cursor,localType[i]))) ||
+        (isBorrow(localType[i]) && kinds[cursor]==1 && kinds[cursor+1]==59));
+    if (i < scopeBegin && !independent && !(isBorrow(localType[i]) && verifiedOwnerWrite(at)) && !checkedHandlerDrop(i) && !checkedConditionalDrop(i)) {
+        return error("conditional outer ownership change requires a joined contract");
+    }
+    int32 site = emptySite;
+    if (!keyword("null")) {
+        bool ownedSequence=owns(localType[i]) && mutableSequence(localType[i]) && shareSemantics(localName[i]);
+        site = placeInit(localType[i],ownedSequence);
+    }
+    if (owns(localType[i])) {
+        if (localStorage[i] != emptySite) {
+            if (!reordered && retainAssignment(i,target,site)) {
+                accept(59);
+                return 0;
+            }
+            if (reordered) { retireOrdered(i); }
+            int32 oldToken=destructionToken;
+            destructionToken=at;
+            if (at>=2 && kinds[at-1]==61 && kinds[at-2]==1) { destructionToken=at-2; }
+            endLifetime(localStorage[i], localType[i]);
+            destructionToken=oldToken;
+            releaseSite(ownerCleanupSite(i), localType[i]);
+            if (site==emptySite) { clearNestedDrop(i); }
+        }
+    }
+    // Construction has committed. A failure before this point must still
+    // unwind the old conditional owner at its original position.
+    int32 previous=residualFor(i);
+    if (previous>=0) {
+        releaseSite(residualPointer[previous],localType[i]);
+        residualName[previous]=-1;
+    }
+    if (saved>=0) { endBoundName(localName[i],at); }
+    int32 former=localStorage[i];
+    if (isBorrow(localType[i]) && former==emptySite) { former=takeRetainedBinding(i); }
+    localStorage[i] = site;
+    if (shareSemantics(localName[i])) { finishSharedAlias(former,localType[i],target); }
+    if (i<expiredAt.size()) {
+        expiredAt[i]= -1;
+        if (site==emptySite && nestedDrops>0 && nestedDropIndex(i)>=0) {
+            expiredAt[i]=at;
+            if (at>=2 && kinds[at-1]==61 && kinds[at-2]==1) { expiredAt[i]=at-2; }
+        }
+    }
+    if (i<joinedRoutine.size()) { joinedRoutine[i]=0; }
+    accept(59);
+    return 0;
+}

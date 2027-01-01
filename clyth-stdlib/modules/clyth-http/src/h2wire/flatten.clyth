@@ -1,0 +1,162 @@
+// H2O lib/http2/hpack.c output header table and CONTINUATION framing.
+// Copyright (c) 2014-2016 DeNA Co., Ltd., Kazuho Oku, Fastly, Inc. MIT.
+int32 h2HpackEncodeHeader(view<H2HpackTable> table,view<Vector<uint8>> out,int32 at,view<H2HpackHeader> field) {
+    // Original Clyth implementation of the RFC 7541 section 6.2.3 contract.
+    // An explicit never-index disposition applies even on a table hit and at
+    // every value length. Encode a literal name and an uncompressed value.
+    if (field.neverIndex) {
+        out[at]=16;
+        int32 pos=at+1+h2HpackEncodeString(out,at+1,field.name,0,field.name.size());
+        int32 size=field.value.size();
+        pos=pos+h2HpackEncodeInt(out,pos,0,cast<int64>(size),7);
+        out.copyRange(pos,field.value,0,size);
+        return pos+size-at;
+    }
+    int32 match=table.findOutput(field);
+    if (match>0) { return h2HpackEncodeInt(out,at,128,cast<int64>(match),7); }
+    bool sensitive=false;
+    if (!sensitive && field.token>=0) { sensitive=h2TokenFlags[field.token*8+6]!=0; }
+    sensitive=sensitive && field.value.size()<20;
+    int32 pos=at; int64 nameIndex=cast<int64>(-match);
+    if (nameIndex==0) {
+        out[pos]=64; pos=pos+1;
+        pos=pos+h2HpackEncodeString(out,pos,field.name,0,field.name.size());
+    } else {
+        if (sensitive) { pos=pos+h2HpackEncodeInt(out,pos,16,nameIndex,4); }
+        else { pos=pos+h2HpackEncodeInt(out,pos,64,nameIndex,6); }
+    }
+    if (sensitive) {
+        pos=pos+h2HpackEncodeInt(out,pos,0,field.value.length,7);
+        out.copyRange(pos,field.value,0,field.value.size()); pos=pos+field.value.size();
+    } else {
+        pos=pos+h2HpackEncodeString(out,pos,field.value,0,field.value.size());
+        table.addLimited(field,32);
+    }
+    return pos-at;
+}
+// Borrow request text through the dynamic-table lookup. Only an encoder miss
+// constructs the field whose bytes may outlive this response.
+int32 h2EncodeTextField(view<H2HpackTable> table,view<Vector<uint8>> out,int32 at,int32 token,string value) {
+    int32 indexed=table.findText(token,value);
+    if (indexed!=0) { return h2HpackEncodeInt(out,at,128,cast<int64>(indexed),7); }
+    H2HpackHeader field=new H2HpackHeader(); field.token=token;
+    h2StaticBytes(field.name,h2TokenNames[token]); h2StaticBytes(field.value,value);
+    return h2HpackEncodeHeader(table,out,at,field);
+}
+int32 h2HpackEncodeStatus(view<Vector<uint8>> out,int32 at,int32 status) {
+    int32 index=0;
+    if (status==200) { index=8; } if (status==204) { index=9; } if (status==206) { index=10; }
+    if (status==304) { index=11; } if (status==400) { index=12; } if (status==404) { index=13; }
+    if (status==500) { index=14; }
+    if (index>0) { out[at]=cast<uint8>(128+index); return 1; }
+    out[at]=8; out[at+1]=3; out[at+2]=cast<uint8>(48+status/100);
+    out[at+3]=cast<uint8>(48+status/10%10); out[at+4]=cast<uint8>(48+status%10); return 5;
+}
+int32 h2HpackEncodeLength(view<Vector<uint8>> out,int32 at,uint64 length) {
+    // Write backwards into the already reserved output, including zero.
+    uint64 remaining=length; int32 width=1;
+    while (remaining>=10) { remaining=remaining/10; width=width+1; }
+    out[at]=15; out[at+1]=13; out[at+2]=cast<uint8>(width);
+    int32 pos=at+3+width;
+    while (pos>at+3) {
+        pos=pos-1; out[pos]=cast<uint8>(48+length%10); length=length/10;
+    }
+    return 3+width;
+}
+int32 h2HpackFixupFrames(view<H2Buffer> buffer,int32 start,int32 type,int64 stream,int32 maximum,int32 flags) {
+    if (maximum<1 || maximum>16777215 || start<0 || buffer.size<9 || start>buffer.size-9) { return -1; }
+    view<Vector<uint8>> data=buffer.data(); int32 payload=buffer.size-start-9;
+    if (payload<=maximum) {
+        h2EncodeFrameHeader(data,buffer.start+start,cast<int64>(payload),cast<int64>(type),cast<int64>(bit_or(flags,4)),stream);
+        return payload;
+    }
+    h2EncodeFrameHeader(data,buffer.start+start,cast<int64>(maximum),cast<int64>(type),cast<int64>(flags),stream);
+    int32 offset=start+9+maximum;
+    while (true) {
+        int32 left=buffer.size-offset; buffer.reserve(9);
+        int32 pos=buffer.start+offset;
+        data.copyRange(pos+9,data,pos,left); buffer.size=buffer.size+9;
+        if (left<=maximum) { h2EncodeFrameHeader(data,pos,cast<int64>(left),9,4,stream); return payload; }
+        h2EncodeFrameHeader(data,pos,cast<int64>(maximum),9,0,stream); offset=offset+9+maximum;
+    }
+    return -1;
+}
+int32 h2HpackFlattenFields(view<H2Buffer> buffer,view<H2HpackTable> table,int64 capacity,int64 stream,
+                          int32 maximum,view<H2HpackBlock> block,string server,string contentType,bool endStream,bool trailers) {
+    if (maximum<1 || maximum>16777215 || capacity<0 || stream<1 || stream>2147483647) { return -1; }
+    int64 space=14; int32 i=0;
+    if (!trailers) { space=space+37+server.length+5; if (contentType.length!=0) { space=space+33+contentType.length; } if (block.status<100 || block.status>999) { return -1; } }
+    while (i<block.count) { view<H2HpackHeader> f=block.headers[i]; space=space+f.name.length+f.value.length+21; i=i+1; }
+    if (space>2147483647) { return -1; }
+    int32 start=buffer.size; buffer.reserve(cast<int32>(space));
+    view<Vector<uint8>> out=buffer.data(); int32 at=buffer.start+start+9;
+    if (capacity<table.limit()) { table.resize(capacity); at=at+h2HpackEncodeInt(out,at,32,capacity,5); }
+    if (!trailers) {
+        at=at+h2HpackEncodeStatus(out,at,block.status);
+        if (server.length!=0) {
+            at=at+h2EncodeTextField(table,out,at,65,server);
+        }
+        if (contentType.length!=0) { at=at+h2EncodeTextField(table,out,at,31,contentType); }
+    }
+    i=0; while (i<block.count) {
+        view<H2HpackHeader> field=block.headers[i];
+        at=at+h2HpackEncodeHeader(table,out,at,field); i=i+1;
+    }
+    if (!trailers && block.contentLength!=18446744073709551615) { at=at+h2HpackEncodeLength(out,at,block.contentLength); }
+    buffer.size=at-buffer.start; int32 flags=0; if (endStream) { flags=1; }
+    return h2HpackFixupFrames(buffer,start,1,stream,maximum,flags);
+}
+int32 h2HpackFlattenResponse(view<H2Buffer> buffer,view<H2HpackTable> table,int64 capacity,int64 stream,
+                           int32 maximum,view<H2HpackBlock> block,string server,bool endStream) {
+    return h2HpackFlattenFields(buffer,table,capacity,stream,maximum,block,server,"",endStream,false);
+}
+int32 h2HpackFlattenTrailers(view<H2Buffer> buffer,view<H2HpackTable> table,int64 capacity,int64 stream,
+                           int32 maximum,view<H2HpackBlock> block) {
+    return h2HpackFlattenFields(buffer,table,capacity,stream,maximum,block,"","",true,true);
+}
+
+// The static method, scheme and path indexes are shared by HEADERS and
+// PUSH_PROMISE. Other pseudo fields use the same output table as ordinary fields.
+int32 h2EncodePseudo(view<H2HpackTable> table,view<Vector<uint8>> out,int32 at,string name,string value) {
+    int32 index=0;
+    if (name==":method") { if (value=="GET") { index=2; } if (value=="POST") { index=3; } }
+    if (name==":scheme") { if (value=="http") { index=6; } if (value=="https") { index=7; } }
+    if (name==":path") { if (value=="/") { index=4; } if (value=="/index.html") { index=5; } }
+    if (index>0) { out[at]=cast<uint8>(128+index); return 1; }
+    H2HpackHeader field=new H2HpackHeader(); h2StaticBytes(field.name,name); h2StaticBytes(field.value,value);
+    field.token=h2NameToken(field.name); return h2HpackEncodeHeader(table,out,at,field);
+}
+int32 h2HpackFlattenRequest(view<H2Buffer> buffer,view<H2HpackTable> table,int64 capacity,int64 stream,
+                           int32 maximum,view<H2HpackBlock> block,bool endStream,bool ownExpect,int64 parentStream) {
+    bool push=parentStream!=0; if (stream<1 || stream>2147483647 || parentStream<0 || parentStream>2147483647 ||
+        maximum<1 || maximum>16777215 || capacity<0 || (push && maximum<4)) { return -1; }
+    bool protocol=bit_and(block.pseudoMap,16)!=0 || block.protocolName.length!=0;
+    bool oldConnect=!push && block.method=="CONNECT" && !protocol;
+    int64 space=168+block.method.length+block.authority.length+block.scheme.length+block.protocolName.length;
+    if (!oldConnect) { space=space+block.path.length; }
+    int32 i=0;
+    while (i<block.count) { view<H2HpackHeader> f=block.headers[i]; space=space+f.name.length+f.value.length+21; i=i+1; }
+    if (space>2147483647) { return -1; }
+    int32 start=buffer.size; buffer.reserve(cast<int32>(space)); view<Vector<uint8>> out=buffer.data();
+    int32 at=buffer.start+start+9;
+    if (push) { h2WriteWord(out,at,cast<uint64>(stream),4); at=at+4; }
+    if (capacity<table.limit()) { table.resize(capacity); at=at+h2HpackEncodeInt(out,at,32,capacity,5); }
+    at=at+h2EncodePseudo(table,out,at,":method",block.method);
+    if (!oldConnect) { at=at+h2EncodePseudo(table,out,at,":scheme",block.scheme); }
+    at=at+h2EncodePseudo(table,out,at,":authority",block.authority);
+    if (!oldConnect) { at=at+h2EncodePseudo(table,out,at,":path",block.path); }
+    if (!push && protocol) { at=at+h2EncodePseudo(table,out,at,":protocol",block.protocolName); }
+    if (!push && ownExpect) { at=at+h2EncodePseudo(table,out,at,"expect","100-continue"); }
+    i=0;
+    while (i<block.count) {
+        view<H2HpackHeader> field=block.headers[i];
+        if (field.token>=0 && h2TokenNames[field.token]=="accept-encoding" && string_from_bytes(field.value)=="gzip, deflate") {
+            out[at]=144; at=at+1;
+        } else { at=at+h2HpackEncodeHeader(table,out,at,field); }
+        i=i+1;
+    }
+    buffer.size=at-buffer.start;
+    if (push) { return h2HpackFixupFrames(buffer,start,5,parentStream,maximum,0); }
+    int32 flags=0; if (endStream) { flags=1; }
+    return h2HpackFixupFrames(buffer,start,1,stream,maximum,flags);
+}

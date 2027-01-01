@@ -1,0 +1,580 @@
+--- a/captures.clyth
++++ b/captures.clyth
+@@ -168,6 +168,9 @@
+             return error("backing_from supports only one owned buffer field");
+         }
+     }
++    if (methodOwner[fn]!=0) { if (named(at+1,"this")) {
++        backingField(fn,0); return 0;
++    } }
+     int32 i=0;
+     while (i<paramCount[fn]) {
+         int32 formal=paramBase[fn]+i;
+@@ -185,12 +188,17 @@
+     if (kinds[path]==59) { return -1; }
+     int32 t=backingType(paramType[paramBase[fn]+formal]);
+     if (!ordinary(t)) { return error("projected backing requires a borrowed ordinary record"); }
+-    int32 f=fieldLookup(t,path+1);
++    int32 f=lookupRecordField(t,path+1,methodOwner[fn]);
+     if (f<0) { return error("unknown projected backing field"); }
+     int32 kind=fieldType[f];
+-    if (!owns(kind) || !denseVector(kind)) { return error("projected backing requires an owned dense buffer field"); }
++    bool supported=denseVector(kind);
++    if (directory(kind)) { if (!fixedDirectory(kind) && owns(element(kind))) { supported=true; } }
++    if (!owns(kind) || !supported) { return error("projected backing requires an owned buffer field"); }
+     if (!isBorrow(declType[fn])) { return error("projected backing requires a direct view result"); }
+-    if (backingType(declType[fn])!=kind) { return error("projected backing must match the returned view type"); }
++    int32 wanted=backingType(declType[fn]);
++    if (wanted!=kind) {
++        if (!directory(kind) || wanted!=element(kind)) { return error("projected backing must match the field or one of its owned elements"); }
++    }
+     return f;
+ }
+ bool matchesBackingFormal(int32 site, int32 formal) {
+@@ -199,7 +207,16 @@
+     if (f<0) { return site==parent; }
+     int32 i=0;
+     while (i<adopted) {
+-        if (adoptedParent[i]==parent && adoptedField[i]==f && adoptedSite[i]==site) { return true; }
++        if (adoptedParent[i]==parent && adoptedField[i]==f) {
++            int32 directorySite=adoptedSite[i];
++            if (directory(fieldType[f]) && backingType(declType[activeFunction])!=fieldType[f]) {
++                int32 child=0;
++                while (child<memberships) {
++                    if (parentSite[child]==directorySite && hasOrigin(childSite[child],site)) { return true; }
++                    child=child+1;
++                }
++            } else { if (directorySite==site) { return true; } }
++        }
+         i=i+1;
+     }
+     return false;
+@@ -241,7 +258,13 @@
+         int32 formal=backingFormal(fn);
+         if (formal>=0) {
+             int32 f=backingField(fn,formal);
+-            if (f>=0) { return fieldOrigins(dst,argValues[base+formal],f); }
++            if (f>=0) {
++                if (directory(fieldType[f]) && wanted!=fieldType[f]) {
++                    int32 owner=symbolicSite(); fieldOrigins(owner,argValues[base+formal],f);
++                    return includeMembers(dst,owner);
++                }
++                return fieldOrigins(dst,argValues[base+formal],f);
++            }
+             int32 t=callType(fn,io,formal);
+             if (backingType(t)!=wanted) { return error("backing contract requires a direct backing type"); }
+             includeOrigins(dst,argValues[base+formal]); return 0;
+--- a/constructors.clyth
++++ b/constructors.clyth
+@@ -84,8 +84,8 @@
+         bool single = kinds[cursor+1] == 44;
+         if (kinds[cursor+1] == 41) { single = true; }
+         if (single) {
+-            int32 owner = findLocal(need(1));
+-            if (owner < scopeBegin) { return error("consumption needs a local owner in this scope"); }
++            int32 argument=need(1); int32 owner=findLocal(argument);
++            if (owner<0 || (owner<scopeBegin && argument!=checkedAdoptArgument)) { return error("consumption needs a local owner in this scope"); }
+             if (localType[owner] != expected) { return error("cannot consume a view or an owner of another type"); }
+             if (arenaPathSite(liveSite(owner))) { return error("arena Path cannot transfer out of its lexical binding"); }
+             return owner;
+--- a/directory.clyth
++++ b/directory.clyth
+@@ -456,12 +456,14 @@
+ int32 checkedMoveSource= -1;
+ // The first transfer proof admits handlers that only inspect scalar state.
+ // A handler with arbitrary side effects needs a separate membership join.
+-bool observingMoveHandlers(int32 at,int32 limit) {
++bool observingMoveHandlers(int32 at,int32 limit) { return observeTransferHandlers(at,limit,false); }
++bool observeTransferHandlers(int32 at,int32 limit,bool terminal) {
+     while (at<limit && named(at,"catch")) {
+         at=at+1; if (kinds[at]!=40) { return false; }
+         while (at<limit && kinds[at]!=41) { at=at+1; }
+         at=at+1; if (at>=limit || kinds[at]!=123) { return false; }
+-        at=at+1; if (kinds[at]!=125) {
++        at=at+1; if (terminal && kinds[at]==125) { return false; }
++        if (kinds[at]!=125) {
+             if (!named(at,"return")) { return false; } at=at+1;
+             while (at<limit && kinds[at]!=59) {
+                 int32 k=kinds[at];
+@@ -471,7 +473,9 @@
+                     if (directory(t) && kinds[at+1]==46 && named(at+2,"size") &&
+                         kinds[at+3]==40 && kinds[at+4]==41) { at=at+5; }
+                     else { if (denseVector(t) && kinds[at+1]==91 && kinds[at+2]==2 && kinds[at+3]==93) { at=at+4; }
+-                    else { if (!guardScalar(t)) { return false; } at=at+1; } }
++                    else { if (terminal && ordinary(t) && kinds[at+1]==46 && kinds[at+2]==1) {
++                        int32 field=fieldJoinField(t,at+2); if (field<0 || !guardScalar(fieldType[field])) { return false; } at=at+3;
++                    } else { if (!guardScalar(t)) { return false; } at=at+1; } } }
+                 } else {
+                     if (k!=2 && k!=43 && k!=45 && k!=42 && k!=40 && k!=41) { return false; }
+                     at=at+1;
+@@ -483,6 +487,21 @@
+     }
+     return true;
+ }
++int32 checkedAdoptArgument= -1;
++int32 checkedAdoptMember= -1;
++// A failed transactional append returns the original owner to a terminating
++// handler. A continuing handler or another possible throw needs a wider join.
++int32 tryAdoptArgument(int32 open) {
++    if (catchDepth!=0 || blockDepth!=1 || breakTarget!=0 || loanDepth!=0 || open+9>=bodyEnd[activeFunction]) { return -1; }
++    if (kinds[open]!=123 || kinds[open+1]!=1 || kinds[open+2]!=46 || kinds[open+3]!=1 ||
++        kinds[open+4]!=40 || kinds[open+5]!=1 || kinds[open+6]!=41 || kinds[open+7]!=59 || kinds[open+8]!=125 || !named(open+9,"catch")) { return -1; }
++    int32 recv=findLocal(open+1); int32 source=findLocal(open+5);
++    if (recv<0 || source<0 || recv==source || joinedOwner(recv) || joinedOwner(source) || !ordinary(localType[recv])) { return -1; }
++    int32 fn=methodLookup(localType[recv],open+3);
++    if (fn<0 || receiverAppendField(fn)<0 || paramType[paramBase[fn]+1]!=localType[source]) { return -1; }
++    if (!observeTransferHandlers(open+9,bodyEnd[activeFunction],true)) { return -1; }
++    return open+5;
++}
+ int32 tryMoveSource(int32 open) {
+     if (catchDepth!=0 || blockDepth!=1 || breakTarget!=0 || loanDepth!=0 || open+13>=bodyEnd[activeFunction]) { return -1; }
+     if (kinds[open]!=123 || kinds[open+1]!=1 || kinds[open+2]!=46 || !named(open+3,"push") ||
+@@ -686,6 +705,107 @@
+     }
+     return false;
+ }
++// Reject a transfer into a receiver if the element could carry a caller
++// loan or a recursively owned path back to the receiving directory.
++bool closedPayload(int32 t,int32 depth) {
++    if (isBorrow(t) || depth>32 || routineHandle(t)) { return false; }
++    if (!managedType(t) || denseVector(t)) { return true; }
++    if (directory(t)) { return closedPayload(element(t),depth+1); }
++    if (!ordinary(t)) { return false; }
++    int32 f=fieldStart(t); int32 end=f+recordFields(t);
++    while (f<end) { if (!closedPayload(fieldType[f],depth+1)) { return false; } f=f+1; }
++    return true;
++}
++// `adopts item into this.entries;` is transactional. The named argument
++// belongs to the caller until a successful store into the receiver field.
++int32 receiverAppendField(int32 fn) {
++    int32 at=bodyBegin[fn]+1;
++    if (!named(at,"adopts")) { return -1; }
++    int32 owner=methodOwner[fn]; int32 base=paramBase[fn];
++    if (owner==0 || paramCount[fn]!=2 || declType[fn]!=voidType || !owns(paramType[base+1]) ||
++        at+16!=bodyEnd[fn]-1 || !sameName(at+1,paramName[base+1]) || !named(at+2,"into") ||
++        !named(at+3,"this") || kinds[at+4]!=46 || kinds[at+5]!=1 || kinds[at+6]!=59 ||
++        !named(at+7,"this") || kinds[at+8]!=46 || !sameName(at+9,at+5) || kinds[at+10]!=46 ||
++        !named(at+11,"push") || kinds[at+12]!=40 || !sameName(at+13,at+1) || kinds[at+14]!=41 || kinds[at+15]!=59) {
++        return error("adopts requires a single store of the named argument into the declared receiver field");
++    }
++    int32 field=fieldJoinField(owner,at+5);
++    if (field<0) { return error("adopts names an unknown receiver field"); }
++    int32 kind=fieldType[field];
++    if (!owns(kind) || !directory(kind) || fixedDirectory(kind) || element(kind)!=paramType[base+1] ||
++        !closedPayload(element(kind),0)) { return error("adopts needs an owned growable field and an element without external borrows"); }
++    return field;
++}
++int32 receiverFieldAnchor(int32 receiver,int32 ownerKind,int32 field) {
++    int32 local=liveLocals-1;
++    while (local>=0) { if (localType[local]==ownerKind && localStorage[local]==receiver) { break; } local=local-1; }
++    if (local<0) { return error("storing an owner into a receiver field needs a lexical owning receiver"); }
++    int32 projected=symbolicSite(); fieldOrigins(projected,receiver,field);
++    int32 i=0;
++    while (i<adopted) {
++        if (adoptedParent[i]==receiver && adoptedField[i]==field) { return adoptedSite[i]; }
++        i=i+1;
++    }
++    return error("storing into a receiver field requires one known backing");
++}
++// A body with exactly one destructive call has an unambiguous projected
++// effect. Unknown methods and arbitrary writers do not receive this contract.
++int32 receiverEraseField(int32 fn) {
++    int32 owner=methodOwner[fn];
++    if (owner==0 || paramCount[fn]!=1 || declType[fn]!=voidType) { return -1; }
++    int32 at=bodyBegin[fn]+1;
++    if (at+8!=bodyEnd[fn]-1 || !named(at,"this") || kinds[at+1]!=46 || kinds[at+2]!=1 ||
++        kinds[at+3]!=46 || !named(at+4,"clear") || kinds[at+5]!=40 || kinds[at+6]!=41 || kinds[at+7]!=59) { return -1; }
++    int32 field=fieldJoinField(owner,at+2);
++    if (field<0) { return -1; }
++    int32 kind=fieldType[field];
++    if (!owns(kind) || !directory(kind) || fixedDirectory(kind) || !closedPayload(element(kind),0)) { return -1; }
++    return field;
++}
++// Record cleanup can recurse through record fields and primitive buffers. A
++// private native token or user cleanup hook can run code outside this proof.
++bool structuralDrop(int32 t,int32 depth) {
++    if (depth>32 || isBorrow(t)) { return false; }
++    if (guardScalar(t) || t==textType || denseVector(t)) { return true; }
++    if (directory(t)) { return structuralDrop(element(t),depth+1); }
++    if (!ordinary(t) || routineHandle(t) || cleanupFn[(t-100)/4]>=0) { return false; }
++    int32 field=fieldStart(t); int32 end=field+recordFields(t);
++    while (field<end) {
++        if (!structuralDrop(fieldType[field],depth+1)) { return false; }
++        field=field+1;
++    }
++    return true;
++}
++int32 invalidateReceiverElements(int32 receiver,int32 ownerKind,int32 field,int32 at) {
++    if (!structuralDrop(element(fieldType[field]),0)) {
++        return error("clearing a receiver field requires a verified non-reentrant element destructor");
++    }
++    int32 local=liveLocals-1;
++    while (local>=scopeBegin) {
++        if (localType[local]==ownerKind && localStorage[local]==receiver) { break; }
++        local=local-1;
++    }
++    // In an independently compiled caller an argument may have aliases that
++    // cannot be seen here. Forwarding requires its own verified summary.
++    if (local<scopeBegin || breakTarget!=0 || blockDepth!=1 || catchDepth!=0) {
++        return error("clearing an owned field requires a proven lexical receiver");
++    }
++    int32 i=0;
++    while (i<origins) { if (originSite[i]==receiver) { return error("clearing a field needs one live receiver"); } i=i+1; }
++    int32 fieldSite=symbolicSite(); fieldOrigins(fieldSite,receiver,field);
++    i=0;
++    while (i<adopted) {
++        if (adoptedParent[i]==receiver && adoptedField[i]==field) {
++            int32 dir=adoptedSite[i];
++            invalidateDirectoryMembers(dir,fieldType[field],at,false);
++            // Further calls can append new elements with a new lifetime.
++            addMember(dir,symbolicSite(),element(fieldType[field]));
++            return 0;
++        }
++        i=i+1;
++    }
++    return error("clearing a field requires one verified backing directory");
++}
+ int32 appendDirectorySlot(int32 dir,int32 site) {
+     int32 committed=fresh(); result(committed); emitText("call i1 @dir.append(ptr ");
+     managedAddress(dir);
+@@ -705,8 +825,11 @@
+             return error("push requires a directory owner");
+         }
+     }
++    return pushDirectoryPlace(dir,t,owner<scopeBegin);
++}
++int32 pushDirectoryPlace(int32 dir,int32 t,bool acrossScope) {
+     int32 kind = element(t);
+-    if (owner < scopeBegin) {
++    if (acrossScope) {
+         if (!owns(kind)) { return error("borrowed insertion crosses a control-flow scope"); }
+         openDirectory(dir);
+     }
+@@ -722,7 +845,9 @@
+     if (consumeBinding) {
+         int32 source = need(1);
+         namedOwner = findLocal(source);
+-        if (namedOwner < scopeBegin) { return error("push requires a live local owner"); }
++        if (namedOwner < scopeBegin) {
++            if (namedOwner<0 || receiverAppendField(activeFunction)<0 || localName[namedOwner]!=paramName[paramBase[activeFunction]+1]) { return error("push requires a live local owner"); }
++        }
+         require(localType[namedOwner], kind);
+         site = liveSite(namedOwner);
+         if (arenaPathSite(site)) { return error("arena Path cannot transfer out of its lexical binding"); }
+@@ -731,7 +856,7 @@
+     }
+     need(41);
+     if (owns(kind)) { stableAddress(site); }
+-    checkCaptures(site, kind, owner < scopeBegin);
++    checkCaptures(site,kind,acrossScope);
+     if (localBatchFillBase!=0 && dir==localBatchDirectory) {
+         if (site!=localBatchItem || namedOwner<0) { return error("unproved member in deferred batch fill"); }
+         localStorage[namedOwner]=emptySite;
+--- a/exceptions.clyth
++++ b/exceptions.clyth
+@@ -1359,6 +1359,10 @@
+     return 0;
+ }
+ int32 tryStatement() {
++    int32 previousAdopt=checkedAdoptArgument; int32 previousMember=checkedAdoptMember;
++    int32 adopting=tryAdoptArgument(cursor); checkedAdoptArgument=adopting; checkedAdoptMember= -1;
++    int32 adoptedLocal= -1; int32 adoptedOriginal=emptySite;
++    if (adopting>=0) { adoptedLocal=findLocal(adopting); adoptedOriginal=liveSite(adoptedLocal); }
+     int32 move=tryMoveSource(cursor); int32 moveType=0;
+     if (move>=0) { moveType=element(localType[findLocal(move)]); }
+     int32 previousMove=checkedMoveSource; checkedMoveSource=move;
+@@ -1387,6 +1391,12 @@
+     }
+     tracingThrows=true; tracingDepth=catchDepth+1;
+     catchDepth=catchDepth+1; int32 ended=block(); catchDepth=catchDepth-1; checkedMoveSource=previousMove;
++    int32 adoptedMember=checkedAdoptMember; checkedAdoptArgument=previousAdopt; checkedAdoptMember=previousMember;
++    int32 newParent=emptySite;
++    if (adopting>=0) {
++        if (adoptedMember<0 || adoptedMember>=memberships || childSite[adoptedMember]!=adoptedOriginal) { return error("missing transactional append commit"); }
++        newParent=parentSite[adoptedMember];
++    }
+     int32 f=factoryBase; while (f<factoryDepth) {
+         localStorage[factoryLocals[f]]=factoryOrigins[f]; f=f+1;
+     }
+@@ -1410,6 +1420,7 @@
+     vector<int32> cleanupEndedAt=new vector<int32>();
+     if (ended==0) { saveCleanupEdge(cleanupRows,sites.size()); branch(done); }
+     label(dispatch);
++    if (adopting>=0) { localStorage[adoptedLocal]=adoptedOriginal; parentSite[adoptedMember]=emptySite; }
+     if (!named(cursor,"catch")) { return error("try requires a catch clause"); }
+     vector<int32> groups=new vector<int32>(); vector<int32> groupUses=new vector<int32>();
+     vector<int32> continuingFields=new vector<int32>();
+@@ -1527,6 +1538,7 @@
+     }
+     if (parent) { forwardUncaught(sites.size(),definitions,edges,groups); }
+     summarizedExit=true; emitFailureExit( -1); summarizedExit=false;
++    if (adopting>=0) { localStorage[adoptedLocal]=emptySite; parentSite[adoptedMember]=newParent; }
+     if (ended==0) { label(done); joinCleanupEdges(cleanupDrops,cleanupEndedAt,sites,cleanupRows);
+         if (nestedEnd>nestedBase) {
+             enterNestedDispatch(nestedBase,nestedEnd,-1,groups,sites,sites.size()+1,cleanupRows,true,true);
+--- a/iteration.clyth
++++ b/iteration.clyth
+@@ -144,9 +144,17 @@
+         int32 fn=surfaceMethod(kind,"values");
+         if (fn<0) { return error("iteration requires a sequence or values method"); }
+         if (paramCount[fn]!=1) { return error("iteration values method takes no arguments"); }
+-        kind=declType[fn]; if (!owns(kind)) { return error("values must return an owned sequence"); }
+-        invokeSyntax(member,fn,0,true,site,3); site=member;
+-        bindLocal(start,kind); localStorage[liveLocals-1]=site;
++        kind=declType[fn];
++        if (isBorrow(kind)) {
++            int32 formal=backingFormal(fn);
++            if (formal!=0 || backingField(fn,formal)<0) { return error("borrowed iteration needs a checked receiver field"); }
++            int32 pointer=invokeSyntax(member,fn,0,true,site,3);
++            site=viewAddress(member,pointer); kind=backingType(kind);
++        } else {
++            if (!owns(kind)) { return error("values must return a sequence"); }
++            invokeSyntax(member,fn,0,true,site,3); site=member;
++            bindLocal(start,kind); localStorage[liveLocals-1]=site;
++        }
+     }
+     if (!denseVector(kind)) { if (!directory(kind)) { return error("foreach requires a sequence"); } }
+     int32 entry=fresh(); int32 test=fresh(); int32 body=fresh(); int32 step=fresh(); int32 end=fresh(); int32 next=fresh();
+--- a/lifetimes.clyth
++++ b/lifetimes.clyth
+@@ -273,7 +273,7 @@
+         i = i + 1;
+     }
+     int32 child = symbolicSite();
+-    adoptField(parent,f,child);
++    adoptFieldFrom(parent,f,child,formalOrigin(parent));
+     if (formalOrigin(parent)) { allowFormalLeaf(child); }
+     return includeOrigins(dst,child);
+ }
+@@ -291,12 +291,17 @@
+     if (!found) { fieldLeaf(dst,base,f); }
+     return 0;
+ }
+-int32 adoptField(int32 base, int32 f, int32 from) {
++int32 adoptField(int32 base,int32 f,int32 from) { return adoptFieldFrom(base,f,from,false); }
++int32 adoptFieldFrom(int32 base,int32 f,int32 from,bool incomingField) {
+     // Methods may append default owners through a growable field. Retain
+     // exact existing origins and model the additional directory-owned tail.
+     if (directory(fieldType[f])) { if (!fixedDirectory(fieldType[f])) {
+         if (!imprecise(from)) { openDirectory(from); }
+-        addMember(from,symbolicSite(),element(fieldType[f]));
++        int32 tail=symbolicSite();
++        // Only a lazily projected incoming field can authorize its unknown
++        // initial members as caller-backed. A new local object cannot use this path.
++        if (incomingField) { allowFormalLeaf(tail); }
++        addMember(from,tail,element(fieldType[f]));
+     } }
+     int32 i = 0;
+     while (i < origins) {
+--- a/ownership.clyth
++++ b/ownership.clyth
+@@ -141,6 +141,9 @@
+     return pointer;
+ }
+ int32 owedCleanup(int32 local) {
++    if (paramCount[activeFunction]==2 && localName[local]==paramName[paramBase[activeFunction]+1]) {
++        if (receiverAppendField(activeFunction)>=0) { return emptySite; }
++    }
+     if (localStorage[local]!=emptySite) { return ownerCleanupSite(local); }
+     int32 i=residualFor(local); if (i>=0) { return residualPointer[i]; }
+     return emptySite;
+@@ -278,12 +281,13 @@
+ }
+ 
+ int32 failureEdge() { return failureWithDescriptor( -1); }
+-// A locally compiled fallible scalar body returns zero on every exceptional
+-// exit. Zero is also a legal value, so only that predecessor queries the ABI
+-// failure state. The caller still runs its own unwind for a genuine failure.
++// Ordinary Clyth callees return zero (or null for a borrow) on every
++// exceptional exit. The sentinel can also be a valid result, so only
++// that predecessor needs to inspect the exception state.
+ int32 scalarResultEdge(int32 value,int32 kind) {
+     int32 ambiguous=fresh(); result(ambiguous); emitText("icmp eq "); llvmType(kind);
+-    emitText(" "); reg(value); emitText(", 0\n");
++    emitText(" "); reg(value);
++    if (isBorrow(kind)) { emitText(", null\n"); } else { emitText(", 0\n"); }
+     int32 verify=fresh(); int32 success=fresh();
+     conditional(ambiguous,verify,success); label(verify); failureEdge();
+     branch(success); return label(success);
+@@ -295,6 +299,7 @@
+     }
+     if (io!=0) { return failureEdge(); }
+     if (kind==textType) { return propagatedPointer(fn,value, -1); }
++    if (isBorrow(kind) && declKind[fn]==1) { return scalarResultEdge(value,kind); }
+     if (kind==truth) { return scalarResultEdge(value,kind); }
+     if (integerBits(kind)>0) { return scalarResultEdge(value,kind); }
+     return failureEdge();
+--- a/parser.clyth
++++ b/parser.clyth
+@@ -144,7 +144,7 @@
+         if (method) { if (i == 0) { implicit = true; } }
+         if (implicit) { v = receiver; } else {
+         if (owns(expected)) {
+-            if (fn==constructorOf(methodOwner[fn])) {
++            if (fn==constructorOf(methodOwner[fn]) || receiverAppendField(fn)>=0) {
+                 consumed=consumingArgument(expected); v=liveSite(consumed);
+             } else {
+                 // An Indexable value parameter is a normal independent value.
+@@ -300,6 +300,10 @@
+             }
+         }
+     }
++    if (io==0 && method && indexMode==0) {
++        int32 erased=receiverEraseField(fn);
++        if (erased>=0) { invalidateReceiverElements(receiver,methodOwner[fn],erased,name); }
++    }
+     int32 snapshotSource= -1;
+     if (method && io==0 && iterLoan>=0 && owns(t) && exactViewCopy(fn,t)) { snapshotSource=iterRecordPlace(receiver); }
+     if (loanDepth>0) {
+@@ -310,6 +314,12 @@
+         }
+         if (!safe) { killLoans(emptySite,name); }
+     }
++    int32 adoption= -1;
++    int32 adoptedDirectory=emptySite;
++    if (io==0 && method && indexMode==0) {
++        adoption=receiverAppendField(fn);
++        if (adoption>=0) { adoptedDirectory=receiverFieldAnchor(receiver,methodOwner[fn],adoption); }
++    }
+     int32 localsBeforeArgs=liveLocals;
+     if (indexMode==3) {
+         verifyInputBorrow(fn,callType(fn,io,0),receiver,method,name);
+@@ -319,6 +329,7 @@
+     if (method) { if (io==0) { if (indexMode==0) { if (liveLocals==localsBeforeArgs) {
+         int32 fused=reuseProbe(name,fn,receiver,base); if (fused>=0) { diagnosticSpan(name,"lookup-fusion"); return fused; }
+     } } } }
++    if (adoption>=0) { checkConstructorArguments(fn,base); }
+     if (scratch) { int32 slot=byteArgumentSlot(base); if (slot>=0) { return emitByteArgument(base,slot); } }
+     int32 callee=fn; int32 constantFlag=0; int32 outer=0;
+     // Owned forwarders retain their verified result and cleanup edges.
+@@ -354,7 +365,7 @@
+     emitText(")");
+     if (io==0) { if (exposeLoopWindow(callee)) { emitText(" alwaysinline"); } }
+     emitText("\n");
+-    if (liveLocals>localsBeforeArgs) {
++    if (adoption<0 && liveLocals>localsBeforeArgs) {
+         // The callee owns its by-value parameters on both return edges.
+         int32 arg=localsBeforeArgs;
+         while (arg<liveLocals) { endLifetime(localStorage[arg],localType[arg]); arg=arg+1; }
+@@ -402,6 +413,14 @@
+             requireCalleeResult(fn,id, -1); summarizedExit=false; iterCallBefore= -1; iterCallAfter= -1;
+         } else { if (handoff) { propagatedPointer(fn,id, -1); } else { checkCallOutcome(id,t,name,fn,io); } } }
+     }
++    if (adoption>=0) {
++        // The status check above has a separate exceptional predecessor.
++        // Only the continuing path commits the move into the directory.
++        int32 owned=argumentOwner[base+1];
++        if (checkedAdoptArgument==name+2) { checkedAdoptMember=memberships; }
++        addMember(adoptedDirectory,argValues[base+1],element(fieldType[adoption]));
++        localStorage[owned]=emptySite; liveLocals=localsBeforeArgs;
++    }
+     if (snapshotSource>0) { newIterCapture(name,fieldStart(t),snapshotSource,emptySite); }
+     if (handoff) { viewAddress(name,id); }
+     if (directory(t)) {
+@@ -957,6 +976,7 @@
+         else { if (named(cursor,"mutates_scalar")) {
+             scalarMutationContract(cursor); cursor=cursor+5;
+         } }
++        if (named(cursor,"adopts")) { receiverAppendField(activeFunction); cursor=cursor+7; }
+         if (named(cursor,"backing_from")) {
+             int32 formal=backingFormal(activeFunction);
+             if (backingField(activeFunction,formal)>=0) { cursor=cursor+5; }
+--- a/records.clyth
++++ b/records.clyth
+@@ -23,16 +23,16 @@
+     return 0 - resourceBase[(backingType(t) - 100) / 4] - 1;
+ }
+ int32 recordFields(int32 t) { return resourceCount[(backingType(t) - 100) / 4]; }
+-int32 fieldLookup(int32 t, int32 name) {
++int32 lookupRecordField(int32 t,int32 name,int32 callerType) {
+     int32 i = fieldStart(t);
+     int32 end = i + recordFields(t);
+     while (i < end) {
+         if (sameName(fieldName[i], name)) {
+             if (privateField[i] != 0) {
+-                if (methodOwner[activeFunction]!=backingType(t)) {
++                if (callerType!=backingType(t)) {
+                     bool trusted=false;
+-                    if (starts[name]<trustedLength()) { if (methodOwner[activeFunction]!=0) {
+-                        int32 caller=resourceName[(methodOwner[activeFunction]-100)/4];
++                    if (starts[name]<trustedLength()) { if (callerType!=0) {
++                        int32 caller=resourceName[(callerType-100)/4];
+                         int32 holder=resourceName[(backingType(t)-100)/4];
+                         if (approvedStorageRecord(caller-1)) { trusted=approvedStorageRecord(holder-1); }
+                     } }
+@@ -45,6 +45,11 @@
+     }
+     return error("unknown record field");
+ }
++int32 fieldLookup(int32 t,int32 name) {
++    int32 context=0;
++    if (activeFunction>=0 && activeFunction<methodOwner.size()) { context=methodOwner[activeFunction]; }
++    return lookupRecordField(t,name,context);
++}
+ bool projectsTo(int32 owner, int32 wanted) {
+     owner = backingType(owner);
+     if (owner == wanted) { return true; }
+@@ -91,6 +96,7 @@
+     return resultValue;
+ }
+ int32 recordDeclaration() {
++    int32 firstMethod=methodOwner.size();
+     int32 name = need(1);
+     int32 t = resourceType(name);
+     int32 index = (t - 100) / 4;
+@@ -170,10 +176,8 @@
+                     int32 pt=0;
+                     if (equalable) { if (named(member,"equals")) { if (keyword("auto")) { pt=t+1; } } }
+                     if (pt==0) { pt=parseType(); }
+-                    if (owns(pt)) { if (!ctor) {
+-                        bool byValue=false; if (indexable) { byValue=named(member,"on_write_index"); }
+-                        if (!byValue) { return error("owning parameters require a consuming contract"); }
+-                    } }
++                    // Validate each owned argument after the complete record
++                    // declaration, once its storage fields and body are known.
+                     // A constructor may forward a checked static function. Callback fields and results remain disallowed.
+                     paramType.push(pt);
+                     paramName.push(need(1));
+@@ -221,6 +225,20 @@
+         }
+     }
+     accept(59);
++    int32 checkedMethod=firstMethod;
++    while (checkedMethod<methodOwner.size()) {
++        if (methodOwner[checkedMethod]==t && checkedMethod!=constructorFn[index]) {
++            int32 arg=1;
++            while (arg<paramCount[checkedMethod]) {
++                if (owns(paramType[paramBase[checkedMethod]+arg])) {
++                    bool byValue=indexable && named(declName[checkedMethod],"on_write_index");
++                    if (!byValue && receiverAppendField(checkedMethod)<0) { return error("owning parameters require a consuming contract"); }
++                }
++                arg=arg+1;
++            }
++        }
++        checkedMethod=checkedMethod+1;
++    }
+     if (indexable) {
+         int32 read=readIndexMethod[index]; int32 write=writeIndexMethod[index];
+         if (read<0) { return error("missing Indexable reader"); } if (write<0) { return error("missing Indexable writer"); }
+@@ -316,6 +334,21 @@
+     if (directory(backingType(ft))) {
+         if (kinds[cursor]==91) { return kiteElementOperation(addr,backingType(ft)); }
+         need(46);
++        if (keyword("clear")) {
++            if (receiverEraseField(activeFunction)!=f || base!=paramName[paramBase[activeFunction]]) {
++                return error("clearing an owned field needs a verified receiver effect and non-reentrant cleanup");
++            }
++            need(40); need(41); destroyMembers(addr,ft);
++            emitText("  call void @d_clear(ptr "); managedAddress(addr); emitText(")\n");
++            currentType=voidType; return 0;
++        }
++        if (keyword("push")) {
++            if (isBorrow(ft) || fixedDirectory(ft) || !owns(element(ft)) || !closedPayload(element(ft),0)) { return error("push requires an owned growable field of owned elements"); }
++            if (methodOwner[activeFunction]!=backingType(t)) { return error("push through a field needs the method receiver"); }
++            int32 receiver=paramName[paramBase[activeFunction]];
++            if (base!=receiver) { return error("push through a field needs the method receiver"); }
++            pushDirectoryPlace(addr,ft,true); currentType=voidType; return 0;
++        }
+         if (keyword("growTo")) {
+             if (isBorrow(ft)) { return error("growth requires an owning field"); }
+             if (fixedDirectory(ft)) { return error("fixed array length cannot change"); }

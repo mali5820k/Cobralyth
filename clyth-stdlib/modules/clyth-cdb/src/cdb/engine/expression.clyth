@@ -1,0 +1,498 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// A closed expression grammar. Only values in the current snapshot can be read.
+
+string trimCmd(string s) {
+    int64 a=0; int64 b=s.length;
+    while (a<b && s[a]<=32) { a=a+1; }
+    while (b>a && s[b-1]<=32) { b=b-1; }
+    return s.slice(a,b-a);
+}
+int64 locateText(string text,string part) {
+    int64 i=0;
+    while (i+part.length<=text.length) {
+        if (text.slice(i,part.length)==part) { return i; }
+        i=i+1;
+    }
+    return -1;
+}
+bool beginsCmd(string s,string p) { return s.length>=p.length && s.slice(0,p.length)==p; }
+string firstCmd(string s) {
+    int64 i=0;
+    while (i<s.length && s[i]>32) { i=i+1; }
+    return s.slice(0,i);
+}
+string tailCmd(string s) {
+    int64 i=firstCmd(s).length;
+    return trimCmd(s.slice(i,s.length-i));
+}
+bool digitCmd(int32 c) { return c>=48 && c<=57; }
+bool alphaCmd(int32 c) { return c==95 || (c>=65 && c<=90) || (c>=97 && c<=122); }
+bool localNameCmd(string s) {
+    // The debugger can only select names present in a snapshot. A literal
+    // index is part of that name, never an instruction to read memory.
+    int64 bracket=locateText(s,"[");
+    if (bracket>=0) {
+        if (!identifierCmd(s.slice(0,bracket)) || s[s.length-1]!=93) { return false; }
+        if (s.length<bracket+3 || s.length>bracket+12) { return false; }
+        if (s.length>bracket+3 && s[bracket+1]==48) { return false; }
+        int64 pos=bracket+1; int64 index=0;
+        while (pos<s.length-1) {
+            int32 ch=cast<int32>(s[pos]);
+            if (!digitCmd(ch)) { return false; }
+            index=index*10+cast<int64>(ch-48); pos=pos+1;
+        }
+        return index<2147483647;
+    }
+    int64 dot=locateText(s,".");
+    while (dot>=0) {
+        if (!identifierCmd(s.slice(0,dot))) { return false; }
+        s=s.slice(dot+1,s.length-dot-1); dot=locateText(s,".");
+    }
+    return identifierCmd(s);
+}
+bool identifierCmd(string s) {
+    if (s=="" || !alphaCmd(cast<int32>(s[0]))) { return false; }
+    int64 i=1;
+    while (i<s.length) {
+        int32 ch=cast<int32>(s[i]);
+        if (!alphaCmd(ch) && !digitCmd(ch)) { return false; }
+        i=i+1;
+    }
+    return true;
+}
+// The transport sends raw words in unsigned decimal, including signed locals.
+int64 wideCmd(string s) {
+    if (s=="" || s.length>20) { raise CdbError.Format("invalid 64-bit word"); }
+    uint64 n=cast<uint64>(0);
+    uint64 ten=cast<uint64>(10);
+    uint64 limit=cast<uint64>(1844674407370955161);
+    int64 i=0;
+    while (i<s.length) {
+        int32 ch=cast<int32>(s[i]);
+        if (!digitCmd(ch) || n>limit || (n==limit && ch>53)) { raise CdbError.Format("invalid 64-bit word"); }
+        n=n*ten+cast<uint64>(ch-48); i=i+1;
+    }
+    return cast<int64>(n);
+}
+bool isFloatCmd(string kind) { return kind=="float32" || kind=="float64"; }
+float64 numberCmd(int64 bits,string kind) {
+    if (kind=="float64") { return floatFromBits(cast<uint64>(bits)); }
+    if (kind=="float32") { return cast<float64>(floatFromBits(cast<uint32>(bits))); }
+    if (kind=="uint64") { return cast<float64>(cast<uint64>(bits)); }
+    return cast<float64>(bits);
+}
+// Same exact decimal-to-binary rounding as the Clyth frontend. The
+// debugger has no compiler process and reads only this validated token.
+int64 decimalWordCmd(string text,bool single) {
+    int32 p=0; int32 end=cast<int32>(text.length);
+    if (end-p>2048) { raise CdbError.Format("floating literal exceeds 2048 bytes"); }
+    int32 before=0; int32 zeroes=0; bool dot=false; bool significant=false;
+    int32 start=p;
+    while (p<end) {
+        int32 c=cast<int32>(text[p]);
+        if (c==46) { if (dot) { raise CdbError.Format("duplicate decimal point"); } dot=true; }
+        else {
+            if (!digitCmd(c)) { break; }
+            if (!dot) { before=before+1; }
+            if (c!=48) { significant=true; }
+            if (!significant) { zeroes=zeroes+1; }
+        }
+        p=p+1;
+    }
+    int32 stop=p; int32 exponent=0;
+    if (p<end && (cast<int32>(text[p])==101 || cast<int32>(text[p])==69)) {
+        p=p+1; bool minus=p<end && cast<int32>(text[p])==45;
+        if (minus || (p<end && text[p]==43)) { p=p+1; }
+        if (p==end) { raise CdbError.Format("missing exponent"); }
+        while (p<end && digitCmd(cast<int32>(text[p]))) {
+            if (exponent<10000) { exponent=exponent*10+cast<int32>(text[p])-48; }
+            p=p+1;
+        }
+        if (minus) { exponent=0-exponent; }
+    }
+    if (p!=end) { raise CdbError.Format("invalid floating literal"); }
+    int32 pos=before-zeroes+exponent;
+    if (significant && pos>309) { raise CdbError.Format("floating literal exceeds finite range"); }
+    int32 precision=53; int32 bias=1023;
+    if (single) { precision=24; bias=127; }
+    // Collect the significand from high to low. Emit the sign, biased
+    // exponent and fraction as one exact LLVM integer bit pattern.
+    Vector<int32> bits=new Vector<int32>();
+    int32 j=0; while (j<64) { bits.push(0); j=j+1; }
+    int32 width=64; if (single) { width=32; }
+    if (significant && pos>= -323) {
+        Vector<int32> ds=new Vector<int32>();
+        int32 lo=321-pos; int32 hi=lo;
+        while (ds.size()<lo) { ds.push(0); }
+        p=start;
+        while (p<stop) {
+            int32 c=cast<int32>(text[p]); p=p+1;
+            if (c!=46) {
+                if (zeroes>0) { zeroes=zeroes-1; }
+                else { ds.push(c-48); hi=hi+1; }
+            }
+        }
+        while (ds.size()<=320) { ds.push(0); }
+        int32 e=0;
+        while (lo<320 || ds[320]>1) {
+            int32 carry=0; j=lo;
+            while (j<hi) {
+                int32 x=carry*10+ds[j]; ds[j]=x/2; carry=x%2; j=j+1;
+            }
+            if (carry!=0) {
+                if (hi==ds.size()) { ds.push(5); } else { ds[hi]=5; }
+                hi=hi+1;
+            }
+            if (ds[lo]==0) { lo=lo+1; }
+            e=e+1;
+            if (e>bias) { raise CdbError.Format("floating literal exceeds finite range"); }
+        }
+        int32 remaining=precision;
+        while (remaining>=0) {
+            if (ds[320]!=0 || e==1-bias || remaining<precision) {
+                if (remaining==0) {
+                    if (ds[320]!=0) {
+                        bool roundUp=bits[0]!=0;
+                        j=321;
+                        while (j<hi) { if (ds[j]!=0) { roundUp=true; } j=j+1; }
+                        if (roundUp) {
+                            j=0; while (bits[j]!=0) { bits[j]=0; j=j+1; }
+                            bits[j]=1;
+                        }
+                    }
+                    break;
+                }
+                remaining=remaining-1; bits[remaining]=ds[320]; ds[320]=0;
+            } else { e=e-1; }
+            int32 carry=0; j=hi;
+            while (j>321) {
+                j=j-1; int32 x=ds[j]*2+carry; ds[j]=x%10; carry=x/10;
+            }
+            ds[320]=carry;
+        }
+        int32 encoded=e+bias;
+        if (bits[precision]!=0) { encoded=encoded+1; }
+        else { if (bits[precision-1]==0) { encoded=0; } }
+        if (encoded>2*bias) { raise CdbError.Format("floating literal rounds to infinity"); }
+        j=precision-1;
+        while (j<width-1) { bits[j]=encoded%2; encoded=encoded/2; j=j+1; }
+    }
+    uint64 word=cast<uint64>(0);
+    j=width;
+    while (j>0) { j=j-1; word=word*cast<uint64>(2)+cast<uint64>(bits[j]); }
+    return cast<int64>(word);
+}
+
+// Scale the significand in base ten. Round once to the round-trip
+// precision of the captured width, including subnormals and ties.
+string floatTextCmd(int64 value,string kind) {
+    uint64 bits=cast<uint64>(value);
+    uint64 unit=cast<uint64>(4503599627370496);
+    int32 bias=1023; int32 fraction=52; int32 keep=17;
+    if (kind=="float32") { unit=cast<uint64>(8388608); bias=127; fraction=23; keep=9; }
+    int32 exponent=cast<int32>(bits/unit);
+    string sign="";
+    if (exponent>2*bias+1) { sign="-"; exponent=exponent-2*bias-2; }
+    uint64 mantissa=bits%unit;
+    if (exponent==2*bias+1) {
+        if (mantissa!=cast<uint64>(0)) { return "nan"; }
+        return sign+"inf";
+    }
+    if (exponent>0) { mantissa=mantissa+unit; } else { exponent=1; }
+    if (mantissa==cast<uint64>(0)) { return sign+"0.0"; }
+    Vector<int32> ds=new Vector<int32>();
+    while (mantissa>cast<uint64>(0)) {
+        ds.push(cast<int32>(mantissa%cast<uint64>(10))); mantissa=mantissa/cast<uint64>(10);
+    }
+    int32 power=exponent-bias-fraction; int32 places=0; int32 scale=2;
+    if (power<0) { places=0-power; power=places; scale=5; }
+    int32 i=0;
+    while (power>0) {
+        int32 carry=0; i=0;
+        while (i<ds.size()) {
+            int32 next=ds[i]*scale+carry;
+            ds[i]=next%10; carry=next/10; i=i+1;
+        }
+        if (carry!=0) { ds.push(carry); }
+        power=power-1;
+    }
+    int32 low=ds.size()-keep;
+    if (low>0) {
+        bool roundUp=ds[low-1]>5;
+        if (ds[low-1]==5) {
+            roundUp=ds[low]%2!=0; i=0;
+            while (i<low-1) { if (ds[i]!=0) { roundUp=true; } i=i+1; }
+        }
+        if (roundUp) {
+            i=low;
+            while (i<ds.size() && ds[i]==9) { ds[i]=0; i=i+1; }
+            if (i==ds.size()) { ds.push(1); } else { ds[i]=ds[i]+1; }
+        }
+    } else { low=0; }
+    while (ds[low]==0) { low=low+1; }
+    int32 e=ds.size()-places-1;
+    bool scientific=e< -4 || e>=keep;
+    string out=sign;
+    if (!scientific && e<0) {
+        out=out+"0."; i= -1;
+        while (i>e) { out=out+"0"; i=i-1; }
+    }
+    i=ds.size()-1;
+    while (i>=low) {
+        out=out+cdbDecimal(ds[i]);
+        if (i>low && ((scientific && i==ds.size()-1) || (!scientific && i==places))) { out=out+"."; }
+        i=i-1;
+    }
+    if (scientific) {
+        if (e<0) { return out+"e-"+cdbDecimal(0-e); }
+        return out+"e"+cdbDecimal(e);
+    }
+    while (i>=places) { out=out+"0"; i=i-1; }
+    if (low>=places) { out=out+".0"; }
+    return out;
+}
+string typedNumberCmd(int64 x,string kind) {
+    if (isFloatCmd(kind)) { return floatTextCmd(x,kind); }
+    bool negative=x<0 && kind!="uint64";
+    if (negative && x< -9223372036854775807) { return "-9223372036854775808"; }
+    if (negative) { x=0-x; }
+    uint64 n=cast<uint64>(x);
+    uint64 ten=cast<uint64>(10);
+    string text="";
+    while (n>=ten) {
+        text=cdbDecimal(cast<int32>(n%ten))+text; n=n/ten;
+    }
+    text=cdbDecimal(cast<int32>(n))+text;
+    if (negative) { return "-"+text; }
+    return text;
+}
+int64 intCmd(string s) {
+    int64 n=0; int64 i=0;
+    if (s=="") { raise CdbError.Format("missing number"); }
+    while (i<s.length) {
+        int32 ch=cast<int32>(s[i]);
+        if (!digitCmd(ch) || n>429496729) { raise CdbError.Format("expected a 32-bit integer"); }
+        n=n*10+cast<int64>(ch-48); i=i+1;
+    }
+    if (n>4294967295) { raise CdbError.Format("invalid 32-bit word"); }
+    return n;
+}
+struct Snapshot {
+    int32 activation;
+    int32 line;
+    int32 thread;
+    int32 depth;
+    string frames;
+    Vector<string> names;
+    Vector<int64> values;
+    Vector<string> types;
+    Vector<string> labels;
+    string displayed(int32 i) {
+        if (this.types[i]=="string") { return this.labels[i]; }
+        return typedNumberCmd(this.values[i],this.types[i]);
+    }
+    int32 find(string name) {
+        int32 i=0;
+        while (i<this.names.size()) { if (this.names[i]==name) { return i; } i=i+1; }
+        return -1;
+    }
+}
+
+int32 priorityCmd(string op) {
+    if (op=="||") { return 1; }
+    if (op=="&&") { return 2; }
+    if (op=="==" || op=="!=") { return 3; }
+    if (op==">" || op=="<" || op==">=" || op=="<=") { return 4; }
+    if (op=="+" || op=="-") { return 5; }
+    if (op=="*" || op=="/" || op=="%") { return 6; }
+    return 0;
+}
+int64 boolCmd(bool x) { if (x) { return 1; } return 0; }
+struct ReadExpression {
+    string text;
+    int64 at;
+    bool missing;
+    bool logical;
+    bool invalid;
+    string kind;
+    int64 result;
+    string literal;
+    string token() {
+        string s=this.text;
+        while (this.at<s.length && s[this.at]<=32) { this.at=this.at+1; }
+        if (this.at>=s.length) { return ""; }
+        int64 i=this.at; int32 c=cast<int32>(s[i]);
+        this.at=i+1;
+        if (alphaCmd(c) || digitCmd(c)) {
+            while (this.at<s.length) {
+                int32 ch=cast<int32>(s[this.at]);
+                if (digitCmd(c) && (ch==43 || ch==45) && (s[this.at-1]==69 || s[this.at-1]==101)) {
+                    this.at=this.at+1; continue;
+                }
+                if (!digitCmd(ch) && !alphaCmd(ch) && ch!=46 && ch!=91 && ch!=93) { break; }
+                this.at=this.at+1;
+            }
+        } else {
+            if (i+1<s.length && priorityCmd(s.slice(i,2))>0) { this.at=i+2; }
+        }
+        return s.slice(i,this.at-i);
+    }
+    // Values travel as raw words. Compute on magnitudes so even INT64_MIN
+    // and UINT64_MAX can be compared and divided without signed overflow.
+    uint64 magnitude(int64 value,bool negative) {
+        if (!negative) { return cast<uint64>(value); }
+        return cast<uint64>(0)-cast<uint64>(value);
+    }
+    int64 calculate(string op,int64 left,string a,int64 right,string b,bool active) {
+        this.logical=priorityCmd(op)<=4;
+        this.kind="int32";
+        if (this.logical) { this.kind="bool"; }
+        if (!active) { return 0; }
+        if (isFloatCmd(a) || isFloatCmd(b)) {
+            if (op=="%" || op=="&&" || op=="||" || a=="bool" || b=="bool") { raise CdbError.Format("invalid floating operator"); }
+            float64 l=numberCmd(left,a); float64 r=numberCmd(right,b);
+            if (op=="==") { return boolCmd(l==r); }
+            if (op=="!=") { return boolCmd(l!=r); }
+            if (op=="<") { return boolCmd(l<r); }
+            if (op==">") { return boolCmd(l>r); }
+            if (op=="<=") { return boolCmd(l<=r); }
+            if (op==">=") { return boolCmd(l>=r); }
+            if (a!="float64" && b!="float64") {
+                this.kind="float32";
+                float32 u=cast<float32>(l); float32 v=cast<float32>(r);
+                if (op=="+") { return cast<int64>(floatBits(u+v)); }
+                if (op=="-") { return cast<int64>(floatBits(u-v)); }
+                if (op=="*") { return cast<int64>(floatBits(u*v)); }
+                return cast<int64>(floatBits(u/v));
+            }
+            this.kind="float64";
+            if (op=="+") { return cast<int64>(floatBits(l+r)); }
+            if (op=="-") { return cast<int64>(floatBits(l-r)); }
+            if (op=="*") { return cast<int64>(floatBits(l*r)); }
+            return cast<int64>(floatBits(l/r));
+        }
+        if (op=="&&") { return boolCmd(left!=0 && right!=0); }
+        if (op=="||") { return boolCmd(left!=0 || right!=0); }
+        bool minus=left<0 && a!="uint64";
+        bool neg=right<0 && b!="uint64";
+        uint64 x=this.magnitude(left,minus);
+        uint64 y=this.magnitude(right,neg);
+        if (this.logical) {
+            bool same=minus==neg && x==y;
+            bool less=(minus && !neg) || (minus==neg && ((!minus && x<y) || (minus && x>y)));
+            if (op=="==") { return boolCmd(same); }
+            if (op=="!=") { return boolCmd(!same); }
+            if (op=="<") { return boolCmd(less); }
+            if (op=="<=") { return boolCmd(less || same); }
+            if (op==">") { return boolCmd(!less && !same); }
+            return boolCmd(!less);
+        }
+        bool unsignedResult=a=="uint64" || b=="uint64";
+        uint64 high=cast<uint64>(9223372036854775807);
+        uint64 max=cast<uint64>(-1);
+        uint64 z=cast<uint64>(0);
+        if (op=="+" || op=="-") {
+            if (op=="-") { neg=!neg; }
+            if (minus==neg) {
+                if (x>max-y) { this.invalid=true; return 0; }
+                z=x+y;
+            } else {
+                if (x>=y) { z=x-y; } else { z=y-x; minus=neg; }
+            }
+        } else { if (op=="*") {
+            if (y!=cast<uint64>(0) && x>max/y) { this.invalid=true; return 0; }
+            z=x*y; minus=minus!=neg;
+        } else {
+            if (y==cast<uint64>(0)) { this.invalid=true; return 0; }
+            if (op=="/") { z=x/y; minus=minus!=neg; } else { z=x%y; }
+        } }
+        if (z==cast<uint64>(0)) { minus=false; }
+        if (unsignedResult) {
+            this.kind="uint64";
+            if (minus) { this.invalid=true; return 0; }
+        } else {
+            if (minus) { high=high+cast<uint64>(1); }
+            if (z>high) { this.invalid=true; return 0; }
+            if (a=="int64" || b=="int64" || a=="uint32" || b=="uint32" || z>cast<uint64>(2147483647)) { this.kind="int64"; }
+        }
+        if (minus) { z=cast<uint64>(0)-z; }
+        return cast<int64>(z);
+    }
+    int64 readPart(view<Snapshot> locals,int32 minLevel,int32 depth,bool active) {
+        if (depth>48) { raise CdbError.Format("expression nested too deeply"); }
+        string t=this.token();
+        if (t=="") { raise CdbError.Format("expected a value"); }
+        this.logical=false; this.kind="int32";
+        int64 x=0;
+        if (t=="(") {
+            x=this.readPart(locals,1,depth+1,active);
+            if (this.token()!=")") { raise CdbError.Format("expected )"); }
+        } else { if (t=="-" || t=="!" || t=="+") {
+            x=this.readPart(locals,7,depth+1,active);
+            if (t=="-") {
+                if (this.kind=="float32") { x=cast<int64>(floatBits(-floatFromBits(cast<uint32>(x)))); }
+                else { if (this.kind=="float64") { x=cast<int64>(floatBits(-floatFromBits(cast<uint64>(x)))); }
+                else { if (this.kind=="uint64" && x< -9223372036854775807) {
+                    this.kind="int64";
+                } else {
+                    x=this.calculate("-",0,"int32",x,this.kind,active); } }
+                }
+            }
+            if (t=="!") { if (isFloatCmd(this.kind)) { raise CdbError.Format("compare a float before using !"); } x=boolCmd(x==0); this.kind="bool"; }
+            this.logical=t=="!";
+        } else { if (digitCmd(cast<int32>(t[0]))) {
+            if (locateText(t,".")>=0 || locateText(t,"e")>=0 || locateText(t,"E")>=0 || locateText(t,"f")>=0) {
+                this.kind="float64";
+                if (t.length>3 && (t.slice(t.length-3,3)=="f32" || t.slice(t.length-3,3)=="f64")) {
+                    if (t[t.length-2]==51) { this.kind="float32"; }
+                    t=t.slice(0,t.length-3);
+                }
+                x=decimalWordCmd(t,this.kind=="float32");
+            } else {
+            x=wideCmd(t);
+            if (x<0) { this.kind="uint64"; }
+            if (x>2147483647) { this.kind="int64"; }
+            }
+        } else { if (t=="true" || t=="false") { x=boolCmd(t=="true"); this.kind="bool"; this.logical=true; }
+        else {
+            if (!localNameCmd(t)) { raise CdbError.Format("expected a scalar local or field"); }
+            int32 index=locals.find(t);
+            if (index<0) { if (active) { this.missing=true; } }
+            else {
+                if (locals.types[index]=="string") { this.invalid=true; }
+                x=locals.values[index]; this.logical=locals.types[index]=="bool";
+                this.kind=locals.types[index];
+            }
+        }
+        } } }
+        while (true) {
+            int64 save=this.at; string op=this.token(); int32 level=priorityCmd(op);
+            if (level<minLevel) { this.at=save; break; }
+            bool runRight=active && !(op=="&&" && x==0) && !(op=="||" && x!=0);
+            string leftKind=this.kind;
+            int64 y=this.readPart(locals,level+1,depth+1,runRight);
+            x=this.calculate(op,x,leftKind,y,this.kind,active);
+        }
+        return x;
+    }
+    void evaluate(string input,view<Snapshot> locals) {
+        this.text=input; this.at=0; this.missing=false; this.invalid=false;
+        int32 direct=locals.find(input);
+        if (direct>=0) {
+            if (locals.types[direct]=="string") { this.literal=locals.labels[direct]; }
+            this.result=locals.values[direct]; this.kind=locals.types[direct];
+            this.logical=this.kind=="bool"; return;
+        }
+        this.result=this.readPart(locals,1,0,true);
+        if (this.token()!="") { raise CdbError.Format("unexpected token. Calls, assignments and side effects are unavailable"); }
+        if (this.logical) { this.kind="bool"; }
+    }
+    string display() {
+        if (this.missing) { return "<unavailable at this stop>"; }
+        if (this.invalid) { return "<division by zero or overflow>"; }
+        if (this.logical) { if (this.result!=0) { return "true"; } return "false"; }
+        if (this.kind=="string") { return this.literal; }
+        return typedNumberCmd(this.result,this.kind);
+    }
+}

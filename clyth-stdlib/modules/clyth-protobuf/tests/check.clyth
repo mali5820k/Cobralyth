@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-protobuf
+
+int32 malformed(view<Vector<uint8>> bytes) {
+    ProtoReader r=new ProtoReader(string_from_bytes(bytes));
+    int32 code=0;
+    try { r.next(); }
+    catch (ProtoError.Truncated e) { code=1; }
+    catch (ProtoError.Overflow e) { code=2; }
+    catch (ProtoError.Field e) { code=3; }
+    catch (ProtoError.Wire e) { code=4; }
+    if (code==0 || r.field()!=0) { return 0; }
+    try { r.next(); }
+    catch (ProtoError.State e) { return code; }
+    return 0;
+}
+
+int32 main() {
+    ProtoWriter w=new ProtoWriter();
+    w.putUInt(1,150);
+    w.putText(2,"ready");
+    Vector<uint8> expected=[8,150,1,18,5,114,101,97,100,121];
+    string first=w.finish();
+    w.clear();
+    if (first!=string_from_bytes(expected) || w.finish().length!=0) { return 1; }
+    ProtoReader r=new ProtoReader(first);
+    if (!r.next() || r.field()!=1 || r.readUInt()!=150) { return 2; }
+    bool caught=false;
+    try { r.readBytes(); }
+    catch (ProtoError.Type e) { caught=true; }
+    if (!caught || !r.next() || r.field()!=2 || r.readText()!="ready") { return 3; }
+    if (r.next() || r.field()!=0) { return 4; }
+
+    Vector<uint8> truncated=[8,128];
+    Vector<uint8> tooLong=[8,255,255,255,255,255,255,255,255,255,2];
+    Vector<uint8> invalid=[0];
+    Vector<uint8> unknown=[14];
+    Vector<uint8> group=[11];
+    Vector<uint8> badTag=[136,128,128,128,128,0,1];
+    Vector<uint8> missing=[10,2,65];
+    Vector<uint8> shortFixed=[13,1,2,3];
+    Vector<uint8> over=[10,128,128,128,128,8];
+    if (malformed(truncated)!=1 || malformed(tooLong)!=2 || malformed(invalid)!=3) { return 5; }
+    if (malformed(unknown)!=4 || malformed(group)!=4 || malformed(badTag)!=3) { return 6; }
+    if (malformed(missing)!=1 || malformed(shortFixed)!=1 || malformed(over)!=2) { return 7; }
+    Vector<uint8> surrogate=[237,160,128];
+    string binary=string_from_bytes(surrogate);
+    caught=false;
+    try { w.putText(1,binary); }
+    catch (ProtoError.Text e) { caught=true; }
+    if (!caught || w.finish().length!=0) { return 8; }
+    w.putBytes(536870911,binary);
+    ProtoReader b=new ProtoReader(w.finish());
+    if (!b.next() || b.field()!=536870911 || b.readBytes()!=binary) { return 9; }
+    caught=false;
+    try { b.readText(); }
+    catch (ProtoError.Text e) { caught=true; }
+    if (!caught) { return 10; }
+    caught=false;
+    try { w.putUInt(19000,1); }
+    catch (ProtoError.Field e) { caught=true; }
+    if (!caught) { return 11; }
+    // Independent byte expectations catch reciprocal encoding/decoding errors.
+    w.clear();
+    w.putSInt(1,-65);
+    w.putFixed32(2,305419896);
+    w.putFixed64(3,72623859790382856);
+    w.putInt(4,-1);
+    Vector<uint8> known=[8,129,1,21,120,86,52,18,25,8,7,6,5,4,3,2,1,32,255,255,255,255,255,255,255,255,255,1];
+    if (w.finish()!=string_from_bytes(known)) { return 12; }
+    ProtoReader k=new ProtoReader(string_from_bytes(known));
+    if (!k.next() || k.readSInt()!=-65) { return 13; }
+    if (!k.next() || k.readFixed32()!=305419896) { return 14; }
+    if (!k.next() || k.readFixed64()!=72623859790382856) { return 15; }
+    if (!k.next() || k.readInt()!=-1 || k.next()) { return 16; }
+    Vector<uint8> overlong=[192,128];
+    Vector<uint8> above=[244,144,128,128];
+    Vector<uint8> cut=[226,130];
+    if (protoUtf8(string_from_bytes(overlong)) || protoUtf8(string_from_bytes(above)) ||
+        protoUtf8(string_from_bytes(cut))) { return 17; }
+    emitText("wire checks passed"); emitByte(10);
+    return 0;
+}

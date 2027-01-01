@@ -1,0 +1,54 @@
+// HTTP/2 connection wire operations from the pinned lib/http2/connection.c.
+// License: licenses/h2o-LICENSE. The caller advances the readable prefix
+// after dispatch. A partial preface consumes no bytes and emits no response.
+int32 h2Http2AcceptPreface(view<H2Buffer> input,view<H2Buffer> output) {
+    if (input.size<24) { return -255; }
+    string preface="PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
+    view<Vector<uint8>> bytes=input.data(); int32 i=0;
+    while (i<24) {
+        if (bytes[input.start+i]!=cast<uint8>(preface[i])) { return -1; }
+        i=i+1;
+    }
+    // SETTINGS(MAX_CONCURRENT_STREAMS=100, ENABLE_CONNECT_PROTOCOL=1)
+    // and the connection WINDOW_UPDATE. Publish both after successful reserve.
+    output.reserve(34); view<Vector<uint8>> target=output.data(); int32 at=output.start+output.size;
+    h2EncodeFrameHeader(target,at,12,4,0,0);
+    h2WriteWord(target,at+9,3,2); h2WriteWord(target,at+11,100,4);
+    h2WriteWord(target,at+15,8,2); h2WriteWord(target,at+17,1,4);
+    h2EncodeFrameHeader(target,at+21,4,8,0,0); h2WriteWord(target,at+30,cast<uint64>(16777216-65535),4);
+    output.size=output.size+34; return 24;
+}
+// The connection's stream registry applies this signed delta to each open
+// stream and activates writable streams. A peer ACK changes no windows.
+int64 h2Http2Settings(view<H2Frame> frame,view<H2PeerSettings> settings,
+                     view<H2FramePayload> result,view<H2Buffer> output) {
+    result.initialWindowDelta=0;
+    if (frame.streamId!=0) { result.error="invalid stream id in SETTINGS frame"; return -1; }
+    if (bit_and(frame.flags,1)!=0) {
+        if (frame.length!=0) { result.error="invalid SETTINGS frame (+ACK)"; return -6; }
+        return 0;
+    }
+    int64 previous=cast<int64>(settings.initialWindowSize);
+    int64 error=frame.applySettings(settings,result); if (error!=0) { return error; }
+    output.reserve(9); view<Vector<uint8>> bytes=output.data();
+    h2EncodeFrameHeader(bytes,output.start+output.size,0,4,1,0); output.size=output.size+9;
+    result.initialWindowDelta=cast<int64>(settings.initialWindowSize)-previous; return 0;
+}
+int64 h2Http2Ping(view<H2Frame> frame,view<H2FramePayload> result,view<H2Buffer> output) {
+    int64 error=h2DecodePingPayload(frame,result); if (error!=0) { return error; }
+    if (bit_and(frame.flags,1)!=0) { return 0; }
+    output.reserve(17); view<Vector<uint8>> target=output.data(); int32 at=output.start+output.size;
+    h2EncodeFrameHeader(target,at,8,6,1,0);
+    int32 i=0; while (i<8) { target[at+9+i]=frame.payloadByte(i); i=i+1; }
+    output.size=output.size+17; return 0;
+}
+void h2Http2Goaway(view<H2Buffer> output,int64 last,int64 error,string message) {
+    if (message.length>16777207) { failAt(0,"GOAWAY debug data exceeds maximum frame length"); return; }
+    int32 n=cast<int32>(message.length);
+    output.reserve(17+n); view<Vector<uint8>> bytes=output.data(); int32 at=output.start+output.size;
+    h2EncodeFrameHeader(bytes,at,8+cast<int64>(n),7,0,0);
+    h2WriteWord(bytes,at+9,cast<uint64>(last),4);
+    if (error<0) { error=0-error; } h2WriteWord(bytes,at+13,cast<uint64>(error),4);
+    int32 i=0; while (i<n) { bytes[at+17+i]=cast<uint8>(message[i]); i=i+1; }
+    output.size=output.size+17+n;
+}

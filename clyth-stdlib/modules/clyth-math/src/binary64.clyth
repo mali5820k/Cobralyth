@@ -1,0 +1,253 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-FileCopyrightText: Zig contributors
+// SPDX-License-Identifier: MIT AND Apache-2.0 WITH LLVM-exception
+// Addition adapts Zig 0.16 compiler_rt/addf3.zig and LLVM fp_add_impl.inc.
+// The other operations use Clyth integer arithmetic. See UPSTREAM_PROVENANCE.md.
+module-semantics: share-by-default
+
+// Each word is the IEEE binary64 representation. The exponent passed to pack
+// is biased by 1023 and the significand carries three extra rounding bits.
+uint64 f64Unit() { return cast<uint64>(4503599627370496); }
+uint64 f64Sign() { return cast<uint64>(-9223372036854775807-1); }
+uint64 f64Infinity() { return cast<uint64>(9218868437227405312); }
+uint64 f64NaN() { return cast<uint64>(9221120237041090560); }
+uint64 f64Abs(uint64 a) { return a%f64Sign(); }
+uint64 f64Neg(uint64 a) {
+    if (a>=f64Sign()) { return a-f64Sign(); }
+    return a+f64Sign();
+}
+bool f64IsNaN(uint64 a) { return f64Abs(a)>f64Infinity(); }
+bool f64Finite(uint64 a) { return f64Abs(a)<f64Infinity(); }
+bool f64Equal(uint64 a,uint64 b) {
+    return (a==b && !f64IsNaN(a)) || (f64Abs(a)==0 && f64Abs(b)==0);
+}
+bool f64Less(uint64 a,uint64 b) {
+    if (f64IsNaN(a) || f64IsNaN(b) || f64Equal(a,b)) { return false; }
+    if (a>=f64Sign()) { return b<f64Sign() || a>b; }
+    return b<f64Sign() && a<b;
+}
+uint64 f64Jam(uint64 m,int32 places) {
+    if (m==0 || places<=0) { return m; }
+    if (places>=64) { return cast<uint64>(1); }
+    uint64 scale=cast<uint64>(1);
+    while (places>=8) { scale=scale*256; places=places-8; }
+    while (places>0) { scale=scale*2; places=places-1; }
+    uint64 high=m/scale;
+    if (m%scale!=0 && high%2==0) { high=high+1; }
+    return high;
+}
+uint64 f64Pack(uint64 sign,int32 e,uint64 m) {
+    if (m==0) { return sign; }
+    uint64 lead=f64Unit()*8;
+    while (m>=lead*2) { m=f64Jam(m,1); e=e+1; }
+    while (m<lead && e>1) { m=m*2; e=e-1; }
+    if (e>=2047) { return sign+f64Infinity(); }
+    if (e<1) { m=f64Jam(m,1-e); e=1; }
+    uint64 tail=m%8;
+    uint64 bits=cast<uint64>(e-1)*f64Unit()+m/8;
+    if (tail>4 || (tail==4 && bits%2==1)) { bits=bits+1; }
+    return sign+bits;
+}
+uint64 f64FromInt(int64 n) {
+    uint64 sign=cast<uint64>(0);
+    uint64 x=cast<uint64>(n);
+    if (n<0) { sign=f64Sign(); x=cast<uint64>(0)-x; }
+    return f64Pack(sign,1078,x);
+}
+int32 f64Exponent(uint64 a) {
+    int32 e=cast<int32>(f64Abs(a)/f64Unit());
+    if (e==0) { return 1; }
+    return e;
+}
+uint64 f64Mantissa(uint64 a) {
+    if (f64Abs(a)<f64Unit()) { return f64Abs(a); }
+    return f64Unit()+a%f64Unit();
+}
+uint64 f64Add(uint64 a,uint64 b) {
+    if (f64IsNaN(a) || f64IsNaN(b)) { return f64NaN(); }
+    if (f64Abs(a)<f64Abs(b)) { uint64 tmp=a; a=b; b=tmp; }
+    if (!f64Finite(a)) {
+        if (b==f64Neg(a)) { return f64NaN(); }
+        return a;
+    }
+    if (f64Abs(b)==0) {
+        if (f64Abs(a)==0 && a!=b) { return cast<uint64>(0); }
+        return a;
+    }
+    int32 e=f64Exponent(a);
+    uint64 x=f64Mantissa(a)*8;
+    uint64 y=f64Jam(f64Mantissa(b)*8,e-f64Exponent(b));
+    uint64 sign=a-f64Abs(a);
+    if (sign==b-f64Abs(b)) { return f64Pack(sign,e,x+y); }
+    if (x==y) { return cast<uint64>(0); }
+    return f64Pack(sign,e,x-y);
+}
+uint64 f64Sub(uint64 a,uint64 b) { return f64Add(a,f64Neg(b)); }
+uint64 f64Mul(uint64 a,uint64 b) {
+    uint64 sign=cast<uint64>(0);
+    if ((a>=f64Sign())!=(b>=f64Sign())) { sign=f64Sign(); }
+    a=f64Abs(a); b=f64Abs(b);
+    if (a>f64Infinity() || b>f64Infinity()) { return f64NaN(); }
+    if (a==f64Infinity() || b==f64Infinity()) {
+        if (a==0 || b==0) { return f64NaN(); }
+        return sign+f64Infinity();
+    }
+    if (a==0 || b==0) { return sign; }
+    int32 e=f64Exponent(a)+f64Exponent(b)-1023;
+    uint64 x=f64Mantissa(a); uint64 y=f64Mantissa(b);
+    while (x<f64Unit()) { x=x*2; e=e-1; }
+    while (y<f64Unit()) { y=y*2; e=e-1; }
+    // Exact 106-bit product using base 2^26 limbs. Preserve every low
+    // bit until the final shift by 49, including the carry from limb zero.
+    uint64 base=cast<uint64>(67108864);
+    uint64 lo=(x%base)*(y%base);
+    uint64 mid=(x/base)*(y%base)+(x%base)*(y/base)+lo/base;
+    uint64 hi=(x/base)*(y/base)+mid/base;
+    uint64 m=hi*8+(mid%base)/8388608;
+    if ((lo%base!=0 || mid%8388608!=0) && m%2==0) { m=m+1; }
+    return f64Pack(sign,e,m);
+}
+uint64 f64Div(uint64 a,uint64 b) {
+    uint64 sign=cast<uint64>(0);
+    if ((a>=f64Sign())!=(b>=f64Sign())) { sign=f64Sign(); }
+    a=f64Abs(a); b=f64Abs(b);
+    if (a>f64Infinity() || b>f64Infinity() || (a==b && (a==0 || a==f64Infinity()))) { return f64NaN(); }
+    if (b==0 || a==f64Infinity()) { return sign+f64Infinity(); }
+    if (a==0 || b==f64Infinity()) { return sign; }
+    int32 e=f64Exponent(a)-f64Exponent(b)+1023;
+    uint64 x=f64Mantissa(a); uint64 y=f64Mantissa(b);
+    while (x<f64Unit()) { x=x*2; e=e-1; }
+    while (y<f64Unit()) { y=y*2; e=e+1; }
+    if (x<y) { x=x*2; e=e-1; }
+    uint64 m=cast<uint64>(0);
+    int32 i=0;
+    while (i<56) {
+        m=m*2;
+        if (x>=y) { m=m+1; x=x-y; }
+        x=x*2; i=i+1;
+    }
+    if (x!=0 && m%2==0) { m=m+1; }
+    return f64Pack(sign,e,m);
+}
+uint64 f64Sqrt(uint64 a) {
+    if (f64Abs(a)==0 || a==f64Infinity()) { return a; }
+    if (a>f64Infinity()) { return f64NaN(); }
+    int32 e=f64Exponent(a)-1023;
+    uint64 x=f64Mantissa(a);
+    while (x<f64Unit()) { x=x*2; e=e-1; }
+    if (e%2!=0) { x=x*2; e=e-1; }
+    uint64 remainder=cast<uint64>(0);
+    uint64 m=cast<uint64>(0);
+    uint64 place=f64Unit();
+    int32 i=0;
+    while (i<56) {
+        remainder=remainder*4;
+        if (place!=0) { remainder=remainder+x/place; x=x%place; place=place/4; }
+        uint64 step=m*4+1;
+        m=m*2;
+        if (remainder>=step) { remainder=remainder-step; m=m+1; }
+        i=i+1;
+    }
+    if (remainder!=0 && m%2==0) { m=m+1; }
+    return f64Pack(cast<uint64>(0),1023+e/2,m);
+}
+uint64 f64Ratio(int64 a,int64 b) { return f64Div(f64FromInt(a),f64FromInt(b)); }
+
+// Fixed decimal places, rounded once from the exact binary fraction.
+// Decimal digits are little-endian. Only formatting allocates a scratch vector.
+string f64Text(uint64 a,int32 places) {
+    if (places<0 || places>50) { raise MathError.Domain("Choose 0 to 50 decimal places"); }
+    if (f64IsNaN(a)) { return "nan"; }
+    if (a==f64Infinity()) { return "inf"; }
+    if (!f64Finite(a)) { return "-inf"; }
+    Vector<int32> digits=new Vector<int32>();
+    uint64 m=f64Mantissa(a);
+    while (m>0) { digits.push(cast<int32>(m%10)); m=m/10; }
+    int32 power=f64Exponent(a)-1075;
+    int32 scale=0; int32 factor=2;
+    if (power<0) { power=0-power; scale=power; factor=5; }
+    if (digits.size()==0) { power=0; scale=0; digits.push(0); }
+    while (power>0) {
+        int32 i=0; int32 carry=0;
+        while (i<digits.size()) {
+            int32 value=digits[i]*factor+carry;
+            digits[i]=value%10; carry=value/10; i=i+1;
+        }
+        if (carry!=0) { digits.push(carry); }
+        power=power-1;
+    }
+    while (digits.size()<=scale) { digits.push(0); }
+    int32 first=scale-places;
+    if (first>0) {
+        bool up=digits[first-1]>5;
+        if (digits[first-1]==5) {
+            up=digits[first]%2==1;
+            int32 at=first-2;
+            while (!up && at>=0) { up=digits[at]!=0; at=at-1; }
+        }
+        int32 j=first;
+        while (up && j<digits.size()) {
+            int32 v=digits[j]+1; digits[j]=v%10; up=v==10; j=j+1;
+        }
+        if (up) { digits.push(1); }
+    }
+    Vector<uint8> out=new Vector<uint8>();
+    if (a>=f64Sign()) { out.push(45); }
+    int32 pos=digits.size()-1;
+    while (pos>=first) {
+        if (pos==scale-1) { out.push(46); }
+        int32 digit=0; if (pos>=0) { digit=digits[pos]; }
+        out.push(cast<uint8>(48+digit)); pos=pos-1;
+    }
+    return string_from_bytes(out);
+}
+
+uint64 f64Mean(view<Vector<uint64>> xs) {
+    if (xs.size()==0) { raise MathError.Empty("Mean needs an observation"); }
+    uint64 sum=cast<uint64>(0);
+    int32 i=0;
+    while (i<xs.size()) { sum=f64Add(sum,xs[i]); i=i+1; }
+    return f64Div(sum,f64FromInt(cast<int64>(xs.size())));
+}
+uint64 f64Dot(view<Vector<uint64>> a,view<Vector<uint64>> b) {
+    if (a.size()!=b.size()) { raise MathError.Shape("Dot product requires equal lengths"); }
+    uint64 sum=cast<uint64>(0);
+    int32 i=0;
+    while (i<a.size()) { sum=f64Add(sum,f64Mul(a[i],b[i])); i=i+1; }
+    return sum;
+}
+uint64 f64Derivative<F>(view<F> f,uint64 x,uint64 h) {
+    uint64 right=f64Add(x,h); uint64 left=f64Sub(x,h);
+    if (!f64Finite(h) || !f64Finite(x) || h==0 || h>=f64Sign() || right==x || left==x) {
+        raise MathError.Domain("Use a finite positive step that changes both endpoints");
+    }
+    uint64 hi=f.value(right); uint64 lo=f.value(left);
+    return f64Div(f64Sub(hi,lo),f64Add(h,h));
+}
+uint64 f64Integral<F>(view<F> f,uint64 a,uint64 b,int32 steps) {
+    if (steps<2 || steps>8192 || steps%2!=0) { raise MathError.Domain("Choose an even step count from 2 to 8192"); }
+    uint64 h=f64Div(f64Sub(b,a),f64FromInt(cast<int64>(steps)));
+    uint64 total=f.value(a);
+    int32 i=1;
+    while (i<steps) {
+        uint64 x=f64Add(a,f64Mul(h,f64FromInt(cast<int64>(i))));
+        uint64 weight=f64FromInt(2);
+        if (i%2==1) { weight=f64FromInt(4); }
+        total=f64Add(total,f64Mul(f.value(x),weight));
+        i=i+1;
+    }
+    return f64Div(f64Mul(h,f64Add(total,f.value(b))),f64FromInt(3));
+}
+// Explicit Q16.16 boundary for screen coordinates. Values outside the
+// supported chart range are rejected before any integer narrowing.
+int32 f64ToFixed(uint64 a) {
+    if (f64Abs(a)>=f64FromInt(32768)) { raise MathError.Range("Point outside Q16.16 range"); }
+    int32 shift=1059-f64Exponent(a);
+    if (shift>54) { return 0; }
+    uint64 raw=f64Jam(f64Mantissa(a),shift-2);
+    uint64 n=raw/4;
+    if (raw%4>2 || (raw%4==2 && n%2!=0)) { n=n+1; }
+    if (n>2147483647) { raise MathError.Range("Rounded point outside Q16.16 range"); }
+    if (a>=f64Sign()) { return 0-cast<int32>(n); }
+    return cast<int32>(n);
+}

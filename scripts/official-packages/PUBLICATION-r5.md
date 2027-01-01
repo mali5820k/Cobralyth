@@ -1,6 +1,6 @@
 # Release the official Clyth packages
 
-This is a local publication handoff. By default the GitHub owner is unset. The central clyth-repo-store repository contains a small version-1 discovery index template, dependency locks, release metadata and the qualified V1.0.0 package manifest. Each sibling repository holds its own maintainable source, original license material and independent build-release.py entrypoint. release-assets/ contains the exact source and attribution downloads for the proposed GitHub release tags.
+The staging tool leaves the GitHub owner unset by default. The central clyth-repo-store repository contains a small version-1 discovery index template, dependency locks, release metadata and the qualified V1.0.0 package manifest. Each sibling repository holds its own maintainable source, original license material and independent build-release.py entrypoint. release-assets/ contains the exact source and attribution downloads for the proposed GitHub release tags.
 
 1. Verify SHA256SUMS. When the owner has been selected, regenerate in a fresh output directory with explicit --owner. Review the resulting clyth-repo-store.json and all proposed GitHub URLs. The owner-neutral default generates no public download targets.
 2. Create each package repository under that owner, review its sources and commit the tree. Reproduce its source ZIP and notice companion with the installed clythp; both digests must match the prepared assets.

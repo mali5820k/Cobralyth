@@ -1,0 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Exercise the checked request and response paths independently of socket scheduling.
+import h2wire
+import web
+
+void reportPhase(string name,uint64 started,int64 sum){
+    uint64 elapsed=monotonicNanos()-started;
+    emitText(name);emitByte(32);emitUnsigned(elapsed);emitByte(32);emitUnsigned(cast<uint64>(sum));emitByte(10);
+}
+int32 main(){
+    int32 count=100000;
+    HttpPeer peer=new HttpPeer();
+    string frame="GET / HTTP/1.1\r\nHost: localhost\r\nUser-Agent: bench\r\n\r\n";
+    Vector<uint8> frameBytes=string_to_bytes(frame);
+    peer.http.input.append(frameBytes,0,frameBytes.size());
+    uint64 t=monotonicNanos();int32 i=0;int64 sum=0;
+    while(i<count){
+        peer.resetRequest();HttpRequest req=new HttpRequest();
+        if(http1Frame(peer,req)!=0 || req.path!="/" || req.headerNames.size()!=2){return 1;}
+        sum=sum+req.method.length+req.path.length+req.headerValues[0].length;
+        i=i+1;
+    }
+    reportPhase("parse",t,sum);
+    HttpRouter router=new HttpRouter();router.add("GET","/",7);router.add("GET","/item/:id",13);
+    HttpRequest route=new HttpRequest();route.method="GET";route.path="/";
+    t=monotonicNanos();sum=0;i=0;
+    while(i<count){sum=sum+cast<int64>(router.resolve(route));i=i+1;}
+    reportPhase("static-route",t,sum);
+    route.path="/item/142";t=monotonicNanos();sum=0;i=0;
+    while(i<count){sum=sum+cast<int64>(router.resolve(route))+route.parameter("id").length;i=i+1;}
+    reportPhase("dynamic-route",t,sum);
+    HttpResponse reply=new HttpResponse();reply.text(200,"Hello, World!");
+    H2Buffer out=new H2Buffer();
+    t=monotonicNanos();sum=0;i=0;
+    while(i<count){
+        reply.writeHttp1(out,false,false);
+        view<Vector<uint8>> bytes=out.data();
+        sum=sum+cast<int64>(out.size)+cast<int64>(bytes[out.start+out.size-1]);
+        out.start=0;out.size=0;i=i+1;
+    }
+    reportPhase("response",t,sum);
+    return 0;
+}

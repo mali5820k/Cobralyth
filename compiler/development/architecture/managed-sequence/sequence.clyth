@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: copy-by-default
+struct Sequence<T> {
+    private Vector<T> entries;
+
+    void push(T item) {
+        adopts item into this.entries;
+        this.entries.push(item);
+    }
+
+    void clear() { this.entries.clear(); }
+
+    int32 size() { return this.entries.size(); }
+
+    view<T> at(int32 index) {
+        backing_from this.entries;
+        return this.entries[index];
+    }
+
+    view<Vector<T>> values() {
+        backing_from this.entries;
+        return this.entries;
+    }
+}

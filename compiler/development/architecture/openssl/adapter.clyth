@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import c-openssl
+import c-crypto
+
+int32 main() {
+    SecretBytes block=new SecretBytes(256);
+    int32 i=0;
+    int32 sum=0;
+    uint64 begin=monotonicNanos();
+    while (i<50000) {
+        block.set(0,cast<uint8>(i%256));
+        SecretBytes first=mbedTlsSha256(block);
+        SecretBytes second=openSslSha256(block);
+        SecretBytes third=monocypherBlake2b256(block);
+        if (first.get(0)!=second.get(0)) {return 1;}
+        sum=sum+cast<int32>(first.get(0))+cast<int32>(second.get(0))+cast<int32>(third.get(0));
+        i=i+1;
+    }
+    uint64 elapsed=monotonicNanos()-begin;
+    emitNumber(sum); emitByte(32); emitNumber(cast<int32>(elapsed/1000)); emitByte(10);
+    return 0;
+}

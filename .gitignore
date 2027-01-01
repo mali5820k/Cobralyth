@@ -61,3 +61,6 @@ __pycache__/
 /ecosystem/cdb/sources.txt
 /module-src/runtime/
 /ecosystem/upstream/
+
+# Isolated local compiler trials
+/.local_test/

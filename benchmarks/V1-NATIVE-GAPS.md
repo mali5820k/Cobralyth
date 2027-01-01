@@ -14,7 +14,7 @@ These are recovered `v1-final` measurements on the i5-13600K, CPU 0, seed 173. A
 | Array sort / C++ | 21.665 / 4.166 | 56.472 / 28.163 | 2.00–2.01× |
 | Array sort / Rust | 21.665 / 4.172 | 56.472 / 6.302 | 8.89–9.03× |
 
-I verified the four timed ELF hashes against the campaign build inventory. The public Clyth compiler reproduced the **entire timed executable byte for byte**. I traced the compiler's Core decisions in source, its frontend-emitted LLVM, the optimized LLVM and the actual x86-64 binaries. A second Clyth link retained symbols for navigation. Its whole text section differs, so I checked the byte range of each cited Clyth function individually against the timed binary, including the linked byte scanner. The functions match. The two structural probes used disposable diagnostic copies and produced counts only. No new timings enter this report. [Campaign inventory and raw record index](results/campaigns/v1-final/index.json)
+The hashes of all four timed ELF binaries matched the campaign build inventory. The public Clyth compiler reproduced the **entire timed executable byte for byte**. The analysis follows the compiler’s Core decisions from source through the initial and optimized LLVM IR to the x86-64 binaries. A second Clyth link retained symbols for navigation. Its text section differs overall, but the bytes of each cited Clyth function and the linked byte scanner match the timed binary. The two structural probes used disposable diagnostic copies and produced counts only. No new timings enter this report. [Campaign inventory and raw record index](results/campaigns/v1-final/index.json)
 
 ## 1. Scalar Map replacement
 

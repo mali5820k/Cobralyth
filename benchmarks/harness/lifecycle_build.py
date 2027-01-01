@@ -3,7 +3,7 @@
 """Build the allocation-lifecycle applications plus opt-in observer adapters under .build."""
 import argparse,json,os,shutil,subprocess,zipfile
 from pathlib import Path
-from common import active, ROOT,BENCH,digest,environment
+from common import COMPILER, active, ROOT, BENCH, digest, environment
 from http_prepare import AREA,DEPS
 
 def main():
@@ -16,7 +16,7 @@ def main():
                        CGO_ENABLED='0',DOTNET_PROCESSOR_COUNT='4',GOMAXPROCS='4')
     def run(cmd,cwd=out):
         subprocess.run(list(map(str,cmd)),cwd=cwd,env=env,check=True)
-    cli=ROOT/'dist/clythc';release=cli.resolve().parents[1]
+    cli=COMPILER;release=cli.resolve().parents[1]
     catalog=json.loads((out/'apps.json').read_text()) if (out/'apps.json').exists() else {}
     def register(lane,lang,files,cmd,entry,exe,version,extra=None,cwd=out):
         if lane not in selected:return

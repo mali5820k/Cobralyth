@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Original byte-stream adapter for an existing connected transport.
+
+
+exception TlsIoError { Authentication, Connection }
+
+TlsClientEpochs tlsAuthenticateSocket(view<TlsTransport> transport,int32 timeoutMs,view<Vector<uint8>> root,string dns,string trustedUtc) {
+    try {
+        transport.connectedSocket(timeoutMs);
+        return tlsNegotiate(transport,root,dns,trustedUtc);
+    } catch (Exception fault) {
+        transport.abort(); raise TlsIoError.Authentication(fault.identity+": "+fault.message);
+    }
+}
+TlsClientEpochs tlsAuthenticateStreams(view<TlsTransport> transport,view<Vector<uint8>> root,string dns,string trustedUtc) {
+    try {
+        transport.pipes();
+        return tlsNegotiate(transport,root,dns,trustedUtc);
+    } catch (Exception fault) {
+        transport.abort(); raise TlsIoError.Authentication(fault.identity+": "+fault.message);
+    }
+}
+struct TlsByteStream {
+    private TlsTransport transport;
+    private TlsClientEpochs epochs;
+    private SecretBytes retained;
+    private int32 at;
+    private int32 count;
+    private bool ready;
+    constructor(TlsTransport transport,TlsClientEpochs epochs,SecretBytes retained) {
+        this.transport=transport.transfer(); this.epochs=epochs.transfer(); this.retained=retained.transfer();
+        if (this.retained.size()!=16384) { raise TlsClientError.Transport("TLS byte stream needs 16384 bytes of secret scratch"); }
+        this.ready=true;
+    }
+    private void span(view<SecretBytes> data,int32 offset,int32 n) {
+        if (offset<0 || n<0 || offset>data.size()-n) { raise TlsClientError.Transport("invalid TLS byte stream extent"); }
+        if (!this.ready) { raise TlsClientError.Closed("TLS byte stream closed after I/O failure"); }
+    }
+    void abort() {
+        this.ready=false; this.retained.erase(); this.count=0; this.at=0;
+        this.epochs.abort(this.transport);
+    }
+    // Existing owners remain valid; this method only borrows their byte span.
+    void writeAll(view<SecretBytes> data,int32 offset,int32 n) {
+        this.span(data,offset,n);
+        try { this.writeSpan(data,offset,n); }
+        catch (Exception fault) { this.abort(); raise TlsIoError.Connection(fault.identity+": "+fault.message); }
+    }
+    private void writeSpan(view<SecretBytes> data,int32 offset,int32 n) {
+        if (n==0) { return; }
+        this.ready=false; this.transport.beginOperation();
+        if (offset==0 && n==data.size() && n<=16384) {
+            this.epochs.writeWithinDeadline(this.transport,data);
+        } else {
+            while (n>0) {
+                int32 step=n; if (step>16384) { step=16384; }
+                SecretBytes fragment=new SecretBytes(step); int32 i=0;
+                while (i<step) { fragment.set(i,data.get(offset+i)); i=i+1; }
+                this.epochs.writeWithinDeadline(this.transport,fragment);
+                n=n-step; offset=offset+step;
+            }
+        }
+        this.ready=true;
+    }
+    // Read up to n bytes; preserve authenticated record tails for the next read.
+    // For positive n a zero result means authenticated peer close_notify.
+    int32 readInto(view<SecretBytes> data,int32 offset,int32 n) {
+        this.span(data,offset,n);
+        try { return this.readSpan(data,offset,n); }
+        catch (Exception fault) { this.abort(); raise TlsIoError.Connection(fault.identity+": "+fault.message); }
+    }
+    private int32 readSpan(view<SecretBytes> data,int32 offset,int32 n) {
+        if (n==0 || (this.at==this.count && this.epochs.peerClosed())) { return 0; }
+        this.ready=false;
+        if (this.at<this.count) {
+            int32 take=this.count-this.at; if (take>n) { take=n; }
+            int32 i=0; while (i<take) { data.set(offset+i,this.retained.get(this.at+i)); i=i+1; }
+            this.at=this.at+take;
+            if (this.at==this.count) { this.retained.erase(); this.at=0; this.count=0; }
+            this.ready=true; return take;
+        }
+        this.transport.beginOperation();
+        while (true) {
+            SecretBytes record=this.epochs.readWithinDeadline(this.transport); int32 bytes=record.size();
+            if (this.epochs.peerClosed()) { this.ready=true; return 0; }
+            if (bytes>0) {
+                int32 take=bytes; if (take>n) { take=n; }
+                int32 i=0; while (i<take) { data.set(offset+i,record.get(i)); i=i+1; }
+                this.count=bytes-take; this.at=0; i=0;
+                while (i<this.count) { this.retained.set(i,record.get(take+i)); i=i+1; }
+                this.ready=true; return take;
+            }
+        }
+        return 0;
+    }
+    void closeWrite() {
+        if (!this.ready) { raise TlsClientError.Closed("TLS byte stream closed after I/O failure"); }
+        this.ready=false;
+        try { this.epochs.closeWrite(this.transport); this.ready=true; }
+        catch (Exception fault) { this.abort(); raise TlsIoError.Connection(fault.identity+": "+fault.message); }
+    }
+}

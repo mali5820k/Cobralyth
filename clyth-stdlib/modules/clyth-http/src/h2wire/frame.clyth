@@ -1,0 +1,157 @@
+// H2O lib/http2/frame.c. See licenses/h2o-LICENSE and http2-common-NOTICE.
+// The frame borrows a packed receive vector. Payload offsets refer to the
+// successful envelope until the receive loop changes the wire contents.
+struct H2Frame {
+    int64 length; int64 type; int64 flags; int64 streamId;
+    private view<vector<uint8>> wire;
+    private int32 start; private int32 readable;
+    constructor(view<vector<uint8>> input) { this.wire = input; this.readable=-1; }
+    int64 decode(int32 at, int64 maximum) {
+        if (at<0 || at>this.wire.size()) { this.readable=-1; return -255; }
+        return this.decodeAvailable(at,this.wire.size()-at,maximum);
+    }
+    // Receive buffers have spare initialized storage beyond their readable
+    // prefix. The network supplies the available length independently.
+    int64 decodeAvailable(int32 at,int32 available,int64 maximum) {
+        view<vector<uint8>> bytes=this.wire;
+        this.readable=-1;
+        if (at<0 || at>bytes.size() || available<9 || available>bytes.size()-at) { return -255; }
+        int64 length=h2Word(bytes,at,3);
+        if (length > maximum) { return -6; }
+        if (cast<int64>(available-9) < length) { return -255; }
+        this.length = length;
+        this.type = cast<int64>(bytes[at+3]);
+        this.flags = cast<int64>(bytes[at+4]);
+        this.streamId = h2Word(bytes,at+5,4) % 2147483648;
+        this.start = at+9; this.readable=cast<int32>(length);
+        return 9 + this.length;
+    }
+    uint8 payloadByte(int32 at) {
+        if (at<0 || at>=this.readable) { failAt(0,"outside decoded frame payload"); return 0; }
+        return this.wire[this.start+at];
+    }
+    int64 applySettings(view<H2PeerSettings> settings,view<H2FramePayload> result) {
+        return h2UpdatePeerSettings(settings,this.wire,this.start,this.readable,result);
+    }
+}
+struct H2FramePayload {
+    int64 offset; int64 length; int64 exclusive; int64 dependency;
+    int64 weight; int64 errorCode; int64 lastStreamId; int64 windowIncrement;
+    int64 initialWindowDelta; bool streamError; string error;
+}
+struct H2PeerSettings {
+    uint64 headerTableSize; uint64 enablePush; uint64 maxConcurrentStreams;
+    uint64 initialWindowSize; uint64 maxFrameSize;
+    constructor() {
+        this.headerTableSize=4096; this.enablePush=1; this.maxConcurrentStreams=4294967295;
+        this.initialWindowSize=65535; this.maxFrameSize=16384;
+    }
+}
+int64 h2Word(view<vector<uint8>> bytes, int32 at, int32 width) {
+    int64 value=0; int32 i=0;
+    while (i<width) { value=value*256+cast<int64>(bytes[at]); at=at+1; i=i+1; }
+    return value;
+}
+int64 h2PayloadWord(view<H2Frame> frame, int32 at, int32 width) {
+    int64 value=0; int32 i=0;
+    while (i<width) { value=value*256+cast<int64>(frame.payloadByte(at)); at=at+1; i=i+1; }
+    return value;
+}
+int64 h2UpdatePeerSettings(view<H2PeerSettings> s, view<vector<uint8>> bytes, int32 at, int32 length, view<H2FramePayload> r) {
+    if (at<0 || length<0 || at>bytes.size() || length>bytes.size()-at) { return -6; }
+    int32 end=at+length;
+    while (end-at>=6) {
+        int64 key=h2Word(bytes,at,2);
+        uint64 value=cast<uint64>(h2Word(bytes,at+2,4));
+        at=at+6;
+        if (key==1) { s.headerTableSize=value; }
+        if (key==2) {
+            if (value>1) { r.error="invalid SETTINGS frame"; return -1; }
+            s.enablePush=value;
+        }
+        if (key==3) { s.maxConcurrentStreams=value; }
+        if (key==4) {
+            if (value>2147483647) { r.error="invalid SETTINGS frame"; return -3; }
+            s.initialWindowSize=value;
+        }
+        if (key==5) {
+            if (value<16384 || value>16777215) { r.error="invalid SETTINGS frame"; return -1; }
+            s.maxFrameSize=value;
+        }
+    }
+    if (at!=end) { return -6; }
+    return 0;
+}
+void h2DecodePriority(view<H2Frame> f, int32 at, view<H2FramePayload> r) {
+    int64 value=h2PayloadWord(f,at,4);
+    r.exclusive=value/2147483648; r.dependency=value%2147483648;
+    r.weight=cast<int64>(f.payloadByte(at+4))+1;
+}
+int64 h2DecodeDataPayload(view<H2Frame> f, view<H2FramePayload> r) {
+    if (f.streamId==0) { r.error="invalid stream id in DATA frame"; return -1; }
+    if (f.flags/8%2!=0) {
+        if (f.length<1) { r.error="invalid DATA frame"; return -1; }
+        int64 padding=cast<int64>(f.payloadByte(0));
+        if (f.length<1+padding) { r.error="invalid DATA frame"; return -1; }
+        r.offset=1; r.length=f.length-1-padding;
+    } else { r.offset=0; r.length=f.length; }
+    return 0;
+}
+int64 h2DecodeHeadersPayload(view<H2Frame> f, view<H2FramePayload> r) {
+    if (f.streamId==0) { r.error="invalid stream id in HEADERS frame"; return -1; }
+    int32 at=0; int64 end=f.length;
+    if (f.flags/8%2!=0) {
+        if (end==0) { r.error="invalid HEADERS frame"; return -1; }
+        int64 padding=cast<int64>(f.payloadByte(at)); at=at+1;
+        if (end-cast<int64>(at)<padding) { r.error="invalid HEADERS frame"; return -1; }
+        end=end-padding;
+    }
+    if (f.flags/32%2!=0) {
+        if (end-cast<int64>(at)<5) { return -1; }
+        h2DecodePriority(f,at,r); at=at+5;
+    } else { r.exclusive=0; r.dependency=0; r.weight=16; }
+    r.offset=cast<int64>(at); r.length=end-cast<int64>(at);
+    return 0;
+}
+int64 h2DecodePriorityPayload(view<H2Frame> f, view<H2FramePayload> r) {
+    if (f.streamId==0) { r.error="invalid stream id in PRIORITY frame"; return -1; }
+    if (f.length!=5) { r.error="invalid PRIORITY frame"; return -6; }
+    h2DecodePriority(f,0,r); return 0;
+}
+int64 h2DecodeResetPayload(view<H2Frame> f, view<H2FramePayload> r) {
+    if (f.streamId==0) { r.error="invalid stream id in RST_STREAM frame"; return -1; }
+    if (f.length!=4) { r.error="invalid RST_STREAM frame"; return -6; }
+    r.errorCode=h2PayloadWord(f,0,4); return 0;
+}
+int64 h2DecodePingPayload(view<H2Frame> f, view<H2FramePayload> r) {
+    if (f.streamId!=0) { r.error="invalid stream id in PING frame"; return -1; }
+    if (f.length!=8) { r.error="invalid PING frame"; return -6; }
+    r.offset=0; r.length=8; return 0;
+}
+int64 h2DecodeGoawayPayload(view<H2Frame> f, view<H2FramePayload> r) {
+    if (f.streamId!=0) { r.error="invalid stream id in GOAWAY frame"; return -1; }
+    if (f.length<8) { r.error="invalid GOAWAY frame"; return -6; }
+    r.lastStreamId=h2PayloadWord(f,0,4)%2147483648; r.errorCode=h2PayloadWord(f,4,4);
+    r.length=f.length-8; r.offset=-1; if (r.length>0) { r.offset=8; }
+    return 0;
+}
+int64 h2DecodeWindowPayload(view<H2Frame> f, view<H2FramePayload> r) {
+    if (f.length!=4) { r.streamError=false; r.error="invalid WINDOW_UPDATE frame"; return -6; }
+    r.windowIncrement=h2PayloadWord(f,0,4)%2147483648;
+    if (r.windowIncrement==0) { r.streamError=f.streamId!=0; r.error="invalid WINDOW_UPDATE frame"; return -1; }
+    return 0;
+}
+
+void h2WriteWord(view<vector<uint8>> target, int32 at, uint64 value, int32 width) {
+    while (width>0) {
+        width=width-1; target[at+width]=cast<uint8>(value); value=value/256;
+    }
+}
+bool h2EncodeFrameHeader(view<vector<uint8>> target, int32 at, int64 length,
+                         int64 type, int64 flags, int64 streamId) {
+    if (length<0 || length>16777215 || at<0 || at>target.size() || target.size()-at<9) { return false; }
+    h2WriteWord(target,at,cast<uint64>(length),3);
+    target[at+3]=cast<uint8>(type); target[at+4]=cast<uint8>(flags);
+    h2WriteWord(target,at+5,cast<uint64>(streamId),4);
+    return true;
+}

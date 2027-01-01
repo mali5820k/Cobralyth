@@ -1,0 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// The launcher passes the original argv to execv. Only the verb is decoded here.
+string verb(view<ProcessControl> process, int32 index) {
+    Vector<uint8> bytes = new Vector<uint8>();
+    int32 ch = process.argumentByte(index,0);
+    while (ch>=0 && bytes.size()<64) {
+        bytes.push(cast<uint8>(ch));
+        ch=process.argumentByte(index,bytes.size());
+    }
+    return string_from_bytes(bytes);
+}
+
+int32 main() {
+    ProcessControl process = new ProcessControl();
+    string op=verb(process,1);
+    if (op=="help" || op=="--help" || op=="-h" || process.argumentByte(1,0)<0) {
+        emitText("Clyth 1.1.0\n\n");
+        emitText("  clyth new PROJECT\n  clyth build                         Build this project as ./app\n");
+        emitText("  clyth build --debug [SOURCE] -o PROGRAM     Embed source for cdb run\n  clyth build SOURCE -o PROGRAM\n  clyth check [SOURCE]\n");
+        emitText("  clyth build-module SOURCE --name NAME -o FILE\n  clyth emit-llvm SOURCE -o FILE\n");
+        emitText("  clyth install-stdlib MANIFEST SHA256\n\n");
+        emitText("External packages\n  clyth search [PREFIX]\n  clyth install NAME\n  clyth lock NAME [-o FILE]\n");
+        emitText("  clyth sync FILE\n  clyth verify FILE\n  clyth publish DIRECTORY\n  clyth export BASE [-o FILE]\n");
+        emitText("  Use --registry PATH before a package command to select a registry.\n\n");
+        emitText("  clyth lsp\n  clyth version\n  clyth --metadata\n  clyth --print-identity\n");
+        return 0;
+    }
+    if (op=="version") {return 14;}
+    if (op=="lsp") {return 13;}
+    if (process.argumentByte(2,0)<0) {
+        if (op=="build") {return 15;}
+        if (op=="check") {return 16;}
+    }
+    if (op=="new" || op=="build" || op=="build-module" || op=="check" || op=="emit-llvm" ||
+        op=="install-stdlib" || op=="--version" || op=="--metadata" || op=="--print-identity") {return 10;}
+    if (op=="install" || op=="lock" || op=="sync" || op=="verify" || op=="publish" ||
+        op=="export" || op=="search" || op=="id" || op=="digest" || op=="resolve" || op=="core-search" ||
+        op=="--registry" || op=="--offline" || op=="--native-https-ca") {return 11;}
+    FileStream errors=new FileStream("/dev/stderr","ab");
+    errors.writeLine("clyth: unknown command '"+op+"'. Run 'clyth help'.");
+    errors.close();
+    return 2;
+}
