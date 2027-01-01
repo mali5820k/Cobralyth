@@ -1,0 +1,348 @@
+--- a/bundle.clyth
++++ b/bundle.clyth
+@@ -22,7 +22,22 @@
+             start=i+1;
+         } else {
+             int32 c=textByte(name,i);
+-            if (c<32 || c==127 || c==92) { return false; }
++            // Member paths use UTF-8. Reject whitespace in any component, including
++            // Unicode space separators, without restricting the host installation path.
++            if (c==32 || (c>=9 && c<=13)) { raise PackageError("package paths cannot contain whitespace"); }
++            if (c<32 || c==127 || c==92) { return false; }
++            if (c==194 && cast<int64>(i+1)<name.length) {
++                int32 tail=textByte(name,i+1);
++                if (tail==133 || tail==160) { raise PackageError("package paths cannot contain whitespace"); }
++            }
++            if ((c==225 || c==226 || c==227) && cast<int64>(i+2)<name.length) {
++                int32 mid=textByte(name,i+1);
++                int32 last=textByte(name,i+2);
++                if (c==225 && mid==154 && last==128) { raise PackageError("package paths cannot contain whitespace"); }
++                if (c==226 && mid==128 && ((last>=128 && last<=138) || last==168 || last==169 || last==175)) { raise PackageError("package paths cannot contain whitespace"); }
++                if (c==226 && mid==129 && last==159) { raise PackageError("package paths cannot contain whitespace"); }
++                if (c==227 && mid==128 && last==128) { raise PackageError("package paths cannot contain whitespace"); }
++            }
+         }
+         i=i+1;
+     }
+--- a/client.clyth
++++ b/client.clyth
+@@ -85,7 +85,7 @@
+         i=i+1;
+     }
+ }
+-void pkgSync(view<PkgOS> os,string registry,string dest,string lock,bool offline,bool verifyOnly) {
++void pkgSync(view<PkgOS> os,string registry,string dest,string lock,bool offline,bool verifyOnly,bool resolved) {
+     Catalog catalog=new Catalog();
+     if(!catalog.parse(lock)) {raise PackageError("invalid package lock: "+catalog.problem);}
+     if(catalog.records.size()==0) {raise PackageError("empty package lock");}
+@@ -98,6 +98,24 @@
+     os.call(10,final,"","");
+     bool existing=os.status==0;
+     if(verifyOnly && !existing) {raise PackageError("locked release is not installed; run clythp sync first");}
++    // Existing installations remain reproducible offline. Before fetching
++    // anything for an old lock, check its entire graph against one snapshot.
++    if (!existing && !resolved) {
++        if (offline && (registry=="" || pkgRemote(registry))) {raise PackageError("offline sync requires a local registry for a new installation");}
++        Catalog current=new Catalog();pkgLoadCatalog(os,current,registry);
++        Vector<int32> expected=new Vector<int32>();
++        if (!current.resolve(root,expected)) {raise PackageError(current.problem);}
++        if (expected.size()!=catalog.records.size()) {raise PackageError("outdated package lock; run lock again");}
++        int32 j=0;
++        while (j<expected.size()) {
++            Vector<string> live=core_string_split(current.records[expected[j]].line,"\t");
++            Vector<string> pinned=core_string_split(catalog.records[j].line,"\t");
++            if (live[0]!=pinned[0] || live[1]!=pinned[1] || live[2]!=pinned[2] || live[3]!=pinned[3]) {
++                raise PackageError("package lock mismatch for "+pinned[0]+"; run lock again for "+live[0]);
++            }
++            j=j+1;
++        }
++    }
+     string place=final;
+     if(!existing) {place=stage+"/payload";os.call(7,place,"","");}
+     int32 i=0;
+@@ -112,7 +130,12 @@
+     PkgOS os=new PkgOS(req,rep);
+     string registry=os.call(11,"","","");int32 at=1;
+     bool offline=false;bool selected=false;
+-    while (pkgArg(process,at)=="--registry" || pkgArg(process,at)=="--offline") {
++    while (pkgArg(process,at)=="--registry" || pkgArg(process,at)=="--offline" ||
++           pkgArg(process,at)=="--native-https-ca") {
++        if (pkgArg(process,at)=="--native-https-ca") {
++            if (os.nativeTrustFile!="" || pkgArg(process,at+1)=="") {raise PackageError("expected one PEM trust file for native HTTPS");}
++            os.nativeTrustFile=pkgArg(process,at+1);at=at+2;continue;
++        }
+         if (pkgArg(process,at)=="--offline") {offline=true;at=at+1;}
+         else {
+             registry=pkgArg(process,at+1);
+@@ -140,7 +163,7 @@
+         string lock="";
+         if(op=="sync" || op=="verify") {lock=os.call(3,value,"","");}
+         else {Catalog data=new Catalog();pkgLoadCatalog(os,data,registry);lock=pkgResolve(data,value);}
+-        pkgSync(os,registry,dest,lock,offline,op=="verify");return 0;
++        pkgSync(os,registry,dest,lock,offline,op=="verify",op=="install");return 0;
+     }
+     if(op!="lock" && op!="search") {raise PackageError("expected publish, export, search, lock, install, sync or verify");}
+     Catalog catalog=new Catalog();
+@@ -148,7 +171,7 @@
+     if(op=="search") {
+         if(flag!="") {raise PackageError("search accepts one optional prefix");}
+         int32 i=0;while(i<catalog.records.size()) {
+-            string key=catalog.records[i].key;if(core_string_find_from(key,value,0)==0){emitText(key);emitByte(10);}i=i+1;
++            string key=catalog.records[i].key;if(catalog.newestRow.get(catalog.records[i].name)==i+1 && core_string_find_from(key,value,0)==0){emitText(key);emitByte(10);}i=i+1;
+         }
+     } else {
+         string path="clyth.lock";
+--- a/https.clyth
++++ b/https.clyth
+@@ -1,5 +1,6 @@
+ // SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+ // SPDX-License-Identifier: MIT
++import clyth-http
+ // Counted HTTP/1.x client for the two read-only registry object classes.
+ // TLS authenticates each new origin before the GET bytes are written.
+ int32 pkgNumber(string text,int32 base,int32 max) {
+@@ -90,6 +91,10 @@
+     }return length>0;
+ }
+ string pkgGet(string url,view<PkgOS> os) {
++    if (os.nativeTrustFile!="") {
++        Vector<uint8> anchors=httpsReadTrust(os.nativeTrustFile);
++        return httpsPublicGet(url,anchors,33554432);
++    }
+     string current=url;int32 redirects=0;
+     while(redirects<=5) {
+         PkgUrl dest=new PkgUrl();dest.parse(current);
+--- a/main.clyth
++++ b/main.clyth
+@@ -1,6 +1,6 @@
+ // SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+ // SPDX-License-Identifier: MIT
+-import digest
++import clyth-tls
+ 
+ string pkgArg(view<ProcessControl> process,int32 index) {
+     Vector<uint8> text = new Vector<uint8>(); int32 i = 0;
+@@ -11,9 +11,9 @@
+ int32 main() {
+     ProcessControl process = new ProcessControl(); string op = pkgArg(process,1);
+     if(op=="--help" || op=="-h") {
+-        emitText("clythp [--registry DIRECTORY|HTTPS-URL|INDEX.json] [--offline] COMMAND\n  publish DIRECTORY\n  export .|HTTPS-ASSET-BASE [-o INDEX.json]\n  search [PREFIX]\n  lock NAME@REQUIREMENT [-o LOCKFILE]\n  install NAME@REQUIREMENT [--dest DIRECTORY]\n  sync LOCKFILE [--dest DIRECTORY]\n  verify LOCKFILE [--dest DIRECTORY]\n");return 0;
++        emitText("clythp [--native-https-ca ROOTS.pem] [--registry DIRECTORY|HTTPS-URL|INDEX.json] [--offline] COMMAND\n  publish DIRECTORY\n  export .|HTTPS-ASSET-BASE [-o INDEX.json]\n  search [PREFIX]\n  lock NAME[@REQUIREMENT] [-o LOCKFILE]\n  install NAME[@REQUIREMENT] [--dest DIRECTORY]\n  sync LOCKFILE [--dest DIRECTORY]\n  verify LOCKFILE [--dest DIRECTORY]\n");return 0;
+     }
+-    if(op=="--version"){emitText("clythp 0.3.1 (Clyth SDK 1.0.0, v1/v2 catalogs, JSON registries, v3 locks)\n");return 0;}
++    if(op=="--version"){emitText("clythp 0.3.2 (Clyth SDK 1.1.0, v1/v2 catalogs, JSON registries, v3 locks, newest releases only)\n");return 0;}
+     if(op!="id" && op!="digest" && op!="resolve" && op!="core-search") {
+         try {return pkgClient(process);} catch(Exception err) {
+             FileStream errors=new FileStream("/proc/self/fd/2","wb");
+@@ -32,7 +32,7 @@
+         int32 i = 0;
+         while (i < catalog.records.size()) {
+             string key = catalog.records[i].key;
+-            if (core_string_find_from(key,target,0) == 0) { emitText(key); emitByte(10); }
++            if (catalog.newestRow.get(catalog.records[i].name)==i+1 && core_string_find_from(key,target,0) == 0) { emitText(key); emitByte(10); }
+             i = i+1;
+         }
+         return 0;
+--- a/metadata.clyth
++++ b/metadata.clyth
+@@ -1,6 +1,6 @@
+ // SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+ // SPDX-License-Identifier: MIT
+-import sha256
++import clyth-tls
+ 
+ string pkgString(view<JSONValue> value) {
+     if (value.kind()!=5) { raise PackageError("expected a JSON string"); }
+--- a/os.clyth
++++ b/os.clyth
+@@ -4,6 +4,7 @@
+     FileStream requests;
+     FileStream replies;
+     int32 status;
++    string nativeTrustFile;
+     constructor(FileStream req, FileStream reply) {
+         this.requests=req.transfer(); this.replies=reply.transfer();
+     }
+--- a/registry.clyth
++++ b/registry.clyth
+@@ -7,7 +7,11 @@
+         int32 c = cast<int32>(name[i]);
+         bool lower = c >= 97 && c <= 122;
+         bool digit = c >= 48 && c <= 57;
+-        if (!lower && (i == 0 || (!digit && c != 95))) { return false; }
++        if (c==45) {
++            if (i==0 || cast<int64>(i+1)==name.length || name[i-1]==45) {return false;}
++        } else {
++            if (!lower && (i == 0 || (!digit && c != 95))) { return false; }
++        }
+         i = i + 1;
+     }
+     return true;
+@@ -62,6 +66,8 @@
+         return this.version.parse(text.slice(start,cast<int32>(text.length)));
+     }
+     bool accepts(view<PackageVersion> candidate) {
++        // Only a bare root requested by lock or install gets this mode.
++        if (this.mode==42) { return true; }
+         int32 diff=candidate.compare(this.version);
+         if (diff==0) { return true; }
+         if (diff<0 || this.mode==0 || candidate.major!=this.version.major) { return false; }
+@@ -89,25 +95,10 @@
+     string name;
+     string line;
+     PackageVersion version;
+-    int32 previousVersion;
++    bool compatible;
+     bool hasRanges;
+     int32 dependencyStart;
+     int32 dependencyCount;
+-}
+-// A decision is replayed only while all earlier choices remain the same.
+-// Trying a lower version drops every choice made under the abandoned branch.
+-struct VersionChoices {
+-    Vector<int32> chosen;
+-    Vector<int32> alternatives;
+-    bool retry() {
+-        while (this.alternatives.size()>0) {
+-            int32 last=this.alternatives.size()-1;
+-            int32 next=this.alternatives.transfer(last);
+-            this.chosen.transfer(last);
+-            if (next!=0) { this.chosen.push(next); this.alternatives.clear(); return true; }
+-        }
+-        return false;
+-    }
+ }
+ struct Catalog {
+     Vector<PackageRecord> records;
+@@ -133,7 +124,7 @@
+             if (this.located) {
+                 pkgCheckLocation(fields[4]);pkgCheckLocation(fields[5]);
+                 pkgCheckLicense(fields[6]);
+-                if (!pkgSupportsCompiler(fields[7])) { this.problem="incompatible Clyth SDK requirement"; return false; }
++
+             }
+             string key = fields[0];
+             Requirement identity=new Requirement();
+@@ -145,8 +136,14 @@
+             view<PackageRecord> record = this.records[slot];
+             record.key = key; record.name=identity.name; record.line=line; record.version.major=identity.version.major; record.version.minor=identity.version.minor; record.version.patch=identity.version.patch;
+             record.dependencyStart=this.dependencies.size();
+-            record.previousVersion=this.newestRow.get(identity.name);
+-            this.newestRow.put(identity.name,slot+1);
++            record.compatible=true;
++            if (this.located) {record.compatible=pkgSupportsCompiler(fields[7]);}
++            // Select before checking compatibility or constraints. A rejected
++            // newest release must never trigger a download of an older one.
++            int32 best=this.newestRow.get(identity.name);
++            if (best==0 || identity.version.compare(this.records[best-1].version)>0) {
++                this.newestRow.put(identity.name,slot+1);
++            }
+             if (fields[3] != "-") {
+                 Vector<string> deps = core_string_split(fields[3], ",");
+                 Set<string> declared=new Set<string>();
+@@ -169,36 +166,19 @@
+         }
+         return true;
+     }
+-    // Catalog rows may arrive in any order. Consider only this name's chain.
+-    // The exact lookup and locked-graph verification stay independent of registry size.
+-    int32 selectVersion(view<Requirement> spec,view<VersionChoices> decisions) {
+-        if (spec.mode==0) { return this.positions.get(spec.text); }
+-        int32 cursor=decisions.alternatives.size();
+-        int32 pick=0; int32 next=0;
+-        bool replay=cursor<decisions.chosen.size();
+-        if (replay) { pick=decisions.chosen[cursor]; }
++    int32 selectVersion(view<Requirement> spec) {
+         int32 row=this.newestRow.get(spec.name);
+-        while (row!=0) {
+-            view<PackageRecord> candidate=this.records[row-1];
+-            if (spec.accepts(candidate.version) && row!=pick) {
+-                if (!replay && (pick==0 || candidate.version.compare(this.records[pick-1].version)>0)) {
+-                    next=pick; pick=row;
+-                } else {
+-                    if (pick!=0 && candidate.version.compare(this.records[pick-1].version)<0 &&
+-                         (next==0 || candidate.version.compare(this.records[next-1].version)>0)) { next=row; }
+-                }
+-            }
+-            row=candidate.previousVersion;
+-        }
+-        if (pick!=0) {
+-            if (!replay) { decisions.chosen.push(pick); }
+-            decisions.alternatives.push(next);
+-        }
+-        return pick;
+-    }
+-    bool tryClosure(view<Requirement> root,view<VersionChoices> decisions,view<Vector<int32>> order) {
+-        int32 first=this.selectVersion(root,decisions);
+-        if (first==0) { this.problem="unknown package: "+root.text; return false; }
++        if (row==0) {this.problem="unknown package: "+spec.text;return 0;}
++        view<PackageRecord> latest=this.records[row-1];
++        if (!latest.compatible) {this.problem="incompatible Clyth SDK requirement for newest release "+latest.key;return 0;}
++        if (!spec.accepts(latest.version)) {
++            this.problem="conflicting versions: "+spec.text+" excludes newest release "+latest.key;return 0;
++        }
++        return row;
++    }
++    bool tryClosure(view<Requirement> root,view<Vector<int32>> order) {
++        int32 first=this.selectVersion(root);
++        if (first==0) {return false;}
+         Vector<int32> stack=[first-1]; Vector<int32> next=[0];
+         array<int32> state=new array<int32>(this.records.size());
+         Map<string,int32> selected=new Map<string,int32>();
+@@ -215,8 +195,8 @@
+                 view<Requirement> dep=this.dependencies[item.dependencyStart+edge];
+                 int32 found=selected.get(dep.name);
+                 if (found==0) {
+-                    found=this.selectVersion(dep,decisions);
+-                    if (found==0) { this.problem="missing dependency: "+dep.text+" required by "+item.key; return false; }
++                    found=this.selectVersion(dep);
++                    if (found==0) { this.problem="missing dependency: "+this.problem+" required by "+item.key; return false; }
+                     selected.put(dep.name,found);
+                 } else {
+                     if (!dep.accepts(this.records[found-1].version)) {
+@@ -232,13 +212,13 @@
+     }
+     bool resolve(string target,view<Vector<int32>> order) {
+         Requirement spec=new Requirement();
+-        if (!spec.parse(target)) { this.problem="invalid package requirement: "+target; return false; }
+-        VersionChoices decisions=new VersionChoices();
+-        while (true) {
+-            order.clear();
+-            if (this.tryClosure(spec,decisions,order)) { return true; }
+-            if (!decisions.retry()) { order.clear(); return false; }
+-        }
+-        return false;
+-    }
+-}
++        if (validPackageName(target)) {
++            spec.name=target; spec.text=target; spec.mode=42;
++        } else {
++            if (!spec.parse(target)) { this.problem="invalid package requirement: "+target; return false; }
++        }
++        order.clear();
++        if (this.tryClosure(spec,order)) {return true;}
++        order.clear();return false;
++    }
++}
+--- a/store.clyth
++++ b/store.clyth
+@@ -22,7 +22,7 @@
+         i=i+1;
+     }
+ }
+-string pkgTargetCompiler() {return "1.0.0";}
++string pkgTargetCompiler() {return "1.1.0";}
+ bool pkgSupportsCompiler(string requirement) {
+     Requirement spec=new Requirement();
+     if (!spec.parse("clyth@"+requirement)) {raise PackageError("invalid compiler version requirement");}
+@@ -96,9 +96,7 @@
+             string license=pkgField(row,"license");pkgCheckLicense(license);
+             if (row.contains("repository")) {pkgPublicUrl(pkgField(row,"repository"));}
+             string compiler=pkgField(row,"compiler");
+-            if (pkgSupportsCompiler(compiler)) {
+-                pkgAppend(this.index,key+"\t"+src+"\t"+notice+"\t"+deps+"\t"+asset+"\t"+attribution+"\t"+license+"\t"+compiler+"\n");
+-            }
++            pkgAppend(this.index,key+"\t"+src+"\t"+notice+"\t"+deps+"\t"+asset+"\t"+attribution+"\t"+license+"\t"+compiler+"\n");
+             i=i+1;
+         }
+     }

@@ -1,0 +1,454 @@
+{
+  "components": [
+    {
+      "credits": [
+        "Microsoft Corporation, Microsoft Research and Daan Leijen. Original per-file notices retained."
+      ],
+      "id": "mimalloc",
+      "implementationSections": "A static, non-interposing SDK-pinned mimalloc object owns the companion’s frame, snapshot and texture-upload buffers",
+      "licenseFiles": [
+        {
+          "path": "third-party/mimalloc/LICENSE",
+          "sha256": "82ade5d7d9b029044b5fbbc326207fc47c2d44ee4dd71e8a559c36d728217de9",
+          "text": "MIT License\n\nCopyright (c) 2018-2025 Microsoft Corporation, Daan Leijen\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/microsoft/mimalloc/tree/1c842769cd1ef35f044f659804806505b58f0b48",
+      "revision": "v3.7.1 (1c842769cd1ef35f044f659804806505b58f0b48)",
+      "sourceHeaderNotices": [
+        "//* Copyright (c) Microsoft Corporation. All Rights Reserved.          *`",
+        "Copyright (c) 2018-2020 Microsoft Research, Daan Leijen",
+        "Copyright (c) 2018-2021, Microsoft Research, Daan Leijen",
+        "Copyright (c) 2018-2022, Microsoft Research, Daan Leijen",
+        "Copyright (c) 2018-2023, Microsoft Research, Daan Leijen",
+        "Copyright (c) 2018-2024, Microsoft Research, Daan Leijen",
+        "Copyright (c) 2018-2025 Microsoft Corporation, Daan Leijen",
+        "Copyright (c) 2018-2026 Microsoft Research, Daan Leijen",
+        "Copyright (c) 2018-2026, Microsoft Research, Daan Leijen",
+        "Copyright (c) 2018-2026, Microsoft Research, Daan Leijen, Alon Zakai",
+        "Copyright (c) 2019-2024 Microsoft Research, Daan Leijen",
+        "Copyright (c) 2019-2026 Microsoft Research, Daan Leijen",
+        "Copyright (c) 2019-2026, Microsoft Research, Daan Leijen",
+        "Copyright (c) 2023-2026, Microsoft Research, Daan Leijen",
+        "Copyright (c) 2024-2026, Microsoft Research, Daan Leijen",
+        "Copyright (c) 2026, Microsoft Research, Daan Leijen"
+      ],
+      "spdx": "MIT",
+      "upstream": "https://github.com/microsoft/mimalloc"
+    },
+    {
+      "credits": [
+        "Rich Felker et al.; see COPYRIGHT for the per-file exceptions and additional holders."
+      ],
+      "id": "musl",
+      "implementationSections": "The SDK provides musl start files and build-time declarations. The externally installed musl loader and libc supply the platform process at run time",
+      "licenseFiles": [
+        {
+          "path": "licenses/musl-COPYRIGHT",
+          "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
+          "text": "musl as a whole is licensed under the following standard MIT license:\n\n----------------------------------------------------------------------\nCopyright © 2005-2020 Rich Felker, et al.\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,\nTORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE\nSOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n----------------------------------------------------------------------\n\nAuthors/contributors include:\n\nA. Wilcox\nAda Worcester\nAlex Dowad\nAlex Suykov\nAlexander Monakov\nAndre McCurdy\nAndrew Kelley\nAnthony G. Basile\nAric Belsito\nArvid Picciani\nBartosz Brachaczek\nBenjamin Peterson\nBobby Bingham\nBoris Brezillon\nBrent Cook\nChris Spiegel\nClément Vasseur\nDaniel Micay\nDaniel Sabogal\nDaurnimator\nDavid Carlier\nDavid Edelsohn\nDenys Vlasenko\nDmitry Ivanov\nDmitry V. Levin\nDrew DeVault\nEmil Renner Berthing\nFangrui Song\nFelix Fietkau\nFelix Janda\nGianluca Anzolin\nHauke Mehrtens\nHe X\nHiltjo Posthuma\nIsaac Dunham\nJaydeep Patil\nJens Gustedt\nJeremy Huntwork\nJo-Philipp Wich\nJoakim Sindholt\nJohn Spencer\nJulien Ramseier\nJustin Cormack\nKaarle Ritvanen\nKhem Raj\nKylie McClain\nLeah Neukirchen\nLuca Barbato\nLuka Perkov\nM Farkas-Dyck (Strake)\nMahesh Bodapati\nMarkus Wichmann\nMasanori Ogino\nMichael Clark\nMichael Forney\nMikhail Kremnyov\nNatanael Copa\nNicholas J. Kain\norc\nPascal Cuoq\nPatrick Oppenlander\nPetr Hosek\nPetr Skocik\nPierre Carrier\nReini Urban\nRich Felker\nRichard Pennington\nRyan Fairfax\nSamuel Holland\nSegev Finer\nShiz\nsin\nSolar Designer\nStefan Kristiansson\nStefan O'Rear\nSzabolcs Nagy\nTimo Teräs\nTrutz Behn\nValentin Ochs\nWill Dietz\nWilliam Haddon\nWilliam Pitcock\n\nPortions of this software are derived from third-party works licensed\nunder terms compatible with the above MIT license:\n\nThe TRE regular expression implementation (src/regex/reg* and\nsrc/regex/tre*) is Copyright © 2001-2008 Ville Laurikari and licensed\nunder a 2-clause BSD license (license text in the source files). The\nincluded version has been heavily modified by Rich Felker in 2012, in\nthe interests of size, simplicity, and namespace cleanliness.\n\nMuch of the math library code (src/math/* and src/complex/*) is\nCopyright © 1993,2004 Sun Microsystems or\nCopyright © 2003-2011 David Schultz or\nCopyright © 2003-2009 Steven G. Kargl or\nCopyright © 2003-2009 Bruce D. Evans or\nCopyright © 2008 Stephen L. Moshier or\nCopyright © 2017-2018 Arm Limited\nand labelled as such in comments in the individual source files. All\nhave been licensed under extremely permissive terms.\n\nThe ARM memcpy code (src/string/arm/memcpy.S) is Copyright © 2008\nThe Android Open Source Project and is licensed under a two-clause BSD\nlicense. It was taken from Bionic libc, used on Android.\n\nThe AArch64 memcpy and memset code (src/string/aarch64/*) are\nCopyright © 1999-2019, Arm Limited.\n\nThe implementation of DES for crypt (src/crypt/crypt_des.c) is\nCopyright © 1994 David Burren. It is licensed under a BSD license.\n\nThe implementation of blowfish crypt (src/crypt/crypt_blowfish.c) was\noriginally written by Solar Designer and placed into the public\ndomain. The code also comes with a fallback permissive license for use\nin jurisdictions that may not recognize the public domain.\n\nThe smoothsort implementation (src/stdlib/qsort.c) is Copyright © 2011\nValentin Ochs and is licensed under an MIT-style license.\n\nThe x86_64 port was written by Nicholas J. Kain and is licensed under\nthe standard MIT terms.\n\nThe mips and microblaze ports were originally written by Richard\nPennington for use in the ellcc project. The original code was adapted\nby Rich Felker for build system and code conventions during upstream\nintegration. It is licensed under the standard MIT terms.\n\nThe mips64 port was contributed by Imagination Technologies and is\nlicensed under the standard MIT terms.\n\nThe powerpc port was also originally written by Richard Pennington,\nand later supplemented and integrated by John Spencer. It is licensed\nunder the standard MIT terms.\n\nAll other files which have no copyright comments are original works\nproduced specifically for use as part of this library, written either\nby Rich Felker, the main author of the library, or by one or more\ncontibutors listed above. Details on authorship of individual files\ncan be found in the git version control history of the project. The\nomission of copyright and license comments in each file is in the\ninterest of source tree size.\n\nIn addition, permission is hereby granted for all public header files\n(include/* and arch/*/bits/*) and crt files intended to be linked into\napplications (crt/*, ldso/dlstart.c, and arch/*/crt_arch.h) to omit\nthe copyright notice and permission notice otherwise required by the\nlicense, and to use these files without any requirement of\nattribution. These files include substantial contributions from:\n\nBobby Bingham\nJohn Spencer\nNicholas J. Kain\nRich Felker\nRichard Pennington\nStefan Kristiansson\nSzabolcs Nagy\n\nall of whom have explicitly granted such permission.\n\nThis file previously contained text expressing a belief that most of\nthe files covered by the above exception were sufficiently trivial not\nto be subject to copyright, resulting in confusion over whether it\nnegated the permissions granted in the license. In the spirit of\npermissive licensing, and of not having licensing issues being an\nobstacle to adoption, that text has been removed.\n"
+        }
+      ],
+      "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+      "sourceHeaderNotices": [],
+      "spdx": "LicenseRef-musl-distribution",
+      "upstream": "https://musl.libc.org/"
+    },
+    {
+      "credits": [
+        "Zig contributors"
+      ],
+      "id": "zig",
+      "implementationSections": "The SDK Zig C driver supplies musl-target code generation and startup/link support",
+      "licenseFiles": [
+        {
+          "path": "licenses/zig-COPYRIGHT",
+          "sha256": "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177",
+          "text": "The MIT License (Expat)\n\nCopyright (c) Zig contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.\n"
+        }
+      ],
+      "revision": "Zig 0.16.0 SDK, archive SHA256 14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac",
+      "sourceHeaderNotices": [],
+      "spdx": "MIT",
+      "upstream": "https://ziglang.org/download/0.16.0/"
+    },
+    {
+      "credits": [
+        "Copyright © 2008-2013 Kristian Høgsberg",
+        "Copyright © 2013      Rafael Antognolli",
+        "Copyright © 2013      Jasper St. Pierre",
+        "Copyright © 2010-2013 Intel Corporation",
+        "Copyright © 2015-2017 Samsung Electronics Co., Ltd",
+        "Copyright © 2015-2017 Red Hat Inc."
+      ],
+      "id": "wayland-xdg-shell",
+      "implementationSections": "wayland-scanner generates the shell object metadata and the request/event declarations used by wayland.c.",
+      "licenseFiles": [
+        {
+          "path": "wayland-xdg-shell-NOTICE.txt",
+          "sha256": "f0fbc32f5c3a742945e488e43e2192b987e4cd146107e32540360c61c5f6dc5c",
+          "text": "Copyright © 2008-2013 Kristian Høgsberg\n    Copyright © 2013      Rafael Antognolli\n    Copyright © 2013      Jasper St. Pierre\n    Copyright © 2010-2013 Intel Corporation\n    Copyright © 2015-2017 Samsung Electronics Co., Ltd\n    Copyright © 2015-2017 Red Hat Inc.\n\n    Permission is hereby granted, free of charge, to any person obtaining a\n    copy of this software and associated documentation files (the \"Software\"),\n    to deal in the Software without restriction, including without limitation\n    the rights to use, copy, modify, merge, publish, distribute, sublicense,\n    and/or sell copies of the Software, and to permit persons to whom the\n    Software is furnished to do so, subject to the following conditions:\n\n    The above copyright notice and this permission notice (including the next\n    paragraph) shall be included in all copies or substantial portions of the\n    Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL\n    THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\n    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\n    DEALINGS IN THE SOFTWARE.\n"
+        }
+      ],
+      "revision": "1.44",
+      "spdx": "MIT",
+      "upstream": "https://gitlab.freedesktop.org/wayland/wayland-protocols"
+    },
+    {
+      "credits": [
+        "Copyright 1985, 1986, 1987, 1991, 1998  The Open Group"
+      ],
+      "id": "xlib-interface",
+      "implementationSections": "Display and GPU declarations used to compile the companion. External libraries provide the implementation.",
+      "licenseFiles": [
+        {
+          "path": "xlib-interface-NOTICE.txt",
+          "sha256": "faf420c42dbafe735c38d9c4ea100918dbb26bb56aab94589913f1f1306b2c4a",
+          "text": "/*\n\nCopyright 1985, 1986, 1987, 1991, 1998  The Open Group\n\nPermission to use, copy, modify, distribute, and sell this software and its\ndocumentation for any purpose is hereby granted without fee, provided that\nthe above copyright notice appear in all copies and that both that\ncopyright notice and this permission notice appear in supporting\ndocumentation.\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE\nOPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN\nAN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\nCONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nExcept as contained in this notice, the name of The Open Group shall not be\nused in advertising or otherwise to promote the sale, use or other dealings\nin this Software without prior written authorization from The Open Group.\n\n*/\n"
+        }
+      ],
+      "revision": "1.8.11 (Alpine r0)",
+      "spdx": "X11",
+      "upstream": "https://gitlab.freedesktop.org/xorg/lib/libx11"
+    },
+    {
+      "credits": [
+        "Copyright © 2008 Kristian Høgsberg"
+      ],
+      "id": "wayland-client-interface",
+      "implementationSections": "Display and GPU declarations used to compile the companion. External libraries provide the implementation.",
+      "licenseFiles": [
+        {
+          "path": "wayland-client-interface-NOTICE.txt",
+          "sha256": "af846ebc40fd3fe21a2c40e93cc54f18cdaedb3f369cc9eeae979819727f8618",
+          "text": "/*\n * Copyright © 2008 Kristian Høgsberg\n *\n * Permission is hereby granted, free of charge, to any person obtaining\n * a copy of this software and associated documentation files (the\n * \"Software\"), to deal in the Software without restriction, including\n * without limitation the rights to use, copy, modify, merge, publish,\n * distribute, sublicense, and/or sell copies of the Software, and to\n * permit persons to whom the Software is furnished to do so, subject to\n * the following conditions:\n *\n * The above copyright notice and this permission notice (including the\n * next paragraph) shall be included in all copies or substantial\n * portions of the Software.\n *\n * THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\n * NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS\n * BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN\n * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\n * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n * SOFTWARE.\n */\n"
+        }
+      ],
+      "revision": "1.23.1 (Alpine r3)",
+      "spdx": "MIT",
+      "upstream": "https://gitlab.freedesktop.org/wayland/wayland"
+    },
+    {
+      "credits": [
+        "Copyright (c) 2008-2018 The Khronos Group Inc."
+      ],
+      "id": "khronos-platform",
+      "implementationSections": "Display and GPU declarations used to compile the companion. External libraries provide the implementation.",
+      "licenseFiles": [
+        {
+          "path": "khronos-platform-NOTICE.txt",
+          "sha256": "438187dca092de4032c1a16524aa4c34c71a0f985a71251a675aad54e77ed561",
+          "text": "/*\n** Copyright (c) 2008-2018 The Khronos Group Inc.\n**\n** Permission is hereby granted, free of charge, to any person obtaining a\n** copy of this software and/or associated documentation files (the\n** \"Materials\"), to deal in the Materials without restriction, including\n** without limitation the rights to use, copy, modify, merge, publish,\n** distribute, sublicense, and/or sell copies of the Materials, and to\n** permit persons to whom the Materials are furnished to do so, subject to\n** the following conditions:\n**\n** The above copyright notice and this permission notice shall be included\n** in all copies or substantial portions of the Materials.\n**\n** THE MATERIALS ARE PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n** EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n** MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n** IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\n** CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,\n** TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE\n** MATERIALS OR THE USE OR OTHER DEALINGS IN THE MATERIALS.\n*/\n"
+        }
+      ],
+      "revision": "Alpine mesa-dev 25.1.9-r0",
+      "spdx": "MIT",
+      "upstream": "https://github.com/KhronosGroup/EGL-Registry"
+    },
+    {
+      "credits": [
+        "Anthony Green, Red Hat, Inc and contributors"
+      ],
+      "id": "libffi-runtime",
+      "implementationSections": [],
+      "licenseFiles": [
+        {
+          "path": "LICENSE",
+          "sha256": "17b64dc60f3b6897a60f971e288b973f655c2edcdf08b25f3c3dd5549857881c",
+          "text": "libffi - Copyright (c) 1996-2026  Anthony Green, Red Hat, Inc and others.\nSee source files for details.\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n``Software''), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED ``AS IS'', WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,\nTORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE\nSOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/libffi/libffi/blob/v3.8.3/LICENSE",
+      "revision": "v3.8.3",
+      "sourceHeaderNotices": [],
+      "spdx": "MIT",
+      "upstream": "https://github.com/libffi/libffi"
+    },
+    {
+      "credits": [
+        "Kristian Høgsberg, Intel Corporation, Benjamin Franzke and contributors"
+      ],
+      "id": "wayland-runtime",
+      "implementationSections": [],
+      "licenseFiles": [
+        {
+          "path": "COPYING",
+          "sha256": "6eefcb023622a463168a5c20add95fd24a38c7482622a9254a23b99b7c153061",
+          "text": "Copyright © 2008-2012 Kristian Høgsberg\nCopyright © 2010-2012 Intel Corporation\nCopyright © 2011 Benjamin Franzke\nCopyright © 2012 Collabora, Ltd.\n\nPermission is hereby granted, free of charge, to any person obtaining a\ncopy of this software and associated documentation files (the \"Software\"),\nto deal in the Software without restriction, including without limitation\nthe rights to use, copy, modify, merge, publish, distribute, sublicense,\nand/or sell copies of the Software, and to permit persons to whom the\nSoftware is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice (including the next\nparagraph) shall be included in all copies or substantial portions of the\nSoftware.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL\nTHE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n\n---\n\nThe above is the version of the MIT \"Expat\" License used by X.org:\n\n    http://cgit.freedesktop.org/xorg/xserver/tree/COPYING\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/wayland-mirror/wayland/blob/1.23.1/COPYING",
+      "revision": "1.23.1",
+      "sourceHeaderNotices": [],
+      "spdx": "MIT",
+      "upstream": "https://github.com/wayland-mirror/wayland"
+    },
+    {
+      "credits": [
+        "The libxkbcommon authors and contributors listed in the original notices"
+      ],
+      "id": "xkbcommon-runtime",
+      "implementationSections": [],
+      "licenseFiles": [
+        {
+          "path": "LICENSE",
+          "sha256": "967e97b28658f0037bbe164a237bdfb0c3ec790e67f6c29372ea5b09306f61f3",
+          "text": "The following is a list of all copyright notices and license statements which\nappear in the xkbcommon source tree, along with the SPDX short license\nidentifiers which source files use to refer to them. To see which parts are\ncovered by which license and copyright, refer to the source files.\n\nIf making new contributions, the MIT License is vastly preferred.\n\nAll licenses are derivative of the MIT/X11 license, mostly identical other\nthan no-endorsement clauses (e.g. paragraph 4 of The Open Group's license).\n\nThese statements are split into two sections: one for the code compiled and\ndistributed as part of the libxkbcommon shared library and the code component\nof all tests, and another only for the test data under test/data, which is\ndistributed with the xkbcommon source code, but not installed to the system.\n\nBEGINNING OF SOFTWARE COPYRIGHT/LICENSE STATEMENTS:\n\n\n-------------------------------------------------------------------------------\nSPDX full name: MIT License\nSPDX short identifier: MIT\nLicense text:\n\nCopyright © 2008-2009 Dan Nicholson <dbn.lists@gmail.com>\nCopyright © 2009-2012, 2016 Daniel Stone <daniel@fooishbar.org>\nCopyright © 2012-2014, 2020-2022, 2025 Ran Benita <ran@unusedvar.com>\nCopyright © 2010-2012, 2016 Intel Corporation\nCopyright © 2013-2015, 2018-2020 Red Hat, Inc.\nCopyright © 2023-2024 Pierre Le Marre <dev@wismill.eu>\nCopyright (c) 1991, Oracle and/or its affiliates.\nCopyright © 2008-2011 Kristian Høgsberg\nCopyright © 2010 Francisco Jerez <currojerez@riseup.net>\nCopyright © 2012 Collabora, Ltd.\nCopyright © 2015 Kazunobu Kuriyama <kazunobu.kuriyama@nifty.com>\nCopyright (C) 2011 Joseph Adams <joeyadams3.14159@gmail.com>\n\nPermission is hereby granted, free of charge, to any person obtaining a\ncopy of this software and associated documentation files (the \"Software\"),\nto deal in the Software without restriction, including without limitation\nthe rights to use, copy, modify, merge, publish, distribute, sublicense,\nand/or sell copies of the Software, and to permit persons to whom the\nSoftware is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice (including the next\nparagraph) shall be included in all copies or substantial portions of the\nSoftware.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL\nTHE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.\n\n\n-------------------------------------------------------------------------------\nSPDX full name: MIT Open Group variant\nSPDX short identifier: MIT-open-group\nLicense text:\n\nCopyright 1985, 1987, 1988, 1990, 1998  The Open Group\n\nPermission is hereby granted, free of charge, to any person obtaining a\ncopy of this software and associated documentation files (the \"Software\"),\nto deal in the Software without restriction, including without limitation\nthe rights to use, copy, modify, merge, publish, distribute, sublicense,\nand/or sell copies of the Software, and to permit persons to whom the\nSoftware is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN\nACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\nCONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\nExcept as contained in this notice, the names of the authors or their\ninstitutions shall not be used in advertising or otherwise to promote the\nsale, use or other dealings in this Software without prior written\nauthorization from the authors.\n\n\n-------------------------------------------------------------------------------\nSPDX full name: Historical Permission Notice and Disclaimer\nSPDX short identifier: HPND\nLicense text:\n\nCopyright (c) 1993, 1994, 1995, 1996 by Silicon Graphics Computer Systems, Inc.\n\nPermission to use, copy, modify, and distribute this\nsoftware and its documentation for any purpose and without\nfee is hereby granted, provided that the above copyright\nnotice appear in all copies and that both that copyright\nnotice and this permission notice appear in supporting\ndocumentation, and that the name of Silicon Graphics not be\nused in advertising or publicity pertaining to distribution\nof the software without specific prior written permission.\nSilicon Graphics makes no representation about the suitability\nof this software for any purpose. It is provided \"as is\"\nwithout any express or implied warranty.\n\nSILICON GRAPHICS DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS\nSOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY\nAND FITNESS FOR A PARTICULAR PURPOSE. IN NO EVENT SHALL SILICON\nGRAPHICS BE LIABLE FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL\nDAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,\nDATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE\nOR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION  WITH\nTHE USE OR PERFORMANCE OF THIS SOFTWARE.\n\n-------------------------------------------------------------------------------\nSPDX full name: Historical Permission Notice and Disclaimer - sell variant\nSPDX short identifier: HPND-sell-variant\nLicense text:\n\nCopyright 1992 by Oki Technosystems Laboratory, Inc.\nCopyright 1992 by Fuji Xerox Co., Ltd.\n\nPermission to use, copy, modify, distribute, and sell this software\nand its documentation for any purpose is hereby granted without fee,\nprovided that the above copyright notice appear in all copies and\nthat both that copyright notice and this permission notice appear\nin supporting documentation, and that the name of Oki Technosystems\nLaboratory and Fuji Xerox not be used in advertising or publicity\npertaining to distribution of the software without specific, written\nprior permission.\nOki Technosystems Laboratory and Fuji Xerox make no representations\nabout the suitability of this software for any purpose. It is provided\n\"as is\" without express or implied warranty.\n\nOKI TECHNOSYSTEMS LABORATORY AND FUJI XEROX DISCLAIM ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS, IN NO EVENT SHALL OKI TECHNOSYSTEMS\nLABORATORY AND FUJI XEROX BE LIABLE FOR ANY SPECIAL, INDIRECT OR\nCONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS\nOF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE\nOR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE\nOR PERFORMANCE OF THIS SOFTWARE.\n\n\n-------------------------------------------------------------------------------\nSPDX full name: <none>\nSPDX short identifier: LicenseRef-digital-equipment-corporation\nLicense text:\n\nCopyright 1987, 1988 by Digital Equipment Corporation, Maynard, Massachusetts.\n\n                        All Rights Reserved\n\nPermission to use, copy, modify, and distribute this software and its\ndocumentation for any purpose and without fee is hereby granted,\nprovided that the above copyright notice appear in all copies and that\nboth that copyright notice and this permission notice appear in\nsupporting documentation, and that the name of Digital not be\nused in advertising or publicity pertaining to distribution of the\nsoftware without specific, written prior permission.\n\nDIGITAL DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING\nALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO EVENT SHALL\nDIGITAL BE LIABLE FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR\nANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,\nWHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,\nARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS\nSOFTWARE.\n\n\n-------------------------------------------------------------------------------\n\n\n\nEND OF SOFTWARE COPYRIGHT/LICENSE STATEMENTS\n\n\nBEGINNING OF LICENSE STATEMENTS ONLY FOR UNDISTRIBUTED DATA FILES IN test/data,\nderived from xkeyboard-config and libX11 nls/ directory:\n\n\n\n-------------------------------------------------------------------------------\nSPDX full name: Historical Permission Notice and Disclaimer - sell variant\nSPDX short identifier: HPND-sell-variant\n\nCopyright 1996 by Joseph Moss\nCopyright (C) 2002-2007 Free Software Foundation, Inc.\nCopyright (C) Dmitry Golubev <lastguru@mail.ru>, 2003-2004\nCopyright (C) 2004, Gregory Mokhin <mokhin@bog.msu.ru>\nCopyright (C) 2006 Erdal Ronahî\n\nPermission to use, copy, modify, distribute, and sell this software and its\ndocumentation for any purpose is hereby granted without fee, provided that\nthe above copyright notice appear in all copies and that both that\ncopyright notice and this permission notice appear in supporting\ndocumentation, and that the name of the copyright holder(s) not be used in\nadvertising or publicity pertaining to distribution of the software without\nspecific, written prior permission.  The copyright holder(s) makes no\nrepresentations about the suitability of this software for any purpose.  It\nis provided \"as is\" without express or implied warranty.\n\nTHE COPYRIGHT HOLDER(S) DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,\nINCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO\nEVENT SHALL THE COPYRIGHT HOLDER(S) BE LIABLE FOR ANY SPECIAL, INDIRECT OR\nCONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,\nDATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER\nTORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR\nPERFORMANCE OF THIS SOFTWARE.\n\n\n-------------------------------------------------------------------------------\nSPDX full name: MIT License\nSPDX short identifier: MIT\n\nCopyright 2004-2005 Sun Microsystems, Inc.  All rights reserved.\n\n\n-------------------------------------------------------------------------------\nSPDX full name: X11 License\nSPDX short identifier: X11\nLicense text:\n\nCopyright (c) 1996  X Consortium\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE X CONSORTIUM BE LIABLE FOR ANY CLAIM, DAMAGES OR\nOTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,\nARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR\nOTHER DEALINGS IN THE SOFTWARE.\n\nExcept as contained in this notice, the name of the X Consortium shall\nnot be used in advertising or otherwise to promote the sale, use or\nother dealings in this Software without prior written authorization\nfrom the X Consortium.\n\n\n\n-------------------------------------------------------------------------------\nSPDX full name: MIT Open Group variant\nSPDX short identifier: MIT-open-group\n\nCopyright (C) 2004, 2006 Ævar Arnfjörð Bjarmason <avarab@gmail.com>\n\n\n-------------------------------------------------------------------------------\nSPDX full name: <none>\nSPDX short identifier: MIT-open-group\nSPDX short identifier: LicenseRef-anton-zinoviev\nLicense text:\n\nCopyright (C) 1999, 2000 by Anton Zinoviev <anton@lml.bas.bg>\n\nThis software may be used, modified, copied, distributed, and sold,\nin both source and binary form provided that the above copyright\nand these terms are retained. Under no circumstances is the author\nresponsible for the proper functioning of this software, nor does\nthe author assume any responsibility for damages incurred with its\nuse.\n\nPermission is granted to anyone to use, distribute and modify\nthis file in any way, provided that the above copyright notice\nis left intact and the author of the modification summarizes\nthe changes in this header.\n\nThis file is distributed without any expressed or implied warranty.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/xkbcommon/libxkbcommon/blob/xkbcommon-1.8.1/LICENSE",
+      "revision": "xkbcommon-1.8.1",
+      "sourceHeaderNotices": [],
+      "spdx": "MIT AND MIT-open-group AND HPND AND HPND-sell-variant AND LicenseRef-digital-equipment-corporation",
+      "upstream": "https://github.com/xkbcommon/libxkbcommon"
+    }
+  ],
+  "projectLicense": {
+    "credits": [
+      "Muhammad H. Ali (mali5820k)"
+    ],
+    "id": "clyth-linux-display@0.2.0",
+    "licenseFiles": [
+      {
+        "path": "LICENSE",
+        "sha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+        "text": "MIT License\n\nCopyright (c) 2026 Muhammad H. Ali\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+      }
+    ],
+    "spdx": "MIT"
+  },
+  "publication": {
+    "components": [
+      {
+        "id": "mimalloc",
+        "relationship": "A static, non-interposing SDK-pinned mimalloc object owns the companion’s frame, snapshot and texture-upload buffers",
+        "sections": [
+          "A static, non-interposing SDK-pinned mimalloc object owns the companion’s frame, snapshot and texture-upload buffers"
+        ],
+        "sourceFiles": [
+          "../build-presenter.py"
+        ],
+        "sourceIdentity": {
+          "commit": "1c842769cd1ef35f044f659804806505b58f0b48",
+          "evidence": "https://github.com/microsoft/mimalloc/tree/1c842769cd1ef35f044f659804806505b58f0b48",
+          "method": "Pinned upstream source revision from the qualified component registry.",
+          "sources": [
+            {
+              "input": "third-party/mimalloc/include/mimalloc/alloc/alloc.h",
+              "sha256": "d8b79f1a609190b2a4725d005099e097a7b2943084c21005161fe25b1eb17635"
+            },
+            {
+              "input": "third-party/mimalloc/include/mimalloc/alloc/free.h",
+              "sha256": "702b4f12ecd54c52d7213ee42df83fe0baab3549b4fefa704e5f37b3a636e0e2"
+            }
+          ]
+        }
+      },
+      {
+        "id": "musl",
+        "relationship": "The SDK provides musl start files and build-time declarations. The externally installed musl loader and libc supply the platform process at run time",
+        "sections": [
+          "The SDK provides musl start files and build-time declarations. The externally installed musl loader and libc supply the platform process at run time"
+        ],
+        "sourceFiles": [
+          "../build-presenter.py"
+        ],
+        "sourceIdentity": {
+          "method": "SDK-packaged musl with a local bounded strnlen repair. The exact enclosing Zig SDK archive and libc source member pin the input; an independent musl commit was not recorded.",
+          "sources": [
+            {
+              "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+              "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+            },
+            {
+              "input": "zig-x86_64-linux-0.16.0/lib/libc/musl/arch/aarch64/atomic_arch.h",
+              "sha256": "68121d17f5d852fff33945d8bd70aef2d7c25f35d6932cd7d4ab4a9270881ca1"
+            }
+          ]
+        }
+      },
+      {
+        "id": "zig",
+        "relationship": "The SDK Zig C driver supplies musl-target code generation and startup/link support",
+        "sections": [
+          "The SDK Zig C driver supplies musl-target code generation and startup/link support"
+        ],
+        "sourceFiles": [
+          "../build-presenter.py"
+        ],
+        "sourceIdentity": {
+          "commit": "24fdd5b7a4c1c8b5deb5b56756b9dbc8e08c86a8",
+          "evidence": "https://codeberg.org/api/v1/repos/ziglang/zig/git/tags/44d9672fed001115e674fd5ddb32747ef43a7af4",
+          "method": "Verified upstream Zig release tag. The installation artifact is a separately hashed deterministic local SDK repack.",
+          "sources": [
+            {
+              "input": "compiler-support/zig/x86_64-linux/zig-x86_64-linux-0.16.0.tar.xz",
+              "sha256": "14e4097478f6d582f5b26c884a2fb035d5fb784b27d7fcd0925efbf13941b7ac"
+            }
+          ]
+        }
+      },
+      {
+        "id": "wayland-xdg-shell",
+        "relationship": "Generated wire interface and client declarations",
+        "sections": [
+          "wayland-scanner generates the shell object metadata and the request/event declarations used by wayland.c."
+        ],
+        "sourceFiles": [
+          "usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml"
+        ],
+        "sourceIdentity": {
+          "commit": "810f1adaf33521cc55fc510566efba2a1418174f",
+          "method": "The annotated upstream 1.44 tag peels to this commit. The tagged XML matched the installed XML byte for byte.",
+          "sources": [
+            {
+              "input": "usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml",
+              "sha256": "9d9e27038ca722f159a361293f8c6cd270dab907ab52de5b8ecfbb8d6b9651c2"
+            }
+          ]
+        }
+      },
+      {
+        "id": "xlib-interface",
+        "relationship": "Linked system X11 interface",
+        "sections": [
+          "Display and GPU declarations used to compile the companion. External libraries provide the implementation."
+        ],
+        "sourceFiles": [
+          "usr/include/X11/Xlib.h"
+        ],
+        "sourceIdentity": {
+          "method": "The exact input is pinned by content digest in the signed Alpine installation used for qualification.",
+          "sources": [
+            {
+              "input": "usr/include/X11/Xlib.h",
+              "sha256": "7430c535c4e2b0a31d002d5f9d8f21c6b9f7232e9aad2e297662b90c2591f64d"
+            }
+          ]
+        }
+      },
+      {
+        "id": "wayland-client-interface",
+        "relationship": "Linked system Wayland client interface",
+        "sections": [
+          "Display and GPU declarations used to compile the companion. External libraries provide the implementation."
+        ],
+        "sourceFiles": [
+          "usr/include/wayland-client-core.h"
+        ],
+        "sourceIdentity": {
+          "method": "The exact input is pinned by content digest in the signed Alpine installation used for qualification.",
+          "sources": [
+            {
+              "input": "usr/include/wayland-client-core.h",
+              "sha256": "1b171e398220ff4b555f7cac456394bef730cd3964e560a56dd8b3fc4087c530"
+            }
+          ]
+        }
+      },
+      {
+        "id": "khronos-platform",
+        "relationship": "Khronos graphics platform declarations",
+        "sections": [
+          "Display and GPU declarations used to compile the companion. External libraries provide the implementation."
+        ],
+        "sourceFiles": [
+          "usr/include/KHR/khrplatform.h"
+        ],
+        "sourceIdentity": {
+          "method": "The exact input is pinned by content digest in the signed Alpine installation used for qualification.",
+          "sources": [
+            {
+              "input": "usr/include/KHR/khrplatform.h",
+              "sha256": "7b1e01aaa7ad8f6fc34b5c7bdf79ebf5189bb09e2c4d2e79fc5d350623d11e83"
+            }
+          ]
+        }
+      },
+      {
+        "id": "libffi-runtime",
+        "relationship": "Dynamically linked by the bundled Wayland software presenter. The SDK redistributes the unmodified Alpine x86-64 libraries",
+        "sections": [],
+        "sourceFiles": [
+          "wayland-runtime.json"
+        ],
+        "sourceIdentity": {
+          "evidence": "wayland-runtime.json",
+          "method": "The package hashes and Alpine packaging commits are in sysroot.json. The payload hashes identify the exact libraries shipped.",
+          "sources": [
+            {
+              "input": "libffi-3.8.3-r0.apk",
+              "sha256": "07432867f650c9b5b39120175f1713be372d5cd3887cf0e3f007d61068068b63"
+            },
+            {
+              "input": "libffi.so.8",
+              "sha256": "f3ff849bfce693bfebc5f4aa618a9860e31c14fb6f95a01d5b686773a25d8632"
+            }
+          ]
+        }
+      },
+      {
+        "id": "wayland-runtime",
+        "relationship": "Dynamically linked by the bundled Wayland software presenter. The SDK redistributes the unmodified Alpine x86-64 libraries",
+        "sections": [],
+        "sourceFiles": [
+          "wayland-runtime.json"
+        ],
+        "sourceIdentity": {
+          "evidence": "wayland-runtime.json",
+          "method": "The package hashes and Alpine packaging commits are in sysroot.json. The payload hashes identify the exact libraries shipped.",
+          "sources": [
+            {
+              "input": "wayland-libs-client-1.23.1-r3.apk",
+              "sha256": "1772469c9f58e9ae06c03905a42844fb87cc060c16555c6182c4015fd19c46fa"
+            },
+            {
+              "input": "libwayland-client.so.0",
+              "sha256": "28356db26ad30f42436c4cd9d716bff35a4bca0c068f3229606bb4668a8cf591"
+            },
+            {
+              "input": "wayland-libs-cursor-1.23.1-r3.apk",
+              "sha256": "8f579a499aee8b42ee7fbc1ad906b10e6fd8fa7828b1fbff0d8fd5e8c863f9c8"
+            },
+            {
+              "input": "libwayland-cursor.so.0",
+              "sha256": "5eb99441c63ca90b62063352844a16e8718041d3c325c13f92567c009c459b00"
+            }
+          ]
+        }
+      },
+      {
+        "id": "xkbcommon-runtime",
+        "relationship": "Dynamically linked by the bundled Wayland software presenter. The SDK redistributes the unmodified Alpine x86-64 libraries",
+        "sections": [],
+        "sourceFiles": [
+          "wayland-runtime.json"
+        ],
+        "sourceIdentity": {
+          "evidence": "wayland-runtime.json",
+          "method": "The package hashes and Alpine packaging commits are in sysroot.json. The payload hashes identify the exact libraries shipped.",
+          "sources": [
+            {
+              "input": "libxkbcommon-1.8.1-r2.apk",
+              "sha256": "8b7424f706e47e9e1123acb625323816191499334fcfc2ecae2d1a03805866b7"
+            },
+            {
+              "input": "libxkbcommon.so.0",
+              "sha256": "0a641c2d6b4ef97c26e2391dec52a8a1ccda1fb6f61b8a4a08f74aa68c2bbe74"
+            }
+          ]
+        }
+      }
+    ],
+    "identity": "clyth-linux-display@0.2.0",
+    "notes": [
+      {
+        "text": "The binary uses the Linux process and file descriptor ABI, Xlib, libwayland-client, libwayland-egl, libxkbcommon, EGL and GLES. Externally installed distribution packages supply these shared libraries and their transitive dependencies. The versioned Alpine archive pins, package sources and declared licenses are in platform/sysroot.json. No GPU driver, shared system library or keyboard data is bundled.",
+        "title": "Operating system and GPU"
+      }
+    ],
+    "origin": "Original Clyth-project Linux/GPU integration for X11, native Wayland and GLES. Wayland-scanner produces xdg-shell descriptor C and declarations from the exact upstream XML. Explicit mimalloc entry points own adapter buffers.",
+    "scope": "The Clyth renderer sends a bounded mesh to the Linux companion. The SDK ships a native Wayland software path and X11 client libraries. GPU drivers are supplied separately."
+  },
+  "schemaVersion": 1
+}

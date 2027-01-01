@@ -1,0 +1,60 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [
+    "clyth-http@1.1.0"
+  ],
+  "description": "Namespaced Kubernetes operations for nine core, apps and batch resources over HTTPS. Includes pagination, label selection and a Pod watch.",
+  "license": "MIT",
+  "name": "clyth-kubernetes",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [
+    "secret-file-read",
+    "tcp-connect-ipv4",
+    "utc-clock"
+  ],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/kubeclient/configmap.clyth",
+    "examples/kubeclient/list-pods-client-cert.clyth",
+    "examples/kubeclient/list-pods.clyth",
+    "examples/kubeclient/resources.clyth",
+    "provenance/kubeclient/ExternalLicenses.json",
+    "provenance/kubeclient/ExternalLicenses.md",
+    "provenance/kubeclient/LICENSE",
+    "provenance/kubeclient/UPSTREAM_PROVENANCE.md",
+    "provenance/kubeclient/third-party-notices/bearssl-ct-aes-sbox/1-BearSSL-LICENSE.txt",
+    "provenance/kubeclient/third-party-notices/bearssl-ct-aes-sbox/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/bearssl-i31-p256-ecdh/1-LICENSE.BearSSL",
+    "provenance/kubeclient/third-party-notices/bearssl-i31-p256-ecdh/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/bearssl-i31-p256-ecdh/source-header-2.txt",
+    "provenance/kubeclient/third-party-notices/cifra-gf128/1-cifra-COPYING",
+    "provenance/kubeclient/third-party-notices/cifra-gf128/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/mbedtls-hkdf/1-LICENSE",
+    "provenance/kubeclient/third-party-notices/mbedtls-hkdf/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/mbedtls-pkix-public-sha2-ec/1-LICENSE",
+    "provenance/kubeclient/third-party-notices/mbedtls-pkix-public-sha2-ec/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/mbedtls-rsa-private-profile/1-LICENSE",
+    "provenance/kubeclient/third-party-notices/mbedtls-rsa-private-profile/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/mbedtls-sha256/1-LICENSE",
+    "provenance/kubeclient/third-party-notices/mbedtls-sha256/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/mbedtls-x509-profile/1-LICENSE",
+    "provenance/kubeclient/third-party-notices/mbedtls-x509-profile/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/monocypher-ietf-aead/1-LICENCE.md",
+    "provenance/kubeclient/third-party-notices/monocypher-ietf-aead/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/monocypher-x25519/1-LICENCE.md",
+    "provenance/kubeclient/third-party-notices/monocypher-x25519/source-header-1.txt",
+    "provenance/kubeclient/third-party-notices/monocypher-x25519/source-header-2.txt",
+    "tests/check.clyth",
+    "tests/lifecycle.clyth",
+    "tests/lifecycle.py",
+    "tests/local-kube-api.py",
+    "tests/run-local.sh"
+  ],
+  "version": "1.1.0"
+}

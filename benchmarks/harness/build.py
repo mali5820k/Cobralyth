@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-from common import active, BENCH, ROOT, WORK, digest, environment, languages
+from common import benchmark_release, active, BENCH, ROOT, WORK, digest, environment, languages
 
 PROGRAM = {'clyth':'collections.clyth','c':'collections.c','cpp':'collections.cpp','go':'collections.go',
            'rust':'collections.rs','csharp':'Collections.csproj','java':'CollectionsBench.java','javascript':'collections.mjs'}
@@ -15,9 +15,7 @@ PROGRAM = {'clyth':'collections.clyth','c':'collections.c','cpp':'collections.cp
 
 def build(selection):
     env=environment()
-    release=(ROOT/'dist/clythc').resolve(strict=True).parents[1]
-    if release.name!=(ROOT/'compiler/production-release.txt').read_text().strip():
-        raise ValueError('public release differs from the qualified compiler')
+    release=benchmark_release()
     result={}
     for lane in selection:
         active('building '+lane+' collections')

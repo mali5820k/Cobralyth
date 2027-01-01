@@ -1,0 +1,658 @@
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -117,6 +117,8 @@
+         raise ValueError('Kite changed program IR around these probes; select fewer or different statement lines')
+     if '!llvm.dbg.cu' in probe_ir or '!llvm.module.flags' in probe_ir:
+         raise ValueError('this SDK already emits compilation-unit metadata; review the adapter')
++    slots=max([1]+[len(names) for _,names,_ in markers.values()])
++    if slots>512:raise ValueError('too many observations at one stop')
+     next_id=max([0]+[int(x) for x in re.findall(r'^!(\d+) = ',probe_ir,re.M)])+1
+     definitions=[]
+     def node(expression):
+@@ -155,7 +157,7 @@
+                 raise ValueError('debug observations require a known function entry block')
+             lines[i+1]+='\n'+control_marker('enter')
+             if functions[i]:
+-                lines[i+1]+='\n  %cdb_values = alloca [32 x i64], align 8' 
++                lines[i+1]+=f'\n  %cdb_values = alloca [{slots} x i64], align 8' 
+                 lines[i+1]+='\n'+'\n'.join(f'  {slot} = alloca ptr' for slot in functions[i])
+         elif i in sites:
+             number,witnesses=sites[i]
+@@ -209,14 +211,14 @@
+                         reads.append(f'  {key} = zext i32 {key}_len to i64')
+                     else:
+                         index=int(name.split('[')[1][:-1])
+-                        if not 0<=index<31:raise ValueError('invalid vector preview index')
++                        if not 0<=index<2147483647:raise ValueError('invalid vector preview index')
+                         reads.append(f'  {key} = call i64 @__clyth_cdb_preview32(ptr {address}, i32 {index})')
+-                    reads.append(f'  {key}_slot = getelementptr [32 x i64], ptr %cdb_values, i32 0, i32 {j}')
++                    reads.append(f'  {key}_slot = getelementptr [{slots} x i64], ptr %cdb_values, i32 0, i32 {j}')
+                     reads.append(f'  store i64 {key}, ptr {key}_slot')
+                     continue
+                 reads.extend([f'  {key} = load i{bits}, ptr {address}',
+                               f'  {key}_stable = freeze i{bits} {key}',
+-                              f'  {key}_slot = getelementptr [32 x i64], ptr %cdb_values, i32 0, i32 {j}'])
++                              f'  {key}_slot = getelementptr [{slots} x i64], ptr %cdb_values, i32 0, i32 {j}'])
+                 value=key+'_stable'
+                 if bits<64:
+                     reads.append(f'  {key}_wide = zext i{bits} {value} to i64')
+@@ -345,12 +347,19 @@
+     watches={n:list(types[n]) for n in selected} if not args.line and not args.watch and not args.symbols else {}
+ 
+     for request in args.watch:
+-        match=re.fullmatch(r'([1-9][0-9]*):([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)',request)
++        match=re.fullmatch(r'([1-9][0-9]*):([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\[[0-9]{1,10}\])?)',request)
+         if not match or int(match[1]) not in selected:
+             raise ValueError('each --watch LINE:NAME needs a selected line')
+         names=watches.setdefault(int(match[1]),[])
+-        if match[2] in names or len(names)>=32:
+-            raise ValueError('each selected line allows up to 32 distinct watches')
++        if '[' in match[2]:
++            at=int(match[1])
++            length=match[2].split('[')[0]+'.size'
++            if args.symbols or types.get(at,{}).get(length)!='length32':
++                raise ValueError('indexed watch needs a live local Vector<int32> in a debug build')
++            if length not in names:names.append(length)
++            types[at][match[2]]='preview32'
++        if match[2] in names or len(names)>=512:
++            raise ValueError('each selected line allows up to 512 distinct watches')
+         names.append(match[2])
+     for n in selected:
+         if not 1<=n<=len(lines) or not lines[n-1].strip() or lines[n-1].lstrip().startswith((b'//',b'/*',b'}',b'#')):
+--- a/bin/cdb-record
++++ b/bin/cdb-record
+@@ -46,8 +46,8 @@
+         names = receipt['watches'].get(str(line), [])
+         if isinstance(names, str):  # original single-watch debug companion
+             names = [names]
+-        if (not isinstance(names, list) or len(names) > 32 or
+-                not all(isinstance(n, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\[[0-9]{1,2}\])?', n) for n in names)):
++        if (not isinstance(names, list) or len(names) > 512 or
++                not all(isinstance(n, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\[[0-9]{1,10}\])?', n) for n in names)):
+             raise ValueError('invalid watch names in debug receipt')
+         watches[line] = names
+     if 'activationSites' not in receipt and 'lineFunctions' not in receipt:
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -35,7 +35,7 @@
+ def llvm_string(text):
+     return ''.join(chr(x) if 32<=x<127 and x not in (34,92) else f'\\{x:02X}' for x in os.fsencode(text))
+ 
+-def decorate(probe_ir, original_ir, markers, source, optimized=False, boundaries=(), control_offset=0):
++def decorate(probe_ir, original_ir, markers, source, optimized=False, boundaries=(), control_offset=0, kinds=None):
+     stripped=[]; sites={}; functions={}; labels=set(); current=None
+     lines=probe_ir.splitlines()
+     from cdb_symbols import region as statement_region
+@@ -45,6 +45,7 @@
+     from embedded import member_witness, vector_witness, PREVIEW_IR
+     field_addresses={}
+     descriptors=set()
++    text_used=False
+     preview_used=False
+     locals_seen={}
+     for i,line in enumerate(lines):
+@@ -58,9 +59,9 @@
+                 if decl=='}':break
+                 match=re.fullmatch(r'  (%o\d+) = alloca \{ptr,i32,i32\}',decl)
+                 if match:descriptors.add(match[1])
+-        slot=re.fullmatch(r'  (%\w+) = alloca i(1|8|16|32|64)',line)
++        slot=re.fullmatch(r'  (%\w+) = alloca (i1|i8|i16|i32|i64|float|double|ptr)',line)
+         if slot:
+-            locals_seen[slot[1]]=int(slot[2])
++            locals_seen[slot[1]]=slot[2]
+         if i in ignored:
+             continue
+         marker=MARK.fullmatch(line)
+@@ -84,19 +85,38 @@
+                 if '[' in name:
+                     root=name.split('[')[0]
+                     if root not in vectors:raise ValueError('unverified preview')
+-                    witnesses.append((name,-1,vectors[root]))
++                    kind=kinds[number][name]
++                    width=32 if kind=='preview32' else int(re.search(r'\d+$',kind)[0])
++                    if width not in (8,16,32,64):raise ValueError('unsupported element width')
++                    witnesses.append((name,-width,vectors[root]))
+                     preview_used=True
+                     continue
++                if not optimized and name.endswith('.length') and kinds[number].get(name[:-7])=='string':
++                    name=name[:-7]
+                 if '.' in name and not optimized:
+                     load,end_field=member_witness(lines,last,name,number)
+                     field_addresses.setdefault(i,[]).extend(lines[last:end_field])
+                     ignored.update(range(last,end_field))
+                     last=end_field
+                 else:
+-                    load=re.fullmatch(r'  %r\d+ = load i(1|8|16|32|64),\s*ptr (%\w+)',lines[last])
+-                    if not load or locals_seen.get(load[2])!=int(load[1]):
+-                        raise ValueError(f'{name} at line {number} has no verified local integer storage')
+-                witnesses.append((name,int(load[1]),load[2]))
++                    load=re.fullmatch(r'  %r\d+ = load (i1|i8|i16|i32|i64|float|double|ptr),\s*ptr (%\w+)',lines[last])
++                    if not load or locals_seen.get(load[2])!=load[1]:
++                        raise ValueError(f'{name} at line {number} has no verified local scalar storage')
++                if load[1]=='ptr':
++                    if optimized or kinds[number].get(name)!='string':
++                        raise ValueError(f'{name} at line {number} has no verified text binding')
++                    length=re.fullmatch(r'  %r\d+ = call i64 @text.length\(ptr (%r\d+)\)',lines[last+1])
++                    if not length or length[1]!=lines[last].split()[0]:
++                        raise ValueError(f'unverified text length for {name}')
++                    ignored.add(last)
++                    last+=1
++                    text_used=True
++                    witnesses.append((name,-100,load[2]))
++                    for chunk in range(8):
++                        witnesses.append((name+'#'+str(chunk),-101-chunk,load[2]))
++                else:
++                    width={'float':32,'double':64}.get(load[1])
++                    witnesses.append((name,width or int(load[1][1:]),load[2]))
+                 ignored.add(last)
+                 last+=1
+             if names:
+@@ -117,7 +137,7 @@
+         raise ValueError('Kite changed program IR around these probes; select fewer or different statement lines')
+     if '!llvm.dbg.cu' in probe_ir or '!llvm.module.flags' in probe_ir:
+         raise ValueError('this SDK already emits compilation-unit metadata; review the adapter')
+-    slots=max([1]+[len(names) for _,names,_ in markers.values()])
++    slots=max([1]+[len(items) for _,items in sites.values()])
+     if slots>512:raise ValueError('too many observations at one stop')
+     next_id=max([0]+[int(x) for x in re.findall(r'^!(\d+) = ',probe_ir,re.M)])+1
+     definitions=[]
+@@ -139,7 +159,8 @@
+             return ''
+         symbol=f'__cdb_activation_{control_offset+len(controls)}'
+         controls.append(dict(symbol=symbol,function=sym,action=action))
+-        hook=f'  call void @__clyth_cdb_site(i32 {-control_offset-len(controls)}, i32 0, ptr null), !dbg {unknown}'
++        control_count=-1 if action=='enter' else 0
++        hook=f'  call void @__clyth_cdb_site(i32 {-control_offset-len(controls)}, i32 {control_count}, ptr null), !dbg {unknown}'
+         return hook+'\n'+f'  call void asm sideeffect ".local {symbol}\\0A{symbol}:\\0Anop", ""(), !dbg {unknown}'
+     scope=None;unknown=None
+     for i,line in enumerate(lines):
+@@ -206,13 +227,16 @@
+             for j,(name,bits,address) in enumerate(witnesses):
+                 key=f'%cdb_val_{i}_{j}'
+                 if bits<=0:
+-                    if bits==0:
++                    if bits<=-100:
++                        offset=-1 if bits==-100 else (-bits-101)*8
++                        reads.append(f'  {key} = call i64 @__clyth_cdb_text(ptr {address}, i32 {offset})')
++                    elif bits==0:
+                         reads.append(f'  {key}_len = call i32 @dir.size(ptr {address})')
+                         reads.append(f'  {key} = zext i32 {key}_len to i64')
+                     else:
+                         index=int(name.split('[')[1][:-1])
+                         if not 0<=index<2147483647:raise ValueError('invalid vector preview index')
+-                        reads.append(f'  {key} = call i64 @__clyth_cdb_preview32(ptr {address}, i32 {index})')
++                        reads.append(f'  {key} = call i64 @__clyth_cdb_preview{-bits}(ptr {address}, i32 {index})')
+                     reads.append(f'  {key}_slot = getelementptr [{slots} x i64], ptr %cdb_values, i32 0, i32 {j}')
+                     reads.append(f'  store i64 {key}, ptr {key}_slot')
+                     continue
+@@ -237,6 +261,9 @@
+         elif scope and 'call ' in line and '!dbg' not in line:
+             lines[i]=f'{line}, !dbg {unknown}'
+     if not optimized:
++        if text_used:
++            from embedded import TEXT_IR
++            lines.append(TEXT_IR)
+         if preview_used:lines.append(PREVIEW_IR)
+         lines.append('declare void @__clyth_cdb_site(i32, i32, ptr)')
+     lines.extend([f'!llvm.dbg.cu = !{{{cu}}}',f'!llvm.module.flags = !{{{", ".join(flags)}}}',*definitions])
+@@ -298,7 +325,7 @@
+                 pos=offset+n
+                 types[pos]=shape[n]
+                 watches[pos]=list(shape[n])
+-                names=[k+'()' if v=='length32' else k for k,v in shape[n].items()]
++                names=[k+'()' if v=='length32' else k+'.length' if v=='string' else k for k,v in shape[n].items()]
+                 numbers[marker]=(pos,names,marker+1 if names else None)
+                 terms=[str(marker),*(k for k in names if '[' not in k)]
+                 if names:terms.append(str(marker+1))
+@@ -317,7 +344,7 @@
+             else:
+                 instrumented.write_bytes(b''.join(lines))
+             annotated,proof,events,functions=decorate(compile_unit(instrumented,'marked'),original,numbers,path,
+-                                                       control_offset=len(controls))
++                                                       control_offset=len(controls),kinds=types)
+             if sources(path)[0]!=data:raise ValueError('module changed during debug preparation')
+             output=unit/'debug.ll'
+             output.write_text(annotated)
+@@ -343,7 +370,7 @@
+     lines=src.splitlines(keepends=True)
+     from embedded import bindings as discover, embed
+     selected=sorted(set(args.line or candidates(src)))
+-    types=discover(src,set(selected)) if not args.symbols else {}
++    types=discover(src,set(selected),manual=bool(args.watch or args.line)) if not args.symbols else {}
+     watches={n:list(types[n]) for n in selected} if not args.line and not args.watch and not args.symbols else {}
+ 
+     for request in args.watch:
+@@ -351,13 +378,23 @@
+         if not match or int(match[1]) not in selected:
+             raise ValueError('each --watch LINE:NAME needs a selected line')
+         names=watches.setdefault(int(match[1]),[])
++        # A record watch selects its verifiable descendants at this site.
++        # Keep the same path names in the embedded and sidecar metadata.
++        at=int(match[1])
++        children=[field for field in types.get(at,{}) if field.startswith(match[2]+'.') and types[at][field]!='length32']
++        if children:
++            if any(field in names for field in children):raise ValueError('overlapping record watches')
++            names.extend(children)
++            continue
+         if '[' in match[2]:
+             at=int(match[1])
+             length=match[2].split('[')[0]+'.size'
+             if args.symbols or types.get(at,{}).get(length)!='length32':
+-                raise ValueError('indexed watch needs a live local Vector<int32> in a debug build')
++                raise ValueError('indexed watch needs a live local numeric Vector in a debug build')
+             if length not in names:names.append(length)
+-            types[at][match[2]]='preview32'
++            sample=length[:-5]+'[0]'
++            if sample not in types[at]:raise ValueError('missing verified element type')
++            types[at][match[2]]=types[at][sample]
+         if match[2] in names or len(names)>=512:
+             raise ValueError('each selected line allows up to 512 distinct watches')
+         names.append(match[2])
+@@ -418,7 +455,7 @@
+             return current
+         for n in selected:
+             marker=fresh();names=watches.get(n,[]);end=fresh() if names else None
+-            names=[k+'()' if types.get(n,{}).get(k)=='length32' else k for k in names]
++            names=[k+'()' if types.get(n,{}).get(k)=='length32' else k+'.length' if types.get(n,{}).get(k)=='string' else k for k in names]
+             numbers[marker]=(n,names,end)
+             names=[name for name in names if '[' not in name]
+             probe='; '.join([str(marker), *names, str(end)])+';' if names else f'{marker};'
+@@ -433,7 +470,7 @@
+             lines[n-1]=(probe+'\n').encode()+lines[n-1]
+         modified=d/'instrumented.clyth';modified.write_bytes(b''.join(lines))
+         run(cli,'emit-llvm',modified,*selection,'-o','marked.ll',*bindings)
+-        annotated,proof,controls,site_functions=decorate((d/'marked.ll').read_text(),original,numbers,source,args.symbols,boundaries)
++        annotated,proof,controls,site_functions=decorate((d/'marked.ll').read_text(),original,numbers,source,args.symbols,boundaries,kinds=types)
+         (d/'debug.ll').write_text(annotated)
+         run('llvm-as','debug.ll','-o','verified.bc')
+         project_src,project_files=src,files.copy()
+@@ -480,6 +520,16 @@
+             run(zig,'cc','-target','x86_64-linux-musl','-static','-O0','-g','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-Wno-override-module',
+                 'debug.ll',here.parent.parent/'lib/clyth/cdb/channel.c',*inputs,'-pthread','-o','debug',env=env)
+         if not args.symbols:
++            for pos,fields in watches.items():
++                expanded=[]
++                for field in fields:
++                    expanded.append(field)
++                    if types[pos].get(field)=='string':
++                        for i in range(8):
++                            chunk=field+'#'+str(i)
++                            expanded.append(chunk)
++                            types[pos][chunk]='textword'
++                watches[pos]=expanded
+             embed(d,source,src,selected,controls,site_functions,watches,types,args.no_source,files)
+         run(sdk/'libexec/audit_no_gnu_abi.sh',d/'debug',stdout=subprocess.DEVNULL)
+         decoded=run('readelf','--debug-dump=decodedline','--wide',d/('with-symbols' if args.symbols else 'debug'),capture_output=True,text=True).stdout
+--- a/bin/cdb-record
++++ b/bin/cdb-record
+@@ -47,7 +47,7 @@
+         if isinstance(names, str):  # original single-watch debug companion
+             names = [names]
+         if (not isinstance(names, list) or len(names) > 512 or
+-                not all(isinstance(n, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\[[0-9]{1,10}\])?', n) for n in names)):
++                not all(isinstance(n, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\[[0-9]{1,10}\]|#[0-7])?', n) for n in names)):
+             raise ValueError('invalid watch names in debug receipt')
+         watches[line] = names
+     if 'activationSites' not in receipt and 'lineFunctions' not in receipt:
+@@ -238,16 +238,30 @@
+                     # call lifetime from matching stack addresses or names.
+                     frame = snapshots
+                     emit(1, thread, frame, line, 'native stop', stack[0])
+-                for name, value in zip(watches[line], words):
++                sizes={}
++                for index,(name, value) in enumerate(zip(watches[line], words)):
+                     word=int(value,16)
+                     kind=(session or {}).get('types',{}).get(str(line),{}).get(name,'')
++                    if kind=='textword':continue
++                    if kind=='string':
++                        raw=b''.join(int(x,16).to_bytes(8,'little') for x in words[index+1:index+9])
++                        emit(3, thread, frame, line, name, repr(raw[:word].decode('utf8','backslashreplace'))+('...' if word>64 else ''))
++                        continue
++                    if name.endswith('.size'):sizes[name[:-5]]=word
++                    if kind.startswith('element_'):
++                        root,index=name[:-1].split('[')
++                        if int(index)>=sizes[root]:continue
++                        kind=kind[8:]
+                     if kind=='preview32' and word==4294967296:
+                         continue
+                     if kind=='preview32':kind='int32'
+                     if kind in ('int8','int16','int32','int64'):
+                         bits=int(kind[3:])
+                         if word>=1<<(bits-1):word-=1<<bits
+-                    display = f'{word}  ({value})' if paused else value
++                    if kind in ('float32','float64'):
++                        encoding,width=('<f',4) if kind=='float32' else ('<d',8)
++                        word=struct.unpack(encoding,word.to_bytes(width,'little'))[0]
++                    display = f'{word}  ({value})' if paused else (str(word) if kind in ('float32','float64') else value)
+                     emit(3, thread, frame, line, name, display)
+                 emit(3, thread, frame, line, '[native stack]', '\n'.join(stack))
+                 emit(10, thread, frame, line, 'native source stop')
+@@ -406,7 +420,7 @@
+         if not native:
+             script = debugger_script(locations, watches, args.max_stops, controls)
+             text = capture(exe, args.args, directory, script, args.timeout)
+-        data, stops, status = encode_observations(text, source, watches, controls, functions,session=session if native and receipt.get('sourceFiles') else None)
++        data, stops, status = encode_observations(text, source, watches, controls, functions,session=session if native else None)
+         trace = directory / 'observed.cdbt'
+         trace.write_bytes(data)
+         subprocess.run([args.cdb, 'verify', trace], check=True)
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -35,7 +35,11 @@
+ def llvm_string(text):
+     return ''.join(chr(x) if 32<=x<127 and x not in (34,92) else f'\\{x:02X}' for x in os.fsencode(text))
+ 
+-def decorate(probe_ir, original_ir, markers, source, optimized=False, boundaries=(), control_offset=0, kinds=None):
++def decorate(probe_ir, original_ir, markers, source, optimized=False, boundaries=(), control_offset=0, kinds=None, roots=None, unit=None, manifests=None):
++    from embedded import LiveTypes
++    live=LiveTypes(unit,original_ir) if roots is not None else None
++    observed={}
++    root_counts={}
+     stripped=[]; sites={}; functions={}; labels=set(); current=None
+     lines=probe_ir.splitlines()
+     from cdb_symbols import region as statement_region
+@@ -73,12 +77,22 @@
+             number,names,end=markers[int(marker[1])]
+             if current is None or number in labels:raise ValueError('ambiguous source probe')
+             witnesses=[]
++            live_roots=[]
++            local_types=(roots or {}).get(number,{})
+             last=i+1
+             vectors={}
+             for name in names:
++                if name.startswith('@'):
++                    root=name[1:]
++                    witness=re.fullmatch(r'  %r\d+ = getelementptr i8,\s*ptr (%o\d+),\s*i64 0',lines[last])
++                    if not witness:raise ValueError(f'unknown object slot for {root} at {number}')
++                    live_roots.append((root,local_types[root],witness[1]))
++                    ignored.add(last);last+=1
++                    continue
+                 if name.endswith('.size()'):
+                     root=name[:-7]
+                     vectors[root]=vector_witness(lines,last,name,number,descriptors,ignored)
++                    if root in local_types:live_roots.append((root,local_types[root],vectors[root]))
+                     witnesses.append((root+'.size',0,vectors[root]))
+                     last+=1
+                     continue
+@@ -111,6 +125,7 @@
+                     ignored.add(last)
+                     last+=1
+                     text_used=True
++                    if name in local_types:live_roots.append((name,'string',load[2]))
+                     witnesses.append((name,-100,load[2]))
+                     for chunk in range(8):
+                         witnesses.append((name+'#'+str(chunk),-101-chunk,load[2]))
+@@ -124,6 +139,8 @@
+                 if not closing or int(closing[1])!=end:
+                     raise ValueError(f'line {number} produced extra instructions while reading watches')
+                 ignored.add(last)
++            observed[i]=live_roots
++            root_counts[current]=max(root_counts.get(current,0),len(live_roots))
+             sites[i]=(number,witnesses);labels.add(number)
+             aliases=functions.setdefault(current,[])
+             if not optimized: aliases.extend(f"%cdb_watch_{i}_{j}" for j in range(len(witnesses)))
+@@ -177,6 +194,8 @@
+             if not optimized and lines[i+1]!='entry:':
+                 raise ValueError('debug observations require a known function entry block')
+             lines[i+1]+='\n'+control_marker('enter')
++            if root_counts.get(i):
++                lines[i+1]+=f'\n  %cdb_roots = alloca %cdb.root, i32 {root_counts[i]}, align 8'
+             if functions[i]:
+                 lines[i+1]+=f'\n  %cdb_values = alloca [{slots} x i64], align 8' 
+                 lines[i+1]+='\n'+'\n'.join(f'  {slot} = alloca ptr' for slot in functions[i])
+@@ -249,7 +268,12 @@
+                     value=key+'_wide'
+                 reads.append(f'  store i64 {value}, ptr {key}_slot')
+             args='%cdb_values' if witnesses else 'null'
+-            reads.append(f'  call void @__clyth_cdb_site(i32 {number}, i32 {len(witnesses)}, ptr {args}), !dbg {unknown}')
++            if live:
++                live.emit(number,observed[i],reads)
++                slots_ptr='%cdb_roots' if observed[i] else 'null'
++                reads.append(f'  call void @__clyth_cdb_live(i32 {number}, i32 {len(witnesses)}, ptr {args}, i32 {len(observed[i])}, ptr {slots_ptr}), !dbg {unknown}')
++            else:
++                reads.append(f'  call void @__clyth_cdb_site(i32 {number}, i32 {len(witnesses)}, ptr {args}), !dbg {unknown}')
+             lines[i]='\n'.join([*field_addresses.get(i,[]),*reads,marker])
+         elif i in ignored:
+             lines[i]=''
+@@ -266,11 +290,16 @@
+             lines.append(TEXT_IR)
+         if preview_used:lines.append(PREVIEW_IR)
+         lines.append('declare void @__clyth_cdb_site(i32, i32, ptr)')
++    if live:
++        lines.extend(live.lines[4:])
++        first=next(i for i,line in enumerate(lines) if line.startswith("define "))
++        lines[first:first]=live.lines[:4]
++        manifests.append(live.manifest)
+     lines.extend([f'!llvm.dbg.cu = !{{{cu}}}',f'!llvm.module.flags = !{{{", ".join(flags)}}}',*definitions])
+     return '\n'.join(lines)+'\n',hashlib.sha256(reference).hexdigest(),controls,site_functions
+ 
+ def debug_imports(requests, modules, folder, cli, selection, run, decorate, src, files,
+-                  selected, controls, site_functions, watches, types, source):
++                  selected, controls, site_functions, watches, types, source, manifests):
+     """Verify each original module first. Only the link copy gets probes."""
+     from embedded import sources, bindings
+     from cdb_symbols import candidates
+@@ -314,7 +343,8 @@
+             mode='share-by-default' if table[0].split()[-1]=='S' else 'copy-by-default'
+             (unit/'project.json').write_text(json.dumps({'Build':{'ModuleSemantics':mode}}))
+             positions=candidates(data)
+-            shape=bindings(data,set(positions))
++            local={}; roots={}
++            shape=bindings(data,set(positions),inspection=local,mode=mode)
+             lines=data.splitlines(keepends=True)
+             offset=len(src.splitlines())
+             numbers={}
+@@ -326,8 +356,10 @@
+                 types[pos]=shape[n]
+                 watches[pos]=list(shape[n])
+                 names=[k+'()' if v=='length32' else k+'.length' if v=='string' else k for k,v in shape[n].items()]
++                roots[pos]=local[n]
++                names.extend('@'+key for key,t in roots[pos].items() if t!='string' and not t.startswith('Vector<'))
+                 numbers[marker]=(pos,names,marker+1 if names else None)
+-                terms=[str(marker),*(k for k in names if '[' not in k)]
++                terms=[str(marker),*(k.lstrip('@') for k in names if '[' not in k)]
+                 if names:terms.append(str(marker+1))
+                 lines[n-1]=('; '.join(terms)+';\n').encode()+lines[n-1]
+                 marker+=2
+@@ -344,7 +376,7 @@
+             else:
+                 instrumented.write_bytes(b''.join(lines))
+             annotated,proof,events,functions=decorate(compile_unit(instrumented,'marked'),original,numbers,path,
+-                                                       control_offset=len(controls),kinds=types)
++                                                       control_offset=len(controls),kinds=types,roots=roots,unit=data,manifests=manifests)
+             if sources(path)[0]!=data:raise ValueError('module changed during debug preparation')
+             output=unit/'debug.ll'
+             output.write_text(annotated)
+@@ -370,7 +402,23 @@
+     lines=src.splitlines(keepends=True)
+     from embedded import bindings as discover, embed
+     selected=sorted(set(args.line or candidates(src)))
+-    types=discover(src,set(selected),manual=bool(args.watch or args.line)) if not args.symbols else {}
++    if getattr(args,'outside_loops',False):
++        # A probe can interrupt the shape required by Kite's bulk-fill
++        # rewrite. Preserve the original IR and retry outside that loop.
++        skip=set()
++        depth=0
++        for n,line in enumerate(src.splitlines(),1):
++            stmt=re.sub(rb'"(?:\\.|[^"\\])*"',b'_',line).split(b'//',1)[0].strip()
++            if depth or re.match(rb'while\s*\(.*\)\s*\{',stmt):
++                skip.add(n)
++                depth=max(0,depth+stmt.count(b'{')-stmt.count(b'}'))
++        omitted=sorted(set(selected)&skip)
++        if not omitted or len(omitted)==len(selected):raise ValueError('no equivalent probe selection outside the loop')
++        print('CDB: preserving optimized loop. No stops on lines',*omitted,file=sys.stderr)
++        selected=sorted(set(selected)-skip)
++    roots=None if args.symbols or args.watch or args.line else {}
++    manifests=[]
++    types=discover(src,set(selected),manual=True) if (args.watch or args.line) and not args.symbols else {n:{} for n in selected}
+     watches={n:list(types[n]) for n in selected} if not args.line and not args.watch and not args.symbols else {}
+ 
+     for request in args.watch:
+@@ -454,10 +502,15 @@
+             current=value;value+=1
+             return current
++        if roots is not None:
++            types=discover(src,set(selected),inspection=roots,mode=target['moduleSemantics'])
++            watches={n:list(types[n]) for n in selected}
+         for n in selected:
+-            marker=fresh();names=watches.get(n,[]);end=fresh() if names else None
++            marker=fresh();names=list(watches.get(n,[]))
++            if roots:names.extend('@'+key for key,t in roots[n].items() if t!='string' and not t.startswith('Vector<'))
++            end=fresh() if names else None
+             names=[k+'()' if types.get(n,{}).get(k)=='length32' else k+'.length' if types.get(n,{}).get(k)=='string' else k for k in names]
+             numbers[marker]=(n,names,end)
+-            names=[name for name in names if '[' not in name]
++            names=[name.lstrip('@') for name in names if '[' not in name]
+             probe='; '.join([str(marker), *names, str(end)])+';' if names else f'{marker};'
+             if args.symbols:
+                 stmt=lines[n-1].strip()
+@@ -470,7 +523,7 @@
+             lines[n-1]=(probe+'\n').encode()+lines[n-1]
+         modified=d/'instrumented.clyth';modified.write_bytes(b''.join(lines))
+         run(cli,'emit-llvm',modified,*selection,'-o','marked.ll',*bindings)
+-        annotated,proof,controls,site_functions=decorate((d/'marked.ll').read_text(),original,numbers,source,args.symbols,boundaries,kinds=types)
++        annotated,proof,controls,site_functions=decorate((d/'marked.ll').read_text(),original,numbers,source,args.symbols,boundaries,kinds=types,roots=roots,unit=src,manifests=manifests)
+         (d/'debug.ll').write_text(annotated)
+         run('llvm-as','debug.ll','-o','verified.bc')
+         project_src,project_files=src,files.copy()
+@@ -478,7 +531,7 @@
+         if args.debug_module:
+             if args.symbols:raise ValueError('debug imports require --debug')
+             src,files,debug_units,verified_modules=debug_imports(args.debug_module,modules,d,cli,selection,run,
+-                decorate,src,files,selected,controls,site_functions,watches,types,source)
++                decorate,src,files,selected,controls,site_functions,watches,types,source,manifests)
+         objects=[]
+         for i,archive in enumerate(modules):
+             if i in debug_units:
+@@ -527,7 +580,7 @@
+                             expanded.append(chunk)
+                             types[pos][chunk]='textword'
+                 watches[pos]=expanded
+-            embed(d,source,src,selected,controls,site_functions,watches,types,args.no_source,files)
++            embed(d,source,src,selected,controls,site_functions,watches,types,args.no_source,files,dict(version=1,units=manifests) if manifests else None)
+         run(sdk/'libexec/audit_no_gnu_abi.sh',d/'debug',stdout=subprocess.DEVNULL)
+         decoded=run('readelf','--debug-dump=decodedline','--wide',d/('with-symbols' if args.symbols else 'debug'),capture_output=True,text=True).stdout
+         mapped={int(n) for n in re.findall(r'^'+('(?:'+'|'.join(map(re.escape,[source.name]+[m['unit'] for m in verified_modules.values()]))+')' if debug_units else re.escape(source.name))+r'\s+(\d+)\s+0x[0-9a-f]+',decoded,re.M)}
+@@ -539,7 +592,7 @@
+         if sources(source)!=(project_src,project_files):raise ValueError('source changed during debug build')
+         metadata=json.loads(run(cli,'--metadata',capture_output=True).stdout)
+         (d/'receipt.json').write_text(json.dumps(dict(sdk=metadata['release'],source=str(source),
+-            backend='external-dwarf' if args.symbols else 'clyth-stops-v1',
++            liveTypes=bool(manifests),backend='external-dwarf' if args.symbols else 'clyth-stops-v1',
+             symbolsSha256=hashlib.sha256((d/'symbols').read_bytes()).hexdigest() if args.symbols else None,
+             sourceFiles=files,mappedLines=sorted(set(selected)&mapped),sourceSha256=hashlib.sha256(src).hexdigest(),lines=selected,
+             debugModules=verified_modules,linkedModules=[item.name for item in modules],
+@@ -571,6 +624,12 @@
+     p.add_argument('--debug-module', action='append', default=[], metavar='NAME[=SOURCE]')
+     p.add_argument('--compiler' ,type=Path,default=Path(os.environ.get('CLYTHC') or default_compiler))
+     sys.path.insert(0,str(here.parent.parent/'lib/clyth/cdb'))
+-    try:build(p.parse_args())
++    args=p.parse_args()
++    try:
++        try:build(args)
++        except ValueError as error:
++            if args.symbols or args.line or args.watch or not str(error).startswith('Kite changed program IR'):raise
++            args.outside_loops=True
++            build(args)
+     except (ValueError,OSError,subprocess.CalledProcessError) as exc:
+         sys.exit(f'cdb debug build: {exc}')
+--- a/bin/cdb-record
++++ b/bin/cdb-record
+@@ -186,7 +186,8 @@
+     snapshots = 0
+     active = None
+     status = None
+-    for row in text.splitlines():
++    observations=text.splitlines()
++    for position,row in enumerate(observations):
+         start = re.fullmatch(r'CDB_STOP ([1-9]\d*) ([1-9]\d*)', row)
+         transition = re.fullmatch(r'CDB_ACT ([1-9]\d*) (\d+)', row)
+         if transition:
+@@ -263,6 +264,12 @@
+                         word=struct.unpack(encoding,word.to_bytes(width,'little'))[0]
+                     display = f'{word}  ({value})' if paused else (str(word) if kind in ('float32','float64') else value)
+                     emit(3, thread, frame, line, name, display)
++                # Only the final stop has a live tree. Never use a later
++                # object to fill gaps in an earlier frame or a recording.
++                if paused and position==len(observations)-1:
++                    saved=set(watches[line])
++                    for key,display in (session or {}).get('fields',{}).items():
++                        if key not in saved:emit(3,thread,frame,line,key,display)
+                 emit(3, thread, frame, line, '[native stack]', '\n'.join(stack))
+                 emit(10, thread, frame, line, 'native source stop')
+                 if not functions:
+@@ -294,6 +301,7 @@
+             command=[bin_dir/'cdb-gui',path,'--live-stop','--at',at]
+             for key,doc,extent in session['documents']:
+                 command.extend(['--source-map',key,doc])
++            if session.get('attached'):command.append('--attached')
+             if session.get('play'):command.append('--playing')
+             for fr,name in session.get('tracked',[]):command.extend(['--track',str(fr),name])
+             if session.get('tab')==4:command.append('--tracked')
+@@ -340,7 +348,11 @@
+ 
+ def main():
+     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lib/clyth/cdb'))
+-    from cdb_native import observe, resolve
++    from cdb_native import observe, resolve, attached_session
++    if sys.argv[1:2]==['--attach-desktop'] and len(sys.argv)==3:
++        with tempfile.TemporaryDirectory(prefix='cdb-attach-') as folder:
++            attached_session(sys.argv[2],Path(folder),frontend_command)
++        return
+     if sys.argv[1:2]==['--lines'] and len(sys.argv)==3:
+         resolve(sys.argv[2])
+         return
+@@ -403,14 +415,14 @@
+                     docs.append((key,doc,n))
+                     start+=n
+             session={'documents':docs if receipt.get('sourceFiles') else [(str(source),source,len(source.read_bytes().splitlines()))],
+-                     'types':receipt.get('watchTypes',{})}
++                     'types':receipt.get('watchTypes',{}),'inspect':args.frontend=='gui' and receipt.get('liveTypes',False)}
+             def request(rows,stops,site):
+                 if site in stops:session['play']=False
+                 return frontend_command(args.frontend,rows,source,watches,controls,functions,stops,session)
+             if args.frontend=='gui' and not args.line:selected=set()
+             while True:
+                 text=observe(exe,args.args,source,receipt,selected,args.max_stops,args.timeout,args.interactive,
+-                             request if args.frontend else None)
++                             request if args.frontend else None,session=session)
+                 if text is not False:break
+                 session.update(play=False,tracked=[],tab=0)
+         if text is None or not output:
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -82,10 +82,24 @@
+             last=i+1
+             vectors={}
+             for name in names:
++                # A joined owner is stored in a local pointer slot. At
++                # every stop use the current pointer, never the earlier arm's
++                # address. Prove the load, alias, and use form one chain.
++                joined=None
++                if name.startswith('@') or ('.' in name and not name.endswith('.size()')):
++                    slot=re.fullmatch(r'  (%r\d+) = load ptr, ptr (%o\d+)',lines[last])
++                    if slot and locals_seen.get(slot[2])=='ptr':
++                        alias=re.fullmatch(r'  (%o\d+) = getelementptr i8, ptr (%r\d+), i64 0',lines[last+1])
++                        if not alias or alias[2]!=slot[1]:
++                            raise ValueError(f'unverified joined owner {name} at line {number}')
++                        joined=alias[1]
++                        field_addresses.setdefault(i,[]).extend(lines[last:last+2])
++                        ignored.update((last,last+1))
++                        last+=2
+                 if name.startswith('@'):
+                     root=name[1:]
+                     witness=re.fullmatch(r'  %r\d+ = getelementptr i8,\s*ptr (%o\d+),\s*i64 0',lines[last])
+-                    if not witness:raise ValueError(f'unknown object slot for {root} at {number}')
++                    if not witness or (joined and witness[1]!=joined):raise ValueError(f'unknown object slot for {root} at {number}')
+                     live_roots.append((root,local_types[root],witness[1]))
+                     ignored.add(last);last+=1
+                     continue
+@@ -108,7 +122,7 @@
+                 if not optimized and name.endswith('.length') and kinds[number].get(name[:-7])=='string':
+                     name=name[:-7]
+                 if '.' in name and not optimized:
+-                    load,end_field=member_witness(lines,last,name,number)
++                    load,end_field=member_witness(lines,last,name,number,joined)
+                     field_addresses.setdefault(i,[]).extend(lines[last:end_field])
+                     ignored.update(range(last,end_field))
+                     last=end_field

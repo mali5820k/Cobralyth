@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cli
+int32 main() {
+    Vector<string> tasks=["Build","Test","Deploy"];
+    TerminalScreen screen=new TerminalScreen();
+    TerminalCursor cursor=new TerminalCursor();
+    TerminalPane pane=new TerminalPane();
+    TerminalEvent event=new TerminalEvent();
+    screen.open();
+    while (true) {
+        pane.place(1,1,screen.columns,screen.rows-1);
+        screen.begin();
+        screen.panel(pane,"Choose a task",true);
+        screen.list(pane,cursor,tasks,true);
+        screen.label(1,screen.rows,screen.columns," Enter Select    q Quit","muted");
+        screen.show();
+        screen.next(event);
+        if (event.key=="enter" || event.key=="quit" || event.key=="q") { break; }
+        cursor.handle(event,pane,tasks.size());
+    }
+    screen.close();
+    if (event.key=="enter") { emitText(tasks[cursor.selected]+"\n"); }
+    return 0;
+}

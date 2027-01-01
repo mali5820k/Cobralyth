@@ -1,0 +1,81 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// RFC 9846 sections 4.3 and 4.7.1. Parse only public lengths and extension
+// identifiers. Nonresuming connections never retain an opaque ticket or nonce.
+struct TlsTicketDiscard {
+    private int32 length;
+    private int32 position;
+    private int32 ticketLengthAt;
+    private int32 extensionLengthAt;
+    private int32 nextExtension;
+    private int32 headerBytes;
+    private int32 kind;
+    private int32 width;
+    private Set<int32> seen;
+
+    void begin(int32 length,view<TlsTransport> stream) {
+        stream.requirePeer(length>=14 && length<=131338,50,"invalid session ticket length");
+        this.length=length;
+        this.position=0;
+        this.ticketLengthAt=-1;
+        this.extensionLengthAt=-1;
+        this.nextExtension=-1;
+        this.headerBytes=0;
+        this.seen.clear();
+    }
+
+    private void extensionByte(int32 byte,view<TlsTransport> stream) {
+        if (this.headerBytes==0) {
+            stream.requirePeer(this.length-this.position>=4,50,"incomplete session ticket extension");
+            this.kind=byte*256;
+        } else { if (this.headerBytes==1) {
+            this.kind=this.kind+byte;
+            stream.requirePeer(this.seen.add(this.kind),47,"duplicate session ticket extension");
+            bool other=this.kind==0 || this.kind==10 || this.kind==13 || this.kind==16 ||
+                this.kind==43 || this.kind==44 || this.kind==45 || this.kind==50 || this.kind==51;
+            stream.requirePeer(!other,47,"misplaced session ticket extension");
+        } else { if (this.headerBytes==2) {
+            this.width=byte*256;
+        } else {
+            this.width=this.width+byte;
+            stream.requirePeer(this.width<=this.length-this.position-1,50,"truncated session ticket extension");
+            stream.requirePeer(this.kind!=42 || this.width==4,50,"invalid early data ticket extension");
+            this.nextExtension=this.position+1+this.width;
+        } } }
+        this.headerBytes=(this.headerBytes+1)%4;
+    }
+
+    void consume(view<SecretBytes> record,int32 start,int32 count,view<TlsTransport> stream) {
+        stream.requirePeer(start>=0 && count>=0 && count<=this.length-this.position &&
+                           count<=record.size() && start<=record.size()-count,50,"invalid session ticket fragment");
+        int32 at=start; int32 end=start+count;
+        while (at<end) {
+            int32 next=0;
+            if (this.position<8) { next=8; }
+            else { if (this.position<this.ticketLengthAt) { next=this.ticketLengthAt; }
+            else { if (this.position<this.extensionLengthAt) { next=this.extensionLengthAt; }
+            else { if (this.position<this.nextExtension) { next=this.nextExtension; } } } }
+            if (next>this.position) {
+                int32 take=next-this.position;
+                if (take>end-at) { take=end-at; }
+                at=at+take; this.position=this.position+take;
+            } else {
+                int32 byte=cast<int32>(record.get(at));
+                if (this.position==8) {
+                    this.ticketLengthAt=9+byte;
+                    stream.requirePeer(this.ticketLengthAt+5<=this.length,50,"truncated session ticket nonce");
+                } else { if (this.position==this.ticketLengthAt || this.position==this.extensionLengthAt) {
+                    this.width=byte*256;
+                } else { if (this.position==this.ticketLengthAt+1) {
+                    this.width=this.width+byte;
+                    this.extensionLengthAt=this.position+1+this.width;
+                    stream.requirePeer(this.width>0 && this.extensionLengthAt+2<=this.length,50,"invalid opaque ticket length");
+                } else { if (this.position==this.extensionLengthAt+1) {
+                    stream.requirePeer(this.width+byte==this.length-this.position-1,50,"incorrect session ticket extensions length");
+                    this.nextExtension=this.position+1;
+                } else { this.extensionByte(byte,stream); } } } }
+                this.position=this.position+1; at=at+1;
+            }
+        }
+    }
+}

@@ -1,0 +1,89 @@
+--- a/compiler/selfhost/net_adapters.clyth
++++ b/compiler/selfhost/net_adapters.clyth
+@@ -4,6 +4,17 @@
+ // syscall. Linux retains integer readiness tokens, never a Clyth address.
+ // These operations return either a result or negative errno.
+ int32 netOperation(int32 name) {
++    if (named(name,"intrinsic_OpenSslCrypto")) { return 70; }
++    if (named(name,"intrinsic_OpenSslVersion")) { return 69; }
++    if (named(name,"intrinsic_OpenSslShutdown")) { return 68; }
++    if (named(name,"intrinsic_OpenSslWrite")) { return 67; }
++    if (named(name,"intrinsic_OpenSslRead")) { return 66; }
++    if (named(name,"intrinsic_OpenSslHandshake")) { return 65; }
++    if (named(name,"intrinsic_OpenSslIdentity")) { return 64; }
++    if (named(name,"intrinsic_OpenSslRelease")) { return 63; }
++    if (named(name,"intrinsic_OpenSslReleaseContext")) { return 62; }
++    if (named(name,"intrinsic_OpenSslSession")) { return 61; }
++    if (named(name,"intrinsic_OpenSslContext")) { return 60; }
+     if (named(name,"intrinsic_NetListen")) { return 1; }
+     if (named(name,"intrinsic_NetConnect")) { return 2; }
+     if (named(name,"intrinsic_NetPort")) { return 3; }
+@@ -43,6 +54,17 @@
+     return 0;
+ }
+ string netSymbol(int32 op) {
++    if (op==70) { return "crypto"; }
++    if (op==69) { return "version"; }
++    if (op==68) { return "shutdown"; }
++    if (op==67) { return "write"; }
++    if (op==66) { return "read"; }
++    if (op==65) { return "handshake"; }
++    if (op==64) { return "identity"; }
++    if (op==63) { return "release"; }
++    if (op==62) { return "release_context"; }
++    if (op==61) { return "session"; }
++    if (op==60) { return "context"; }
+     if (op==1) { return "listen"; }
+     if (op==2) { return "connect"; }
+     if (op==3) { return "port"; }
+@@ -81,6 +103,17 @@
+     return "";
+ }
+ string netSignature(int32 op) {
++    if (op==70) { return "iiuiuiuiuiui"; }
++    if (op==69) { return ""; }
++    if (op==68) { return "uu"; }
++    if (op==67) { return "uuiiu"; }
++    if (op==66) { return "uuiiu"; }
++    if (op==65) { return "ubbbbbbbu"; }
++    if (op==64) { return "ubbbui"; }
++    if (op==63) { return "u"; }
++    if (op==62) { return "u"; }
++    if (op==61) { return "uiuu"; }
++    if (op==60) { return "i"; }
+     if (op==55) { return "bv"; }
+     if (op==56) { return "vibii"; }
+     if (op==57) { return "vi"; }
+@@ -118,16 +151,17 @@
+     return internDirectory(byteVector+1,false)+1;
+ }
+ int32 platformSymbol(int32 op) {
++    if (op>=60) { emitText("@clyth_ssl_"); return emitText(netSymbol(op)); }
+     if (op>=55) { emitText("@clyth_channel_"); return emitText(netSymbol(op)); }
+     if (op>=48) { emitText("@clyth_tty_"); return emitText(netSymbol(op)); }
+     if (op>=32) { emitText("@clyth_process_"); } else { emitText("@clyth_net_"); }
+     return emitText(netSymbol(op));
+ }
+-int32 netDeclarations() { platformDeclarations(1,19); platformDeclarations(32,37); return platformDeclarations(48,58); }
++int32 netDeclarations() { platformDeclarations(1,19); platformDeclarations(32,37); platformDeclarations(48,58); return platformDeclarations(60,70); }
+ int32 platformDeclarations(int32 first,int32 last) {
+     int32 op=first; while (op<=last) {
+         if (op==12) { op=op+1; }
+-        string sig=netSignature(op); emitText("declare i32 "); platformSymbol(op); emitText("(");
++        string sig=netSignature(op); if (op==60 || op==61) { emitText("declare i64 "); } else { emitText("declare i32 "); } platformSymbol(op); emitText("(");
+         int32 i=0; while (textByte(sig,i)>=0) {
+             if (i!=0) { emitText(","); } int32 code=textByte(sig,i);
+             if (code==105) { emitText("i32"); } else { if (code==117) { emitText("i64"); } else { emitText("ptr"); } }
+@@ -144,10 +178,10 @@
+         } else { value=expression(1); value=contextual(value,currentType,t); }
+         planPut(argValues,argDepth,value); argDepth=argDepth+1; i=i+1;
+     }
+-    need(41); int32 id=fresh(); result(id); emitText("call i32 "); platformSymbol(op); emitText("(");
++    need(41); int32 id=fresh(); result(id); if (op==60 || op==61) { emitText("call i64 "); } else { emitText("call i32 "); } platformSymbol(op); emitText("(");
+     i=0; while (textByte(sig,i)>=0) {
+         if (i!=0) { emitText(","); } int32 t=netKind(textByte(sig,i)); llvmType(t); emitText(" ");
+         if (isBorrow(t)) { managedAddress(argValues[base+i]); } else { reg(argValues[base+i]); } i=i+1;
+     }
+-    emitText(")\n"); argDepth=base; currentType=scalar; return id;
++    emitText(")\n"); argDepth=base; currentType=scalar; if (op==60 || op==61) { currentType=wide; } return id;
+ }

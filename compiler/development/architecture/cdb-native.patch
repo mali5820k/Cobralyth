@@ -1,0 +1,494 @@
+--- a/bin/cdb-record
++++ b/bin/cdb-record
+@@ -13,6 +13,7 @@
+ import struct
+ import subprocess
+ import sys
++sys.dont_write_bytecode=True
+ import tempfile
+ 
+ 
+@@ -155,7 +156,7 @@
+     return text
+ 
+ 
+-def encode_observations(text, source, watches, controls, functions):
++def encode_observations(text, source, watches, controls, functions, *, paused=False):
+     payload = bytearray(b'CDBT\x01\0\0\0\0')
+     count = 0
+     def emit(kind, thread, frame, line, name='', value='', file=source):
+@@ -230,7 +231,8 @@
+                     frame = snapshots
+                     emit(1, thread, frame, line, 'native stop', stack[0])
+                 for name, value in zip(watches[line], words):
+-                    emit(3, thread, frame, line, name, value)
++                    display = f'{int(value,16)}  ({value})' if paused else value
++                    emit(3, thread, frame, line, name, display)
+                 emit(3, thread, frame, line, '[native stack]', '\n'.join(stack))
+                 emit(10, thread, frame, line, 'native source stop')
+                 if not functions:
+@@ -240,35 +242,108 @@
+             if status is not None:
+                 raise ValueError('duplicate process exit')
+             status = int(row.split()[1])
+-    if any(frames.values()):
++    if not paused and any(frames.values()):
+         raise ValueError('native execution ended before an observed invocation returned')
+-    if active is not None or status is None or not snapshots:
++    if paused and (status is not None or not any(frames.values()) or not text.endswith('CDB_END')):
++        raise ValueError('expected an open invocation at a live stop')
++    if active is not None or (not paused and status is None) or not snapshots:
+         raise ValueError('run did not reach a selected site and terminate with a recorded exit')
+     struct.pack_into('<I', payload, 5, count)
+     return payload, snapshots, status
+ 
+ 
++def frontend_command(frontend, rows, source, watches, controls, functions, stops, session):
++    # No fabricated returns. The last entry is the real paused source stop.
++    payload, _, _ = encode_observations('\n'.join(rows), source, watches, controls, functions, paused=True)
++    at = str(struct.unpack_from('<I', payload, 5)[0] - 1)
++    bin_dir = Path(__file__).resolve().parent
++    with tempfile.TemporaryDirectory(prefix='cdb-stop-') as temp:
++        path = Path(temp) / 'current.cdbt'
++        path.write_bytes(payload)
++        if frontend=='gui':
++            command=[bin_dir/'cdb-gui',path,'--source-map',str(source),source,'--live-stop','--at',at]
++            if session.get('light'):
++                command.append('--light')
++            for n in sorted(watches):
++                command.extend(['--enabled' if n in stops else '--site',str(n)])
++            with tempfile.TemporaryFile() as reply:
++                fd=reply.fileno()
++                result=subprocess.run([*command,'--control-fd',str(fd)], pass_fds=(fd,))
++                if 81 <= result.returncode <= 84:
++                    reply.seek(0)
++                    packet=reply.read(4*len(watches)+5)
++                    if not packet or len(packet)%4:
++                        raise ValueError('invalid GUI state')
++                    theme,*lines=struct.unpack('<'+'I'*(len(packet)//4),packet)
++                    if theme>1 or len(set(lines))!=len(lines) or not set(lines).issubset(watches):
++                        raise ValueError('unavailable live breakpoint')
++                    stops.clear()
++                    stops.update(lines)
++                    session['light']=bool(theme)
++        else:
++            result=subprocess.run([bin_dir/'cdb','tui',path,'--live-stop','--at',at])
++    commands = {0:'quit', 81:'step', 82:'next', 83:'out', 84:'continue'}
++    if result.returncode not in commands:
++        raise ValueError(f'{frontend} inspector failed ({result.returncode})')
++    return commands[result.returncode]
++
++
+ def main():
++    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lib/clyth/cdb'))
++    from cdb_native import observe, resolve
++    if sys.argv[1:2]==['--lines'] and len(sys.argv)==3:
++        resolve(sys.argv[2])
++        return
++    if sys.argv[1:2]==['--resolve'] and len(sys.argv)==4:
++        resolve(*sys.argv[2:])
++        return
+     parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument('--cdb', default=shutil.which('cdb'), required=not shutil.which('cdb'))
++    parser.add_argument('--cdb', default=Path(__file__).resolve().with_name('cdb'))
+     parser.add_argument('--line', type=int, action='append')
++    parser.add_argument('--frontend', choices=('tui','gui'), help=argparse.SUPPRESS)
++    parser.add_argument('--interactive',action='store_true',help='stop at selected Clyth statements')
++    parser.add_argument('--gdb',action='store_true',help='use the external native debugger')
+     parser.add_argument('--max-stops', type=int, default=1024)
+     parser.add_argument('--timeout', type=int, default=60)
+-    parser.add_argument('-o', '--output', type=Path, required=True)
++    parser.add_argument('-o', '--output', type=Path)
+     parser.add_argument('executable', type=Path)
+     parser.add_argument('args', nargs=argparse.REMAINDER)
+     args = parser.parse_args()
++    if args.frontend and (not args.interactive or args.output):
++        parser.error('use cdb-debug --gui or --tui for a live session')
+     if not 1 <= args.max_stops <= 16384 or args.timeout <= 0:
+         raise ValueError('expected 1..16384 stops and a positive timeout')
+     exe = args.executable.resolve(strict=True)
+-    output = args.output.absolute()
+-    if output.exists() or output.is_symlink():
++    if args.output is None and not args.interactive:
++        parser.error('recording requires -o OUTPUT')
++    output = args.output.absolute() if args.output else None
++    if output and (output.exists() or output.is_symlink()):
+         raise ValueError('choose a fresh output path')
+-    source, locations, watches, controls, functions = selected_stops(exe, args.line)
++    receipt = json.loads(Path(str(exe)+'.cdb.json').read_bytes())
++    if receipt.get('backend')=='external-dwarf':
++        raise ValueError('optimized symbols support --resolve PROGRAM ADDRESS, not live probes')
++    native = receipt.get('backend')=='clyth-stops-v1' and not args.gdb
++    if not native and not args.gdb:
++        raise ValueError('unrecognized companion. Rebuild with cdb-build-debug or explicitly select --gdb for a legacy recording')
++    if args.interactive and not native:
++        raise ValueError('rebuild with cdb-build-debug or use cdb-debug --gdb for a foreign executable')
++    source, locations, watches, controls, functions = selected_stops(exe, None if native else args.line)
++    if native:
++        selected = set(args.line or locations)
++        if not selected.issubset(locations):
++            raise ValueError('line was not selected in the debug build')
++        session={}
++        def request(rows,stops):
++            return frontend_command(args.frontend, rows, source, watches, controls, functions, stops, session)
++        text = observe(exe,args.args,source,receipt,selected,args.max_stops,args.timeout,args.interactive,
++                       request if args.frontend else None)
++        if text is None or not output:
++            return
+     with tempfile.TemporaryDirectory(dir=output.parent) as td:
+         directory = Path(td)
+-        script = debugger_script(locations, watches, args.max_stops, controls)
+-        text = capture(exe, args.args, directory, script, args.timeout)
++        if not native:
++            script = debugger_script(locations, watches, args.max_stops, controls)
++            text = capture(exe, args.args, directory, script, args.timeout)
+         data, stops, status = encode_observations(text, source, watches, controls, functions)
+         trace = directory / 'observed.cdbt'
+         trace.write_bytes(data)
+--- a/bin/cdb-debug
++++ b/bin/cdb-debug
+@@ -3,6 +3,21 @@
+ # SPDX-License-Identifier: MIT
+ set -Eeuo pipefail
+ [[ $# -gt 0 ]] || { echo "usage: $0 EXECUTABLE [ARG ...]" >&2; exit 2; }
++bin=$(dirname "$(realpath "$0")")
++case "$1" in
++    --gui)
++        shift
++        desktop="$bin/../lib/clyth/cdb-native"
++        exec "$desktop/run-presenter.sh" "$desktop" --title 'CDB - Live Clyth' -- "$bin/cdb-record" --interactive --frontend gui "$@" ;;
++    --tui) shift; exec "$bin/cdb-record" --interactive --frontend tui "$@" ;;
++    --gdb) shift; [[ $# -gt 0 ]] || { echo "Usage: cdb-debug --gdb PROGRAM [ARGS...]" >&2; exit 2; } ;;
++    --lines|--resolve) exec "$bin/cdb-record" "$@" ;;
++    --help|-h) echo "Usage: cdb-debug [--gui|--tui] [--line LINE ...] PROGRAM [ARGS...]"
++        echo "       cdb-debug --lines PROGRAM"
++        echo "       cdb-debug --resolve PROGRAM ADDRESS"
++        echo "       cdb-debug --gdb FOREIGN-PROGRAM [ARGS...]"; exit 0 ;;
++    *) exec "$bin/cdb-record" --interactive "$@" ;;
++esac
+ program=$(realpath -e -- "$1")
+ shift
+ if command -v gdb >/dev/null; then tool=gdb; elif command -v gdb.minimal >/dev/null; then tool=gdb.minimal
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -10,6 +10,7 @@
+ import re
+ import subprocess
+ import sys
++sys.dont_write_bytecode=True
+ import shutil
+ import tempfile
+ 
+@@ -34,9 +35,12 @@
+ def llvm_string(text):
+     return ''.join(chr(x) if 32<=x<127 and x not in (34,92) else f'\\{x:02X}' for x in os.fsencode(text))
+ 
+-def decorate(probe_ir, original_ir, markers, source):
++def decorate(probe_ir, original_ir, markers, source, optimized=False, boundaries=()):
+     stripped=[]; sites={}; functions={}; labels=set(); current=None
+     lines=probe_ir.splitlines()
++    from cdb_symbols import region as statement_region
++    finishes={}
++    original_lines=lines.copy()
+     ignored=set()
+     locals_seen={}
+     for i,line in enumerate(lines):
+@@ -49,6 +53,10 @@
+         if i in ignored:
+             continue
+         marker=MARK.fullmatch(line)
++        if marker and int(marker[1]) in boundaries:
++            finishes[boundaries[int(marker[1])]]=i
++            ignored.add(i)
++            continue
+         if marker and int(marker[1]) in markers:
+             number,names,end=markers[int(marker[1])]
+             if current is None or number in labels:raise ValueError('ambiguous source probe')
+@@ -67,7 +75,7 @@
+                 ignored.add(last)
+             sites[i]=(number,witnesses);labels.add(number)
+             aliases=functions.setdefault(current,[])
+-            aliases.extend(f"%cdb_watch_{i}_{j}" for j in range(len(witnesses)))
++            if not optimized: aliases.extend(f"%cdb_watch_{i}_{j}" for j in range(len(witnesses)))
+         else:
+             stripped.append(line)
+         if line=='}':current=None
+@@ -86,7 +94,7 @@
+     file=node(f'!DIFile(filename: "{llvm_string(source.name)}", directory: "{llvm_string(source.parent)}")')
+     # Private language code identifies this producer without labeling Clyth as C.
+     emission='FullDebug' if any(item[1] for item in markers.values()) else 'LineTablesOnly'
+-    cu=node(f'distinct !DICompileUnit(language: 32768, file: {file}, producer: "Clyth CDB statement probes", isOptimized: false, runtimeVersion: 0, emissionKind: {emission})')
++    cu=node(f'distinct !DICompileUnit(language: 32768, file: {file}, producer: "Clyth CDB statement probes", isOptimized: {"true" if optimized else "false"}, runtimeVersion: 0, emissionKind: {emission})')
+     types=node('!{}');signature=node(f'!DISubroutineType(types: {types})')
+     flags=[node('!{i32 2, !"Dwarf Version", i32 4}'),node('!{i32 2, !"Debug Info Version", i32 3}')]
+     # Local assembler labels identify native activation boundaries without
+@@ -94,11 +102,17 @@
+     controls=[]
+     site_functions={}
+     def control_marker(action):
++        if optimized:
++            return ''
+         symbol=f'__cdb_activation_{len(controls)}'
+         controls.append(dict(symbol=symbol,function=sym,action=action))
+-        return f'  call void asm sideeffect ".local {symbol}\\0A{symbol}:\\0Anop", ""(), !dbg {unknown}'
++        hook=f'  call void @__clyth_cdb_site(i32 {-len(controls)}, i32 0, ptr null), !dbg {unknown}'
++        return hook+'\n'+f'  call void asm sideeffect ".local {symbol}\\0A{symbol}:\\0Anop", ""(), !dbg {unknown}'
+     scope=None;unknown=None
+     for i,line in enumerate(lines):
++        if optimized and FUNCTION.match(line) and i not in functions:
++            # Inline locations need a scope in the destination wrapper.
++            functions[i]=[]
+         if i in functions:
+             m=FUNCTION.match(line)
+             if not m:raise ValueError('unrecognized LLVM function declaration at a selected location')
+@@ -106,10 +120,11 @@
+             scope=node(f'distinct !DISubprogram(name: "{sym}", linkageName: "{sym}", scope: {file}, file: {file}, line: 0, type: {signature}, scopeLine: 0, spFlags: DISPFlagDefinition, unit: {cu})')
+             unknown=node(f'!DILocation(line: 0, scope: {scope})')
+             lines[i]=line[:-1]+f'!dbg {scope} {{'
+-            if lines[i+1]!='entry:':
++            if not optimized and lines[i+1]!='entry:':
+                 raise ValueError('debug observations require a known function entry block')
+             lines[i+1]+='\n'+control_marker('enter')
+             if functions[i]:
++                lines[i+1]+='\n  %cdb_values = alloca [32 x i64], align 8' 
+                 lines[i+1]+='\n'+'\n'.join(f'  {slot} = alloca ptr' for slot in functions[i])
+         elif i in sites:
+             number,witnesses=sites[i]
+@@ -118,6 +133,32 @@
+             if witnesses:
+                 region=node(f'distinct !DILexicalBlock(scope: {scope}, file: {file}, line: {number}, column: 1)')
+             loc=node(f'!DILocation(line: {number}, column: 1, scope: {region})')
++            if optimized:
++                # Attach a location to the existing statement. Never emit a nop
++                # or load to force an optimized-away statement to survive.
++                # Debug intrinsics describe already existing compiler slots.
++                # No loads, address spills or stores may survive in the program.
++                notes=[]
++                for name,bits,address in witnesses:
++                    datatype=node(f'!DIBasicType(name: "raw{bits}", size: {bits}, encoding: DW_ATE_unsigned)')
++                    variable=node(f'!DILocalVariable(name: "{name}", scope: {region}, file: {file}, line: {number}, type: {datatype})')
++                    notes.append(f'    #dbg_declare(ptr {address}, {variable}, !DIExpression(), {loc})')
++                lines[i]='\n'.join(notes)
++                j=i+1
++                while j in ignored and j!=finishes.get(number): j+=1
++                if number in finishes:
++                    selected_ir=statement_region(original_lines,i,finishes[number])
++                else:
++                    selected_ir=[]
++                    while j<len(lines) and j not in sites and j not in ignored and lines[j].startswith('  '):
++                        selected_ir.append(j)
++                        j+=1
++                for j in selected_ir:
++                    if j in ignored:continue
++                    if j in sites or '!dbg' in lines[j]:
++                        raise ValueError(f'overlapping locations at line {number}')
++                    lines[j]+=f', !dbg {loc}'
++                continue
+             marker=f'  call void asm sideeffect "nop", ""(), !dbg {loc}'
+             for j,(name,bits,address) in enumerate(witnesses):
+                 datatype=node(f'!DIBasicType(name: "raw{bits}", size: {bits}, encoding: DW_ATE_unsigned)')
+@@ -127,24 +168,44 @@
+                 # fixed frame-relative pointer to the real slot at this stop.
+                 marker=(f'  store volatile ptr {address}, ptr {alias}\n'
+                         f'    #dbg_declare(ptr {alias}, {variable}, !DIExpression(DW_OP_deref), {loc})\n'+marker)
+-            lines[i]=marker
++            reads=[]
++            for j,(_,bits,address) in enumerate(witnesses):
++                key=f'%cdb_val_{i}_{j}'
++                reads.extend([f'  {key} = load i{bits}, ptr {address}',
++                              f'  {key}_stable = freeze i{bits} {key}',
++                              f'  {key}_slot = getelementptr [32 x i64], ptr %cdb_values, i32 0, i32 {j}'])
++                value=key+'_stable'
++                if bits<64:
++                    reads.append(f'  {key}_wide = zext i{bits} {value} to i64')
++                    value=key+'_wide'
++                reads.append(f'  store i64 {value}, ptr {key}_slot')
++            args='%cdb_values' if witnesses else 'null'
++            reads.append(f'  call void @__clyth_cdb_site(i32 {number}, i32 {len(witnesses)}, ptr {args}), !dbg {unknown}')
++            lines[i]='\n'.join([*reads,marker])
+         elif i in ignored:
+             lines[i]=''
+         elif scope and line.lstrip().startswith('ret '):
+-            lines[i]=control_marker('leave')+'\n'+line
++            if not optimized: lines[i]=control_marker('leave')+'\n'+line
+         elif scope and re.search(r'\b(musttail|invoke|resume|callbr|catchswitch|cleanupret)\b',line):
+             raise ValueError(f'unsupported native activation boundary in {sym}')
+         elif line=='}': scope=None
+-        elif scope and 'call ' in line:
++        elif scope and 'call ' in line and '!dbg' not in line:
+             lines[i]=f'{line}, !dbg {unknown}'
++    if not optimized:
++        lines.append('declare void @__clyth_cdb_site(i32, i32, ptr)')
+     lines.extend([f'!llvm.dbg.cu = !{{{cu}}}',f'!llvm.module.flags = !{{{", ".join(flags)}}}',*definitions])
+     return '\n'.join(lines)+'\n',hashlib.sha256(reference).hexdigest(),controls,site_functions
+ 
+ def build(args):
+     source=args.source.resolve(strict=True);exe=args.output.resolve();src=source.read_bytes()
+     if source.suffix!='.clyth' or not source.is_file(): raise ValueError('select one Clyth source file')
+-    lines=src.splitlines(keepends=True); selected=sorted(set(args.line))
++    from cdb_symbols import candidates
++    lines=src.splitlines(keepends=True)
++    if not args.line and not args.symbols:
++        raise ValueError('select one or more --line sites for live debugging')
++    selected=sorted(set(args.line or candidates(src)))
+     watches={}
++
+     for request in args.watch:
+         match=re.fullmatch(r'([1-9][0-9]*):([A-Za-z_][A-Za-z0-9_]*)',request)
+         if not match or int(match[1]) not in selected:
+@@ -157,6 +218,8 @@
+         if not 1<=n<=len(lines) or not lines[n-1].strip() or lines[n-1].lstrip().startswith((b'//',b'/*',b'}',b'#')):
+             raise ValueError(f'line {n} must begin an executable statement')
+     notice=Path(str(exe)+'.licenses.json');receipt=Path(str(exe)+'.cdb.json')
++    sidecar=Path(str(exe)+'.debug')
++    if args.symbols and (sidecar.exists() or sidecar.is_symlink()): raise ValueError('symbol file already exists')
+     if any(p.exists() or p.is_symlink() for p in (exe,notice,receipt)):
+         raise ValueError('choose a new output name for this debug companion')
+     bindings=[];modules=[]
+@@ -189,6 +252,7 @@
+         plan=run('bash',sdk/'libexec/stdlib-imports.sh',source,d,*bindings[1::2],capture_output=True)
+         modules=[Path(os.fsdecode(x)) for x in plan.stdout.split(b'\0') if x]
+         original=(d/'original.ll').read_text()
++        boundaries={}
+         numbers={};value=1900000000
+         occupied=set(re.findall(r'\b\d{10}\b',original))
+         def fresh():
+@@ -201,10 +265,18 @@
+             marker=fresh();names=watches.get(n,[]);end=fresh() if names else None
+             numbers[marker]=(n,names,end)
+             probe='; '.join([str(marker), *names, str(end)])+';' if names else f'{marker};'
++            if args.symbols:
++                stmt=lines[n-1].strip()
++                if stmt.endswith(b';') and not re.match(rb'^(return|raise|break|continue)\b',stmt):
++                    finish=fresh()
++                    boundaries[finish]=n
++                    lines[n-1]+=f'\n{finish};\n'.encode()
++                elif not re.match(rb'^(return|raise|break|continue|if|while)\b',stmt):
++                    raise ValueError(f'line {n} needs a complete statement or a control-flow header')
+             lines[n-1]=(probe+'\n').encode()+lines[n-1]
+         modified=d/'instrumented.clyth';modified.write_bytes(b''.join(lines))
+         run(cli,'emit-llvm',modified,*selection,'-o','marked.ll',*bindings)
+-        annotated,proof,controls,site_functions=decorate((d/'marked.ll').read_text(),original,numbers,source)
++        annotated,proof,controls,site_functions=decorate((d/'marked.ll').read_text(),original,numbers,source,args.symbols,boundaries)
+         (d/'debug.ll').write_text(annotated)
+         run('llvm-as','debug.ll','-o','verified.bc')
+         objects=[]
+@@ -214,20 +286,55 @@
+             objects.append(obj)
+         zig=run(sdk/'libexec/resolve-zig.sh',capture_output=True,text=True).stdout.strip()
+         env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=str(d/'zig-global'),ZIG_LOCAL_CACHE_DIR=str(d/'zig-local'))
+-        run(zig,'cc','-target','x86_64-linux-musl','-static','-O0','-g','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-Wno-override-module',
+-            'debug.ll',sdk/'lib/platform.o',d/'selected-native.o',*objects,sdk/'lib/allocator.o','-o','debug',env=env)
++        inputs=[sdk/'lib/platform.o',d/'selected-native.o',*objects,sdk/'lib/allocator.o']
++        if args.symbols:
++            run(sdk/'libexec/zig-c.sh','-g','-c','-Wno-override-module','debug.ll','-o','symbols.o',env=env)
++            run(sdk/'libexec/zig-c.sh','-g0','-c','-Wno-override-module','original.ll','-o','ordinary.o',env=env)
++            from cdb_native import match_unwind
++            match_unwind(d/'ordinary.o',d/'symbols.o')
++            link_inputs=[]
++            for i,item in enumerate(inputs):
++                link_inputs.append(f"input-{i}.o")
++                (d/link_inputs[-1]).symlink_to(item)
++            log=run(sdk/'libexec/zig-c.sh','-s','-g0','-v','-Wl,--gc-sections',*link_inputs,'symbols.o',
++                    '-o','stripped',env=env,capture_output=True,text=True)
++            from cdb_native import unstripped_link
++            run(zig,*unstripped_link(log.stderr),env=env)
++            run('llvm-objcopy','--only-keep-debug','with-symbols','symbols')
++            (d/'symbols').chmod(0o644)
++            run('llvm-dwarfdump','--verify','symbols',stdout=subprocess.DEVNULL)
++            # Publish the actual production executable. Prove that every
++            # allocated section in the companion has the same address and
++            # contents before associating the external DWARF with those bytes.
++            from cdb_native import image
++            if image(d/'with-symbols')!=image(d/'reference'):
++                raise ValueError('optimized layout differs from production; no symbol mapping published')
++            shutil.copy2(d/'reference',d/'debug')
++        else:
++            run(zig,'cc','-target','x86_64-linux-musl','-static','-O0','-g','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-Wno-override-module',
++                'debug.ll',here.parent.parent/'lib/clyth/cdb/channel.c',*inputs,'-pthread','-o','debug',env=env)
+         run(sdk/'libexec/audit_no_gnu_abi.sh',d/'debug',stdout=subprocess.DEVNULL)
+-        decoded=run('readelf','--debug-dump=decodedline','--wide',d/'debug',capture_output=True,text=True).stdout
++        decoded=run('readelf','--debug-dump=decodedline','--wide',d/('with-symbols' if args.symbols else 'debug'),capture_output=True,text=True).stdout
+         mapped={int(n) for n in re.findall(r'^'+re.escape(source.name)+r'\s+(\d+)\s+0x[0-9a-f]+',decoded,re.M)}
+-        if not set(selected)<=mapped:raise ValueError('native line table lost a requested stop')
++        if args.symbols and not mapped.intersection(selected): raise ValueError("all selected locations disappeared during optimization")
++        if not args.symbols and not set(selected)<=mapped:raise ValueError('native line table lost a requested stop')
++        if args.symbols:
++            print('Mapped optimized lines:',*sorted(set(selected)&mapped))
++            if set(selected)-mapped:print('Unavailable after optimization:',*sorted(set(selected)-mapped))
++        if source.read_bytes()!=src:raise ValueError('source changed during debug build')
+         metadata=json.loads(run(cli,'--metadata',capture_output=True).stdout)
+         (d/'receipt.json').write_text(json.dumps(dict(sdk=metadata['release'],source=str(source),
+-            sourceSha256=hashlib.sha256(src).hexdigest(),lines=selected,
++            backend='external-dwarf' if args.symbols else 'clyth-stops-v1',
++            symbolsSha256=hashlib.sha256((d/'symbols').read_bytes()).hexdigest() if args.symbols else None,
++            mappedLines=sorted(set(selected)&mapped),sourceSha256=hashlib.sha256(src).hexdigest(),lines=selected,
+             linkedModules=[item.name for item in modules],
+             activationSites=controls,lineFunctions=site_functions,watches=watches,canonicalIrSha256=proof,
+             debugElfSha256=hashlib.sha256((d/'debug').read_bytes()).hexdigest()),indent=2)+'\n')
+         published=[]
+         try:
++            if args.symbols:
++                os.link(d/'symbols',sidecar)
++                published.append(sidecar)
+             for item,target in [(d/'reference.licenses.json',notice),(d/'receipt.json',receipt),(d/'debug',exe)]:
+                 os.link(item,target)
+                 published.append(target)
+@@ -237,10 +344,12 @@
+             raise
+ if __name__=='__main__':
+     p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path)
+-    p.add_argument('--line',type=int,action='append',required=True)
+-    p.add_argument('--watch',action='append',default=[],metavar='LINE:NAME',help='expose a local integer storage word at the selected stop')
++    p.add_argument('--line',type=int,action='append',help='select a statement (automatic for --symbols)')
++    p.add_argument('--symbols',action='store_true',help='keep the production executable and separate optimized line information')
++    p.add_argument('--watch',action='append',default=[],metavar='LINE:NAME',help='describe a local integer at a selected site (availability depends on optimization)')
+     p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--module',action='append',default=[])
+     p.add_argument('--compiler',type=Path,default=Path(os.environ.get('CLYTHC') or default_compiler))
++    sys.path.insert(0,str(here.parent.parent/'lib/clyth/cdb'))
+     try:build(p.parse_args())
+     except (ValueError,OSError,subprocess.CalledProcessError) as exc:
+         sys.exit(f'cdb debug build: {exc}')
+--- a/share/clyth/examples/cdb-workshop/native-session.py
++++ b/share/clyth/examples/cdb-workshop/native-session.py
+@@ -37,14 +37,20 @@
+         build.extend(["--line",str(loc)])
+         for n in names:build.extend(["--watch",f"{loc}:{n}"])
+     run(*build,"-o",exe)
+-    log.write_text(run(root/"cdb-debug",exe,stdin=(src/"native.gdb").read_text()))
++    log.write_text(run(root/"cdb-debug",exe,stdin="locals\nstep\nlocals\nstep\nlocals\nstack\ncontinue\nlocals\nthreads\ncontinue\nlocals\ncontinue\n"))
++    filtered=run(root/"cdb-debug","--line","11",exe,stdin="stops\nnext\nprint due\ncontinue\n")
++    assert "native.clyth:19" not in filtered and "native.clyth:6 " not in filtered,filtered
++    assert "Enabled lines 11" in filtered and "native.clyth:13" in filtered and "due = 950" in filtered,filtered
++    jumped=run(root/"cdb-debug","--line","6",exe,stdin="break 21\ndelete 6\nout\ncontinue\ncontinue\n")
++    assert all(f"native.clyth:{i}" in jumped for i in (6,13,21)),jumped
++    (out/"filtered.txt").write_text(filtered+jumped)
+     (out/"record.txt").write_text(run(root/"cdb-record","--cdb",ctl,"-o",trace,exe))
+ debugger=log.read_text()
+-for statement in ["+step","k.result.lineTotal () at native.clyth:6","subtotal = 825","units = 3",
+-                  "unitPrice = 275","shipping = 125","due = 950","+backtrace 5","exited normally"]:
++for statement in ["Thread 2  native.clyth:6", "subtotal = 825", "units = 3", "unitPrice = 275",
++                  "shipping = 125", "due = 950", "#0 k.result.lineTotal", "#1 k.result.quote",
++                  "Thread 2  native.clyth:13", "Program exit status 0"]:
+     assert statement in debugger,statement
+-assert debugger.count("due = 950")==2 and re.search(r"#1 .*k.result.quote.*native.clyth:11",debugger)
+-assert re.search(r'Thread 2 .*native.clyth:13',debugger)
++assert debugger.count("due = 950")==2
+ timeline=run(ctl,"timeline",trace)
+ (out/"timeline.txt").write_text(timeline)
+ sites={int(line):(int(step),int(thread),int(frame)) for step,line,thread,frame in
+@@ -70,12 +76,11 @@
+ meta=json.loads(Path(str(exe)+".cdb.json").read_bytes())
+ digest=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+ assert meta["debugElfSha256"]==digest(exe) and meta["sourceSha256"]==digest(src/"native.clyth")
+-debug=shutil.which("gdb") or shutil.which("gdb.minimal")
+-summary={"sdk":meta["sdk"],"gdb":run(debug,"--version").splitlines()[0],"sourceSha256":meta["sourceSha256"],
++summary={"sdk":meta["sdk"],"backend":meta["backend"],"sourceSha256":meta["sourceSha256"],
+          "debugElfSha256":digest(exe),"traceSha256":digest(trace),"traceBytes":trace.stat().st_size,
+          "activeNativeThreads":len(set(s[1] for s in sites.values())),"nativeSnapshots":len(sites),
+          "events":len(timeline.splitlines()),"watchedSites":sites,"normalExit":True,
+          "subtotalCents":825,"shippingCents":125,"joinedTotalCents":950,
+-         "scope":"DWARF line stops and integer locals in an instrumented x86-64 musl debug companion. Native trace navigation revisits captured observations."}
++         "scope":"CDB cooperative source stops and integer locals in an instrumented x86-64 musl debug companion. Native trace navigation revisits captured observations."}
+ (out/"qualification.json").write_text(json.dumps(summary,indent=2)+"\n")
+ print(json.dumps(summary))

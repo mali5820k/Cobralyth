@@ -1,0 +1,33 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-gui
+int32 main() {
+    GuiWindow ui=new GuiWindow();
+    int32 root=ui.root(); ui.stack(root,false,4,4);
+    int32 field=ui.textField(root,"one"); ui.size(field,guiFill(),32);
+    int32 toggle=ui.checkbox(root,"Update");
+    int32 list=ui.list(root); ui.addItem(list,"row");
+    ui.prepare(640,380); ui.prepare(640,380);
+    if (ui.paintCount()!=1 || ui.layoutCount()!=1) { return 1; }
+    ui.setText(field,"two"); ui.setText(field,"three"); ui.setChecked(toggle,true);
+    if (ui.text(field)!="three" || !ui.isChecked(toggle) || ui.paintCount()!=1) { return 2; }
+    ui.prepare(640,380);
+    if (ui.paintCount()!=2 || ui.layoutCount()!=1) { return 3; }
+    ui.enable(toggle,false);
+    GuiInput e=new GuiInput(); e.kind=1; e.id=toggle;
+    if (ui.dispatch(e)!=0 || !ui.isChecked(toggle)) { return 4; }
+    ui.prepare(321,177);
+    if (ui.paintCount()!=3 || ui.layoutCount()!=2) { return 5; }
+    // Other components added after this handle must never retarget it.
+    int32 i=0;
+    while (i<128) { ui.label(root,"more"); i=i+1; }
+    ui.setText(field,"still here"); if (ui.text(field)!="still here") { return 6; }
+    e.kind=4; e.id=field; e.value=128578;
+    ui.dispatch(e);
+    if (ui.text(field)!="still here🙂") { return 7; }
+    e.kind=5; e.value=1; ui.dispatch(e);
+    if (ui.text(field)!="still here") { return 8; }
+    e.kind=1; e.id=32768+list*16384;
+    if (ui.dispatch(e)!=list || ui.selected(list)!=0) { return 9; }
+    return 0;
+}

@@ -1,0 +1,26 @@
+{
+  "libffi.so.8": {
+    "archive": "libffi-3.8.3-r0.apk",
+    "archiveSha256": "07432867f650c9b5b39120175f1713be372d5cd3887cf0e3f007d61068068b63",
+    "distributionCommit": "8f614ad274e9bd2ea687a1b93ff2d5b3c9677111",
+    "sha256": "f3ff849bfce693bfebc5f4aa618a9860e31c14fb6f95a01d5b686773a25d8632"
+  },
+  "libwayland-client.so.0": {
+    "archive": "wayland-libs-client-1.23.1-r3.apk",
+    "archiveSha256": "1772469c9f58e9ae06c03905a42844fb87cc060c16555c6182c4015fd19c46fa",
+    "distributionCommit": "4abf33c74f2d6576e60fa01507040e9137709fc1",
+    "sha256": "28356db26ad30f42436c4cd9d716bff35a4bca0c068f3229606bb4668a8cf591"
+  },
+  "libwayland-cursor.so.0": {
+    "archive": "wayland-libs-cursor-1.23.1-r3.apk",
+    "archiveSha256": "8f579a499aee8b42ee7fbc1ad906b10e6fd8fa7828b1fbff0d8fd5e8c863f9c8",
+    "distributionCommit": "4abf33c74f2d6576e60fa01507040e9137709fc1",
+    "sha256": "5eb99441c63ca90b62063352844a16e8718041d3c325c13f92567c009c459b00"
+  },
+  "libxkbcommon.so.0": {
+    "archive": "libxkbcommon-1.8.1-r2.apk",
+    "archiveSha256": "8b7424f706e47e9e1123acb625323816191499334fcfc2ecae2d1a03805866b7",
+    "distributionCommit": "0bbcc16cbd21758cab1ee29c487e85ba8dc4f3b9",
+    "sha256": "0a641c2d6b4ef97c26e2391dec52a8a1ccda1fb6f61b8a4a08f74aa68c2bbe74"
+  }
+}

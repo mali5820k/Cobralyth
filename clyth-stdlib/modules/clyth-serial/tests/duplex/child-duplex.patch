@@ -1,0 +1,226 @@
+--- a/compiler/selfhost/net_adapters.clyth
++++ b/compiler/selfhost/net_adapters.clyth
+@@ -36,6 +36,10 @@
+     if (named(name,"intrinsic_TtyRead")) { return 52; }
+     if (named(name,"intrinsic_TtyWrite")) { return 53; }
+     if (named(name,"intrinsic_TtyDevices")) { return 54; }
++    if (named(name,"intrinsic_ChannelOpen")) { return 55; }
++    if (named(name,"intrinsic_ChannelTransfer")) { return 56; }
++    if (named(name,"intrinsic_ChannelClose")) { return 57; }
++    if (named(name,"intrinsic_ChannelForwardStop")) { return 58; }
+     return 0;
+ }
+ string netSymbol(int32 op) {
+@@ -70,9 +74,17 @@
+     if (op==52) { return "read"; }
+     if (op==53) { return "write"; }
+     if (op==54) { return "devices"; }
++    if (op==55) { return "open"; }
++    if (op==56) { return "transfer"; }
++    if (op==57) { return "close"; }
++    if (op==58) { return "forward_stop"; }
+     return "";
+ }
+ string netSignature(int32 op) {
++    if (op==55) { return "bv"; }
++    if (op==56) { return "vibii"; }
++    if (op==57) { return "vi"; }
++    if (op==58) { return "i"; }
+     if (op==49) { return "bvb"; }
+     if (op==50) { return "ib"; }
+     if (op==51) { return "iii"; }
+@@ -106,11 +118,12 @@
+     return internDirectory(byteVector+1,false)+1;
+ }
+ int32 platformSymbol(int32 op) {
++    if (op>=55) { emitText("@clyth_channel_"); return emitText(netSymbol(op)); }
+     if (op>=48) { emitText("@clyth_tty_"); return emitText(netSymbol(op)); }
+     if (op>=32) { emitText("@clyth_process_"); } else { emitText("@clyth_net_"); }
+     return emitText(netSymbol(op));
+ }
+-int32 netDeclarations() { platformDeclarations(1,19); platformDeclarations(32,37); return platformDeclarations(48,54); }
++int32 netDeclarations() { platformDeclarations(1,19); platformDeclarations(32,37); return platformDeclarations(48,58); }
+ int32 platformDeclarations(int32 first,int32 last) {
+     int32 op=first; while (op<=last) {
+         if (op==12) { op=op+1; }
+--- a/stdlib/process.clyth
++++ b/stdlib/process.clyth
+@@ -20,3 +20,34 @@
+     int32 watchTermination() { return intrinsic_ProcessWatch(); }
+     int32 pause(int32 milliseconds) { return intrinsic_ProcessPause(milliseconds); }
+ }
++
++// One exec child, with two reopenable path descriptors in its descriptor table.
++// Only this object owns the underlying channels and pidfd.
++struct DuplexChild {
++    private Vector<int32> endpoints;
++    int32 start(view<Vector<uint8>> packedArguments) {
++        if (this.endpoints.size()!=0) { return -16; }
++        this.endpoints.resize(5);
++        int32 result=intrinsic_ChannelOpen(packedArguments,this.endpoints);
++        if (result<0) { this.endpoints.clear(); }
++        return result;
++    }
++    int32 attached() { return intrinsic_ChannelClose(this.endpoints,1); }
++    int32 closeStreams() { return intrinsic_ChannelClose(this.endpoints,0); }
++    int32 receive(view<Vector<uint8>> bytes,int32 at,int32 count) {
++        return intrinsic_ChannelTransfer(this.endpoints,0,bytes,at,count);
++    }
++    int32 send(view<Vector<uint8>> bytes,int32 at,int32 count) {
++        return intrinsic_ChannelTransfer(this.endpoints,1,bytes,at,count);
++    }
++    int32 pollExit() {
++        if(this.endpoints.size()!=5){return -9;}
++        return intrinsic_ProcessPoll(this.endpoints[0]-1);
++    }
++    int32 signalStop(int32 force) {
++        if(this.endpoints.size()!=5){return -9;}
++        if(force==0){return intrinsic_ChannelForwardStop(this.endpoints[0]-1);}
++        return intrinsic_ProcessSignal(this.endpoints[0]-1,force);
++    }
++    void on_free() { intrinsic_ChannelClose(this.endpoints,2); }
++}
+--- a/runtime/platform.c
++++ b/runtime/platform.c
+@@ -448,7 +448,11 @@
+     atomic_store_explicit(&termination_requested,1,memory_order_relaxed);
+     return 0;
+ }
+-static void request_termination(int signo) { (void)signo; clyth_net_request_stop(); }
++static atomic_int last_stop_signal;
++static void request_termination(int signo) {
++    atomic_store_explicit(&last_stop_signal,signo,memory_order_relaxed);
++    clyth_net_request_stop();
++}
+ int32_t clyth_net_watch_termination(void) {
+     struct sigaction action = {0}, old_term;
+     action.sa_handler = request_termination;
+@@ -501,7 +505,7 @@
+     _exit(126);
+ }
+ 
+-int32_t clyth_process_spawn(const ByteVector *packed) {
++static int32_t process_spawn_channel(const ByteVector *packed,int from,int to) {
+     if (!packed || packed->size <= 1 || !packed->data || !packed->data[0] ||
+         packed->data[packed->size - 1] != 0) return -EINVAL;
+     struct sigaction disposition;
+@@ -533,6 +537,10 @@
+             sigaction(SIGTERM, &def, NULL) || sigaction(SIGINT, &def, NULL) ||
+             sigaction(SIGHUP, &def, NULL) || sigaction(SIGCHLD, &def, NULL) ||
+             sigprocmask(SIG_UNBLOCK, &unblock, NULL)) _exit(125);
++        if(from>=0) {
++            struct sigaction ign = {.sa_handler=SIG_IGN};
++            if(dup2(from,3)<0 || dup2(to,4)<0 || sigaction(SIGPIPE,&ign,NULL)) _exit(125);
++        }
+         exec_on_path(argv, path);
+     }
+     int err = errno;
+@@ -557,6 +565,8 @@
+     while (waitpid(child, NULL, 0) < 0 && errno == EINTR) {}
+     return -err;
+ }
++
++int32_t clyth_process_spawn(const ByteVector *packed) { return process_spawn_channel(packed,-1,-1); }
+ 
+ int32_t clyth_process_signal(int32_t fd, int32_t force) {
+     if (fd < 0 || (force != 0 && force != 1)) return -EINVAL;
+@@ -749,3 +759,99 @@
+     memcpy(out->data,addresses,(size_t)found*sizeof(*addresses));
+     return found;
+ }
++
++// Linux child I/O channels. Parent owns two nonblocking pipes and a pidfd.
++// A child can open /proc/self/fd/3 and /proc/self/fd/4 as ordinary streams.
++// The O_PATH descriptors themselves do not keep a pipe reader/writer alive.
++static int channel_pathfd(int fd) {
++    char name[64];
++    int n = snprintf(name,sizeof name,"/proc/self/fd/%d",fd);
++    if (n < 0 || (size_t)n >= sizeof name) return -EINVAL;
++    int path = open(name,O_PATH|O_CLOEXEC);
++    if (path < 0) return -errno;
++    int high = fcntl(path,F_DUPFD_CLOEXEC,10);
++    int saved = errno;
++    close(path);
++    return high < 0 ? -saved : high;
++}
++
++static int channel_nonblock(int fd) {
++    int flags = fcntl(fd,F_GETFL);
++    if (flags < 0 || fcntl(fd,F_SETFL,flags|O_NONBLOCK) < 0) return -errno;
++    return 0;
++}
++
++int32_t clyth_channel_open(const ByteVector *args,Vector *handles) {
++    if (!handles || !handles->data || handles->size != 5) return -EINVAL;
++    for(int i=0;i<5;++i) if(handles->data[i]) return -EBUSY;
++    int req[2]={-1,-1}, rep[2]={-1,-1}, r=-1, w=-1, status;
++    if (pipe2(req,O_CLOEXEC) || pipe2(rep,O_CLOEXEC)) {status=-errno;goto failed;}
++    if ((status=channel_nonblock(req[0])) < 0 || (status=channel_nonblock(rep[1])) < 0) goto failed;
++    r=channel_pathfd(req[1]);
++    if (r<0) {status=r;goto failed;}
++    w=channel_pathfd(rep[0]);
++    if(w<0) {status=w;goto failed;}
++    status=process_spawn_channel(args,r,w);
++    if (status<0) goto failed;
++    close(r); close(w);
++    handles->data[0]=status+1; handles->data[1]=req[0]+1; handles->data[2]=rep[1]+1;
++    handles->data[3]=req[1]+1; handles->data[4]=rep[0]+1;
++    return 0;
++failed:
++    if(r>=0) close(r);
++    if(w>=0) close(w);
++    for(int i=0;i<2;++i) { if(req[i]>=0) close(req[i]); if(rep[i]>=0) close(rep[i]); }
++    return status;
++}
++
++int32_t clyth_channel_transfer(Vector *state,int32_t writing,ByteVector *bytes,int32_t at,int32_t count) {
++    if(!state || !state->data || state->size!=5 || (writing!=0 && writing!=1) ||
++       !bytes || at<0 || count<0 || at>bytes->size || count>bytes->size-at ||
++       (count && !bytes->data)) return -EINVAL;
++    int fd=state->data[1+writing]-1, pidfd=state->data[0]-1;
++    if(fd<0 || pidfd<0) return -EBADF;
++    if(!count) return 0;
++    struct pollfd watch[2]={{fd,writing?POLLOUT:POLLIN,0},{pidfd,POLLIN,0}};
++    int rc=poll(watch,2,50);
++    if(rc==0) return -EAGAIN;
++    if(rc<0) return -errno;
++    if(watch[1].revents && (writing || !(watch[0].revents & POLLIN))) return -EPIPE;
++    if(!(watch[0].revents & watch[0].events)) return -EPIPE;
++    if(!writing) {
++        ssize_t n=read(fd,bytes->data+at,(size_t)count);
++        return n<0 ? -errno : n ? (int32_t)n : -EPIPE;
++    }
++    // Keep SIGPIPE local to this call. Preserve a pre-existing pending signal.
++    sigset_t blocked,original,pending;
++    sigemptyset(&blocked); sigaddset(&blocked,SIGPIPE);
++    int mask_status=pthread_sigmask(SIG_BLOCK,&blocked,&original);
++    if(mask_status) return -mask_status;
++    int had_pending=sigpending(&pending) || sigismember(&pending,SIGPIPE);
++    ssize_t n=write(fd,bytes->data+at,(size_t)count);
++    int err=errno;
++    if(n<0 && err==EPIPE && !had_pending) {
++        const struct timespec instant={0,0};
++        while(sigtimedwait(&blocked,NULL,&instant)<0 && errno==EINTR) {}
++    }
++    pthread_sigmask(SIG_SETMASK,&original,NULL);
++    return n<0 ? -err : (int32_t)n;
++}
++
++int32_t clyth_channel_close(Vector *state,int32_t handshake) {
++    if(!state || !state->size) return 0;
++    if(!state->data || state->size!=5 || (handshake<0 || handshake>2)) return -EINVAL;
++    for(int i=handshake==1?3:1;i<5;++i) {
++        if(state->data[i]>0) { close(state->data[i]-1); state->data[i]=0; }
++    }
++    if(handshake==2 && state->data[0]>0) {
++        int fd=state->data[0]-1; state->data[0]=0;
++        return clyth_process_dispose(fd);
++    }
++    return 0;
++}
++
++int32_t clyth_channel_forward_stop(int32_t pidfd) {
++    int signo=atomic_load_explicit(&last_stop_signal,memory_order_relaxed);
++    if(signo!=SIGINT && signo!=SIGHUP && signo!=SIGTERM) signo=SIGTERM;
++    return syscall(SYS_pidfd_send_signal,pidfd,signo,NULL,0)<0 ? -errno : 0;
++}

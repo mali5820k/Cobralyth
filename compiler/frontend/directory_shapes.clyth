@@ -1,0 +1,809 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// A private batch may share one optional heap reservation. The checked
+// prefix represents an ordinary directory on the allocation fallback.
+// On the direct path, the construction-loop induction value is the slot:
+// each iteration constructs exactly one member and immediately publishes it.
+int32 localBatchDirectory=0;
+int32 localBatchItem=0;
+int32 localBatchCounter=0;
+bool localBatchDirect=false;
+int32 localBatchReadMode=0;
+int32 localBatchReadBase=0;
+int32 localBatchCloneBegin=0;
+int32 localBatchCloneEnd=0;
+int32 localBatchFillLoop=0;
+int32 localBatchFillLimit=0;
+int32 localBatchFillBase=0;
+bool batchPlacementEnabled(string option) {
+    int32 r=0;
+    while (r<resourceName.size()) {
+        int32 token=resourceName[r];
+        if (starts[token]<trustedLength() && named(token,option)) { return true; }
+        r=r+1;
+    }
+    return false;
+}
+
+bool localBatchScalarExpression(int32 start,int32 end,int32 counter) {
+    int32 p=start;
+    while (p<end) {
+        int32 k=kinds[p];
+        if (k==1) {
+            if (!sameName(p,counter)) {
+                int32 local=findLocal(p);
+                if (local<0 || local>=paramCount[activeFunction]) { return false; }
+                if (localType[local]!=scalar) { return false; }
+            }
+        } else {
+            if (k!=2 && k!=43 && k!=45 && k!=42 && k!=40 && k!=41) { return false; }
+        }
+        p=p+1;
+    }
+    return p>start;
+}
+
+int32 considerLocalBatch(int32 name,int32 kind,int32 dir) {
+    if (localBatchDirectory!=0 || !directory(kind) || fixedDirectory(kind) || dir==emptySite) { return 0; }
+    int32 item=element(kind);
+    if (!owns(item) || !ordinary(item) || constructorOf(item)>=0 || cleanupFn[(item-100)/4]>=0) { return 0; }
+    if (recordFields(item)<1 || recordFields(item)>16) { return 0; }
+    int32 field=fieldStart(item);
+    while (field<fieldStart(item)+recordFields(item)) {
+        if (fieldType[field]!=scalar) { return 0; }
+        field=field+1;
+    }
+    if (!batchPlacementEnabled("intrinsic_EnableLocalBatchPlacement") || starts[name]<trustedLength()) { return 0; }
+    if (!named(name+2,"new") || !named(name+3,"Vector") || kinds[name+4]!=60 ||
+        resourceType(name+5)!=item || kinds[name+6]!=62 || kinds[name+7]!=40 ||
+        kinds[name+8]!=41 || kinds[name+9]!=59) { return 0; }
+    if (cursor!=name+10) { return 0; }
+    indexShapeScopes();
+    if (shapeScope(name)!=bodyBegin[activeFunction]) { return 0; }
+    int32 counter=cursor+1;
+    if (simpleType(cursor)!=scalar || kinds[counter]!=1 || kinds[counter+1]!=61 ||
+        kinds[counter+2]!=2 || !fitsNumber(counter+2,scalar,false) ||
+        checkedNumber(counter+2)!=0 || kinds[counter+3]!=59) { return 0; }
+    if (findLocal(counter)>=0) { return 0; }
+    int32 loop=counter+4;
+    int32 limit=loop+4;
+    if (!named(loop,"while") || kinds[loop+1]!=40 || !sameName(loop+2,counter) ||
+        kinds[loop+3]!=60 || kinds[limit]!=1 || kinds[loop+5]!=41 || kinds[loop+6]!=123) { return 0; }
+    int32 n=findLocal(limit);
+    if (n<0 || n>=paramCount[activeFunction] || localType[n]!=scalar) { return 0; }
+    int32 decl=loop+7;
+    int32 object=decl+1;
+    int32 init=decl+3;
+    if (resourceType(decl)!=item || kinds[object]!=1 || kinds[decl+2]!=61 ||
+        !named(init,"new") || resourceType(init+1)!=item || kinds[init+2]!=40 ||
+        kinds[init+3]!=41 || kinds[init+4]!=59) { return 0; }
+    if (findLocal(object)>=0 || sameName(object,counter)) { return 0; }
+    int32 close=shapeScopeEnd(loop+6);
+    bool independentFill=true;
+    int32 p=init+5;
+    while (p<close && sameName(p,object) && kinds[p+1]==46 && kinds[p+3]==61) {
+        if (scalarMember(item,p+2)<0) { return 0; }
+        int32 end=p+4;
+        while (end<close && kinds[end]!=59) {
+            end=end+1;
+        }
+        if (!localBatchScalarExpression(p+4,end,counter)) { return 0; }
+        int32 operand=p+4;
+        while (operand<end) {
+            // Parentheses may group arithmetic, but an identifier followed
+            // by '(' can still resolve to a function with effects.
+            if (kinds[operand]==1 && kinds[operand+1]==40) { independentFill=false; }
+            if (kinds[operand]==2 && !fitsNumber(operand,scalar,false)) { independentFill=false; }
+            operand=operand+1;
+        }
+        p=end+1;
+    }
+    if (p+13!=close || !sameName(p,name) || kinds[p+1]!=46 || !named(p+2,"push") ||
+        kinds[p+3]!=40 || !sameName(p+4,object) || kinds[p+5]!=41 || kinds[p+6]!=59 ||
+        !endsWithUnitStep(p+7,counter)) { return 0; }
+    p=close+1;
+    while (p<bodyEnd[activeFunction]) {
+        if (kinds[p]==1 && sameName(p,name)) {
+            if (kinds[p+1]==91) { if (!readOnlyElement(p,item,-1)) { return 0; } }
+            else {
+                if (kinds[p+1]!=46 || !named(p+2,"size") || kinds[p+3]!=40 || kinds[p+4]!=41) { return 0; }
+            }
+        }
+        p=p+1;
+    }
+    localBatchDirectory=dir;
+    localBatchItem=init;
+    localBatchCounter=counter;
+    localBatchDirect=batchPlacementEnabled("intrinsic_EnableDirectLocalBatch");
+    // The straight-line body has only trivial construction, scalar i32
+    // arithmetic, and publication in unit-stride order. Existing ownership
+    // uses rule out an observer of any partially initialized prefix.
+    if (localBatchDirect && independentFill && batchPlacementEnabled("intrinsic_EnableDeferredLocalBatchFill")) {
+        localBatchFillLoop=loop+1;
+        localBatchFillLimit=limit;
+    }
+    // Speculate only a bounded reservation. Failure leaves the original
+    // malloc-before-append behavior, including its failure edges, available.
+    int32 count=batchScalar(limit);
+    int32 tryGroup=fresh();
+    int32 ready=fresh();
+    int32 fits=fresh();
+    result(fits);
+    emitText("icmp ult i32 ");
+    reg(count);
+    emitText(",16385\n");
+    int32 enough=fresh();
+    result(enough);
+    emitText("icmp sgt i32 ");
+    reg(count);
+    emitText(",1\n");
+    int32 eligible=fresh();
+    result(eligible);
+    emitText("and i1 ");
+    reg(fits);
+    emitText(",");
+    reg(enough);
+    emitText("\n");
+    emitText("  store ptr null,ptr %local.batch\n");
+    conditional(eligible,tryGroup,ready);
+    label(tryGroup);
+    int32 wideCount=fresh();
+    result(wideCount);
+    emitText("zext i32 ");
+    reg(count);
+    emitText(" to i64\n");
+    int32 extent=fresh();
+    result(extent);
+    emitText("getelementptr ");
+    storageType(item);
+    emitText(",ptr null,i64 ");
+    reg(wideCount);
+    emitText("\n");
+    int32 bytes=fresh();
+    result(bytes);
+    emitText("ptrtoint ptr ");
+    reg(extent);
+    emitText(" to i64\n");
+    int32 group=fresh();
+    result(group);
+    emitText("call ptr @malloc(i64 ");
+    reg(bytes);
+    emitText(")\n");
+    emitText("  store ptr ");
+    reg(group);
+    emitText(",ptr %local.batch\n");
+    branch(ready);
+    label(ready);
+    return 0;
+}
+
+int32 localBatchMember(int32 site,int32 kind) {
+    if (localBatchFillBase!=0) {
+        int32 index=fresh();
+        result(index);
+        emitText("load i32,ptr ");
+        slot(localBatchCounter);
+        emitText("\n");
+        emitText("  ");
+        managedAddress(site);
+        emitText(" = getelementptr ");
+        storageType(kind);
+        emitText(",ptr ");
+        reg(localBatchFillBase);
+        emitText(",i32 ");
+        reg(index);
+        emitText("\n");
+        return 0;
+    }
+    int32 group=fresh();
+    result(group);
+    emitText("load ptr,ptr %local.batch\n");
+    int32 shared=fresh();
+    result(shared);
+    emitText("icmp ne ptr ");
+    reg(group);
+    emitText(",null\n");
+    int32 inlineSite=fresh();
+    int32 individual=fresh();
+    int32 merge=fresh();
+    conditional(shared,inlineSite,individual);
+    label(individual);
+    int32 storage=fresh();
+    result(storage);
+    emitText("call ptr @malloc(i64 ptrtoint (ptr getelementptr (");
+    storageType(kind);
+    emitText(",ptr null,i32 1) to i64))\n");
+    int32 ok=fresh();
+    result(ok);
+    emitText("icmp ne ptr ");
+    reg(storage);
+    emitText(",null\n");
+    int32 allocated=fresh();
+    int32 fail=fresh();
+    conditional(ok,allocated,fail);
+    label(fail);
+    emitText("  call void @clyth_acquire_failed()\n");
+    emitFailureExit(-1);
+    label(allocated);
+    branch(merge);
+    label(inlineSite);
+    int32 index=fresh();
+    result(index);
+    emitText("load i32,ptr ");
+    slot(localBatchCounter);
+    emitText("\n");
+    int32 location=fresh();
+    result(location);
+    emitText("getelementptr ");
+    storageType(kind);
+    emitText(",ptr ");
+    reg(group);
+    emitText(",i32 ");
+    reg(index);
+    emitText("\n");
+    branch(merge);
+    label(merge);
+    emitText("  ");
+    managedAddress(site);
+    emitText(" = phi ptr [");
+    reg(storage);
+    emitText(",");
+    emitText("%b");
+    emitNumber(allocated);
+    emitText("],[");
+    reg(location);
+    emitText(",");
+    emitText("%b");
+    emitNumber(inlineSite);
+    emitText("]\n");
+    return 0;
+}
+
+int32 destroyLocalBatch(int32 dir,int32 kind) {
+    int32 group=fresh();
+    result(group);
+    emitText("load ptr,ptr %local.batch\n");
+    int32 shared=fresh();
+    result(shared);
+    emitText("icmp ne ptr ");
+    reg(group);
+    emitText(",null\n");
+    int32 direct=fresh();
+    int32 individual=fresh();
+    int32 done=fresh();
+    conditional(shared,direct,individual);
+    label(direct);
+    emitText("  call void @free(ptr ");
+    reg(group);
+    emitText(")\n");
+    branch(done);
+    label(individual);
+    destroyMembers(dir,kind);
+    branch(done);
+    return label(done);
+}
+
+// Keep the logical initialized extent available to size() and bounds checks.
+// The grouped branch only commits the next slot. No table is materialized.
+int32 appendLocalBatch(int32 dir,int32 site) {
+    int32 base=fresh();
+    result(base);
+    emitText("load ptr,ptr %local.batch\n");
+    int32 present=fresh();
+    result(present);
+    emitText("icmp ne ptr ");
+    reg(base);
+    emitText(",null\n");
+    int32 direct=fresh();
+    int32 fallback=fresh();
+    int32 merge=fresh();
+    conditional(present,direct,fallback);
+    label(direct);
+    int32 length=denseHeaderField(dir,1);
+    int32 initialized=nativeLoad(scalar,length);
+    int32 next=fresh();
+    result(next);
+    emitText("add i32 ");
+    reg(initialized);
+    emitText(",1\n");
+    emitText("  store i32 ");
+    reg(next);
+    emitText(",ptr ");
+    reg(length);
+    emitText("\n");
+    branch(merge);
+    label(fallback);
+    int32 appended=appendDirectorySlot(dir,site);
+    branch(merge);
+    label(merge);
+    int32 committed=fresh();
+    result(committed);
+    emitText("phi i1 [true,%b");
+    emitNumber(direct);
+    emitText("],[");
+    reg(appended);
+    emitText(",%b");
+    emitNumber(fallback);
+    emitText("]\n");
+    return committed;
+}
+
+int32 localBatchAddress(int32 base,int32 index,int32 kind) {
+    int32 address=fresh();
+    result(address);
+    emitText("getelementptr ");
+    storageType(kind);
+    emitText(",ptr ");
+    reg(base);
+    emitText(",i32 ");
+    reg(index);
+    emitText("\n");
+    return address;
+}
+
+int32 readLocalBatch(int32 dir,int32 index,int32 item,bool checked) {
+    if (!checked) {
+        int32 extent=nativeLoad(scalar,denseHeaderField(dir,1));
+        kiteCheckIndex(index,extent,scalar,"@directory.bounds");
+    }
+    if (localBatchReadMode==1) { return localBatchAddress(localBatchReadBase,index,item); }
+    if (localBatchReadMode==2) { return nativeLoad(item,directorySlotAddress(dir,index,item)); }
+    int32 base=fresh();
+    result(base);
+    emitText("load ptr,ptr %local.batch\n");
+    int32 present=fresh();
+    result(present);
+    emitText("icmp ne ptr ");
+    reg(base);
+    emitText(",null\n");
+    int32 direct=fresh();
+    int32 fallback=fresh();
+    int32 merge=fresh();
+    conditional(present,direct,fallback);
+    label(direct);
+    int32 position=localBatchAddress(base,index,item);
+    branch(merge);
+    label(fallback);
+    int32 indirect=nativeLoad(item,directorySlotAddress(dir,index,item));
+    branch(merge);
+    label(merge);
+    int32 address=fresh();
+    result(address);
+    emitText("phi ptr [");
+    reg(position);
+    emitText(",%b");
+    emitNumber(direct);
+    emitText("],[");
+    reg(indirect);
+    emitText(",%b");
+    emitNumber(fallback);
+    emitText("]\n");
+    return address;
+}
+
+// Backing extent of a projected field in a privately built record directory.
+// The query walks independent copies back to their published values. Facts
+// apply to every element, including values appended on a later loop trip.
+// A mutable alias, unknown producer, or non-preserving Copyable contract
+// makes the extent unknown. No descriptor or length summary is kept at run time.
+vector<int32> shapeParent=new vector<int32>();
+vector<int32> shapeClose=new vector<int32>();
+int32 shapeFunction=0;
+int32 shapeScope(int32 token) { return shapeParent[token-bodyBegin[activeFunction]]; }
+int32 shapeScopeEnd(int32 open) { return shapeClose[open-bodyBegin[activeFunction]]; }
+int32 indexShapeScopes() {
+    if (shapeFunction==activeFunction+1) {
+        return 0;
+    }
+    shapeFunction=activeFunction+1;
+    int32 start=bodyBegin[activeFunction];
+    int32 p=start;
+    int32 parent=0;
+    while (p<bodyEnd[activeFunction]) {
+        planPut(shapeParent,p-start,parent);
+        planPut(shapeClose,p-start,0);
+        if (kinds[p]==123) { parent=p; }
+        else {
+            if (kinds[p]==125) {
+                shapeClose[parent-start]=p;
+                parent=shapeParent[parent-start];
+            }
+        }
+        p=p+1;
+    }
+    return 0;
+}
+
+bool statementHead(int32 p) {
+    if (kinds[p-1]==123) {
+        return true;
+    }
+    if (kinds[p-1]==125) {
+        return true;
+    }
+    return kinds[p-1]==59;
+}
+
+bool valueCopyUse(int32 use,int32 t) {
+    if (kinds[use+1]!=59) {
+        return false;
+    }
+    if (kinds[use-1]!=61) {
+        return false;
+    }
+    if (kinds[use-2]!=1) { return false; }
+    if (!statementHead(use-3)) {
+        return false;
+    }
+    return resourceType(use-3)==t;
+}
+
+int32 literalExtent(int32 value) {
+    if (kinds[value]!=3) { return 0; }
+    int32 p=starts[value]+1;
+    int32 end=ends[value]-1;
+    int32 n=0;
+    while (p<end) {
+        if (moduleByte(p)==92) {
+            p=p+stringEscapeWidth(p);
+        } else {
+            p=p+1;
+        }
+        n=n+1;
+    }
+    if (kinds[value+1]==59) { return n; }
+    if (kinds[value+1]!=46) {
+        return 0;
+    }
+    if (!named(value+2,"repeat")) {
+        return 0;
+    }
+    if (kinds[value+3]!=40) {
+        return 0;
+    }
+    if (kinds[value+4]!=2) {
+        return 0;
+    }
+    if (kinds[value+5]!=41) {
+        return 0;
+    }
+    if (kinds[value+6]!=59) {
+        return 0;
+    }
+    if (!fitsNumber(value+4,scalar,false)) {
+        return 0;
+    }
+    int32 reps=checkedNumber(value+4);
+    if (n==0) {
+        return 0;
+    }
+    if (reps>2147483647/n) {
+        return 0;
+    }
+    return n*reps;
+}
+// Only the original binding may modify the exemplar. A top-level assignment
+// dominates publication. Within a conditional or loop, intersect facts from
+// every path, including writes textually after the publication on a backedge.
+int32 publicationExtent(int32 src,int32 pub,int32 t,int32 field) {
+    int32 local=findLocal(src);
+    if (local<0) {
+        return 0;
+    }
+    int32 decl=localName[local];
+    int32 outer=bodyBegin[activeFunction];
+    if (localType[local]!=t) {
+        return 0;
+    }
+    if (decl<=outer) {
+        return 0;
+    }
+    if (decl>=pub) {
+        return 0;
+    }
+    if (shapeScope(decl)!=outer) {
+        return 0;
+    }
+    if (kinds[decl+1]!=61) {
+        return 0;
+    }
+    if (!named(decl+2,"new")) {
+        return 0;
+    }
+    if (resourceType(decl+3)!=t) {
+        return 0;
+    }
+    if (kinds[decl+4]!=40) {
+        return 0;
+    }
+    if (kinds[decl+5]!=41) {
+        return 0;
+    }
+    if (kinds[decl+6]!=59) { return 0; }
+    int32 stop=pub+1;
+    int32 scope=shapeScope(pub);
+    while (scope!=outer) {
+        stop=shapeScopeEnd(scope);
+        scope=shapeScope(scope);
+    }
+    int32 extent=0;
+    int32 p=decl+7;
+    while (p<stop) {
+        if (kinds[p]==1) { if (sameName(p,decl)) {
+                if (kinds[p+1]!=46) { if (!valueCopyUse(p,t)) { return 0; } }
+                else {
+                    int32 member=scalarMember(t,p+2);
+                    if (member<0) {
+                        return 0;
+                    }
+                    if (kinds[p+3]==40) { return 0; }
+                    if (member==field) {
+                        if (kinds[p+3]==61) {
+                            if (!statementHead(p)) {
+                                return 0;
+                            }
+                            int32 next=literalExtent(p+4);
+                            if (shapeScope(p)==outer) { extent=next; }
+                            else { if (next<extent) { extent=next; } }
+                        } else {
+                            if (kinds[p+3]!=91) {
+                                if (kinds[p+3]!=46) {
+                                    return 0;
+                                }
+                                if (!named(p+4,"length")) {
+                                    return 0;
+                                }
+                            } }
+                    }
+                }
+            } }
+        p=p+1;
+    }
+    return extent;
+}
+// A copied element is committed immediately and its owner is consumed. An
+// ordinary transfer of an exposed owner cannot earn this certificate.
+int32 pushedExtent(int32 call,int32 t,int32 field) {
+    if (!statementHead(call)) { return 0; }
+    if (kinds[call+3]!=40) {
+        return 0;
+    }
+    if (kinds[call+4]!=1) {
+        return 0;
+    }
+    if (kinds[call+5]!=41) {
+        return 0;
+    }
+    if (kinds[call+6]!=59) {
+        return 0;
+    }
+    int32 src=call-2;
+    if (!valueCopyUse(src,t)) {
+        return 0;
+    }
+    if (!sameName(src-2,call+4)) {
+        return 0;
+    }
+    return publicationExtent(src,call,t,field);
+}
+// Observe a borrowed record only through its scalar fields or counted bytes.
+// The complete lexical lifetime is checked before a later reader uses the fact.
+bool readOnlyElement(int32 root,int32 t,int32 field) {
+    if (kinds[root-1]!=61) {
+        return false;
+    }
+    if (kinds[root-2]!=1) {
+        return false;
+    }
+    if (kinds[root-3]!=62) {
+        return false;
+    }
+    if (resourceType(root-4)!=t) {
+        return false;
+    }
+    if (kinds[root-5]!=60) {
+        return false;
+    }
+    if (!named(root-6,"view")) {
+        return false;
+    }
+    if (!statementHead(root-6)) {
+        return false;
+    }
+    if (kinds[root+1]!=91) {
+        return false;
+    }
+    if (kinds[root+3]!=93) {
+        return false;
+    }
+    if (kinds[root+4]!=59) {
+        return false;
+    }
+    int32 name=root-2;
+    int32 p=root+5;
+    int32 end=shapeScopeEnd(shapeScope(root));
+    while (p<end) {
+        if (kinds[p]==1) { if (sameName(p,name)) {
+                if (kinds[p+1]!=46) {
+                    return false;
+                }
+                int32 f=scalarMember(t,p+2);
+                if (f<0) {
+                    return false;
+                }
+                if (kinds[p+3]==40) {
+                    return false;
+                }
+                if (kinds[p+3]==61) { return false; }
+                if (f==field) {
+                    if (kinds[p+3]!=91) {
+                        if (kinds[p+3]!=46) {
+                            return false;
+                        }
+                        if (!named(p+4,"length")) {
+                            return false;
+                        }
+                    }
+                }
+            } } p=p+1;
+    }
+    return true;
+}
+
+int32 privateDirectoryExtent(int32 name,int32 until,int32 t,int32 field) {
+    int32 outer=bodyBegin[activeFunction];
+    if (name<=outer) {
+        return 0;
+    }
+    if (name>=until) {
+        return 0;
+    }
+    if (shapeScope(name)!=outer) {
+        return 0;
+    }
+    if (kinds[name+1]!=61) {
+        return 0;
+    }
+    int32 extent=2147483647;
+    int32 p=name+2;
+    if (named(p,"new")) {
+        // The initializer must be an empty construction, with no postfix
+        // operations before the binding is installed.
+        while (kinds[p]!=40) {
+            if (p>=until) {
+                return 0;
+            }
+            if (kinds[p]==59) {
+                return 0;
+            }
+            p=p+1;
+        }
+        if (kinds[p+1]!=41) {
+            return 0;
+        }
+        if (kinds[p+2]!=59) {
+            return 0;
+        }
+        p=p+2;
+    } else {
+        if (kinds[p]!=1) {
+            return 0;
+        }
+        if (kinds[p+1]!=59) {
+            return 0;
+        }
+        int32 local=findLocal(p);
+        if (local<0) {
+            return 0;
+        }
+        int32 base=localName[local];
+        if (base>=name) {
+            return 0;
+        }
+        int32 kind=localType[local];
+        if (!directory(kind)) {
+            return 0;
+        }
+        if (fixedDirectory(kind)) {
+            return 0;
+        }
+        if (element(kind)!=t) { return 0; }
+        extent=privateDirectoryExtent(base,p,t,field);
+        if (extent==0) {
+            return 0;
+        }
+        p=p+1;
+    }
+    p=p+1;
+    while (p<until) {
+        if (kinds[p]==1) { if (sameName(p,name)) {
+                if (kinds[p+1]==91) { if (!readOnlyElement(p,t,field)) { return 0; } }
+                else {
+                    if (kinds[p+1]!=46) { return 0; }
+                    if (named(p+2,"push")) {
+                        int32 next=pushedExtent(p,t,field);
+                        if (next==0) {
+                            return 0;
+                        }
+                        if (next<extent) {
+                            extent=next;
+                        }
+                    } else {
+                        if (!named(p+2,"size")) {
+                            return 0;
+                        }
+                        if (kinds[p+3]!=40) {
+                            return 0;
+                        }
+                        if (kinds[p+4]!=41) {
+                            return 0;
+                        }
+                    }
+                }
+            } }
+        p=p+1;
+    }
+    return extent;
+}
+
+bool directoryCoversText(int32 bracket,int32 ix) {
+    if (admittedBracket==0) {
+        return false;
+    }
+    if (bracket<=admittedBracket+3) {
+        return false;
+    }
+    if (kinds[bracket-4]==46) { return false; }
+    if (kinds[bracket-2]!=46) {
+        return false;
+    }
+    if (!sameName(bracket-3,directoryAlias)) {
+        return false;
+    }
+    int32 ceiling=unsignedCeiling(ix);
+    if (ceiling<0) {
+        return false;
+    }
+    int32 local=findLocal(directoryRoot);
+    if (local<0) {
+        return false;
+    }
+    int32 kind=localType[local];
+    if (!directory(kind)) {
+        return false;
+    }
+    if (fixedDirectory(kind)) {
+        return false;
+    }
+    int32 t=element(kind);
+    if (!ordinary(t)) {
+        return false;
+    }
+    int32 field=scalarMember(t,bracket-1);
+    if (field<0) {
+        return false;
+    }
+    if (fieldType[field]!=textType) {
+        return false;
+    }
+    // Copying this type must be an independent, non-escaping fieldwise copy.
+    if (!plainRecordFields(t)) { return false; }
+    int32 fn=copyStrategy(t,false);
+    if (fn<0) {
+        fn=copyStrategy(t,true);
+    }
+    if (fn<0) {
+        return false;
+    }
+    if (modulePrototype(fn)) {
+        return false;
+    }
+    if (!copiesMember(t,fn,field)) {
+        return false;
+    }
+    indexShapeScopes();
+    if (shapeScope(directoryLoop)!=bodyBegin[activeFunction]) {
+        return false;
+    }
+    return ceiling<privateDirectoryExtent(localName[local],directoryLoop,t,field);
+}

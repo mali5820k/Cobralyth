@@ -1,0 +1,304 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+
+string tuiNumber(int32 n) {
+    if (n<0) { return "?"; }
+    if (n==0) { return "0"; }
+    Vector<uint8> digits=new Vector<uint8>();
+    int32 place=1;
+    while (place<=n/10) { place=place*10; }
+    while (place>0) { digits.push(cast<uint8>(48+n/place%10)); place=place/10; }
+    return string_from_bytes(digits);
+}
+int32 tuiClamp(int32 n,int32 low,int32 high) {
+    if (n<low) { return low; }
+    if (n>high) { return high; }
+    return n;
+}
+string tuiSpaces(int32 width) {
+    Vector<uint8> blanks=new Vector<uint8>(); int32 i=0;
+    while (i<width && i<512) { blanks.push(32); i=i+1; }
+    return string_from_bytes(blanks);
+}
+// Fixed-width ASCII cells until the layout engine has a grapheme width table.
+string tuiCells(string text,int32 width) {
+    Vector<uint8> row=new Vector<uint8>(); int32 i=0;
+    width=tuiClamp(width,0,512);
+    while (i<width) {
+        int32 c=32;
+        if (cast<int64>(i)<text.length) {
+            c=cast<int32>(text[i]);
+            if (c<32 || c>126) { c=63; }
+        }
+        row.push(cast<uint8>(c)); i=i+1;
+    }
+    if (width>2 && text.length>cast<int64>(width)) { row[width-2]=46; row[width-1]=46; }
+    return string_from_bytes(row);
+}
+
+struct TerminalEvent {
+    string key;
+    int32 x;
+    int32 y;
+    int32 modifiers;
+}
+
+// Stateful decoder. A CSI or SS3 packet may span multiple terminal reads.
+struct TerminalDecoder {
+    private int32 state;
+    private int32 field;
+    private int32 first;
+    private int32 second;
+    private int32 last;
+    private bool mouse;
+    private int32 length;
+    bool pending() { return this.state!=0; }
+    void reset() { this.state=0; this.field=0; this.first=0; this.second=0; this.last=0; this.mouse=false; this.length=0; }
+    bool feed(int32 c,view<TerminalEvent> event) {
+        event.key=""; event.x=0; event.y=0; event.modifiers=0;
+        if (c==27) { this.reset(); this.state=1; return false; }
+        if (this.state==0) {
+            if (c==3 || c==4) { event.key="quit"; }
+            if (c==9) { event.key="tab"; }
+            if (c==13 || c==10) { event.key="enter"; }
+            if (c==127 || c==8) { event.key="backspace"; }
+            if (c>=32 && c<127) { Vector<uint8> ch=[cast<uint8>(c)]; event.key=string_from_bytes(ch); }
+            return event.key!="";
+        }
+        if (this.state==1) {
+            if (c==91 || c==79) { this.state=2; } else { this.reset(); }
+            return false;
+        }
+        this.length=this.length+1;
+        if (this.length>32) { this.reset(); return false; }
+        if (c==60 && this.length==1) { this.mouse=true; return false; }
+        if (c>=48 && c<=57) {
+            if (this.last>9999) { this.state=3; return false; }
+            this.last=this.last*10+c-48; return false;
+        }
+        if (c==59) {
+            if (this.field==0) { this.first=this.last; } else { this.second=this.last; }
+            this.field=this.field+1; this.last=0; return false;
+        }
+        if (c<64 || c>126) { this.state=3; return false; }
+        if (this.state==2 && this.mouse && this.field==2 && c==77 && this.second>0 && this.last>0) {
+            event.x=this.second; event.y=this.last; event.modifiers=this.first%32/4;
+            if (this.first<32 && this.first%4==0) { event.key="click"; }
+            if (this.first==64) { event.key="wheel-up"; }
+            if (this.first==65) { event.key="wheel-down"; }
+        } else {
+            if (this.state==2 && !this.mouse && this.field==1 && c==82 && this.first>0 && this.last>0) {
+                event.key="size"; event.x=this.last; event.y=this.first;
+            }
+            if (this.state==2 && !this.mouse && this.field==0) {
+                if (c==65) { event.key="up"; }
+                if (c==66) { event.key="down"; }
+                if (c==67) { event.key="right"; }
+                if (c==68) { event.key="left"; }
+                if (c==72 || (c==126 && this.last==1)) { event.key="home"; }
+                if (c==70 || (c==126 && this.last==4)) { event.key="end"; }
+                if (c==90) { event.key="backtab"; }
+                if (c==126 && this.last==5) { event.key="page-up"; }
+                if (c==126 && this.last==6) { event.key="page-down"; }
+            }
+        }
+        this.reset();
+        return event.key!="";
+    }
+}
+
+struct TerminalPane {
+    int32 x;
+    int32 y;
+    int32 width;
+    int32 height;
+    void place(int32 x,int32 y,int32 width,int32 height) {
+        this.x=x; this.y=y; this.width=width; this.height=height;
+    }
+    bool contains(int32 x,int32 y) { return x>=this.x && y>=this.y && x<this.x+this.width && y<this.y+this.height; }
+}
+struct TerminalCursor {
+    int32 selected;
+    int32 top;
+    void reveal(int32 count,int32 rows) {
+        if (rows<1 || count<1) { this.top=0; this.selected=0; return; }
+        this.selected=tuiClamp(this.selected,0,count-1);
+        if (this.selected<this.top) { this.top=this.selected; }
+        if (this.selected>=this.top+rows) { this.top=this.selected-rows+1; }
+        if (this.top>count-rows) { this.top=count-rows; }
+        if (this.top<0) { this.top=0; }
+    }
+    void handle(view<TerminalEvent> event,view<TerminalPane> pane,int32 count) {
+        string key=event.key; int32 rows=pane.height-1;
+        if (key=="up" || key=="k") { this.selected=this.selected-1; }
+        if (key=="down" || key=="j") { this.selected=this.selected+1; }
+        if (key=="wheel-up") { this.selected=this.selected-3; }
+        if (key=="wheel-down") { this.selected=this.selected+3; }
+        if (key=="page-up") { this.selected=this.selected-rows; }
+        if (key=="page-down") { this.selected=this.selected+rows; }
+        if (key=="home" || key=="g") { this.selected=0; }
+        if (key=="end" || key=="G") { this.selected=count-1; }
+        if (key=="click" && pane.contains(event.x,event.y) && event.y>pane.y) {
+            int32 candidate=this.top+event.y-pane.y-1;
+            if (candidate<count) { this.selected=candidate; }
+        }
+        this.reveal(count,rows);
+    }
+}
+struct TerminalScreen {
+    private PosixTerminal port;
+    private ProcessControl process;
+    private TerminalDecoder decoder;
+    private Vector<uint8> input;
+    private Vector<uint8> restore;
+    private int32 start;
+    private int32 end;
+    private string csi;
+    private string frame;
+    private int32 ticks;
+    int32 columns;
+    int32 rows;
+    constructor() {
+        Vector<uint8> prefix=[27,91]; this.csi=string_from_bytes(prefix);
+        string s=this.csi; Vector<uint8> reset=string_to_bytes(s+"0m"+s+"?1006l"+s+"?1000l"+s+"?25h"+s+"?1049l");
+        int32 i=0; while (i<reset.size()) { this.restore.push(reset[i]); i=i+1; }
+        this.columns=80; this.rows=24; this.input.resize(512);
+    }
+    private bool send(string text) {
+        Vector<uint8> bytes=string_to_bytes(text);
+        int32 i=0;
+        while (i<bytes.size()) {
+            if (this.port.wait(1,500)!=1) { return false; }
+            int32 n=this.port.write(bytes,i,bytes.size()-i);
+            if (n>0) { i=i+n; } else { if (n!= -11 && n!= -4) { return false; } }
+        }
+        return true;
+    }
+    void close() {
+        if (this.port.active()) {
+            string s=this.csi;
+            this.send(s+"0m"+s+"?1006l"+s+"?1000l"+s+"?25h"+s+"?1049l");
+            this.port.release();
+        }
+    }
+    void on_free() { if (this.port.active()) { this.port.write(this.restore,0,this.restore.size()); } }
+    private void query() {
+        string s=this.csi;
+        if (!this.send(s+"999;999H"+s+"6n"+s+"H")) { raise CliError.Input("terminal disconnected"); }
+        this.ticks=0;
+    }
+    void open() {
+        Vector<int32> mode=[38400,8,0,1,0];
+        if (this.port.acquire("/dev/stdin",mode)!=0) { raise CliError.Input("an interactive Linux terminal is required"); }
+        string s=this.csi;
+        if (this.process.watchTermination()!=0 || !this.send(s+"?1049h"+s+"?25l"+s+"?1000h"+s+"?1006h")) {
+            this.close(); raise CliError.Input("cannot start terminal session");
+        }
+        this.query();
+    }
+    void next(view<TerminalEvent> event) {
+        while (!this.process.stopping()) {
+            if (this.start<this.end) {
+                int32 c=cast<int32>(this.input[this.start]); this.start=this.start+1;
+                if (this.decoder.feed(c,event)) {
+                    if (event.key!="size") { return; }
+                    int32 width=tuiClamp(event.x,1,512); int32 height=tuiClamp(event.y,1,160);
+                    if (width!=this.columns || height!=this.rows) {
+                        this.columns=width; this.rows=height; return;
+                    }
+                }
+                continue;
+            }
+            int32 status=this.port.wait(0,100);
+            if (status==0) {
+                if (this.decoder.pending()) { this.decoder.reset(); event.key="escape"; return; }
+                this.ticks=this.ticks+1;
+                if (this.ticks>=5) { this.query(); }
+            } else {
+                if (status== -4 || status== -11) { continue; }
+                if (status<0) { break; }
+                this.start=0; this.end=this.port.read(this.input,0,512);
+                if (this.end== -4 || this.end== -11) { continue; }
+                if (this.end<=0) { break; }
+            }
+        }
+        event.key="quit";
+    }
+    void begin() { this.frame=this.csi+"0m"+this.csi+"2J"; }
+    void label(int32 x,int32 y,int32 width,string text,string style) {
+        if (x<1 || x>this.columns || y<1 || y>this.rows || width<=0) { return; }
+        string colors="38;5;252;48;5;234";
+        if (style=="title") { colors="1;38;5;231;48;5;24"; }
+        if (style=="panel") { colors="1;38;5;117;48;5;236"; }
+        if (style=="focus") { colors="1;38;5;16;48;5;116"; }
+        if (style=="muted") { colors="38;5;146;48;5;234"; }
+        if (style=="alert") { colors="1;38;5;222;48;5;234"; }
+        if (style=="active") { colors="1;38;5;231;48;5;31"; }
+        string s=this.csi;
+        this.frame=this.frame+s+tuiNumber(y)+";"+tuiNumber(x)+"H"+s+"0;"+colors+"m"+tuiCells(text,tuiClamp(width,0,this.columns-x+1));
+    }
+    void panel(view<TerminalPane> pane,string title,bool focused) {
+        string style="panel"; if (focused) { style="focus"; }
+        this.label(pane.x,pane.y,pane.width," "+title,style);
+    }
+    void list(view<TerminalPane> pane,view<TerminalCursor> cursor,view<Vector<string>> items,bool focused) {
+        if (pane.height<2 || pane.width<1) { return; }
+        cursor.reveal(items.size(),pane.height-1);
+        int32 i=0;
+        while (i<pane.height-1 && cursor.top+i<items.size()) {
+            string style="normal"; string lead="  ";
+            if (cursor.top+i==cursor.selected) {
+                style="panel"; if (focused) { style="active"; } lead="> ";
+            }
+            this.label(pane.x,pane.y+i+1,pane.width,lead+items[cursor.top+i],style);
+            i=i+1;
+        }
+    }
+    void show() {
+        if (!this.send(this.frame+this.csi+"0m")) { raise CliError.Input("terminal write failed"); }
+        this.frame="";
+    }
+}
+
+// Tab boundaries use the same integer division in drawing and hit testing.
+struct TerminalTabs {
+    int32 active;
+    Vector<string> names;
+    void draw(view<TerminalScreen> screen,int32 y) {
+        int32 i=0; int32 n=this.names.size();
+        if (n>screen.columns) { return; }
+        while (i<n) {
+            int32 x=screen.columns*i/n;
+            string style="panel"; if (i==this.active) { style="focus"; }
+            screen.label(x+1,y,screen.columns*(i+1)/n-x," "+tuiNumber(i+1)+" "+this.names[i],style);
+            i=i+1;
+        }
+    }
+    bool handle(view<TerminalEvent> event,int32 width,int32 y) {
+        int32 n=this.names.size();
+        if (width<n || n==0) { return false; }
+        if (event.key=="click" && event.y==y && event.x>=1 && event.x<=width) {
+            this.active=(event.x*n-1)/width; return true;
+        }
+        if (event.key=="right") { this.active=(this.active+1)%n; return true; }
+        if (event.key=="left") { this.active=(this.active+n-1)%n; return true; }
+        if (event.key.length==1) {
+            int32 i=cast<int32>(event.key[0])-49;
+            if (i>=0 && i<n && i<9) { this.active=i; return true; }
+        }
+        return false;
+    }
+}
+
+struct TerminalInput {
+    string text;
+    int32 limit;
+    constructor(int32 limit) { this.limit=tuiClamp(limit,1,512); }
+    void handle(view<TerminalEvent> event) {
+        if (event.key=="backspace" && this.text.length>0) {
+            this.text=this.text.slice(0,this.text.length-1);
+        }
+        if (event.key.length==1 && this.text.length<cast<int64>(this.limit)) { this.text=this.text+event.key; }
+    }
+}

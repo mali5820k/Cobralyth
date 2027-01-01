@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+import clyth-kubernetes
+int32 main() {
+    if (kubePodsPath("default",5,"a b")!="/api/v1/namespaces/default/pods?limit=5&continue=a%20b") {return 1;}
+    if (kubeListPath("ns","deployments",7,"a+/=","app=a,b=c")!="/apis/apps/v1/namespaces/ns/deployments?limit=7&continue=a%2B%2F%3D&labelSelector=app%3Da%2Cb%3Dc") {return 2;}
+    if (kubeResourcePath("ns","jobs","demo.v1")!="/apis/batch/v1/namespaces/ns/jobs/demo.v1") {return 3;}
+    if (kubeResourcePath("ns","services","web")!="/api/v1/namespaces/ns/services/web") {return 4;}
+    int32 caught=0;
+    try { kubeResourcePath("ns","services","../other"); } catch (Exception e) { caught=caught+1; }
+    try { kubeCollectionPath("ns","pods/status"); } catch (Exception e) { caught=caught+1; }
+    try { kubeListPath("ns","pods",0,"",""); } catch (Exception e) { caught=caught+1; }
+    try { kubeValidateWrite("PUT","ns","configmaps","demo","{\"kind\":\"ConfigMap\",\"apiVersion\":\"v1\",\"metadata\":{\"name\":\"demo\"}}"); } catch (Exception e) { caught=caught+1; }
+    try { kubeValidateWrite("PATCH","ns","pods","demo","{\"metadata\":{\"namespace\":\"other\"}}"); } catch (Exception e) { caught=caught+1; }
+    try { KubeResourcePage bad=kubeDecodeList("{\"kind\":\"PodList\",\"apiVersion\":\"v1\",\"metadata\":{},\"items\":[{\"metadata\":{\"namespace\":\"other\",\"name\":\"a\"}}]}","ns","pods"); } catch (Exception e) { caught=caught+1; }
+    if (caught!=6) { return 5; }
+    KubeResourcePage page=kubeDecodeList("{\"kind\":\"ServiceList\",\"apiVersion\":\"v1\",\"metadata\":{},\"items\":[{\"metadata\":{\"namespace\":\"ns\",\"name\":\"web\"}}]}","ns","services");
+    KubeResourcePage alias=page;
+    alias.names[0]="changed";
+    if (page.names[0]!="changed" || page.objects.size()!=1) {return 6;}
+    emitText("namespaced paths, encoded pagination, validation and sharing passed\n");return 0;
+}

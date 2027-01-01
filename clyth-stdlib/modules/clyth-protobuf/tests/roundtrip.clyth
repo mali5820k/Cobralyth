@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-protobuf
+
+int32 main() {
+    Vector<uint8> input=new Vector<uint8>();
+    if (readBytes("input.bin",input)<0) { return 1; }
+    ProtoReader r=new ProtoReader(string_from_bytes(input));
+    ProtoWriter w=new ProtoWriter();
+    while (r.next()) {
+        int32 f=r.field();
+        if (f==1) { w.putUInt(f,r.readUInt()); }
+        if (f==2) { w.putSInt(f,r.readSInt()); }
+        if (f==3) { w.putInt(f,r.readInt()); }
+        if (f==4) { w.putFixed32(f,r.readFixed32()); }
+        if (f==5) { w.putFixed64(f,r.readFixed64()); }
+        if (f==6) { w.putBytes(f,r.readBytes()); }
+        if (f==7) { w.putText(f,r.readText()); }
+        if (f==8) { w.putUInt(f,r.readUInt()); }
+    }
+    if (writeFile("output.bin",w.finish())<0) { return 2; }
+    return 0;
+}

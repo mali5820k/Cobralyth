@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import packet
+import reader
+
+int32 main() {
+    Packet packet = new Packet();
+    packet.bytes = [52, 18];
+    view<Vector<uint8>> bytes = payload(packet);
+    packet.status = 1;
+    emitText("Payload bytes: ");
+    emitUnsigned(cast<uint64>(bytes[0]));
+    emitText(" ");
+    emitUnsigned(cast<uint64>(bytes[1]));
+    emitText("\n");
+    return 0;
+}

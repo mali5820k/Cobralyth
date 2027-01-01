@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+// Bind one connection's record state to the same owned duplex transport.
+struct OpenSslTransport {
+    private int32 negotiatedSuite;
+    void selectSuite(int32 suite) { this.negotiatedSuite=suite; }
+    int32 cipherSuite() { return this.negotiatedSuite; }
+    private OpenSslStream session;
+    private TcpSocket socket;
+    private Vector<FileStream> files;
+    private int32 mode;
+    private int32 timeoutMs;
+    private uint64 deadline;
+    constructor(TcpSocket socket,Vector<FileStream> files) {
+        this.socket=socket.transfer(); this.files=files.transfer();
+    }
+    void pipes() {
+        if (this.mode!=0 || this.socket.open() || this.files.size()!=2) { raise OpenSslClientError.Transport("expected two streams"); }
+        this.mode=1;
+    }
+    void connectedSocket(int32 timeoutMs) {
+        if (this.mode!=0 || !this.socket.open() || this.files.size()!=0 || timeoutMs<1 || timeoutMs>600000) {
+            raise OpenSslClientError.Transport("expected a connected socket and timeout in 1..600000 ms");
+        }
+        this.timeoutMs=timeoutMs; this.mode=2;
+    }
+    void beginOperation() {
+        if (this.mode==0) { raise OpenSslClientError.Closed("TLS transport closed"); }
+        if (this.mode==2) { this.deadline=monotonicNanos()/1000000+cast<uint64>(this.timeoutMs); }
+    }
+    void establish(view<OpenSslContext> ctx,view<Vector<uint8>> trust,string name,string utc,string protocol,
+                   string leaf,string chain,string key) {
+        this.beginOperation();
+        int32 code=this.session.handshake(this.socket,this.files,ctx,trust,name,utc,protocol,leaf,chain,key,this.deadline);
+        if (code>0) { this.negotiatedSuite=code; return; }
+        this.abort();
+        if (code==-2) { raise OpenSslClientError.Transport("TLS socket deadline exceeded"); }
+        if (code==-3) { raise OpenSslClientError.Transport("invalid TLS trust anchors, reference name or time"); }
+        if (code==-4) { raise OpenSslClientError.InvalidPeer("service identity lacks a matching subjectAltName"); }
+        if (code==-5) { raise OpenSslClientError.InvalidPeer("certificate outside validity interval"); }
+        if (code==-6) { raise OpenSslClientError.InvalidPeer("no valid certificate path to configured trust anchors"); }
+        if (code==-7) { raise OpenSslClientError.InvalidPeer("expected ALPN or client credential was not negotiated"); }
+        raise OpenSslClientError.InvalidPeer("OpenSSL rejected the TLS 1.3 handshake");
+    }
+    void sendSpan(view<SecretBytes> data,int32 offset,int32 count) {
+        while (count>0) {
+            int32 sent=this.session.write(data,offset,count,this.deadline);
+            if (sent<=0) { this.abort(); raise OpenSslClientError.Transport("TLS write failed"); }
+            offset=offset+sent; count=count-sent;
+        }
+    }
+    int32 receiveSpan(view<SecretBytes> data,int32 offset,int32 count) {
+        int32 n=this.session.readInto(data,offset,count,this.deadline);
+        if (n<0) { this.abort(); raise OpenSslClientError.Transport("TLS read failed or peer closed without close_notify"); }
+        return n;
+    }
+    SecretBytes receive() { return this.session.readBlock(this.deadline); }
+    void closeWrite() {
+        this.beginOperation();
+        if (this.session.shutdown(this.deadline)!=0) { this.abort(); raise OpenSslClientError.Transport("TLS shutdown failed"); }
+    }
+    void abort() {
+        int32 previous=this.mode; this.mode=0; this.session.close();
+        if (previous==2) { this.socket.close(); }
+        if (previous==1) {
+            view<Vector<FileStream>> streams=this.files;
+            view<FileStream> input=streams[0]; view<FileStream> output=streams[1];
+            try { input.close(); } catch (Exception readError) {}
+            try { output.close(); } catch (Exception writeError) {}
+        }
+    }
+}

@@ -1,0 +1,98 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-http
+
+
+exception DemoError { Failed }
+struct Catalog {
+    string worker;
+    bool before(view<HttpRequest> request, view<HttpResponse> response) {
+        if (request.header("x-paused") == "yes") {
+            response.text(503, "Temporarily paused");
+            return false;
+        }
+        return true;
+    }
+    void handle(int32 route, view<HttpRequest> request, view<HttpResponse> response) {
+        if (route == 8) {
+            response.addHeader("location","/hello/Ada");
+            response.addHeader("set-cookie","session=sample-opaque-value-over-twenty-bytes; HttpOnly");
+            response.addHeader("set-cookie","theme=light");
+            response.text(303,""); return;
+        }
+        if (route == 9) { response.text(204,""); return; }
+        if (route == 10) {
+            response.addHeader("x-provisional","old");
+            response.addHeader("connection","close"); return;
+        }
+        if (route == 7) { response.text(200, this.worker); return; }
+        if (route == 1) {
+            response.text(200, "Hello " + request.parameter("name"));
+            return;
+        }
+        if (route == 2) {
+            JSONModel model = request.json();
+            if (!model.valid()) { response.text(400, "Invalid JSON"); return; }
+            response.json(200, model);
+            return;
+        }
+        if (route == 3) { raise DemoError.Failed("private detail"); }
+        if (route == 5) {
+            response.content(200, "application/octet-stream", request.body);
+            return;
+        }
+        if (route == 6) {
+            string result = "";
+            int32 at = 0;
+            while (at < request.headerCount()) {
+                if (request.headerName(at) == "x-part") { result = result + request.headerValue(at); }
+                at = at + 1;
+            }
+            response.text(200, result);
+            return;
+        }
+        response.text(200, request.query);
+    }
+}
+int32 main() {
+    ProcessControl process = new ProcessControl();
+    string option="--http1"; int32 prefix=0;
+    while (prefix<7 && process.argumentByte(1,prefix)==cast<int32>(option[prefix])) { prefix=prefix+1; }
+    bool http1=prefix==7 && process.argumentByte(1,7)==-1;
+    int32 first=1; if (http1) { first=2; }
+    int32 port = httpArgumentPort(process,first);
+    if (port < 0) { return 2; }
+    HttpRouter router = new HttpRouter();
+    router.add("GET", "/hello/:name", 1);
+    router.add("HEAD", "/hello/:name", 1);
+    router.add("POST", "/echo", 2);
+    router.add("GET", "/fail", 3);
+    router.add("GET", "/query", 4);
+    router.add("POST", "/bytes", 5);
+    router.add("GET", "/parts", 6);
+    router.add("GET", "/worker", 7);
+    router.add("GET", "/redirect", 8);
+    router.add("GET", "/empty", 9);
+    router.add("GET", "/bad-response", 10);
+    HttpServer server = new HttpServer();
+    server.setTimeouts(10000, 60000);
+    Catalog app = new Catalog();
+    uint32 address = 2130706433;
+    if (process.argumentByte(first+1,0)>=0) {
+        try { address=httpArgumentAddress(process,first+1); }
+        catch (Exception error) { return 2; }
+    }
+    Vector<uint8> id=new Vector<uint8>();
+    int32 index=0; int32 byte=process.argumentByte(first+2,index);
+    while (byte>=48 && byte<=57 && index<3) {
+        id.push(cast<uint8>(byte)); index=index+1; byte=process.argumentByte(first+2,index);
+    }
+    if (byte!=-1) { return 2; }
+    app.worker=string_from_bytes(id);
+    if (process.watchTermination()!=0) { return 3; }
+    int32 started=0;
+    if (http1) { started=server.startHttp1IPv4(address,port); }
+    else { started=server.startIPv4(address,port); }
+    if (started!=0) { return 3; }
+    return httpRun<Catalog>(server, app, router, process);
+}

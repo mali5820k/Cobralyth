@@ -1,0 +1,68 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+
+string attachArg(view<ProcessControl> p,int32 n) {
+    Vector<uint8> bytes=new Vector<uint8>(); int32 i=0; int32 b=p.argumentByte(n,i);
+    while (b>=0) { bytes.push(cast<uint8>(b)); i=i+1; b=p.argumentByte(n,i); }
+    return string_from_bytes(bytes);
+}
+int32 exercise(view<TlsByteStream> channel) {
+    SecretBytes data=new SecretBytes(33203); int32 i=0;
+    while (i<33200) { data.set(2+i,cast<uint8>((i*13+31)%256)); i=i+1; }
+    try { channel.writeAll(data,2,33202); return 3; } catch (TlsClientError.Transport invalid) {}
+    channel.writeAll(data,2,33200);
+    SecretBytes buf=new SecretBytes(4100); buf.set(0,91); buf.set(4099,93);
+    i=0;
+    while (true) {
+        int32 n=4096; if (i%2==0) { n=7; }
+        int32 used=channel.readInto(buf,2,n);
+        if (used==0) { break; }
+        int32 j=0;
+        while (j<used) { if (buf.get(2+j)!=cast<uint8>(((i+j)*7)%256)) { return 4; } j=j+1; }
+        i=i+used;
+    }
+    if (i!=25001 || buf.get(0)!=91 || buf.get(4099)!=93) { return 5; }
+    channel.closeWrite(); return 0;
+}
+int32 main() {
+    try {
+        ProcessControl p=new ProcessControl(); string mode=attachArg(p,1); string utc=attachArg(p,2);
+        Vector<uint8> root=new Vector<uint8>(); readBytes("root.der",root);
+        if (mode=="streams") {
+            Vector<FileStream> streams=new Vector<FileStream>();
+            // Hand the adapter already-open owners; opening paths is an application decision.
+            FileStream input=new FileStream("/proc/self/fd/0","rb");
+            FileStream output=new FileStream("/proc/self/fd/1","wb");
+            streams.push(input.transfer()); streams.push(output.transfer());
+            TlsTransport transport=new TlsTransport(new TcpSocket(),streams.transfer());
+            TlsClientEpochs epochs=tlsAuthenticateStreams(transport,root,"api.example.test",utc);
+            TlsByteStream channel=new TlsByteStream(transport.transfer(),epochs.transfer(),new SecretBytes(16384));
+            return exercise(channel);
+        }
+        TcpSocket socket=new TcpSocket(); Vector<FileStream> streams=new Vector<FileStream>();
+        string number=attachArg(p,3); int32 port=0; int32 i=0;
+        while (i<cast<int32>(number.length)) { int32 digit=cast<int32>(number[i])-48;
+            if (digit<0 || digit>9 || port>6553) { return 2; } port=port*10+digit; i=i+1; }
+        if (mode=="accept") {
+            TcpSocket listener=new TcpSocket(); if (listener.listenLoopback(0)!=0) { return 6; }
+            Vector<uint8> ready=new Vector<uint8>(); int32 assigned=listener.port();
+            ready.push(cast<uint8>(assigned/256)); ready.push(cast<uint8>(assigned%256)); writeBytes("listening",ready);
+            PosixPoller wait=new PosixPoller(); Vector<uint64> ids=new Vector<uint64>(); ids.push(0);
+            Vector<int32> masks=new Vector<int32>(); masks.push(0);
+            if (wait.open()!=0 || wait.watch(listener,1,1)!=0 || wait.wait(ids,masks,5000)!=1 || listener.acceptInto(socket)!=0) { return 7; }
+        } else { if ((mode!="connect" && mode!="deadline") || socket.connectLoopback(port)!=0) { return 8; } }
+        TlsTransport transport=new TlsTransport(socket.transfer(),streams.transfer());
+        int32 timeout=3000; if (mode=="deadline") { timeout=900; }
+        TlsClientEpochs epochs=tlsAuthenticateSocket(transport,timeout,root,"api.example.test",utc);
+        TlsByteStream channel=new TlsByteStream(transport.transfer(),epochs.transfer(),new SecretBytes(16384));
+        if (mode=="deadline") {
+            SecretBytes data=new SecretBytes(1);
+            try { channel.readInto(data,0,1); return 10; }
+            catch (TlsIoError.Connection fault) { writeFile("bounded-read",fault.message); }
+            try { channel.readInto(data,0,1); return 11; }
+            catch (TlsClientError.Closed closed) { return 0; }
+        }
+        return exercise(channel);
+    } catch (Exception reason) { writeFile("failure",reason.message); return 9; }
+}

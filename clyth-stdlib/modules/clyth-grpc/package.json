@@ -1,0 +1,29 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [
+    "clyth-http@1.1.0"
+  ],
+  "description": "Unary, batch and interactive bidirectional calls over plaintext HTTP/2 with send flow control, deadlines and cancellation.",
+  "license": "MIT",
+  "name": "clyth-grpc",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/duplex.clyth",
+    "examples/echo.clyth",
+    "examples/stream.clyth",
+    "scripts/render-licenses.py",
+    "tests/check.clyth",
+    "tests/duplex.py",
+    "tests/interop.py",
+    "tests/stream.py"
+  ],
+  "version": "1.1.0"
+}

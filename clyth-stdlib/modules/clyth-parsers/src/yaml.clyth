@@ -1,0 +1,307 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Adapted from PyYAML 6.0.3 scanner.py (indentation, plain scalar boundaries).
+// Copyright (c) 2017-2021 Ingy döt Net, 2006-2016 Kirill Simonov.
+// One YAML document. See UPSTREAM_PROVENANCE.md for the supported profile.
+module-semantics: share-by-default
+exception YamlError { Syntax, Limit, Missing }
+
+// Decode Unicode scalars directly into the node's UTF-8 byte sequence.
+void yamlEscape(string s,int64 start,int32 count,view<Vector<uint8>> out) {
+    int32 cp=0;
+    while (count>0) {
+        if (start>=s.length || cp>69631) { raise YamlError.Syntax("Invalid hexadecimal escape"); }
+        int32 c=cast<int32>(s[start]);
+        if (c>=48 && c<=57) { c=c-48; }
+        else { if (c>=65 && c<=70) { c=c-55; }
+        else { if (c>=97 && c<=102) { c=c-87; }
+        else { raise YamlError.Syntax("Expected hexadecimal digit"); } } }
+        cp=cp*16+c; start=start+1; count=count-1;
+    }
+    if (cp>1114111 || (cp>=55296 && cp<=57343)) { raise YamlError.Syntax("Expected Unicode scalar"); }
+    if (cp<128) { out.push(cast<uint8>(cp)); return; }
+    if (cp<2048) { out.push(cast<uint8>(192+cp/64)); }
+    else {
+        if (cp<65536) { out.push(cast<uint8>(224+cp/4096)); }
+        else {
+            out.push(cast<uint8>(240+cp/262144));
+            out.push(cast<uint8>(128+cp/4096%64));
+        }
+        out.push(cast<uint8>(128+cp/64%64));
+    }
+    out.push(cast<uint8>(128+cp%64));
+}
+
+string yamlScalar(string s) {
+    if (s.length==0) { raise YamlError.Syntax("Expected a scalar"); }
+    int32 q=cast<int32>(s[0]);
+    if (q!=34 && q!=39) {
+        if (string_find("!&*{}[]|>@%`,",string_slice(s,0,1))>=0 ||
+            (s.length>1 && (q==45 || q==63 || q==58) && s[1]==32)) {
+            raise YamlError.Syntax("Expected a plain or quoted scalar");
+        }
+        return s;
+    }
+    int64 i=1;
+    Vector<uint8> bytes=new Vector<uint8>();
+    while (i<s.length) {
+        int32 c=cast<int32>(s[i]); i=i+1;
+        if (c==q) {
+            if (i==s.length) { return string_from_bytes(bytes); }
+            if (q!=39 || s[i]!=39) { raise YamlError.Syntax("Unexpected text after closing quote"); }
+            i=i+1;
+        } else {
+            if (q==34 && c==92) {
+                if (i>=s.length) { raise YamlError.Syntax("Incomplete escape"); }
+                c=cast<int32>(s[i]); i=i+1;
+                if (c==120 || c==117 || c==85) {
+                    int32 width=2;
+                    if (c==117) { width=4; }
+                    if (c==85) { width=8; }
+                    yamlEscape(s,i,width,bytes); i=i+cast<int64>(width); continue;
+                }
+                if (c!=110 && c!=114 && c!=116 && c!=92 && c!=34 && c!=47) { raise YamlError.Syntax("Unsupported escape"); }
+                if (c==110) { c=10; }
+                if (c==114) { c=13; }
+                if (c==116) { c=9; }
+            }
+        }
+        bytes.push(cast<uint8>(c));
+    }
+    raise YamlError.Syntax("Missing closing quote");
+}
+
+bool yamlUtf8(string value) {
+    int64 i=0;
+    while (i<value.length) {
+        int32 a=cast<int32>(cast<uint8>(value[i]));
+        i=i+1;
+        if ((a<32 && a!=9 && a!=10 && a!=13) || a==127) { return false; }
+        if (a<128) { continue; }
+        if (a<194 || a>244) { return false; }
+        int32 left=1;
+        if (a>=224) { left=2; }
+        if (a>=240) { left=3; }
+        if (value.length-i<cast<int64>(left)) { return false; }
+        int32 b=cast<int32>(cast<uint8>(value[i]));
+        if ((a==224 && b<160) || (a==237 && b>=160) ||
+            (a==240 && b<144) || (a==244 && b>=144)) { return false; }
+        while (left>0) {
+            int32 c=cast<int32>(cast<uint8>(value[i]));
+            if (c<128 || c>191) { return false; }
+            left=left-1; i=i+1;
+        }
+    }
+    return true;
+}
+
+struct YamlDocument {
+    private Vector<string> keys;
+    private Vector<string> values;
+    private Vector<string> kinds;
+    private Vector<int32> parents;
+    private Vector<int32> levels;
+    private Vector<int32> stack;
+    private int32 pending;
+    private int64 atFlow;
+    private bool complete;
+    private int32 add(int32 parent,string key,string value,string kind) {
+        int32 id=this.keys.size();
+        if (id>=8192) { raise YamlError.Limit("Too many nodes"); }
+        this.parents.push(parent); this.keys.push(key); this.values.push(value); this.kinds.push(kind);
+        return id;
+    }
+    int32 count() { return this.keys.size(); }
+    string kind(int32 id) { return this.kinds[id]; }
+    string key(int32 id) { return this.keys[id]; }
+    int32 parent(int32 id) { return this.parents[id]; }
+    string scalar(int32 id) {
+        if (this.kinds[id]!="scalar") { raise YamlError.Missing("Expected a scalar node"); }
+        return this.values[id];
+    }
+    int32 child(int32 id,string key) {
+        int32 i=id+1;
+        while (i<this.keys.size()) {
+            if (this.parents[i]==id && this.keys[i]==key) { return i; }
+            i=i+1;
+        }
+        raise YamlError.Missing("Missing mapping key");
+    }
+    int32 item(int32 id,int32 index) {
+        int32 i=id+1;
+        if (this.kinds[id]!="sequence") { raise YamlError.Missing("Expected a sequence"); }
+        while (i<this.keys.size()) {
+            if (this.parents[i]==id) {
+                if (index==0) { return i; }
+                index=index-1;
+            }
+            i=i+1;
+        }
+        raise YamlError.Missing("Missing sequence item");
+    }
+    private int32 flowPeek(string line) {
+        if (this.atFlow>=line.length) { return -1; }
+        return cast<int32>(cast<uint8>(line[this.atFlow]));
+    }
+    private void flowSpace(string line) {
+        while (this.flowPeek(line)==32) { this.atFlow=this.atFlow+1; }
+    }
+    private string flowText(string line,bool key) {
+        int64 begin=this.atFlow; int64 end=begin;
+        int32 quote=this.flowPeek(line);
+        if (quote==34 || quote==39) {
+            this.atFlow=this.atFlow+1;
+            while (true) {
+                int32 c=this.flowPeek(line);
+                if (c<0) { raise YamlError.Syntax("Missing closing quote"); }
+                this.atFlow=this.atFlow+1;
+                if (c==quote) {
+                    if (quote!=39 || this.flowPeek(line)!=39) { break; }
+                    this.atFlow=this.atFlow+1;
+                } else { if (quote==34 && c==92) { this.atFlow=this.atFlow+1; } }
+            }
+            end=this.atFlow;
+        } else {
+            while (true) {
+                int32 c=this.flowPeek(line);
+                if (c<0 || c==44 || c==93 || c==125 || (key && c==58)) { break; }
+                if (c==91 || c==123 || (c==58 && (this.atFlow+1==line.length || line[this.atFlow+1]==32))) {
+                    raise YamlError.Syntax("Unexpected flow separator");
+                }
+                this.atFlow=this.atFlow+1;
+                if (c!=32) { end=this.atFlow; }
+            }
+        }
+        return yamlScalar(line.slice(begin,end-begin));
+    }
+    private void flow(string line,int32 node,int32 depth) {
+        if (depth>64) { raise YamlError.Limit("Nesting exceeds 64 levels"); }
+        this.flowSpace(line);
+        int32 open=this.flowPeek(line);
+        if (open!=91 && open!=123) {
+            this.kinds[node]="scalar"; this.values[node]=this.flowText(line,false); return;
+        }
+        this.atFlow=this.atFlow+1;
+        this.kinds[node]="sequence";
+        if (open==123) { this.kinds[node]="mapping"; }
+        this.flowSpace(line);
+        while (this.flowPeek(line)!=open+2) {
+            string key="";
+            if (open==123) {
+                bool quoted=this.flowPeek(line)==34 || this.flowPeek(line)==39;
+                key=this.flowText(line,true);
+                this.flowSpace(line);
+                if (this.flowPeek(line)!=58) { raise YamlError.Syntax("Expected colon"); }
+                this.atFlow=this.atFlow+1;
+                if (!quoted && this.flowPeek(line)!=32) { raise YamlError.Syntax("Separate a plain key from its value"); }
+                int32 i=node+1;
+                while (i<this.count()) {
+                    if (this.parents[i]==node && this.keys[i]==key) { raise YamlError.Syntax("Duplicate flow key"); }
+                    i=i+1;
+                }
+            }
+            int32 childNode=this.add(node,key,"","pending");
+            this.flow(line,childNode,depth+1);
+            this.flowSpace(line);
+            if (this.flowPeek(line)==open+2) { break; }
+            if (this.flowPeek(line)!=44) { raise YamlError.Syntax("Expected comma in flow collection"); }
+            this.atFlow=this.atFlow+1; this.flowSpace(line);
+        }
+        this.atFlow=this.atFlow+1;
+    }
+    private void flowLine(string line,int32 node,int32 depth) {
+        this.atFlow=0;
+        this.flow(line,node,depth);
+        this.flowSpace(line);
+        if (this.atFlow!=line.length) { raise YamlError.Syntax("Unexpected text after flow value"); }
+    }
+    private void entry(string line,int32 indent,bool seq) {
+        int32 depth=this.stack.size();
+        string kind="mapping"; if (seq) { kind="sequence"; }
+        if (this.pending>=0) {
+            if (depth>0 && indent<=this.levels[depth-1]) { raise YamlError.Syntax("Expected an indented child"); }
+            if (depth>=64) { raise YamlError.Limit("Nesting exceeds 64 levels"); }
+            this.stack.push(this.pending); this.levels.push(indent);
+            this.kinds[this.pending]=kind;
+            this.pending=-1; depth=depth+1;
+        } else {
+            while (depth>1 && this.levels[depth-1]>indent) {
+                depth=depth-1; this.stack.resize(depth); this.levels.resize(depth);
+            }
+            if (indent!=this.levels[depth-1]) { raise YamlError.Syntax("Inconsistent indentation"); }
+        }
+        int32 parent=this.stack[depth-1];
+        if (this.kinds[parent]!=kind) { raise YamlError.Syntax("Cannot mix a mapping and a sequence"); }
+        int64 at=0;
+        string key="";
+        if (seq) { at=1; }
+        else {
+            int64 sep=string_find(line,":");
+            if (sep<=0 || (sep+1<line.length && line[sep+1]!=32)) { raise YamlError.Syntax("Expected key and colon"); }
+            key=string_slice(line,0,sep); at=sep+1;
+            int64 k=0;
+            while (k<key.length) {
+                int32 c=cast<int32>(key[k]);
+                if (!((c>=65 && c<=90)||(c>=97 && c<=122)||(c>=48 && c<=57)||c==45||c==95||c==46)) {
+                    raise YamlError.Syntax("Expected a simple mapping key");
+                }
+                k=k+1;
+            }
+            int32 j=parent+1;
+            while (j<this.count()) {
+                if (this.parents[j]==parent && this.keys[j]==key) { raise YamlError.Syntax("Duplicate key"); }
+                j=j+1;
+            }
+        }
+        while (at<line.length && line[at]==32) { at=at+1; }
+        if (at==line.length) { this.pending=this.add(parent,key,"","pending"); return; }
+        string raw=string_slice(line,at,line.length-at);
+        if (raw[0]==91 || raw[0]==123) {
+            int32 childNode=this.add(parent,key,"","pending");
+            this.flowLine(raw,childNode,depth+1); return;
+        }
+        if (raw[0]!=34 && raw[0]!=39 && (string_find(raw,": ")>=0 || raw[raw.length-1]==58)) {
+            if (!seq) { raise YamlError.Syntax("Unexpected mapping separator"); }
+            this.pending=this.add(parent,"","","pending");
+            this.entry(raw,indent+cast<int32>(at),false); return;
+        }
+        this.add(parent,key,yamlScalar(raw),"scalar");
+    }
+    constructor(string source) {
+        if (source.length>1048576) { raise YamlError.Limit("Document exceeds one MiB"); }
+        if (!yamlUtf8(source)) { raise YamlError.Syntax("Invalid text input"); }
+        this.pending=this.add(-1,"","","pending");
+        int64 p=0;
+        while (p<source.length) {
+            int64 begin=p;
+            while (p<source.length && source[p]==32) { p=p+1; }
+            int32 indent=cast<int32>(p-begin);
+            int64 start=p; int64 end=p; int32 quote=0;
+            while (p<source.length && source[p]!=10 && source[p]!=13) {
+                int32 c=cast<int32>(source[p]);
+                if (c<32) { raise YamlError.Syntax("Tab or control in line"); }
+                if (quote==0 && c==35 && (p==start || source[p-1]==32)) {
+                    while (p<source.length && source[p]!=10 && source[p]!=13) { p=p+1; }
+                    break;
+                }
+                if (quote!=0) {
+                    if (quote==34 && c==92 && p+1<source.length) { p=p+1; }
+                    else { if (c==quote) { quote=0; } }
+                } else {
+                    if ((c==34 || c==39) && (p==start || source[p-1]==32 || source[p-1]==91 || source[p-1]==123 || source[p-1]==44 || source[p-1]==58)) { quote=c; }
+                }
+                p=p+1; if (c!=32) { end=p; }
+            }
+            if (p<source.length) { p=p+1; }
+            if (end>start) {
+                string line=string_slice(source,start,end-start);
+                bool seq=line[0]==45 && (line.length==1 || line[1]==32);
+                if (this.complete) { raise YamlError.Syntax("Multiple root values"); }
+                if (this.pending==0 && (line[0]==91 || line[0]==123 || line[0]==34 || line[0]==39 || (!seq && string_find(line,": ")<0 && line[line.length-1]!=58))) {
+                    this.flowLine(line,0,1); this.pending=-1; this.complete=true;
+                } else { this.entry(line,indent,seq); }
+            }
+        }
+        if (this.pending>=0) { raise YamlError.Syntax("Expected a mapping or sequence"); }
+    }
+}

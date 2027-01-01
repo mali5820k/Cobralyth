@@ -1,0 +1,182 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// The studio protocol uses logical pixels. Applications describe intent, while
+// the desktop backend resolves the palette, font metrics and interaction state.
+struct GuiInput {
+    int32 kind; int32 id; int32 value; int32 x; int32 y; int32 width; int32 height;
+    constructor() { this.width=1160; this.height=760; }
+}
+
+void guiStudio(view<Vector<uint8>> frame,bool light) {
+    frame.clear(); guiWord(frame,1128748338);
+    if (light) { guiWord(frame,1); } else { guiWord(frame,0); }
+}
+
+int32 guiRole(string name) {
+    if (name=="panel") { return 1; } if (name=="surface") { return 2; }
+    if (name=="toolbar") { return 3; } if (name=="status") { return 4; }
+    if (name=="rule") { return 5; } if (name=="label") { return 6; }
+    if (name=="muted") { return 7; } if (name=="heading") { return 8; }
+    if (name=="title") { return 9; } if (name=="eyebrow") { return 10; }
+    if (name=="mono") { return 11; } if (name=="button") { return 12; }
+    if (name=="primary") { return 13; } if (name=="tab") { return 14; }
+    if (name=="row") { return 15; } if (name=="menu") { return 16; }
+    if (name=="input") { return 17; } if (name=="badge") { return 18; }
+    if (name=="line") { return 19; } if (name=="code") { return 20; }
+    if (name=="node") { return 21; } if (name=="link") { return 22; }
+    if (name=="tick") { return 23; } if (name=="axis") { return 24; }
+    if (name=="icon") { return 25; }
+    return 0;
+}
+
+bool guiWriteWidget(view<Vector<uint8>> frame,int32 kind,int32 id,int32 x,int32 y,
+               int32 w,int32 h,string text,int32 state) {
+    if (kind==0 || id<0 || x< -32768 || x>32767 || y< -32768 || y>32767 ||
+        w<1 || w>32767 || h<1 || h>32767 || text.length>65535 || state<0 || state>31) { return false; }
+    int32 length=cast<int32>(text.length); if (frame.size()>1048576-32-length) { return false; }
+    int32 i=0; while (i<length) { if (text[i]=='\0') { return false; } i=i+1; }
+    frame.reserve(frame.size()+32+length);
+    guiWord(frame,kind); guiWord(frame,state); guiWord(frame,id); guiWord(frame,x); guiWord(frame,y);
+    guiWord(frame,w); guiWord(frame,h); guiWord(frame,length);
+    i=0; while (i<length) { frame.push(cast<uint8>(text[i])); i=i+1; }
+    return true;
+}
+
+int32 guiSignedWord(view<Vector<uint8>> bytes,int32 index) {
+    uint32 v=cast<uint32>(bytes[index])+cast<uint32>(bytes[index+1])*256+
+             cast<uint32>(bytes[index+2])*65536+cast<uint32>(bytes[index+3])*16777216;
+    return cast<int32>(v);
+}
+
+bool guiShow(view<Vector<uint8>> frame,view<FileStream> events,view<FileStream> display,view<GuiInput> event) {
+    Vector<uint8> scratch=new Vector<uint8>();
+    return guiShowBuffered(frame,events,display,event,scratch);
+}
+
+bool guiShowBuffered(view<Vector<uint8>> frame,view<FileStream> events,view<FileStream> display,view<GuiInput> event,view<Vector<uint8>> bytes) {
+    bytes.clear(); bytes.reserve(28); guiWord(bytes,frame.size());
+    if (display.write(bytes,0,4)!=4 || display.write(frame,0,frame.size())!=frame.size()) { return false; }
+    display.flush(); int32 n=4; while (n<28) { bytes.push(0); n=n+1; }
+    int32 at=0; while (at<28) {
+        int32 count=cast<int32>(events.read(bytes,at,28-at)); if (count<=0) { return false; } at=at+count;
+    }
+    event.kind=guiSignedWord(bytes,0); event.id=guiSignedWord(bytes,4); event.value=guiSignedWord(bytes,8);
+    event.x=guiSignedWord(bytes,12); event.y=guiSignedWord(bytes,16);
+    event.width=guiSignedWord(bytes,20); event.height=guiSignedWord(bytes,24);
+    return event.kind>=0 && event.kind<=5 && event.id>=0 && event.width>0 && event.height>0;
+}
+
+// Independent Clyth syntax classification. The renderer only receives colored
+// text runs; source bytes never receive markup interpretation.
+bool guiLetter(uint8 b) { return (b>=65 && b<=90) || (b>=97 && b<=122) || b==95; }
+bool guiDigit(uint8 b) { return b>=48 && b<=57; }
+bool guiKeyword(string s) {
+    return s=="void" || s=="int32" || s=="int64" || s=="uint8" || s=="uint32" || s=="uint64" ||
+           s=="bool" || s=="char" || s=="struct" || s=="intrinsic_struct" || s=="protocol" ||
+           s=="if" || s=="else" || s=="while" || s=="for" || s=="in" || s=="return" || s=="view" ||
+           s=="new" || s=="string" || s=="true" || s=="false" || s=="null" || s=="raise" ||
+           s=="try" || s=="catch" || s=="exception" || s=="run" || s=="import" || s=="private" ||
+           s=="constructor" || s=="clythroutine" || s=="as" || s=="cast" || s=="break" ||
+           s=="continue" || s=="const" || s=="extern" || s=="transfer";
+}
+
+bool guiSourceLine(view<Vector<uint8>> frame,int32 id,int32 x,int32 y,int32 w,int32 h,string text,int32 state) {
+    Vector<uint8> line=new Vector<uint8>();
+    if (text.length>65535 || !guiWriteWidget(line,20,id,x,y,w,h,"",state)) { return false; }
+    int64 i=0; int32 column=0;
+    while (i<text.length && 4+column*8<w) {
+        int64 start=i; uint8 c=cast<uint8>(text[i]); int32 ink=0;
+        if (c==9 || c==32) {
+            if (c==9) { column=column+4-column%4; } else { column=column+1; }
+            i=i+1; continue;
+        }
+        if (c==47 && i+1<text.length && text[i+1]=='/') {
+            ink=5; i=text.length;
+        } else { if (c==34 || c==39) {
+            ink=4; i=i+1; bool done=false;
+            while (i<text.length && !done) {
+                uint8 next=cast<uint8>(text[i]); i=i+1;
+                if (next==92 && i<text.length) { i=i+1; } else { if (next==c) { done=true; } }
+            }
+        } else { if (guiLetter(c) || guiDigit(c)) {
+            i=i+1;
+            while (i<text.length && (guiLetter(cast<uint8>(text[i])) || guiDigit(cast<uint8>(text[i])))) { i=i+1; }
+            if (guiDigit(c)) { ink=3; } else {
+                if (guiKeyword(text.slice(start,i-start))) { ink=1; }
+                else { if ((c>=65 && c<=90) || (i<text.length && text[i]=='(')) { ink=2; } }
+            }
+        } else {
+            i=i+1; while (i<text.length && cast<uint8>(text[i])>=128 && cast<uint8>(text[i])<192) { i=i+1; }
+        } } }
+        int32 offset=4+column*8; int64 j=start;
+        // Expand embedded tabs in literals and comments at the same stops as
+        // ordinary indentation. Clip at complete UTF-8 scalar boundaries.
+        Vector<uint8> glyphs=new Vector<uint8>();
+        while (j<i && 4+column*8<w) {
+            uint8 b=cast<uint8>(text[j]); j=j+1;
+            if (b==9) {
+                int32 spaces=4-column%4; int32 k=0;
+                while(k<spaces){glyphs.push(32);k=k+1;} column=column+spaces;
+            } else {
+                if (b<32 || b==127) { glyphs.push(46); } else { glyphs.push(b); }
+                while (j<i && cast<uint8>(text[j])>=128 && cast<uint8>(text[j])<192) { glyphs.push(cast<uint8>(text[j])); j=j+1; }
+                column=column+1;
+            }
+        }
+        if (!guiWriteWidget(line,26,0,x+offset,y,w-offset,h,string_from_bytes(glyphs),ink)) { return false; }
+    }
+    if (line.size()>1048576-frame.size()) { return false; }
+    frame.reserve(frame.size()+line.size());
+    int32 pos=0; while(pos<line.size()){frame.push(line[pos]);pos=pos+1;}
+    return true;
+}
+
+bool guiWidget(view<Vector<uint8>> frame,string role,int32 id,int32 x,int32 y,int32 w,int32 h,string text,int32 state) {
+    if (frame.size()<8) { return false; }
+    if (role=="code") { return guiSourceLine(frame,id,x,y,w,h,text,state); }
+    return guiWriteWidget(frame,guiRole(role),id,x,y,w,h,text,state);
+}
+
+// A viewport stores the logical first row across resizing and wheel events.
+// The application emits only the rows that intersect it.
+struct GuiScroll {
+    int32 first;
+    int32 visible;
+    int32 count;
+    void fit(int32 total,int32 height,int32 rowHeight) {
+        this.count=total; this.visible=1;
+        if (height>0 && rowHeight>0) { this.visible=height/rowHeight; if(this.visible<1){this.visible=1;} }
+        this.move(0);
+    }
+    void move(int32 delta) {
+        int64 at=cast<int64>(this.first)+cast<int64>(delta);
+        int32 last=this.count-this.visible; if(last<0){last=0;}
+        if(at<0){at=0;} if(at>cast<int64>(last)){at=cast<int64>(last);}
+        this.first=cast<int32>(at);
+    }
+    void reveal(int32 row) {
+        if(row<this.first){this.first=row;} else {if(row>=this.first+this.visible){this.first=row-this.visible+1;}}
+        this.move(0);
+    }
+}
+
+// Geometry uses the same logical pixels, frame budget and theme as widgets.
+// Store a segment as a bounding box with the y direction in bit 4.
+bool guiSegment(view<Vector<uint8>> frame,int32 x0,int32 y0,int32 x1,int32 y1,int32 ink) {
+    if (ink<0 || ink>5 || x0<1 || y0<1 || x1<1 || y1<1 ||
+        x0>32765 || y0>32765 || x1>32765 || y1>32765) { return false; }
+    if (x1<x0) {
+        int32 temp=x0; x0=x1; x1=temp;
+        temp=y0; y0=y1; y1=temp;
+    }
+    if (y1<y0) { return guiWriteWidget(frame,27,0,x0,y1,x1-x0+1,y0-y1+1,"",ink+16); }
+    return guiWriteWidget(frame,27,0,x0,y0,x1-x0+1,y1-y0+1,"",ink);
+}
+bool guiPoint(view<Vector<uint8>> frame,int32 x,int32 y,int32 ink) {
+    if (x<0 || y<0 || x>32760 || y>32760 || ink<0 || ink>5) { return false; }
+    return guiWriteWidget(frame,28,0,x-3,y-3,7,7,"",ink);
+}
+bool guiSwatch(view<Vector<uint8>> frame,int32 x,int32 y,int32 w,int32 h,int32 ink) {
+    if (ink<0 || ink>5) { return false; }
+    return guiWriteWidget(frame,29,0,x,y,w,h,"",ink);
+}

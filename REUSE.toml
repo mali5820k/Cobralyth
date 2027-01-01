@@ -7,7 +7,7 @@ version = 1
 [[annotations]]
 path = [
   "compiler/seed-go/go.mod", "compiler/seed-go/foreign.tsv",
-  "compiler/selfhost/sources.txt", "stdlib/sources.txt", "packages/native/h2o/sources.txt",
+  "compiler/selfhost/sources.txt", "compiler/frontend/sources.txt", "stdlib/sources.txt",
   "lsp/server/go.mod", "benchmarks/go/fiber/go.mod", "benchmarks/configs/*.json",
   "module-src/core/clyth-core/package.json", "module-src/core/clyth-core/project.json"
 ]

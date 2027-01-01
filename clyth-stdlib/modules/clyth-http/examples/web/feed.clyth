@@ -1,0 +1,135 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Fetch a public JSON snapshot over HTTPS before opening the HTTP listener.
+import clyth-http
+import c-openssl
+
+exception FeedError { TooLarge, Invalid }
+
+string feedArgument(view<ProcessControl> process, int32 number) {
+    Vector<uint8> value = new Vector<uint8>();
+    int32 ch = process.argumentByte(number, 0);
+    while (ch >= 0) {
+        value.push(cast<uint8>(ch));
+        ch = process.argumentByte(number, value.size());
+    }
+    return string_from_bytes(value);
+}
+
+// The publisher serves fixed-length, uncompressed application/json responses.
+string feedDocument(view<Vector<uint8>> bytes) {
+    int32 limit = bytes.size();
+    if (limit > 16384) { limit = 16384; }
+    int32 line = http1LineEnd(bytes, 0, limit);
+    if (line < 13 || http1Span(bytes, 0, 13, false) != "HTTP/1.1 200 ") {
+        raise FeedError.Invalid("publisher returned an unsuccessful HTTP response");
+    }
+    int32 at = line + 2;
+    int32 length = -1;
+    bool json = false;
+    while (true) {
+        line = http1LineEnd(bytes, at, limit);
+        if (line < 0) { raise FeedError.Invalid("incomplete feed headers"); }
+        if (line == at) { at = line + 2; break; }
+        int32 colon = at;
+        while (colon < line && http1Token(bytes[colon])) { colon = colon + 1; }
+        if (colon == at || colon == line || bytes[colon] != 58) { raise FeedError.Invalid("invalid feed header"); }
+        string name = http1Span(bytes, at, colon, true);
+        int32 first = colon + 1;
+        int32 end = line;
+        while (first < end && http1Bws(bytes[first])) { first = first + 1; }
+        while (end > first && http1Bws(bytes[end-1])) { end = end - 1; }
+        if (name == "content-length") {
+            if (length >= 0 || first == end) { raise FeedError.Invalid("expected one feed length"); }
+            length = 0;
+            while (first < end) {
+                if (bytes[first] < 48 || bytes[first] > 57) { raise FeedError.Invalid("invalid feed length"); }
+                length = length * 10 + cast<int32>(bytes[first]) - 48;
+                if (length > 65536) { raise FeedError.TooLarge("feed exceeds 64 KiB"); }
+                first = first + 1;
+            }
+        }
+        if (name == "content-type") {
+            if (json || http1Span(bytes, first, end, true) != "application/json") {
+                raise FeedError.Invalid("expected one JSON content type");
+            }
+            json = true;
+        }
+        if (name == "transfer-encoding" || name == "content-encoding") {
+            raise FeedError.Invalid("unsupported feed encoding");
+        }
+        at = line + 2;
+    }
+    if (!json || length < 0 || bytes.size() - at != length) { raise FeedError.Invalid("invalid feed framing"); }
+    JSONModel snapshot = JSON.parse(http1Span(bytes, at, bytes.size(), false));
+    if (!snapshot.valid()) { raise FeedError.Invalid("feed did not contain one JSON document"); }
+    return snapshot.write();
+}
+
+string fetchSnapshot(int32 port, string anchorPath, string identity, string utc) {
+    Vector<uint8> anchor = new Vector<uint8>();
+    readBytes(anchorPath, anchor);
+    TcpSocket socket = new TcpSocket();
+    if (socket.connectLoopback(port) != 0) { raise FeedError.Invalid("cannot connect to publisher"); }
+    OpenSslTransport transport = new OpenSslTransport(socket.transfer(), new Vector<FileStream>());
+    transport.connectedSocket(2000);
+    OpenSslClientEpochs keys = openSslNegotiateProtocol(transport, anchor, identity, utc, "http/1.1");
+    OpenSslClientChannel feed = new OpenSslClientChannel(transport.transfer(), keys.transfer());
+    string request = "GET /snapshot HTTP/1.1\r\nHost: " + identity + ":" + http1Decimal(cast<int64>(port))
+                     + "\r\nAccept: application/json\r\nConnection: close\r\n\r\n";
+    SecretBytes command = new SecretBytes(cast<int32>(request.length));
+    int32 pos = 0;
+    while (pos < cast<int32>(request.length)) { command.set(pos, cast<uint8>(request[pos])); pos = pos + 1; }
+    feed.write(command);
+    Vector<uint8> document = new Vector<uint8>();
+    int32 records = 0;
+    uint64 start = monotonicNanos();
+    while (!feed.peerClosed()) {
+        if (records >= 64 || monotonicNanos() - start >= 5000000000) {
+            raise FeedError.TooLarge("feed exceeded its record or time budget");
+        }
+        SecretBytes record = feed.read();
+        if (record.size() > 81920 - document.size()) { raise FeedError.TooLarge("feed response exceeds 80 KiB"); }
+        int32 i = 0;
+        while (i < record.size()) { document.push(record.get(i)); i = i + 1; }
+        records = records + 1;
+    }
+    feed.closeWrite();
+    return feedDocument(document);
+}
+
+struct SnapshotService {
+    string snapshot;
+    bool before(view<HttpRequest> request, view<HttpResponse> response) {
+        response.addHeader("cache-control", "no-store");
+        return true;
+    }
+    void handle(int32 route, view<HttpRequest> request, view<HttpResponse> response) {
+        response.content(200, "application/json", this.snapshot);
+    }
+}
+
+int32 main() {
+    ProcessControl process = new ProcessControl();
+    int32 port = httpArgumentPort(process, 1);
+    int32 feedPort = httpArgumentPort(process, 2);
+    string protocol = feedArgument(process, 6);
+    if (port < 0 || feedPort < 0 || (protocol != "http1" && protocol != "h2c")) { return 2; }
+    try {
+        SnapshotService app = new SnapshotService();
+        app.snapshot = fetchSnapshot(feedPort, feedArgument(process, 3),
+                                     feedArgument(process, 4), feedArgument(process, 5));
+        HttpRouter routes = new HttpRouter();
+        routes.add("GET", "/snapshot", 1);
+        routes.add("HEAD", "/snapshot", 1);
+        HttpServer server = new HttpServer();
+        if (process.watchTermination() != 0) { return 3; }
+        int32 result = 0;
+        if (protocol == "http1") { result = server.startHttp1IPv4(2130706433, port); }
+        else { result = server.start(port); }
+        if (result != 0) { return 3; }
+        return httpRun<SnapshotService>(server, app, routes, process);
+    } catch (Exception problem) {
+        emitText(problem.message); emitByte(10); return 1;
+    }
+}

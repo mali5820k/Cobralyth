@@ -1,0 +1,297 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// A replay client re-executes its own deterministic behavior and checks each observed event.
+void cdbVerifyPrefix(view<CdbTrace> original,view<CdbTrace> current,view<CdbEvent> next,int32 branch) {
+    if (branch<0 || branch>=original.count()) { raise CdbError.Replay("branch step outside original trace"); }
+    int32 step=current.count();
+    if (step<branch) {
+        CdbEvent expected=original.event(step);
+        if (!cdbSame(expected,next)) { raise CdbError.Replay("re-execution diverged before selected input"); }
+    }
+    if (step==branch) {
+        CdbEvent before=original.event(step);
+        if (before.kind!=8 || next.kind!=8) { raise CdbError.Replay("branch must select a recorded input"); }
+        // Only the value of this exact input is allowed to change.
+        before.value=next.value;
+        if (!cdbSame(before,next)) { raise CdbError.Replay("re-execution reached a different input"); }
+    }
+    current.record(next);
+}
+// Results are step numbers in the selected history. -1 means absent.
+int32 cdbObjectStep(view<CdbTrace> trace,int32 step,int32 id) {
+    if (step<0 || step>=trace.count() || id<=0) { raise CdbError.Format("invalid object query"); }
+    int32 i=step;
+    while (i>=0) {
+        CdbEvent e=trace.event(i);
+        if (e.object==id && (e.kind==4 || e.kind==6 || e.kind==7)) { return i; }
+        i=i-1;
+    }
+    return -1;
+}
+int32 cdbBindingStep(view<CdbTrace> trace,int32 step,int32 frame,string name) {
+    if (step<0 || step>=trace.count() || frame<=0) { raise CdbError.Format("invalid frame query"); }
+    int32 i=step;
+    while (i>=0) {
+        CdbEvent e=trace.event(i);
+        if (e.frame==frame && e.kind==2) { return -1; }
+        int32 binding=e.frame; if (e.kind==6) { binding=e.target; }
+        if (binding==frame && e.name==name && (e.kind==3 || e.kind==4 || e.kind==5 ||
+            e.kind==6 || e.kind==8 || e.kind==9)) { return i; }
+        if (e.frame==frame && e.kind==1) { return -1; }
+        i=i-1;
+    }
+    return -1;
+}
+Vector<int32> cdbStack(view<CdbTrace> trace,int32 step,int32 thread) {
+    if (step<0 || step>=trace.count() || thread<=0) { raise CdbError.Format("invalid thread query"); }
+    Vector<int32> stack=new Vector<int32>();
+    int32 i=step; int32 closed=0;
+    while (i>=0) {
+        CdbEvent e=trace.event(i);
+        if (e.thread==thread) {
+            if (e.kind==2) { closed=closed+1; }
+            if (e.kind==1) {
+                if (closed==0) { stack.push(i); } else { closed=closed-1; }
+            }
+        }
+        i=i-1;
+    }
+    return stack;
+}
+string cdbArg(view<ProcessControl> process,int32 index) {
+    Vector<uint8> bytes=new Vector<uint8>(); int32 i=0; int32 c=process.argumentByte(index,i);
+    while (c>=0) { bytes.push(cast<uint8>(c)); i=i+1; c=process.argumentByte(index,i); }
+    return string_from_bytes(bytes);
+}
+int32 cdbNumber(string value) {
+    if (value.length==0) { raise CdbError.Format("missing nonnegative decimal number"); }
+    int32 result=0; int64 i=0;
+    while (i<value.length) {
+        int32 n=cast<int32>(value[i])-48;
+        if (n<0 || n>9 || result>(2147483647-n)/10) { raise CdbError.Format("invalid nonnegative decimal number"); }
+        result=result*10+n; i=i+1;
+    }
+    return result;
+}
+string cdbDecimal(int32 n) {
+    if (n<0) { raise CdbError.Format("negative display value"); }
+    Vector<uint8> reverse=new Vector<uint8>(); reverse.push(cast<uint8>(48+n%10)); n=n/10;
+    while (n>0) { reverse.push(cast<uint8>(48+n%10)); n=n/10; }
+    Vector<uint8> digits=new Vector<uint8>(); int32 i=reverse.size();
+    while (i>0) { i=i-1; digits.push(reverse[i]); }
+    return string_from_bytes(digits);
+}
+// Synchronous cooperative breakpoint. 0 continues, 1 steps to the next observation,
+// and 2 asks the client to end its run. The client controls cleanup and persistence.
+int32 cdbLiveStop(view<CdbTrace> trace,string file,int32 line,bool stepping,
+                  view<FileStream> commands,view<FileStream> console) {
+    int32 step=trace.count()-1;
+    CdbEvent event=trace.event(step);
+    if (!stepping && (file!=event.file || line!=event.line)) { return 0; }
+    // Only printable ASCII from the program reaches the terminal as source location.
+    Vector<uint8> safe=new Vector<uint8>();
+    int64 i=0; while (i<event.file.length && i<180) {
+        int32 c=cast<int32>(event.file[i]); if (c<32 || c>126) { c=46; }
+        safe.push(cast<uint8>(c)); i=i+1;
+    }
+    string prompt="Stopped at "+string_from_bytes(safe)+":"+cdbDecimal(event.line)+
+                  " (step "+cdbDecimal(step)+") [c]ontinue [s]tep [q]uit\n";
+    Vector<uint8> text=string_to_bytes(prompt); Vector<uint8> ch=[0];
+    while (true) {
+        console.write(text,0,text.size()); console.flush();
+        int32 first=0; bool extra=false;
+        while (true) {
+            if (commands.read(ch,0,1)!=1) { return 2; }
+            if (ch[0]==10) { break; }
+            if (ch[0]!=13) {
+                if (first!=0) { extra=true; }
+                first=cast<int32>(ch[0]);
+            }
+        }
+        if (!extra) {
+            if (first==99) { return 0; }
+            if (first==115) { return 1; }
+            if (first==113) { return 2; }
+        }
+    }
+    return 2;
+}
+
+// Return the newest recorded binding of every name in a live logical frame.
+Vector<int32> cdbLocals(view<CdbTrace> trace,int32 step,int32 frame) {
+    if (step<0 || step>=trace.count() || frame<1) { raise CdbError.Format("invalid locals query"); }
+    Vector<int32> bindings=new Vector<int32>();
+    Set<string> names=new Set<string>();
+    int32 i=step;
+    while (i>=0) {
+        CdbEvent e=trace.event(i);
+        if (e.frame==frame && (e.kind==1 || e.kind==2)) { break; }
+        int32 destination=e.frame;
+        if (e.kind==6) { destination=e.target; }
+        if (destination==frame && (e.kind==3 || e.kind==4 || e.kind==5 || e.kind==6 || e.kind==8 || e.kind==9)) {
+            if (names.add(e.name)) { bindings.push(i); }
+        }
+        i=i-1;
+    }
+    return bindings;
+}
+
+Vector<int32> cdbLifetime(view<CdbTrace> trace,int32 through,int32 object) {
+    if (through<0 || through>=trace.count() || object<1) { raise CdbError.Format("invalid lifetime query"); }
+    Vector<int32> observations=new Vector<int32>(); int32 i=0;
+    while (i<=through) {
+        CdbEvent e=trace.event(i);
+        if (e.object==object) { observations.push(i); }
+        i=i+1;
+    }
+    return observations;
+}
+
+// Each live thread is represented by the enter event of its current frame.
+// IDs in a verified trace are consecutive. A pop restores the prior head.
+Vector<int32> cdbThreadHeads(view<CdbTrace> trace,int32 at) {
+    if (at<0 || at>=trace.count()) { raise CdbError.Format("invalid thread cursor"); }
+    Vector<int32> heads=new Vector<int32>(); heads.push(-1);
+    Vector<int32> parents=new Vector<int32>(); parents.push(-1);
+    int32 i=0;
+    while (i<=at) {
+        CdbEvent e=trace.event(i);
+        if (e.kind==1) {
+            if (e.thread==heads.size()) { heads.push(-1); }
+            parents.push(heads[e.thread]); heads[e.thread]=i;
+        }
+        if (e.kind==2) { heads[e.thread]=parents[e.frame]; }
+        i=i+1;
+    }
+    Vector<int32> result=new Vector<int32>(); i=1;
+    while (i<heads.size()) {
+        if (heads[i]>=0) { result.push(heads[i]); }
+        i=i+1;
+    }
+    return result;
+}
+
+// Move through observations on one thread. Over/out compare activation IDs,
+// including for recursive calls and calls in separately scheduled threads.
+int32 cdbObservationStep(view<CdbTrace> trace,int32 at,int32 thread,bool reverse,bool lines,bool over,bool out) {
+    CdbEvent start=trace.event(at);
+    if (thread<1) { raise CdbError.Format("invalid thread query"); }
+    Set<int32> allowed=new Set<int32>();
+    if (over || out) {
+        Vector<int32> stack=cdbStack(trace,at,thread); int32 i=0;
+        // A leave already popped its actor, so its first caller is eligible.
+        if (out && (start.kind!=2 || start.thread!=thread)) { i=1; }
+        while (i<stack.size()) {
+            CdbEvent call=trace.event(stack[i]); allowed.add(call.frame); i=i+1;
+        }
+    }
+    int32 delta=1; if (reverse) { delta= -1; }
+    int32 cursor=at+delta;
+    while (cursor>=0 && cursor<trace.count()) {
+        CdbEvent event=trace.event(cursor);
+        if ((!lines || event.kind==10) && event.thread==thread) {
+            if ((!over && !out) || allowed.contains(event.frame)) { return cursor; }
+        }
+        cursor=cursor+delta;
+    }
+    return -1;
+}
+int32 cdbFrameStep(view<CdbTrace> trace,int32 at,bool out) {
+    CdbEvent start=trace.event(at);
+    return cdbObservationStep(trace,at,start.thread,false,false,true,out);
+}
+
+// Prefix comparison also distinguishes one trace ending before the other.
+int32 cdbDifference(view<CdbTrace> left,view<CdbTrace> right) {
+    int32 i=0;
+    while (i<left.count() && i<right.count()) {
+        CdbEvent a=left.event(i); CdbEvent b=right.event(i);
+        if (!cdbSame(a,b)) { return i; }
+        i=i+1;
+    }
+    if (i!=left.count() || i!=right.count()) { return i; }
+    return -1;
+}
+
+Vector<int32> cdbInspectionRows(view<CdbTrace> trace,int32 step,int32 frame,int32 object,int32 panel) {
+    if (panel==1) { return cdbLocals(trace,step,frame); }
+    if (panel==2 && object>0) { return cdbLifetime(trace,step,object); }
+    return new Vector<int32>();
+}
+
+// Replay an application's explicit input boundary. After a branch, outputs may
+// change, but the remaining recorded input sites must still match in order.
+struct CdbReplay {
+    private Vector<int32> inputs;
+    private int32 consumed;
+    private int32 fork;
+    private string replacement;
+    constructor(view<CdbTrace> original,int32 branch,string changedValue) {
+        if (branch< -1 || branch>=original.count()) { raise CdbError.Replay("unknown branch position"); }
+        if (branch>=0) {
+            CdbEvent selected=original.event(branch);
+            if (selected.kind!=8) { raise CdbError.Replay("select an input event to branch"); }
+        }
+        this.fork=branch; this.replacement=changedValue; this.consumed=0;
+        int32 i=0;
+        while (i<original.count()) {
+            CdbEvent e=original.event(i);
+            if (e.kind==8) { this.inputs.push(i); }
+            i=i+1;
+        }
+    }
+    void observe(view<CdbTrace> original,view<CdbTrace> current,view<CdbEvent> next) {
+        if (next.kind==8) { raise CdbError.Replay("read replayed inputs through input()"); }
+        int32 at=current.count();
+        if (this.fork<0 || at<=this.fork) {
+            if (at>=original.count()) { raise CdbError.Replay("re-execution produced an extra event"); }
+            CdbEvent before=original.event(at);
+            if (!cdbSame(before,next)) { raise CdbError.Replay("re-execution changed the observed prefix"); }
+        }
+        current.record(next);
+    }
+    string input(view<CdbTrace> original,view<CdbTrace> current,view<CdbEvent> site) {
+        if (site.kind!=8 || this.consumed>=this.inputs.size()) { raise CdbError.Replay("unexpected input request"); }
+        int32 index=this.inputs[this.consumed]; CdbEvent recorded=original.event(index);
+        if ((this.fork<0 || index<=this.fork) && index!=current.count()) {
+            raise CdbError.Replay("input request moved in the verified prefix");
+        }
+        site.value=recorded.value;
+        if (!cdbSame(recorded,site)) { raise CdbError.Replay("input identity or order changed"); }
+        if (index==this.fork) { site.value=this.replacement; }
+        current.record(site); this.consumed=this.consumed+1;
+        return site.value;
+    }
+    void finish(view<CdbTrace> original,view<CdbTrace> current) {
+        if (this.consumed!=this.inputs.size()) { raise CdbError.Replay("recorded inputs remain unread"); }
+        if (this.fork<0 && current.count()!=original.count()) { raise CdbError.Replay("exact replay ended early"); }
+        if (this.fork<0 && cdbDifference(original,current)>=0) { raise CdbError.Replay("exact replay diverged"); }
+        if (this.fork>=0) { cdbVerifyTape(original,current,this.fork,this.replacement); }
+    }
+}
+
+
+void cdbVerifyTape(view<CdbTrace> original,view<CdbTrace> child,int32 branch,string replacement) {
+    cdbVerifyBranch(original,child,branch,replacement);
+    int32 a=0; int32 b=0;
+    while (a<original.count()) {
+        CdbEvent before=original.event(a);
+        if (before.kind==8) {
+            bool found=false;
+            while (!found && b<child.count()) {
+                CdbEvent after=child.event(b); b=b+1;
+                if (after.kind==8) {
+                    if (a==branch) { before.value=replacement; }
+                    if (!cdbSame(before,after)) { raise CdbError.Replay("replayed input does not match the recorded tape"); }
+                    found=true;
+                }
+            }
+            if (!found) { raise CdbError.Replay("branch omitted an original input"); }
+        }
+        a=a+1;
+    }
+    while (b<child.count()) {
+        CdbEvent extra=child.event(b); if (extra.kind==8) { raise CdbError.Replay("branch consumed an extra input"); }
+        b=b+1;
+    }
+}

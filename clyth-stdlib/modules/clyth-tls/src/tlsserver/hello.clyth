@@ -1,0 +1,167 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Bounded server-side negotiation of one provisioned TLS 1.3 profile.
+
+
+
+
+
+
+
+struct ServerCursor {
+    view<Vector<uint8>> bytes;
+    int32 at;
+    int32 end;
+    constructor(view<Vector<uint8>> bytes,int32 start,int32 end) {
+        this.bytes=bytes;
+        tlsExpect(start>=0 && end>=start && end<=bytes.size(),"invalid handshake field span");
+        this.at=start; this.end=end;
+    }
+    int32 remaining() { return this.end-this.at; }
+    int32 take(int32 width) {
+        tlsExpect(width<=this.remaining(),"truncated handshake field");
+        int32 value=tlsNumber(this.bytes,this.at,width); this.at=this.at+width; return value;
+    }
+    ServerCursor span(int32 length) {
+        tlsExpect(length>=0 && length<=this.remaining(),"declared length exceeds handshake field");
+        int32 start=this.at; this.at=this.at+length; return new ServerCursor(this.bytes,start,this.at);
+    }
+    ServerCursor vector(int32 width) { int32 n=this.take(width); return this.span(n); }
+    bool matches(string value) {
+        if (cast<int64>(this.remaining())!=value.length) { return false; }
+        int32 i=0; while (i<this.remaining()) {
+            if (this.bytes[this.at+i]!=cast<uint8>(value[i])) { return false; } i=i+1;
+        }
+        return true;
+    }
+    bool offers(int32 value) {
+        tlsExpect(this.remaining()>=2 && this.remaining()%2==0,"invalid algorithm vector");
+        bool found=false;
+        while (this.remaining()>0) { if (this.take(2)==value) { found=true; } }
+        return found;
+    }
+}
+struct ServerOffer {
+    int32 suite;
+    Vector<uint8> session;
+    Vector<uint8> share;
+    bool dns; bool alpn; Set<int32> groups; int32 group; bool signature; bool version;
+    Set<int32> fallbackCert; bool explicitCert; Set<int32> certSchemes;
+
+    void extension(int32 kind,view<ServerCursor> data,string name,string protocol) {
+        if (kind==43) {
+            ServerCursor versions=data.vector(1); this.version=versions.offers(772);
+        } else { if (kind==10 || kind==13 || kind==50) {
+            ServerCursor algorithms=data.vector(2);
+            if (kind==10) { tlsExpect(algorithms.remaining()>=2 && algorithms.remaining()%2==0,"invalid supported groups"); while (algorithms.remaining()>0) { this.groups.add(algorithms.take(2)); } }
+            else {
+                tlsExpect(algorithms.remaining()>=2 && algorithms.remaining()%2==0,"invalid signature scheme list");
+                if (kind==50) { this.explicitCert=true; }
+                while (algorithms.remaining()>0) {
+                    int32 scheme=algorithms.take(2);
+                    if (kind==50) { this.certSchemes.add(scheme); }
+                    else {
+                        if (scheme==2052) { this.signature=true; }
+                        this.fallbackCert.add(scheme);
+                    }
+                }
+            }
+        } else { if (kind==51) {
+            ServerCursor shares=data.vector(2);
+            Set<int32> groups=new Set<int32>();
+            while (shares.remaining()>0) {
+                int32 group=shares.take(2); ServerCursor key=shares.vector(2);
+                tlsExpect(!groups.contains(group) && key.remaining()>0,"invalid or duplicate key share");
+                groups.add(group);
+                if (this.group==0 && (group==29 || group==23)) {
+                    int32 width=32; if (group==23) { width=65; }
+                    tlsExpect(key.remaining()==width,"invalid key share length");
+                    this.group=group; tlsAppend(this.share,key.bytes,key.at,width);
+                }
+            }
+        } else { if (kind==0) {
+            ServerCursor names=data.vector(2);
+            tlsExpect(names.take(1)==0,"expected DNS name");
+            ServerCursor dns=names.vector(2);
+            tlsExpect(dns.remaining()>0 && dns.remaining()<=253,"invalid SNI hostname length");
+            string offered=string_storage(cast<int64>(dns.remaining())); int32 i=0;
+            while (i<dns.remaining()) { offered[i]=cast<char>(dns.bytes[dns.at+i]); i=i+1; }
+            this.dns=x509SameDns(offered,name) && names.remaining()==0;
+        } else { if (kind==16) {
+            ServerCursor list=data.vector(2);
+            while (list.remaining()>0) {
+                ServerCursor offered=list.vector(1);
+                tlsExpect(offered.remaining()>0,"empty ALPN identifier");
+                if (offered.matches(protocol)) { this.alpn=true; }
+            }
+        } else {
+            // Unknown client extensions can be ignored. No PSK, 0-RTT, retry
+            // cookie, record-size negotiation, or middlebox session resumption.
+            tlsExpect(kind!=41 && kind!=42 && kind!=44 && kind!=28 && kind!=1,
+                      "unsupported negotiated feature");
+            return;
+        } } } } }
+        tlsExpect(data.remaining()==0,"trailing extension bytes");
+    }
+    bool acceptsCertificate(view<TlsServerIdentity> identity) {
+        if (this.explicitCert) { return identity.peerAccepts(this.certSchemes); }
+        return identity.peerAccepts(this.fallbackCert);
+    }
+    void parse(view<Vector<uint8>> message,view<TlsTransport> transport,string name,string protocol) {
+        ServerCursor hello=new ServerCursor(message,4,message.size());
+        tlsExpect(hello.take(2)==771,"unsupported legacy version");
+        ServerCursor random=hello.span(32);
+        ServerCursor session=hello.vector(1);
+        tlsExpect(session.remaining()<=32,"overlong session ID");
+        tlsAppend(this.session,session.bytes,session.at,session.remaining());
+        ServerCursor suites=hello.vector(2);
+        tlsExpect(suites.remaining()>=2 && suites.remaining()%2==0,"invalid cipher suite vector");
+        while (suites.remaining()>0) {
+            int32 id=suites.take(2);
+            if (this.suite==0 && (id==4865 || id==4867)) { this.suite=id; }
+        }
+        transport.requirePeer(this.suite!=0,40,"required cipher suite unavailable");
+        ServerCursor compression=hello.vector(1);
+        tlsExpect(compression.remaining()==1 && compression.take(1)==0,"invalid legacy compression");
+        ServerCursor extensions=hello.vector(2);
+        tlsExpect(hello.remaining()==0,"trailing ClientHello data");
+        Set<int32> seen=new Set<int32>();
+        while (extensions.remaining()>0) {
+            int32 kind=extensions.take(2); ServerCursor data=extensions.vector(2);
+            tlsExpect(!seen.contains(kind),"duplicate ClientHello extension"); seen.add(kind);
+            this.extension(kind,data,name,protocol);
+        }
+        transport.requirePeer(this.version,70,"TLS 1.3 is required");
+        transport.requirePeer(this.dns,112,"unrecognized SNI name");
+        transport.requirePeer(this.alpn,120,"required ALPN unavailable");
+        transport.requirePeer(this.groups.contains(this.group) && this.signature && this.share.size()>0,40,"incompatible key exchange or signature");
+    }
+}
+Vector<uint8> serverReadHello(view<TlsTransport> transport) {
+    Vector<uint8> message=new Vector<uint8>();
+    int32 expected=-1;
+    while (expected<0 || message.size()<expected) {
+        Vector<uint8> record=tlsReadRecord(transport);
+        transport.requirePeer(record[0]==22,10,"expected ClientHello");
+        tlsExpect(message.size()+record.size()-5<=32768,"ClientHello exceeds 32 KiB");
+        tlsAppend(message,record,5,record.size()-5);
+        if (expected<0 && message.size()>=4) {
+            transport.requirePeer(message[0]==1,10,"expected ClientHello handshake type");
+            expected=4+tlsNumber(message,1,3);
+            tlsExpect(expected<=32768,"ClientHello exceeds 32 KiB");
+        }
+    }
+    tlsExpect(message.size()==expected,"unexpected data following ClientHello");
+    return message.transfer();
+}
+Vector<uint8> serverHello(view<ServerOffer> offer,view<Vector<uint8>> publicShare) {
+    Vector<uint8> body=new Vector<uint8>(); tlsWidth(body,771,2);
+    SecretBytes nonce=new SecretBytes(32); nonce.randomize();
+    int32 i=0; while (i<32) { body.push(nonce.get(i)); i=i+1; }
+    tlsWidth(body,offer.session.size(),1); tlsAppend(body,offer.session,0,offer.session.size());
+    tlsWidth(body,offer.suite,2); body.push(0);
+    Vector<uint8> extensions=new Vector<uint8>(); Vector<uint8> data=new Vector<uint8>();
+    tlsWidth(data,772,2); tlsExtension(extensions,43,data); data.clear();
+    tlsWidth(data,offer.group,2); tlsWidth(data,publicShare.size(),2); tlsAppend(data,publicShare,0,publicShare.size()); tlsExtension(extensions,51,data);
+    tlsWidth(body,extensions.size(),2); tlsAppend(body,extensions,0,extensions.size()); return tlsFrame(2,body);
+}

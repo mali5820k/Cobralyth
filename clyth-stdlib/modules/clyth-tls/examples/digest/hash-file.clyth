@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+
+int32 main() {
+    Vector<uint8> bytes = new Vector<uint8>();
+    readBytes("input.bin", bytes);
+    string result = blake2b256(bytes);
+    if (writeFile("digest.hex", result) != 64) { return 1; }
+    return 0;
+}

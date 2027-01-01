@@ -1,0 +1,358 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Persistent components, layout and events. Handles are stable within one tree.
+exception GuiError;
+int32 guiFit() { return 0; }
+int32 guiFill() { return -1; }
+
+int32 guiClampSize(int32 size, int32 maximum) {
+    if (size < 0) { return 0; }
+    if (size > maximum) { return maximum; }
+    return size;
+}
+struct GuiComponent {
+    int32 role;
+    int32 appearance;
+    int32 parent;
+    int32 firstChild;
+    int32 lastChild;
+    int32 nextSibling;
+    int32 children;
+    bool horizontal;
+    bool centered;
+    int32 padding;
+    int32 gap;
+    int32 preferredW;
+    int32 preferredH;
+    int32 fitW;
+    int32 fitH;
+    int32 x;
+    int32 y;
+    int32 width;
+    int32 height;
+    string text;
+    bool checked;
+    bool disabled;
+    int32 topRow;
+    int32 selectedRow;
+    Vector<string> items;
+    Vector<int32> visibleRows;
+    string filterText;
+}
+struct GuiWindow {
+    private Vector<uint8> ioScratch;
+    private Vector<GuiComponent> nodes;
+    private bool layoutDirty;
+    private bool paintDirty;
+    private bool light;
+    private int32 width;
+    private int32 height;
+    private int32 paints;
+    private int32 layouts;
+    private Vector<uint8> frame;
+    constructor() {
+        this.nodes.growTo(2);
+        this.nodes[1].role=1; this.nodes[1].appearance=1;
+        this.nodes[1].preferredW=guiFill();
+        this.nodes[1].preferredH=guiFill();
+        this.layoutDirty=true; this.paintDirty=true;
+    }
+    int32 root() { return 1; }
+    int32 paintCount() { return this.paints; }
+    int32 layoutCount() { return this.layouts; }
+    void validate(int32 id) {
+        if (id<1 || id>=this.nodes.size()) { raise GuiError("Unknown GUI component"); }
+    }
+    int32 addChild(int32 parent,int32 role,string text) {
+        this.validate(parent);
+        if (this.nodes[parent].role!=1) { raise GuiError("Only a panel can contain child components"); }
+        int32 id=this.nodes.size();
+        if (id>1024 || text.length>4096) { raise GuiError("Component or label exceeds its supported size"); }
+        this.nodes.growTo(id+1);
+        this.nodes[id].role=role; this.nodes[id].appearance=role; this.nodes[id].parent=parent;
+        this.nodes[id].text=text; this.nodes[id].selectedRow=-1;
+        int32 previous=this.nodes[parent].lastChild;
+        if (previous==0) { this.nodes[parent].firstChild=id; }
+        else { this.nodes[previous].nextSibling=id; }
+        this.nodes[parent].lastChild=id;
+        this.nodes[parent].children=this.nodes[parent].children+1;
+        this.layoutDirty=true; this.paintDirty=true; return id;
+    }
+    int32 panel(int32 parent) { return this.addChild(parent,1,""); }
+    int32 label(int32 parent,string text) { return this.addChild(parent,6,text); }
+    int32 button(int32 parent,string text) { return this.addChild(parent,12,text); }
+    int32 textField(int32 parent,string text) { return this.addChild(parent,17,text); }
+    int32 checkbox(int32 parent,string title) { return this.addChild(parent,14,title); }
+    int32 list(int32 parent) { return this.addChild(parent,15,""); }
+    void stack(int32 panel,bool horizontal,int32 padding,int32 gap) {
+        this.validate(panel);
+        if (this.nodes[panel].role!=1 || padding<0 || padding>4096 || gap<0 || gap>4096) {
+            raise GuiError("A stack needs a panel and spacing between 0 and 4096");
+        }
+        this.nodes[panel].horizontal=horizontal; this.nodes[panel].padding=padding; this.nodes[panel].gap=gap;
+        this.layoutDirty=true; this.paintDirty=true;
+    }
+    void center(int32 panel,bool enabled) {
+        this.validate(panel);
+        if (this.nodes[panel].role!=1) { raise GuiError("Centering requires a panel"); }
+        this.nodes[panel].centered=enabled; this.layoutDirty=true; this.paintDirty=true;
+    }
+    void size(int32 id,int32 width,int32 height) {
+        this.validate(id);
+        if (width < -1 || height < -1 || width>32767 || height>32767) { raise GuiError("Invalid GUI dimension"); }
+        this.nodes[id].preferredW=width; this.nodes[id].preferredH=height;
+        this.layoutDirty=true; this.paintDirty=true;
+    }
+    void style(int32 id,string appearance) {
+        this.validate(id);
+        int32 kind=guiRole(appearance);
+        int32 role=this.nodes[id].role;
+        if (!((role==6 && kind>=6 && kind<=11) || (role==12 && (kind==12 || kind==13)) ||
+              (role==1 && kind>=1 && kind<=4))) { raise GuiError("Unsupported appearance for this component"); }
+        this.nodes[id].appearance=kind; this.paintDirty=true;
+    }
+    void setText(int32 id,string text) {
+        this.validate(id);
+        if (text.length>4096) { raise GuiError("Text is longer than 4096 UTF-8 bytes"); }
+        if (this.nodes[id].text!=text) {
+            this.nodes[id].text=text;
+            if (this.nodes[id].preferredW==guiFit()) { this.layoutDirty=true; }
+            this.paintDirty=true;
+        }
+    }
+    string text(int32 id) { this.validate(id); return this.nodes[id].text; }
+    void enable(int32 id,bool enabled) {
+        this.validate(id); this.nodes[id].disabled=!enabled; this.paintDirty=true;
+    }
+    void setChecked(int32 id,bool checked) {
+        this.validate(id);
+        if (this.nodes[id].role!=14) { raise GuiError("Checked state requires a checkbox"); }
+        if (this.nodes[id].checked!=checked) { this.nodes[id].checked=checked; this.paintDirty=true; }
+    }
+    bool isChecked(int32 id) { this.validate(id); return this.nodes[id].checked; }
+    void theme(bool light) {
+        if (this.light!=light) { this.light=light; this.paintDirty=true; }
+    }
+    void filter(int32 id,string query) {
+        this.validate(id); view<GuiComponent> node=this.nodes[id];
+        if (node.role!=15 || query.length>4096) { raise GuiError("Invalid list filter"); }
+        if (node.filterText==query) { return; }
+        node.filterText=query; node.visibleRows.clear(); node.topRow=0; node.selectedRow=-1;
+        int32 i=0; while (i<node.items.size()) {
+            if (guiMatches(node.items[i],query)) { node.visibleRows.push(i); }
+            i=i+1;
+        }
+        this.paintDirty=true;
+    }
+    void addItem(int32 id,string text) {
+        this.validate(id);
+        view<GuiComponent> node=this.nodes[id];
+        if (node.role!=15 || node.items.size()>=16384 || text.length>4096) { raise GuiError("Invalid list item"); }
+        int32 row=node.items.size(); node.items.push(text);
+        if (guiMatches(text,node.filterText)) { node.visibleRows.push(row); }
+        this.paintDirty=true;
+    }
+    int32 selected(int32 id) { this.validate(id); return this.nodes[id].selectedRow; }
+    void measure() {
+        int32 id=this.nodes.size()-1;
+        while (id>=1) {
+            view<GuiComponent> node=this.nodes[id];
+            int32 w=24+cast<int32>(node.text.length)*8; int32 h=32;
+            if (node.role==14) { w=w+32; }
+            if (node.role==15) { w=160; h=112; }
+            if (node.role==1) {
+                w=0; h=0; int32 child=node.firstChild;
+                while (child>0) {
+                    view<GuiComponent> c=this.nodes[child];
+                    if (node.horizontal) { w=w+c.fitW; if (c.fitH>h) { h=c.fitH; } }
+                    else { h=h+c.fitH; if (c.fitW>w) { w=c.fitW; } }
+                    child=c.nextSibling;
+                }
+                if (node.children>1) {
+                    int32 spaces=(node.children-1)*node.gap;
+                    if (node.horizontal) { w=w+spaces; } else { h=h+spaces; }
+                }
+                w=w+2*node.padding; h=h+2*node.padding;
+            }
+            if (node.preferredW>0) { w=node.preferredW; }
+            if (node.preferredH>0) { h=node.preferredH; }
+            node.fitW=guiClampSize(w,32767); node.fitH=guiClampSize(h,32767);
+            id=id-1;
+        }
+    }
+    void arrange(int32 id) {
+        view<GuiComponent> panel=this.nodes[id];
+        if (panel.children==0) { return; }
+        int32 start=panel.y; int32 cross=panel.x;
+        int32 main=panel.height; int32 across=panel.width;
+        if (panel.horizontal) { start=panel.x; cross=panel.y; main=panel.width; across=panel.height; }
+        int32 inset=guiClampSize(panel.padding,main/2);
+        int32 side=guiClampSize(panel.padding,across/2);
+        start=start+inset; cross=cross+side; main=main-inset*2; across=across-side*2;
+        int32 free=main-(panel.children-1)*panel.gap; int32 fills=0;
+        int32 child=panel.firstChild;
+        while (child>0) {
+            view<GuiComponent> c=this.nodes[child];
+            int32 pref=c.preferredH; int32 wanted=c.fitH;
+            if (panel.horizontal) { pref=c.preferredW; wanted=c.fitW; }
+            if (pref==guiFill()) { fills=fills+1; } else { free=free-wanted; }
+            child=c.nextSibling;
+        }
+        if (free<0) { free=0; }
+        int32 end=start+main;
+        if (panel.centered && fills==0) { start=start+free/2; }
+        child=panel.firstChild;
+        while (child>0) {
+            view<GuiComponent> c=this.nodes[child];
+            int32 pref=c.preferredH; int32 wanted=c.fitH;
+            int32 crossPref=c.preferredW; int32 breadth=c.fitW;
+            if (panel.horizontal) {
+                pref=c.preferredW; wanted=c.fitW; crossPref=c.preferredH; breadth=c.fitH;
+            }
+            if (pref==guiFill()) { wanted=free/fills; free=free-wanted; fills=fills-1; }
+            if (crossPref==guiFill()) { breadth=across; }
+            breadth=guiClampSize(breadth,across); wanted=guiClampSize(wanted,end-start);
+            int32 sideStart=cross;
+            if (panel.centered) { sideStart=cross+(across-breadth)/2; }
+            if (panel.horizontal) { c.x=start; c.y=sideStart; c.width=wanted; c.height=breadth; }
+            else { c.y=start; c.x=sideStart; c.height=wanted; c.width=breadth; }
+            start=start+wanted+panel.gap;
+            if (start>end) { start=end; }
+            child=c.nextSibling;
+        }
+    }
+    void scrollBy(int32 id,int32 delta) {
+        this.validate(id);
+        view<GuiComponent> node=this.nodes[id];
+        if (node.role!=15) { raise GuiError("Scrolling requires a list"); }
+        int32 visible=node.height/28;
+        if (visible<1) { visible=1; }
+        int32 last=node.visibleRows.size()-visible;
+        if (last<0) { last=0; }
+        int64 desired=cast<int64>(node.topRow)+cast<int64>(delta);
+        if (desired<0) { desired=0; } if (desired>cast<int64>(last)) { desired=cast<int64>(last); }
+        if (node.topRow!=cast<int32>(desired)) { node.topRow=cast<int32>(desired); this.paintDirty=true; }
+    }
+    void paintNode(int32 id) {
+        view<GuiComponent> node=this.nodes[id];
+        if (node.width<1 || node.height<1) { return; }
+        int32 state=0; if (node.disabled) { state=8; }
+        if (node.checked) { state=state+1; }
+        bool ok=true;
+        if (node.role==15) {
+            this.scrollBy(id,0);
+            ok=guiWriteWidget(this.frame,2,0,node.x,node.y,node.width,node.height,"",0);
+            int32 i=node.topRow; int32 y=node.y;
+            if (node.visibleRows.size()==0 && node.filterText.length>0 && ok) {
+                ok=guiWriteWidget(this.frame,7,0,node.x,node.y,node.width,guiClampSize(node.height,28),"No matching items",0);
+            }
+            while (i<node.visibleRows.size() && y<node.y+node.height && ok) {
+                int32 row=node.visibleRows[i];
+                int32 h=guiClampSize(node.y+node.height-y,28); int32 flags=state;
+                if (row==node.selectedRow) { flags=flags+1; }
+                ok=guiWriteWidget(this.frame,15,32768+id*16384+row,node.x,y,node.width,h,node.items[row],flags);
+                y=y+28; i=i+1;
+            }
+        } else {
+            int32 action=id;
+            if (node.role==1 || node.role==6) { action=0; }
+            string caption=node.text;
+            if (node.role==14) {
+                if (node.checked) { caption="[x] "+node.text; } else { caption="[ ] "+node.text; }
+            }
+            ok=guiWriteWidget(this.frame,node.appearance,action,node.x,node.y,node.width,node.height,caption,state);
+        }
+        if (!ok) { raise GuiError("Scene exceeds the presenter protocol limits"); }
+    }
+    void prepare(int32 width,int32 height) {
+        if (width<1 || height<1 || width>32767 || height>32767) { raise GuiError("Invalid window extent"); }
+        if (width!=this.width || height!=this.height) {
+            this.width=width; this.height=height; this.layoutDirty=true; this.paintDirty=true;
+        }
+        if (this.layoutDirty) {
+            this.measure();
+            this.nodes[1].width=this.width; this.nodes[1].height=this.height;
+            int32 id=1; while (id<this.nodes.size()) { this.arrange(id); id=id+1; }
+            this.layoutDirty=false; this.layouts=this.layouts+1;
+        }
+        if (this.paintDirty) {
+            guiStudio(this.frame,this.light);
+            int32 id=1; while (id<this.nodes.size()) { this.paintNode(id); id=id+1; }
+            this.paintDirty=false; this.paints=this.paints+1;
+        }
+    }
+    int32 drive(view<FileStream> events,view<FileStream> display,view<GuiInput> event) {
+        this.prepare(event.width,event.height);
+        if (!guiShowBuffered(this.frame,events,display,event,this.ioScratch)) { raise GuiError("Presenter stopped before sending a complete event"); }
+        return this.dispatch(event);
+    }
+    int32 dispatch(view<GuiInput> event) {
+        if (event.kind==0) { return -1; }
+        int32 id=event.id; int32 row=-1;
+        if (id>=32768) { row=(id-32768)%16384; id=(id-32768)/16384; }
+        if (event.kind==3 && event.id==0) {
+            int32 index=this.nodes.size()-1;
+            while (index>0) {
+                view<GuiComponent> c=this.nodes[index];
+                if (c.role==15 && event.x>=c.x && event.x<c.x+c.width && event.y>=c.y && event.y<c.y+c.height) {
+                    id=index; break;
+                }
+                index=index-1;
+            }
+        }
+        if (id<=0 || id>=this.nodes.size()) { return 0; }
+        view<GuiComponent> node=this.nodes[id];
+        if (node.disabled || (row>=0 && (node.role!=15 || row>=node.items.size()))) { return 0; }
+        if (event.kind==3 && node.role==15) {
+            if (event.value<0) { this.scrollBy(id,1); } else { if (event.value>0) { this.scrollBy(id,-1); } }
+            return id;
+        }
+        if (event.kind==5 && node.role==15 && row>=0) {
+            int32 move=0; int32 page=node.height/28;
+            if (page<1) { page=1; }
+            if (event.value==6) { move=-1; } if (event.value==7) { move=1; }
+            if (event.value==8) { move=0-page; } if (event.value==9) { move=page; }
+            if (move!=0) { this.scrollBy(id,move); return id; }
+        }
+        if (event.kind==1) {
+            if (node.role==14) { this.setChecked(id,!node.checked); }
+            if (node.role==15 && row>=0) { node.selectedRow=row; this.paintDirty=true; }
+            return id;
+        }
+        if (node.role==17 && event.kind==4) {
+            string text=guiTextRune(event.value);
+            if (text.length>0 && node.text.length+text.length<=4096) { this.setText(id,node.text+text); return id; }
+        }
+        if (node.role==17 && event.kind==5 && event.value==1 && node.text.length>0) {
+            int64 last=node.text.length-1;
+            while (last>0 && cast<uint8>(node.text[last])>=128 && cast<uint8>(node.text[last])<192) { last=last-1; }
+            this.setText(id,node.text.slice(0,last)); return id;
+        }
+        return 0;
+    }
+}
+// Text events carry one Unicode scalar. Reject controls and UTF-16 surrogate values.
+string guiTextRune(int32 rune) {
+    if (rune<32 || (rune>=127 && rune<=159) || (rune>=55296 && rune<=57343) || rune>1114111) { return ""; }
+    int32 size=1; if (rune>=128) { size=2; } if (rune>=2048) { size=3; } if (rune>=65536) { size=4; }
+    string encoded=string_storage(cast<int64>(size)); int32 at=size-1;
+    while (at>0) { encoded[at]=cast<char>(128+rune%64); rune=rune/64; at=at-1; }
+    if (size==2) { rune=rune+192; } if (size==3) { rune=rune+224; } if (size==4) { rune=rune+240; }
+    encoded[0]=cast<char>(rune); return encoded;
+}
+
+// ASCII letters match without case distinctions. Other UTF-8 bytes match exactly.
+int32 guiFold(char value) {
+    int32 n=cast<int32>(cast<uint8>(value));
+    if (n>=65 && n<=90) { n=n+32; } return n;
+}
+bool guiMatches(string value,string query) {
+    if (query.length==0) { return true; }
+    int64 at=0;
+    while (at+query.length<=value.length) {
+        int64 n=0;
+        while (n<query.length && guiFold(value[at+n])==guiFold(query[n])) { n=n+1; }
+        if (n==query.length) { return true; } at=at+1;
+    }
+    return false;
+}

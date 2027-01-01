@@ -1,0 +1,57 @@
+// Plaintext read and raw-vector write paths from H2O's native event loop.
+// See licenses/socket-NOTICE. Bytes remain in owned buffers across EAGAIN.
+int32 h2SocketReadCore(view<TcpSocket> socket,view<H2Buffer> input) {
+    int32 received=0;
+    while (true) {
+        input.reserve(4096); view<Vector<uint8>> bytes=input.data();
+        int32 at=input.start+input.size; int32 available=bytes.size()-at;
+        int32 size=available; if (size>1048576) { size=1048576; }
+        int32 got=socket.read(bytes,at,size);
+        while (got==-4) { got=socket.read(bytes,at,size); }
+        if (got<0) { if (got==-11) { return 0; } return 1; }
+        if (got==0) { if (received==0) { return 2; } return 0; }
+        input.size=input.size+got; received=received+got;
+        if (got!=available || received>=1048576) { return 0; }
+    }
+    return 0;
+}
+struct H2WriteBatch {
+    private Vector<Vector<uint8>> buffers;
+    private Vector<int32> offsets; private Vector<int32> lengths;
+    private int32 index; private int64 sent;
+    constructor(Vector<Vector<uint8>> bytes,Vector<int32> starts,Vector<int32> counts) {
+        this.buffers=bytes.transfer(); this.offsets=starts.transfer(); this.lengths=counts.transfer();
+        int32 n=this.buffers.size();
+        if (this.offsets.size()!=n || this.lengths.size()!=n) { failAt(0,"invalid write vector count"); return; }
+        int32 i=0; while (i<n) {
+            view<Vector<uint8>> part=this.buffers[i]; int32 at=this.offsets[i]; int32 length=this.lengths[i];
+            if (at<0 || at>part.size() || length<0 || length>part.size()-at) { failAt(0,"invalid write vector span"); return; }
+            i=i+1;
+        }
+    }
+    bool done() { return this.index==this.buffers.size(); }
+    int64 bytesSent() { return this.sent; }
+    // Return 1 on completion, 0 when the event loop must wait for EPOLLOUT,
+    // or negative errno. Segment progress is committed after each sendmsg.
+    int32 flush(view<TcpSocket> socket) {
+        while (this.index<this.buffers.size()) {
+            while (this.index<this.buffers.size() && this.lengths[this.index]==0) { this.index=this.index+1; }
+            if (this.done()) { return 1; }
+            int32 count=this.buffers.size()-this.index; if (count>1024) { count=1024; }
+            int32 limit=this.index+count;
+            int32 n=socket.writeOwnedVectors(this.buffers,this.offsets,this.lengths,this.index,count);
+            if (n==-4) { continue; } if (n==-11) { return 0; } if (n<0) { return n; } if (n==0) { return -32; }
+            this.sent=this.sent+cast<int64>(n);
+            while (this.index<limit && n>=this.lengths[this.index]) {
+                n=n-this.lengths[this.index]; this.index=this.index+1;
+            }
+            if (this.done()) { return 1; }
+            if (n!=0) {
+                this.offsets[this.index]=this.offsets[this.index]+n;
+                this.lengths[this.index]=this.lengths[this.index]-n;
+            }
+            if (n!=0 || count<1024 || this.index!=limit) { return 0; }
+        }
+        return 1;
+    }
+}

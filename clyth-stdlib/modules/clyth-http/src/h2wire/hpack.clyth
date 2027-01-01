@@ -1,0 +1,134 @@
+// H2O lib/http2/hpack.c. See licenses/hpack-NOTICE and hpack-huffman-NOTICE.
+struct H2HpackCursor { int32 at; int64 softErrors; string error; }
+
+// The caller supplies an exclusive end in the same packed block.
+// -255 means incomplete input, -9 means an invalid integer.
+int64 h2HpackDecodeInt(view<vector<uint8>> bytes, int32 end, int32 prefix, view<H2HpackCursor> cursor) {
+    if (cursor.at<0 || end>bytes.size() || cursor.at>=end) { return -255; }
+    if (prefix<1 || prefix>8) { return -9; }
+    uint64 maximum=1; int32 bit=0;
+    while (bit<prefix) { maximum=maximum*2; bit=bit+1; }
+    maximum=maximum-1;
+    uint64 value=bit_and(cast<uint64>(bytes[cursor.at]),maximum);
+    cursor.at=cursor.at+1;
+    if (value!=maximum) { return cast<int64>(value); }
+    uint64 scale=1; int32 i=0;
+    while (i<8) {
+        if (cursor.at==end) { return -255; }
+        uint64 octet=cast<uint64>(bytes[cursor.at]); cursor.at=cursor.at+1;
+        value=value+bit_and(octet,127)*scale;
+        if (octet<128) { return cast<int64>(value); }
+        scale=scale*128; i=i+1;
+    }
+    if (cursor.at==end) { return -255; }
+    uint64 last=cast<uint64>(bytes[cursor.at]);
+    if (last>=128) { return -9; }
+    cursor.at=cursor.at+1; value=value+last*scale;
+    if (value>9223372036854775807) { return -9; }
+    return cast<int64>(value);
+}
+bool h2HpackValueWhole(view<vector<uint8>> bytes, int32 begin, int32 end) {
+    if (begin==end) { return true; }
+    uint8 first=bytes[begin]; uint8 last=bytes[end-1];
+    return first!=32 && first!=9 && last!=32 && last!=9;
+}
+bool h2HpackValidateName(view<vector<uint8>> bytes, int32 begin, int32 end, view<H2HpackCursor> cursor) {
+    if (begin==end) { cursor.softErrors=bit_or(cursor.softErrors,1); }
+    int32 i=begin;
+    while (i<end) {
+        uint8 c=bytes[i]; i=i+1;
+        if (c>=65 && c<=90) { cursor.error="found an upper-case letter in header name"; return false; }
+        if (!((c>=97 && c<=122) || (c>=48 && c<=57) || c==33 || c==35 || c==36 || c==37 ||
+              c==38 || c==39 || c==42 || c==43 || c==45 || c==46 || c==94 || c==95 || c==96 || c==124 || c==126)) {
+            cursor.softErrors=bit_or(cursor.softErrors,1);
+        }
+    }
+    return true;
+}
+void h2HpackValidateValue(view<vector<uint8>> bytes, int32 begin, int32 end, view<H2HpackCursor> cursor) {
+    if (!h2HpackValueWhole(bytes,begin,end)) { cursor.softErrors=bit_or(cursor.softErrors,2); return; }
+    int32 i=begin;
+    while (i<end) {
+        uint8 c=bytes[i]; i=i+1;
+        if ((c<32 && c!=9) || c==127) { cursor.softErrors=bit_or(cursor.softErrors,2); return; }
+    }
+}
+// Appends to caller-owned scratch, like upstream's destination span. On
+// compression error the caller discards the in-progress field.
+int32 h2HpackDecodeHuffman(view<vector<uint8>> destination, view<vector<uint8>> bytes,
+                           int32 begin,int32 end,bool isName,view<H2HpackCursor> cursor) {
+    if (begin<0 || end<begin || end>bytes.size()) { return -1; }
+    int32 start=destination.size(); int32 state=0; int32 seen=0; bool eos=true;
+    int32 i=begin;
+    while (i<end) {
+        int32 octet=cast<int32>(bytes[i]); i=i+1;
+        int32 half=0;
+        while (half<2) {
+            int32 nibble=octet/16; if (half==1) { nibble=octet%16; }
+            int32 entry=(state*16+nibble)*3;
+            int32 flags=cast<int32>(h2HuffmanDecode[entry+1]);
+            if (bit_and(flags,4)!=0) { return -1; }
+            if (bit_and(flags,2)!=0) {
+                destination.push(cast<uint8>(h2HuffmanDecode[entry+2]));
+                seen=bit_or(seen,bit_and(flags,56));
+            }
+            state=cast<int32>(h2HuffmanDecode[entry]); eos=bit_and(flags,1)!=0; half=half+1;
+        }
+    }
+    if (!eos) { return -1; }
+    int32 out=destination.size()-start;
+    if (isName) {
+        if (out==0) { cursor.softErrors=bit_or(cursor.softErrors,1); }
+        else { if (bit_and(seen,8)!=0 && destination[start]!=58) {
+            if (bit_and(seen,32)!=0) { cursor.error="found an upper-case letter in header name"; return -1; }
+            cursor.softErrors=bit_or(cursor.softErrors,1);
+        } }
+    } else {
+        if (bit_and(seen,16)!=0 || !h2HpackValueWhole(destination,start,destination.size())) {
+            cursor.softErrors=bit_or(cursor.softErrors,2);
+        }
+    }
+    return out;
+}
+int32 h2HpackDecodeString(view<vector<uint8>> destination, view<vector<uint8>> bytes, int32 end,
+                          bool isName, view<H2HpackCursor> cursor) {
+    if (cursor.at<0 || cursor.at>=end || end>bytes.size()) { return -1; }
+    bool huffman=bytes[cursor.at]>=128;
+    int64 size=h2HpackDecodeInt(bytes,end,7,cursor);
+    if (size<0 || size>cast<int64>(end-cursor.at)) { return -1; }
+    int32 limit=cursor.at+cast<int32>(size); int32 length=cast<int32>(size);
+    if (huffman) {
+        length=h2HpackDecodeHuffman(destination,bytes,cursor.at,limit,isName,cursor);
+        if (length<0) { return -1; }
+    } else {
+        if (isName) {
+            if (size==0 || bytes[cursor.at]!=58) {
+                if (!h2HpackValidateName(bytes,cursor.at,limit,cursor)) { return -1; }
+            }
+        } else { h2HpackValidateValue(bytes,cursor.at,limit,cursor); }
+        int32 i=cursor.at;
+        while (i<limit) { destination.push(bytes[i]); i=i+1; }
+    }
+    cursor.at=limit; return length;
+}
+
+// Syntactic representation used by hpack.c before table resolution. A table
+// size update is an event that the owning decoder must validate and apply.
+struct H2HpackPrefix {
+    bool indexed; bool insert; bool neverIndex; bool resize; int64 number;
+}
+int32 h2HpackReadPrefix(view<vector<uint8>> bytes,int32 end,view<H2HpackCursor> cursor,view<H2HpackPrefix> op) {
+    if (cursor.at<0 || cursor.at>=end || end>bytes.size()) { return -9; }
+    uint8 lead=bytes[cursor.at];
+    op.indexed=lead>=128; op.resize=lead>=32 && lead<64; op.insert=lead>=64 && lead<128;
+    op.neverIndex=lead>=16 && lead<32;
+    int32 width=4;
+    if (op.indexed) { width=7; }
+    if (op.insert) { width=6; }
+    if (op.resize) { width=5; }
+    op.number=h2HpackDecodeInt(bytes,end,width,cursor);
+    if (op.number<0 || (op.indexed && op.number==0)) { return -9; }
+    return 0;
+}
+string h2HpackStaticName(int32 index) { return h2TokenNames[cast<int32>(h2HpackStaticToken[index-1])]; }
+string h2HpackStaticText(int32 index) { return h2HpackStaticValue[index-1]; }

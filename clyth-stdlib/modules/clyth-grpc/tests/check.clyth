@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-grpc
+bool rejected(string s) {
+    try { grpcUnframe(s); }
+    catch (GrpcError.Protocol e) { return true; }
+    return false;
+}
+int32 main() {
+    string msg=grpcFrame("hello");
+    if (grpcUnframe(msg)!="hello" || grpcUnframe(grpcFrame(""))!="") { return 1; }
+    if (!rejected("") || !rejected(msg+msg) || !rejected(string_slice(msg,0,9))) { return 2; }
+    Vector<uint8> bytes=string_to_bytes(msg+grpcFrame(""));
+    Vector<string> replies=grpcMessages(bytes);
+    if (replies.size()!=2 || replies[0]!="hello" || replies[1]!="") { return 5; }
+    int32 i=0;
+    while (i<3) {
+        if (i==0) { bytes.resize(14); }
+        if (i==1) { bytes.resize(8); }
+        if (i==2) { bytes.resize(10); bytes[0]=1; }
+        bool failed=false;
+        try { Vector<string> unexpected=grpcMessages(bytes); return 7; } catch (GrpcError.Protocol e) { failed=true; }
+        if (!failed) { return 6; }
+        i=i+1;
+    }
+    msg[0]=cast<char>(1);
+    if (!rejected(msg)) { return 3; }
+    try { grpcFrame("x".repeat(16380)); }
+    catch (GrpcError.Limit e) { return 0; }
+    return 4;
+}

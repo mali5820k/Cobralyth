@@ -1,0 +1,218 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cli
+import clyth-cdb
+
+string cdbTuiName(string file) {
+    int64 i=file.length;
+    while (i>0 && file[i-1]!=47) { i=i-1; }
+    return file.slice(i,file.length-i);
+}
+string cdbTuiShort(string value) {
+    if (value.length>120) { return value.slice(0,117)+"..."; }
+    return value;
+}
+string cdbTuiEvent(view<CdbEvent> e) {
+    if (e.name=="[native stack]") { return "Stack captured"; }
+    string text=cdbTuiShort(e.name);
+    if (e.value!="") { text=text+" = "+cdbTuiShort(e.value); }
+    return text;
+}
+Vector<int32> cdbTuiRows(view<CdbTrace> trace,int32 step,view<CdbEvent> hit,int32 tab) {
+    if (tab==0) {
+        Vector<int32> locals=cdbLocals(trace,step,hit.frame);
+        Vector<int32> chosen=new Vector<int32>();
+        int32 k=0;
+        while (k<locals.size()) {
+            CdbEvent row=trace.event(locals[k]);
+            if (row.name!="[native stack]") { chosen.push(locals[k]); }
+            k=k+1;
+        }
+        return chosen;
+    }
+    if (tab==1) { return cdbStack(trace,step,hit.thread); }
+    if (tab==2) { return cdbThreadHeads(trace,step); }
+    if (tab==3) {
+        int32 i=step;
+        while (i>=0) { CdbEvent item=trace.event(i); if (item.object>0) { return cdbLifetime(trace,step,item.object); } i=i-1; }
+        return new Vector<int32>();
+    }
+    return new Vector<int32>();
+}
+int32 cdbTerminal(view<CdbTrace> trace,int32 at,bool live,bool standalone,bool replay) {
+    if (at<0 || at>=trace.count()) { raise CdbError.Format("selection outside trace"); }
+    TerminalScreen screen=new TerminalScreen();
+    TerminalPane left=new TerminalPane(); TerminalPane right=new TerminalPane();
+    TerminalEvent event=new TerminalEvent();
+    TerminalCursor cursor=new TerminalCursor(); TerminalCursor detail=new TerminalCursor();
+    cursor.selected=at;
+    TerminalTabs tabs=new TerminalTabs();
+    tabs.names.push("Locals"); tabs.names.push("Stack"); tabs.names.push("Threads"); if (live) { tabs.names.push("Stops"); } else { tabs.names.push("Lifetime"); }
+    TerminalInput jump=new TerminalInput(6); bool typing=false;
+    int32 tab=0; bool inspect=false; int32 prior= -1;
+    int32 command=0; int32 focus= -1;
+    screen.open();
+    while (true) {
+        int32 w=screen.columns; int32 h=screen.rows;
+        bool wide=w>=88; int32 split=w*57/100;
+        if (!wide) { split=w; }
+        left.place(1,4,split,h-6);
+        if (wide) { right.place(split+2,4,w-split-1,h-6); }
+        else { right.place(1,4,w,h-6); }
+        cursor.reveal(trace.count(),tuiClamp(h-7,1,160));
+        int32 step=cursor.selected;
+        if (prior!=step) { focus= -1; detail.selected=0; detail.top=0; prior=step; }
+        // Selecting another worker changes inspection, never the time cursor.
+        int32 observed=step;
+        if (focus>=0) { observed=focus; }
+        CdbEvent e=trace.event(observed);
+        int32 atRow=observed;
+        if (tab==2) { atRow=step; }
+        Vector<int32> rows=cdbTuiRows(trace,atRow,e,tab);
+        if (standalone && tab==0 && e.kind==10) {
+            // A local from a prior stop may have gone out of scope.
+            rows.clear();
+            int32 k=observed-1;
+            while (k>=0) {
+                CdbEvent priorLocal=trace.event(k);
+                if (priorLocal.frame!=e.frame || priorLocal.kind!=3) { break; }
+                rows.push(k); k=k-1;
+            }
+        }
+        if (live && tab==3) {
+            rows.clear();
+            int32 j=0;
+            while (j<trace.count()) {
+                CdbEvent current=trace.event(j);
+                if (current.kind==10) { rows.push(j); }
+                j=j+1;
+            }
+        }
+        detail.reveal(rows.size(),tuiClamp(h-7,1,160));
+        screen.begin();
+        if (w<38 || h<10) {
+            screen.label(1,1,w," CDB   Enlarge to 38 x 10   q quit","title");
+        } else {
+            string position="Step "+cdbDecimal(step)+" / "+cdbDecimal(trace.count()-1);
+            string caption=" CDB    /    RECORDING";
+            if (live) {
+                caption=" CDB    /    PAUSED";
+                if (replay) { caption=" CDB    /    REPLAY PAUSED"; }
+                if (step!=trace.count()-1) { caption=" CDB    /    HISTORY"; }
+            }
+            if (focus>=0) { caption=" CDB    /    LAST OBSERVED"; }
+            screen.label(1,1,w,caption,"title");
+            screen.label(w-17,1,18,position,"title");
+            screen.label(1,2,w," "+cdbTuiName(e.file)+":"+cdbDecimal(e.line)+"     Thread "+cdbDecimal(e.thread)+"    Frame "+cdbDecimal(e.frame),"muted");
+            screen.label(1,3,w," "+cdbKindName(e.kind)+"   "+cdbTuiEvent(e),"alert");
+            if (wide || !inspect) {
+                screen.panel(left,"TIMELINE    Line    Event",!inspect);
+                int32 i=0;
+                while (i<left.height-1 && cursor.top+i<trace.count()) {
+                    int32 n=cursor.top+i;
+                    CdbEvent item=trace.event(n);
+                    string style="normal"; string marker="  ";
+                    if (item.kind==7) { style="alert"; }
+                    if (step==n) { marker="> "; style="active"; }
+                    string row=marker+tuiCells(cdbDecimal(n),7)+tuiCells(cdbDecimal(item.line),7)+tuiCells(cdbKindName(item.kind),10)+cdbTuiEvent(item);
+                    screen.label(1,left.y+1+i,left.width,row,style);
+                    i=i+1;
+                }
+            }
+            if (wide || inspect) {
+                screen.panel(right,"INSPECT   /   "+tabs.names[tab]+"   ("+cdbDecimal(rows.size())+")",inspect);
+                int32 i=0;
+                while (i<right.height-1 && detail.top+i<rows.size()) {
+                    int32 n=rows[detail.top+i];
+                    CdbEvent item=trace.event(n);
+                    string label=cdbTuiEvent(item);
+                    if (tab==0 && item.object>0) {
+                        int32 atOwner=cdbObjectStep(trace,step,item.object);
+                        if (atOwner>=0) {
+                            CdbEvent owner=trace.event(atOwner);
+                            if (owner.kind==7) { label=label+" (destroyed)"; }
+                            else { if (item.kind==5) { label=label+" (view)"; }
+                            else { if (atOwner!=n) { label=label+" (moved)"; } } }
+                        }
+                    }
+                    if (tab==1) { label="Frame "+cdbDecimal(item.frame)+"   "+label; }
+                    if (tab==2) {
+                        string role="";
+                        if (standalone && item.thread==1) { role=" (main)"; }
+                        label="Thread "+cdbDecimal(item.thread)+role+"   "+label;
+                        if (item.thread==e.thread) { label="* "+label; }
+                    }
+                    if (tab==3 && live) { label=cdbTuiName(item.file)+":"+cdbDecimal(item.line)+"  Thread "+cdbDecimal(item.thread); }
+                    if (tab==3 && !live) { label="#"+cdbDecimal(item.object)+"   "+cdbKindName(item.kind)+"   "+label; }
+                    string style="normal";
+                    if (inspect && detail.selected==detail.top+i) { style="active"; }
+                    screen.label(right.x,right.y+1+i,right.width," "+tuiCells(cdbDecimal(n),6)+label,style);
+                    i=i+1;
+                }
+                if (rows.size()==0) { screen.label(right.x,5,right.width," No observations here","muted"); }
+            }
+            tabs.draw(screen,h-2);
+            int32 mark=1;
+            if (trace.count()>1) { mark=1+step*(w-1)/(trace.count()-1); }
+            screen.label(1,h-1,w,"","panel"); screen.label(1,h-1,mark,"","active"); screen.label(mark,h-1,1,"|","focus");
+            if (typing) { screen.label(1,h,w," Step: "+jump.text+"_    Enter Go    Esc Cancel","focus"); }
+            else { if (live) {
+                string help=" s Step  n Over  o Out  c Continue  q Quit    Tab Pane   1-4 Inspect   : Go to";
+                if (w<44) { help=" s Step n Next o Out c Run q Quit"; }
+                if (step!=trace.count()-1) { help=" End Latest stop   q Quit"; }
+                if (focus>=0 && step==trace.count()-1) { help=" s Step selected thread   End Return to stop   3 Threads   q Quit"; }
+                if (standalone && tab==2 && inspect) { help=" Up/Down Choose thread   Enter Switch   End Return to stop   q Quit"; }
+                screen.label(1,h,w,help,"focus");
+            } else { screen.label(1,h,w," q Quit  : Go to  Tab Pane  Arrows Move  Enter Jump  1-4 Inspect  Home/End  PgUp/PgDn","muted"); } }
+        }
+        screen.show(); screen.next(event);
+        string key=event.key;
+        if (key=="q" || key=="quit") { break; }
+        if (key=="size" || w<38 || h<10) { continue; }
+        if (typing) {
+            if (key=="escape") { typing=false; }
+            if (key=="enter" && jump.text!="") {
+                int32 target=cdbNumber(jump.text);
+                if (target<trace.count()) { cursor.selected=target; typing=false; inspect=false; }
+                else { jump.text=""; }
+            }
+            if (key=="backspace" || (key.length==1 && key[0]>=48 && key[0]<=57)) { jump.handle(event); }
+            continue;
+        }
+        if (live && key=="end") { focus= -1; cursor.selected=trace.count()-1; inspect=false; continue; }
+        if (live && focus>=0 && key=="s" && step==trace.count()-1) { command=100+e.thread; break; }
+        if (live && focus<0 && cursor.selected==trace.count()-1) {
+            if (key=="s") { command=81; break; }
+            if (key=="n") { command=82; break; }
+            if (key=="o") { command=83; break; }
+            if (key=="c") { command=84; break; }
+        }
+        if (key==":") { jump.text=""; typing=true; continue; }
+        if (key=="tab" || key=="backtab") { inspect=!inspect; continue; }
+        if (key=="escape") { inspect=false; continue; }
+        if (tabs.handle(event,w,h-2)) { tab=tabs.active; inspect=true; detail.selected=0; detail.top=0; continue; }
+        if (key=="click" && event.y==h-1 && event.x<=w) {
+            cursor.selected=((event.x-1)*(trace.count()-1)+(w-1)/2)/(w-1); inspect=false; continue;
+        }
+        if (standalone && tab==2 && key=="enter" && inspect && rows.size()>0) {
+            CdbEvent head=trace.event(rows[detail.selected]);
+            int32 j=step;
+            while (j>rows[detail.selected]) {
+                CdbEvent last=trace.event(j);
+                if (last.frame==head.frame && last.kind==10) { break; }
+                j=j-1;
+            }
+            focus=j; if (j==step) { focus= -1; }
+            tab=0; tabs.active=0; detail.selected=0; detail.top=0; inspect=true;
+            continue;
+        }
+        if (key=="enter" && inspect && rows.size()>0) { cursor.selected=rows[detail.selected]; inspect=false; continue; }
+        if (wide && (key=="click" || key=="wheel-up" || key=="wheel-down")) {
+            if (left.contains(event.x,event.y)) { inspect=false; }
+            if (right.contains(event.x,event.y)) { inspect=true; }
+        }
+        if (inspect) { detail.handle(event,right,rows.size()); }
+        else { cursor.handle(event,left,trace.count()); }
+    }
+    screen.close(); return command;
+}

@@ -1,0 +1,49 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-grpc
+
+clythroutine chat(int32 port,int32 seed) -> int32 {
+    GrpcStream call=new GrpcStream(2130706433,port,"localhost","/workshop.Events/Chat",8000);
+    call.send("ready");
+    if (!call.next() || call.message()!="go") { return 2; }
+    Vector<uint8> bytes=new Vector<uint8>();
+    bytes.resize(220000);
+    int32 i=0;
+    while (i<bytes.size()) { bytes[i]=cast<uint8>((i+seed)%256); i=i+1; }
+    string data=string_from_bytes(bytes);
+    call.send(data);
+    if (!call.next() || call.message()!=data) { return 3; }
+    call.send("");
+    call.finish();
+    if (!call.next() || call.message()!="" || call.next()) { return 4; }
+    return 0;
+}
+
+int32 main() {
+    ProcessControl args=new ProcessControl();
+    int32 port=0; int32 i=0;
+    while (args.argumentByte(1,i)>=0) {
+        int32 digit=args.argumentByte(1,i)-48;
+        if (digit<0 || digit>9 || i>=5) { return 1; }
+        port=port*10+digit; i=i+1;
+    }
+    Routine<int32> first=run chat(port,1);
+    Routine<int32> second=run chat(port,2);
+    int32 a=first.join();
+    int32 b=second.join();
+    if (a!=0 || b!=0) { return 5; }
+    GrpcStream failing=new GrpcStream(2130706433,port,"localhost","/workshop.Events/Fail",3000);
+    failing.send("open"); failing.finish();
+    if (!failing.next() || failing.message()!="partial") { return 8; }
+    bool failed=false;
+    try { failing.next(); }
+    catch (GrpcError.Status e) { failed=e.message=="gRPC status 3"; }
+    if (!failed) { return 9; }
+    GrpcStream stream=new GrpcStream(2130706433,port,"localhost","/workshop.Events/Stop",3000);
+    stream.send("ready");
+    if (!stream.next() || stream.message()!="go") { return 6; }
+    stream.cancel();
+    try { stream.send("again"); }
+    catch (GrpcError.Protocol e) { return 0; }
+    return 7;
+}

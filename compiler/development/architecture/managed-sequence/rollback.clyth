@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import sequence
+
+int32 drops=0;
+struct Item {
+    int32 id;
+    void on_free() { drops=drops+1; }
+}
+
+int32 main() {
+    Sequence<Item> sequence=new Sequence<Item>();
+    Item original=new Item();
+    original.id=19;
+    view<Item> before=original;
+
+    try { sequence.push(original); }
+    catch (Exception error) { return original.id+before.id; }
+
+    view<Item> current=sequence.at(0);
+    if (current.id!=19 || drops!=0) { return 1; }
+    before.id=76;
+    if (current.id!=76) { return 2; }
+    sequence=null;
+    if (drops!=1) { return 3; }
+    emitText("committed\n");
+    return 0;
+}

@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+exception MappedError { Bounds }
+
+struct MappedBytes {
+    private view<DMABuffer> backing;
+    private int32 start;
+    private int32 extent;
+
+    constructor(view<DMABuffer> owner, int32 start, int32 extent) {
+        this.backing=owner;
+        this.start=start;
+        this.extent=extent;
+    }
+
+    int32 read(int32 offset) {
+        if (offset<0 || offset>=this.extent || this.start<0 || offset>2147483647-this.start) {
+            raise MappedError.Bounds("byte offset outside mapped view");
+        }
+        int32 value=architectureMappedRead(this.backing,this.start+offset);
+        if (value<0) { raise MappedError.Bounds("byte offset outside mapped file"); }
+        return value;
+    }
+}
+
+MappedBytes mappedSubview(view<DMABuffer> owner, int32 start, int32 extent) {
+    return new MappedBytes(owner,start,extent);
+}
+

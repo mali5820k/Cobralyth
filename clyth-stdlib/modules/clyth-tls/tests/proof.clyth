@@ -1,0 +1,19 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import clyth-tls
+int32 main() {
+    try {
+        Vector<uint8> point=new Vector<uint8>(); Vector<uint8> message=new Vector<uint8>(); Vector<uint8> sig=new Vector<uint8>();
+        readBytes("point.bin",point); readBytes("message.bin",message); readBytes("sig.bin",sig);
+        if (point.size()==256) {
+            Vector<uint8> config=new Vector<uint8>(); readBytes("mode.bin",config);
+            Vector<uint8> digest=pkixHash(message,cast<int32>(config[1]));
+            if (config[0]==1) { x509VerifyPssDigest(point,digest,sig); } else { pkixVerifyV15Digest(point,digest,sig); }
+            return 0;
+        }
+        int32 width=32; if (point.size()==97) { width=48; }
+        Vector<uint8> hash=pkixHash(message,width); pkixVerifyEcdsa(point,width,hash,sig); return 0;
+    } catch (X509Error.DER e) { return 1; }
+      catch (X509Error.Profile e) { return 1; }
+      catch (X509Error.Signature e) { return 1; }
+}

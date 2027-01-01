@@ -1,0 +1,88 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Local only. Neither the user registry nor remote locations supply SDK modules.
+bool stdWord(int32 c) {
+    return (c>=65 && c<=90) || (c>=97 && c<=122) || (c>=48 && c<=57) || c==95 || c==45;
+}
+
+void stdImports(string source,view<Set<string>> names) {
+    int32 n=cast<int32>(source.length);
+    int32 i=0;
+    bool pending=false;
+    while (i<n) {
+        int32 c=textByte(source,i);
+        i=i+1;
+        if (c<=32) {continue;}
+        if (c==47 && i<n && source[i]=='/') {
+            while (i<n && textByte(source,i)!=10) {i=i+1;}
+            continue;
+        }
+        if (c==47 && i<n && source[i]=='*') {
+            i=i+1;
+            while (i+1<n && !(source[i]=='*' && source[i+1]=='/')) {i=i+1;}
+            i=i+2;
+            continue;
+        }
+        if (c==34 || c==39) {
+            pending=false;
+            while (i<n) {
+                int32 ch=textByte(source,i);
+                i=i+1;
+                if (ch==c) {break;}
+                if (ch==92) {i=i+1;}
+            }
+            continue;
+        }
+        if (!stdWord(c)) {
+            pending=false;
+            continue;
+        }
+        int32 start=i-1;
+        while (i<n && stdWord(textByte(source,i))) {i=i+1;}
+        if (pending) {
+            names.add(source.slice(start,i-start));
+            pending=false;
+        } else {pending=i-start==6 && source.slice(start,6)=="import";}
+    }
+}
+// The SDK builder orders these rows topologically and records each module's
+// transitive dependencies. No project state, network or registry is consulted.
+string inputPath(view<ProcessControl> process,int32 index) {
+    Vector<uint8> bytes=new Vector<uint8>();
+    int32 ch=process.argumentByte(index,0);
+    while (ch>=0) {
+        bytes.push(cast<uint8>(ch));
+        ch=process.argumentByte(index,bytes.size());
+    }
+    return string_from_bytes(bytes);
+}
+
+int32 main() {
+    ProcessControl process=new ProcessControl();
+    Set<string> names=new Set<string>();
+    stdImports(readTextFile(inputPath(process,1)),names);
+    Vector<string> rows=core_string_split(readTextFile(inputPath(process,2)),"\n");
+    Vector<string> plan=new Vector<string>();
+    int32 i=rows.size()-1;
+    while (i>=0) {
+        if (rows[i]!="") {
+            Vector<string> row=core_string_split(rows[i],"\t");
+            if (names.contains(row[0])) {
+                plan.push(rows[i]);
+                Vector<string> deps=core_string_split(row[1],",");
+                int32 j=0;
+                while (j<deps.size()) {
+                    names.add(deps[j]);
+                    j=j+1;
+                }
+            }
+        }
+        i=i-1;
+    }
+    i=plan.size();
+    while (i>0) {
+        i=i-1;
+        emitText(plan[i]+"\n");
+    }
+    return 0;
+}

@@ -1,0 +1,37 @@
+// SPDX-FileCopyrightText: 2014 Joseph Birr-Pixton <jpixton@gmail.com>
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: CC0-1.0 AND MIT
+// Adapted from cifra cf_gf128_mul and cf_gf128_double_le. See notices/cifra-COPYING.
+// The upstream authors dedicated their work to the public domain without warranty.
+// Two 64-bit lanes replace four 32-bit words. Both mask selections use unsigned arithmetic.
+uint64 ghWord(view<SecretBytes> b,int32 i) {
+    return cast<uint64>(aesWord(b,i))*4294967296+cast<uint64>(aesWord(b,i+4));
+}
+void ghMultiply(view<SecretBytes> x,view<SecretBytes> h) {
+    uint64 hi=ghWord(h,0); uint64 lo=ghWord(h,8);
+    uint64 zh=0; uint64 zl=0; int32 at=0;
+    while (at<16) {
+        uint64 bits=ghWord(x,at); int32 j=0;
+        while (j<64) {
+            uint64 mask=cast<uint64>(0)-bits/9223372036854775808;
+            zh=bit_xor(zh,bit_and(hi,mask)); zl=bit_xor(zl,bit_and(lo,mask));
+            uint64 reduction=bit_and(cast<uint64>(0)-lo%2,cast<uint64>(16212958658533785600));
+            lo=lo/2+(hi%2)*9223372036854775808;
+            hi=bit_xor(hi/2,reduction);
+            bits=bits*2; j=j+1;
+        }
+        at=at+8;
+    }
+    aesPutWord(x,0,cast<uint32>(zh/4294967296)); aesPutWord(x,4,cast<uint32>(zh));
+    aesPutWord(x,8,cast<uint32>(zl/4294967296)); aesPutWord(x,12,cast<uint32>(zl));
+}
+void ghSpan(view<SecretBytes> x,view<SecretBytes> h,view<Vector<uint8>> input,int32 start,int32 count) {
+    if (count<0 || start<0 || start>input.size()-count) { raise AesError.Extent("invalid GHASH extent"); }
+    int32 at=0;
+    while (at<count) {
+        int32 n=count-at; if (n>16) { n=16; }
+        int32 i=0;
+        while (i<n) { x.set(i,cast<uint8>(bit_xor(cast<uint32>(x.get(i)),cast<uint32>(input[start+at+i])))); i=i+1; }
+        ghMultiply(x,h); at=at+n;
+    }
+}

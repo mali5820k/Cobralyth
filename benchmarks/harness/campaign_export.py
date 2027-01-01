@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from common import BENCH, ROOT, encode
+from common import RESULTS, ROOT, encode
 from publish import publish, write
 
 
@@ -53,7 +53,7 @@ def partial_app(area, group):
 
 
 def export(area, target=None):
-    target = target or BENCH/'results'
+    target = target or RESULTS
     inputs = load(area/'inputs.json')
     groups = {}
     for name, *_ in inputs['commands']:

@@ -1,0 +1,66 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+exception OpenSslClientError { InvalidPeer, Transport, Closed }
+
+void openSslExpect(bool ok,string reason) {
+    if (!ok) { raise OpenSslClientError.InvalidPeer(reason); }
+}
+Vector<uint8> openSslBytes(view<SecretBytes> secret,int32 count) {
+    Vector<uint8> result=new Vector<uint8>(); result.reserve(count);
+    int32 i=0; while (i<count) { result.push(secret.get(i)); i=i+1; }
+    return result.transfer();
+}
+bool openSslDns(string name) {
+    if (name.length<1 || name.length>253) { return false; }
+    int64 i=0; int32 label=0; int32 last=0; bool lastLabelAlphabetic=false;
+    while (i<name.length) {
+        int32 c=cast<int32>(name[i]);
+        if (c==46) { if (label==0 || last==45) { return false; } label=0; }
+        else {
+            bool alpha=(c>=65 && c<=90) || (c>=97 && c<=122);
+            if (!alpha && (c<48 || c>57) && c!=45) { return false; }
+            if (label==0) { lastLabelAlphabetic=alpha; }
+            if (label==0 && c==45) { return false; } label=label+1; if (label>63) { return false; }
+        }
+        last=c; i=i+1;
+    }
+    return lastLabelAlphabetic && label>0 && last!=45;
+}
+// Return the four network-order octets as an int64. -1 means this is not a
+// canonical dotted-decimal IPv4 address. Hex, octal, abbreviated and integer
+// forms must not be interpreted as host addresses by a resolver.
+int64 openSslIPv4Literal(string host) {
+    if (host.length < 7 || host.length > 15) { return -1; }
+    int64 address = 0;
+    int64 at = 0;
+    int32 part = 0;
+    while (part < 4) {
+        int64 start = at;
+        int32 octet = 0;
+        while (at < host.length && host[at] != 46) {
+            int32 digit = cast<int32>(host[at])-48;
+            if (digit < 0 || digit > 9 || at-start >= 3 ||
+                (at > start && host[start] == 48)) { return -1; }
+            octet = 10*octet + digit;
+            if (octet > 255) { return -1; }
+            at=at+1;
+        }
+        if (at == start) { return -1; }
+        address = address*256 + cast<int64>(octet);
+        part=part+1;
+        if (part < 4) {
+            if (at == host.length) { return -1; }
+            at=at+1;
+        }
+    }
+    if (at != host.length) { return -1; }
+    return address;
+}
+// A negative result denotes a DNS identity. Malformed identities never reach a resolver.
+int64 openSslReferenceIPv4(string name) {
+    if (openSslDns(name)) { return -1; }
+    int64 address = openSslIPv4Literal(name);
+    openSslExpect(address>=0,"expected a DNS name or canonical IPv4 literal");
+    return address;
+}

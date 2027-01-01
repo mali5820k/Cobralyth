@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Run beside ca.der against a TLS service for api.example.test on 127.0.0.1:8443.
+import clyth-http
+int32 main() {
+    try {
+        Vector<uint8> anchors=new Vector<uint8>(); readBytes("ca.der",anchors);
+        SecretBytes noBearer=new SecretBytes(0);
+        HttpsGetResult response=httpsGetIPv4(2130706433,"api.example.test",8443,anchors,"/status",noBearer,65536);
+        emitText(httpsDecimal(response.status)+" "+response.body); emitByte(10); return 0;
+    } catch (Exception problem) { emitText(problem.message); emitByte(10); return 1; }
+}

@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: The Mbed TLS Contributors
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// The Montgomery product, fixed-schedule inverse, and exponentiation adapt
+// mbedtls-3.6.7/library/bignum_core.c. See PROVENANCE.md and LICENSE.mbedtls.
+// SecretBytes holds every multiword intermediate. Limb indexes are public.
+exception NativeRsaError { Input, Blinding, Fault }
+uint32 rsWord(view<SecretBytes> a,int32 k) {
+    int32 i=k*4;
+    return cast<uint32>(a.get(i))+cast<uint32>(a.get(i+1))*256+
+           cast<uint32>(a.get(i+2))*65536+cast<uint32>(a.get(i+3))*16777216;
+}
+void rsPut(view<SecretBytes> a,int32 k,uint32 v) {
+    int32 i=k*4; a.set(i,cast<uint8>(v)); a.set(i+1,cast<uint8>(v/256));
+    a.set(i+2,cast<uint8>(v/65536)); a.set(i+3,cast<uint8>(v/16777216));
+}
+uint32 rsSelect(uint32 a,uint32 b,uint32 bit) {
+    return bit_xor(a,bit_and(bit_xor(a,b),0-bit));
+}
+uint32 rsSubtract(view<SecretBytes> dst,view<SecretBytes> a,int32 offset,view<SecretBytes> b,int32 n) {
+    uint64 borrow=0; int32 j=0;
+    while (j<n) {
+        uint64 w=cast<uint64>(rsWord(a,offset+j))-cast<uint64>(rsWord(b,j))-borrow;
+        rsPut(dst,j,cast<uint32>(w)); borrow=cast<uint64>(cast<uint32>(w/4294967296)/2147483648); j=j+1;
+    }
+    return cast<uint32>(borrow);
+}
+uint32 rsAddMasked(view<SecretBytes> dst,view<SecretBytes> add,uint32 bit,int32 n) {
+    int32 j=0; uint64 carry=0;
+    while (j<n) {
+        uint64 w=carry+cast<uint64>(rsWord(dst,j))+cast<uint64>(bit_and(rsWord(add,j),0-bit));
+        rsPut(dst,j,cast<uint32>(w)); carry=w/4294967296; j=j+1;
+    }
+    return cast<uint32>(carry);
+}
+void rsHalf(view<SecretBytes> x,int32 n,uint32 high) {
+    int32 j=n; uint32 c=high;
+    while (j>0) {
+        j=j-1; uint32 v=rsWord(x,j); rsPut(x,j,v/2+c*2147483648); c=bit_and(v,1);
+    }
+}
+void rsPick(view<SecretBytes> dest,view<SecretBytes> a,view<SecretBytes> b,uint32 bit,int32 n) {
+    int32 j=0; while (j<n) { rsPut(dest,j,rsSelect(rsWord(a,j),rsWord(b,j),bit)); j=j+1; }
+}
+void rsCopy(view<SecretBytes> dest,view<SecretBytes> src,int32 n) {
+    int32 j=0; while (j<n) { rsPut(dest,j,rsWord(src,j)); j=j+1; }
+}
+void rsMla(view<SecretBytes> t,int32 pos,view<SecretBytes> x,uint32 y,int32 n) {
+    uint64 carry=0; int32 j=0;
+    while (j<n) {
+        uint64 v=cast<uint64>(rsWord(x,j))*cast<uint64>(y)+cast<uint64>(rsWord(t,pos+j))+carry;
+        rsPut(t,pos+j,cast<uint32>(v)); carry=v/4294967296; j=j+1;
+    }
+    uint64 end=cast<uint64>(rsWord(t,pos+n))+carry;
+    rsPut(t,pos+n,cast<uint32>(end));
+    rsPut(t,pos+n+1,rsWord(t,pos+n+1)+cast<uint32>(end/4294967296));
+}
+// t is independent and 2*n+2 limbs. dst may alias either factor.
+void rsMont(view<SecretBytes> dst,view<SecretBytes> a,view<SecretBytes> b,view<SecretBytes> modulus,
+            uint32 mm,view<SecretBytes> t,int32 n) {
+    int32 j=0; while (j<2*n+2) { rsPut(t,j,0); j=j+1; }
+    uint32 b0=rsWord(b,0); int32 i=0;
+    while (i<n) {
+        uint32 u=rsWord(a,i); uint32 v=(rsWord(t,i)+u*b0)*mm;
+        rsMla(t,i,b,u,n); rsMla(t,i,modulus,v,n); i=i+1;
+    }
+    uint32 borrow=rsSubtract(dst,t,n,modulus,n);
+    uint32 retain=bit_xor(rsWord(t,2*n),borrow);
+    j=0; while (j<n) { rsPut(dst,j,rsSelect(rsWord(dst,j),rsWord(t,n+j),retain)); j=j+1; }
+}
+void rsDouble(view<SecretBytes> a,view<SecretBytes> modulus,view<SecretBytes> tmp,int32 n) {
+    uint32 carry=rsAddMasked(a,a,1,n);
+    uint32 borrow=rsSubtract(tmp,a,0,modulus,n);
+    rsPick(a,tmp,a,bit_xor(carry,borrow),n);
+}
+void rsPublicExp(view<SecretBytes> out,view<SecretBytes> input,view<SecretBytes> modulus,uint32 mm,
+                 view<SecretBytes> t,int32 n) {
+    rsCopy(out,input,n);
+    int32 i=0; while (i<16) { rsMont(out,out,out,modulus,mm,t,n); i=i+1; }
+    rsMont(out,out,input,modulus,mm,t,n);
+}
+bool rsSame(view<SecretBytes> a,view<SecretBytes> b,int32 n) {
+    uint32 delta=0; int32 j=0;
+    while (j<n) { delta=bit_or(delta,bit_xor(rsWord(a,j),rsWord(b,j))); j=j+1; }
+    return delta==0;
+}
+// Mbed TLS gcd_modinv_odd uses two public-width iterations per input bit.
+void rsInverse(view<SecretBytes> q,view<SecretBytes> input,view<SecretBytes> modulus,int32 n) {
+    SecretBytes u=new SecretBytes(4*n); SecretBytes v=new SecretBytes(4*n);
+    SecretBytes d=new SecretBytes(4*n); SecretBytes t1=new SecretBytes(4*n);
+    SecretBytes t2=new SecretBytes(4*n); SecretBytes r=new SecretBytes(4*n);
+    rsCopy(u,input,n); rsCopy(v,modulus,n); rsPut(r,0,1);
+    int32 round=0; while (round<n*64) {
+        uint32 uodd=bit_and(rsWord(u,0),1); uint32 vodd=bit_and(rsWord(v,0),1);
+        uint32 both=bit_and(uodd,vodd); uint32 only=bit_and(uodd,bit_xor(vodd,1));
+        rsSubtract(d,v,0,u,n); rsPick(t1,d,u,both,n); rsPick(t2,u,v,only,n);
+        rsPick(t2,t2,d,both,n); rsHalf(t2,n,0);
+        uint32 swap=rsSubtract(d,t2,0,t1,n);
+        rsPick(u,t1,t2,swap,n); rsPick(v,t2,t1,swap,n);
+        uint32 borrow=rsSubtract(d,q,0,r,n); rsAddMasked(d,modulus,borrow,n);
+        rsPick(t1,d,r,both,n); rsPick(t2,r,q,only,n); rsPick(t2,t2,d,both,n);
+        uint32 carry=rsAddMasked(t2,modulus,bit_and(rsWord(t2,0),1),n);
+        rsHalf(t2,n,carry);
+        rsPick(r,t1,t2,swap,n); rsPick(q,t2,t1,swap,n); round=round+1;
+    }
+    uint32 delta=bit_xor(rsWord(v,0),1); int32 j=1;
+    while (j<n) { delta=bit_or(delta,rsWord(v,j)); j=j+1; }
+    if (delta!=0) { raise NativeRsaError.Blinding("RSA blinding inverse unavailable"); }
+}
+// Mbed TLS exp_mod_precompute_window, exp_mod and ct_uint_table_lookup.
+// A nibble divides every supported exponent byte exactly. Read all sixteen
+// rows in public order so the private nibble never becomes a memory address.
+void rsWindowSelect(view<SecretBytes> selected,view<SecretBytes> table,uint32 digit,int32 n) {
+    selected.erase();
+    int32 row=0;
+    while (row<16) {
+        uint32 diff=bit_xor(cast<uint32>(row),digit);
+        uint32 equal=1-bit_or(diff,0-diff)/2147483648;
+        int32 j=0; while (j<n) {
+            uint32 word=rsWord(table,row*n+j);
+            rsPut(selected,j,bit_or(rsWord(selected,j),bit_and(word,0-equal)));
+            j=j+1;
+        }
+        row=row+1;
+    }
+}
+void rsPrivateExp(view<SecretBytes> out,view<SecretBytes> base,view<SecretBytes> exponent,
+                  view<SecretBytes> one,view<SecretBytes> modulus,uint32 mm,view<SecretBytes> t,int32 n) {
+    if (n<1 || n>128) { raise NativeRsaError.Input("RSA limb count outside profile"); }
+    SecretBytes table=new SecretBytes(16*n*4); SecretBytes selected=new SecretBytes(4*n);
+    rsCopy(selected,one,n); int32 row=0;
+    while (row<16) {
+        if (row==1) { rsCopy(selected,base,n); }
+        if (row>=2) { rsMont(selected,selected,base,modulus,mm,t,n); }
+        int32 k=0; while (k<n) { rsPut(table,row*n+k,rsWord(selected,k)); k=k+1; }
+        row=row+1;
+    }
+    rsCopy(out,one,n); int32 i=exponent.size();
+    while (i>0) {
+        i=i-1; uint32 octet=cast<uint32>(exponent.get(i)); int32 half=0;
+        while (half<2) {
+            uint32 digit=octet/16; octet=bit_and(octet*16,255);
+            int32 step=0; while (step<4) { rsMont(out,out,out,modulus,mm,t,n); step=step+1; }
+            rsWindowSelect(selected,table,digit,n);
+            rsMont(out,out,selected,modulus,mm,t,n); half=half+1;
+        }
+    }
+}

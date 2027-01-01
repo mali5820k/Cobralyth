@@ -1,0 +1,37 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Anonymous package assets only. Each redirect is parsed as a new request,
+// resolved separately and authenticated against the same local trust policy.
+HttpsGetResult httpsReadPublicOrigin(view<HttpsLocation> endpoint,view<Vector<uint8>> anchors,int32 limit){
+    Vector<int32> addresses=new Vector<int32>();addresses.resize(64);
+    int32 n=1;
+    int64 address=openSslReferenceIPv4(endpoint.dns);
+    if (address>=0) { addresses[0]=cast<int32>(address); }
+    else {
+        n=resolveIPv4(endpoint.dns,addresses);
+    }
+    if(n<1){raise HttpsReadError.Configuration("could not resolve the IPv4 HTTPS origin");}
+    SecretBytes anonymous=new SecretBytes(0);
+    // An authenticated response, a failed identity check, and an HTTP error
+    // belong to this origin. No retry changes those outcomes. Address retries
+    // are restricted to TCP connection setup, before application bytes are sent.
+    HttpsResponseReader reader=new HttpsResponseReader(limit);
+    SecretBytes headers=httpsGetHeaders(endpoint.dns,endpoint.port,endpoint.path,anonymous);
+    OpenSslClientChannel channel=openSslConnectIPv4Candidates(addresses,n,endpoint.port,3000,anchors,endpoint.dns);
+    httpsSendHeaders(channel,headers);
+    HttpsGetStream stream=new HttpsGetStream(channel.transfer(),reader.transfer());
+    return stream.readAll();
+}
+string httpsPublicGet(string url,view<Vector<uint8>> anchors,int32 limit) {
+    if(url.length<9 || httpsRange(url,0,8)!="https://"){raise HttpsReadError.Configuration("an absolute HTTPS URL is required");}
+    HttpsLocation endpoint=httpsRedirectTarget("",443,url);int32 hops=0;
+    while(hops<=5){
+        HttpsGetResult reply=httpsReadPublicOrigin(endpoint,anchors,limit);
+        if(reply.status==200){return reply.body;}
+        if(!httpsRedirectStatus(reply.status)){raise HttpsReadError.Response("origin returned HTTP "+httpsDecimal(reply.status));}
+        if(hops==5){raise HttpsReadError.Limit("too many HTTPS redirects");}
+        HttpsLocation next=httpsRedirectTarget(endpoint.dns,endpoint.port,reply.location);
+        endpoint.dns=next.dns;endpoint.port=next.port;endpoint.path=next.path;hops=hops+1;
+    }
+    raise HttpsReadError.Limit("too many HTTPS redirects");
+}

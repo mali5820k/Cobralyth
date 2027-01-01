@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+string testArg(view<ProcessControl> p,int32 n) {
+    Vector<uint8> bytes=new Vector<uint8>(); int32 i=0; int32 b=p.argumentByte(n,i);
+    while (b>=0) { bytes.push(cast<uint8>(b)); i=i+1; b=p.argumentByte(n,i); }
+    return string_from_bytes(bytes);
+}
+int32 main() {
+    try {
+        ProcessControl process=new ProcessControl();
+        Vector<uint8> root=new Vector<uint8>(); Vector<uint8> leaf=new Vector<uint8>();
+        readBytes("root.der",root); readBytes("leaf.der",leaf);
+        string mode=testArg(process,3);
+        if (mode=="path") {
+            Vector<uint8> pool=new Vector<uint8>(); readBytes("pool.der",pool);
+            Vector<uint8> authenticated=x509VerifyServerPath(leaf,pool,root,testArg(process,1),testArg(process,2));
+            leaf.clear(); root.clear(); pool.clear();
+            FileStream output=new FileStream("authenticated.bin","wb");
+            output.write(authenticated,0,authenticated.size()); output.close(); return 0;
+        }
+        Vector<uint8> key=x509VerifyDirectServer(leaf,root,testArg(process,1),testArg(process,2));
+        if (mode=="verify") {
+            Vector<uint8> digest=new Vector<uint8>(); Vector<uint8> sig=new Vector<uint8>();
+            readBytes("transcript.bin",digest); readBytes("signature.bin",sig);
+            leaf.clear(); root.clear();
+            x509VerifyTls13Server(key,digest,sig);
+        }
+        if (mode=="math") {
+            Vector<uint8> operand=new Vector<uint8>(); readBytes("operand.bin",operand);
+            Vector<uint8> res=x509RsaPublic(key,0,key.size(),operand,0);
+            FileStream out=new FileStream("power.bin","wb"); out.write(res,0,res.size()); out.close();
+        }
+        return 0;
+    } catch (Exception error) { emitText(error.message); emitByte(10); return 1; }
+}

@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-math
+int32 square(int32 x) { return mathMul(x,x); }
+int32 main() {
+    int32 slope=mathDerivative(square,mathInt(3),mathRatio(1,16));
+    int32 area=mathIntegral(square,0,mathOne(),64);
+    emitText("Slope at 3: "+mathText(slope,2)+"\n");
+    emitText("Area from 0 to 1: "+mathText(area,4)+"\n");
+    return 0;
+}

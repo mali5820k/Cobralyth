@@ -2,13 +2,13 @@
 
 The [native algorithm qualification](V1-NATIVE-ALGORITHMS.md) records the four focused comparisons and the change from benchmark-local heapsort to the library integer sort.
 
-The maintained unattended entrypoint is `./benchmark.sh`. [Campaign preparation, selection, resumption and publication](CAMPAIGNS.md)
+From the compiler checkout run `./build.sh` then `./benchmark.sh smoke` for a Clyth-only rehearsal. The maintained unattended entrypoint is `./benchmark.sh`. [Campaign preparation, selection, resumption and publication](CAMPAIGNS.md)
 
-The [V1.0.0 qualification report](results/V1.0.0.md) compares all eight languages and both .NET execution modes. The [frozen selection](results/releases/v1.0.0.json) identifies the exact release and measurement records.
+The [benchmark guide](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html#workloads) describes the release workloads and displays the two most recent campaigns. The [release dataset](https://mali5820k.github.io/clyth-docs/assets/benchmarks/releases.json) identifies each measured application, compiler or runtime, host and workload. The [endurance dataset](https://mali5820k.github.io/clyth-docs/assets/benchmarks/endurance.json) covers sustained HTTP/1.1 and collection workloads.
 
-Start with [the published results](results/latest.json), [the summary CSV](results/summary.csv) or [the historical chart series](results/charts/history.csv). Each measurement identifies the application, compiler or runtime, host, workload semantics and raw evidence. These files can be copied to another repository. Regeneration uses only the retained measurements.
+Running a campaign generates `results/latest.json`, `results/summary.csv` and chart data locally. The source archive includes the runners and schema. Download the datasets above for existing measurements.
 
-Run the following commands from the repository root on Linux. Build the qualified production compiler with `./build_bootstrapped_binary.sh` first. Private builds, logs and caches go under `.build/`. Select CPUs in the process affinity mask and leave the machine idle during timings.
+Run the following commands from the repository root on Linux. Use the [extracted Linux SDK and preparation commands](CAMPAIGNS.md). The [four-hour endurance suite](CAMPAIGNS.md#extended-endurance-suite) covers eight languages, a persistent web service and three collection lifecycles. Private builds, logs and caches go under `.build/`. Select CPUs in the process affinity mask and leave the machine idle during timings.
 
 ## Collections and release kernels
 
@@ -50,7 +50,11 @@ For managed runtimes, `--jit-startup` adds separate fresh-process launch/parse/e
 
 ## HTTP
 
-The qualified HTTP/2 workload uses plaintext prior knowledge, one connection, 16 outstanding streams, a 13-byte response, and separate pinned server and client CPUs. Clyth and native inline C serve the same response. Upstream C's file handler is a separate series. The H2 build requires the bundled SDK and source archives, Python with tar extraction filters, CMake, Ninja, Make and Perl. Wire validation needs libnghttp2 and local loopback access.
+For the v1.1.0 release comparison, use the [campaign commands](CAMPAIGNS.md) and [framework configurations](HTTP-APPLICATIONS.md). The sustained trials use eight persistent connections. Compare their rates separately from the single-connection tests below.
+
+### Single-connection controls
+
+The focused HTTP/2 workload uses plaintext prior knowledge, one connection, 16 outstanding streams, a 13-byte response, and separate pinned server and client CPUs. Clyth and native inline C serve the same response. Upstream C's file handler is a separate series. The H2 build requires the bundled SDK and source archives, Python with tar extraction filters, CMake, Ninja, Make and Perl. Wire validation needs libnghttp2 and local loopback access.
 
 ~~~sh
 python3 -B benchmarks/harness/h2_build.py --native --out .build/h2-release -j 4
@@ -61,7 +65,7 @@ python3 -B benchmarks/harness/import_campaign.py --h2 .build/h2-timing/h2o-pair.
 
 The native build checks archive digests, uses static musl linking and saves its build commands, application and executable hashes. Add `--keep-build` to retain dependency build trees. The H2 driver supports `--throughput-only` after wire validation. Run `--hardware-counters` separately with permission to access PMU events. Its results are diagnostic. The release evidence also includes allocation attribution and balanced shutdown from separately instrumented processes. [Wire, build and cleanup evidence](../tests/release/README.md)
 
-HTTP/1.1 uses a single persistent connection, a sequential validating Python client, plaintext and the same 13-byte inline response. Its throughput includes client limitations. The V1.0.0 run measured C++ POSIX, Rust TCP, Go net/http, Node HTTP, Java Netty, Java Spring Boot and two ASP.NET Core/Kestrel builds (tiered JIT and Native AOT). The Java builds use source and target level 17 with the installed JDK 25. The project-local Maven 3.9.9 binary distribution was verified against SHA-512 a555254d6b53d267965a3404ecb14e53c3827c09c3b94b5678835887ab404556bfaf78dcfe03ba76fa2508649dca8531c74bca4d5846513522404d48e8c4ac8b. Dependency preparation requires access to Maven Central once. HTTP timing builds use the offline cache. Supply the installed Maven path to both commands.
+The sequential HTTP/1.1 control uses a single persistent connection, a sequential validating Python client, plaintext and the same 13-byte inline response. Its throughput includes client limitations. The V1.0.0 run measured C++ POSIX, Rust TCP, Go net/http, Node HTTP, Java Netty, Java Spring Boot and two ASP.NET Core/Kestrel builds (tiered JIT and Native AOT). The Java builds use source and target level 17 with the installed JDK 25. The project-local Maven 3.9.9 binary distribution was verified against SHA-512 a555254d6b53d267965a3404ecb14e53c3827c09c3b94b5678835887ab404556bfaf78dcfe03ba76fa2508649dca8531c74bca4d5846513522404d48e8c4ac8b. Dependency preparation requires access to Maven Central once. HTTP timing builds use the offline cache. Supply the installed Maven path to both commands.
 
 ~~~sh
 python3 -B benchmarks/harness/prepare_java.py --maven /path/to/mvn
@@ -77,10 +81,10 @@ python3 -B tests/benchmarks/test_publication.py
 
 The [versioned schema](results/schema-v1.json) describes the public index. Raw files under `results/raw/` are gzip-compressed and named for the SHA-256 of their uncompressed contents. Small content-addressed supplements carry additional host, diagnostic and provenance evidence. `results/history/v1/` keeps each run, including exploratory runs. Publication refuses a changed historical record. The newest qualified results for each comparison configuration, release and implementation appear in `latest.json`. Consumers can fetch the index without fetching raw samples. Join stable workload, machine and build IDs to their dictionaries. Compare like units, measurement phases and workload configurations on the same host. Content digests identify source inputs even for a checkout without Git metadata.
 
-Raw samples retain their order, including outliers. The summary reports sample count, median, range, standard deviation, coefficient of variation, IQR and a distribution-free median confidence interval when sample count permits. Paired ratios use the lane divided by its native C control in the same block. A lower ratio favors the lane for latency and a higher one favors it for throughput. Tiny median differences inside the uncertainty of the comparison do not establish a speed lead. The [chart table](results/charts/history.csv) keeps distinct release and toolchain identities for trends.
+Raw samples retain their order, including outliers. The summary reports sample count, median, range, standard deviation, coefficient of variation, IQR and a distribution-free median confidence interval when sample count permits. Paired ratios use the lane divided by its native C control in the same block. A lower ratio favors the lane for latency and a higher one favors it for throughput. Tiny median differences inside the uncertainty of the comparison do not establish a speed lead. The local chart table `results/charts/history.csv` keeps distinct release and toolchain identities for trends.
 
-The preceding production confirmation measured 417,188 req/s for Clyth, 416,992 for native inline C and 350,157 for the native file handler across 24 blocks. Older qualified runs remain accessible alongside that confirmation. The 262,144-key managed insertion test measured 62.01 ns/op for Clyth and 59.45 ns/op for its inline C control. Publication retains such gaps alongside favorable cases.
+The historical 24-block single-connection HTTP/2 test measured 417,188 req/s for Clyth, 416,992 for native inline C and 350,157 for the native file handler on its original build. The 262,144-key managed insertion test measured 62.01 ns/op for Clyth and 59.45 ns/op for its inline C control. Publication retains such gaps alongside favorable cases.
 
-The [benchmark summary](SUMMARY.md) compares the language results and investigates four timing differences. [Historical campaign inventory](../historical/benchmarks/README.md) maps the retired drivers and their unique workloads.
+The [benchmark summary](SUMMARY.md) compares the language results and investigates four timing differences. Historical campaign inventory in the full repository maps the retired drivers and their unique workloads.
 
 The [concurrent HTTP and sustained efficiency portfolio](HTTP-APPLICATIONS.md) includes framework versions, affinity, protocols, natural GC and native lifecycle measurements, and reproduction commands. The [production packaging audit](CODEGEN-AUDIT.md) verifies the collection dependency boundary.

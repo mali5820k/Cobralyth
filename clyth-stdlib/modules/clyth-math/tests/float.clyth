@@ -1,0 +1,39 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-math
+uint64 word64(view<Vector<uint8>> data,int32 at) {
+    uint64 n=cast<uint64>(0);
+    int32 i=0;
+    while (i<8) { n=n*256+cast<uint64>(data[at+i]); i=i+1; }
+    return n;
+}
+void store64(view<Vector<uint8>> dst,uint64 n) {
+    int32 k=0;
+    while (k<8) { dst.push(cast<uint8>(n%256)); n=n/256; k=k+1; }
+}
+int32 main() {
+    FileStream input=new FileStream("inputs.bin","rb");
+    FileStream output=new FileStream("results.bin","wb");
+    Vector<uint8> data=new Vector<uint8>();
+    Vector<uint8> dst=new Vector<uint8>();
+    data.resize(16);
+    while (true) {
+        int32 size=input.read(data,0,16);
+        if (size==0) { break; }
+        if (size!=16) { return 1; }
+        uint64 a=word64(data,0);
+        uint64 b=word64(data,8);
+        dst.clear();
+        store64(dst,f64Add(a,b));
+        store64(dst,f64Sub(a,b));
+        store64(dst,f64Mul(a,b));
+        store64(dst,f64Div(a,b));
+        store64(dst,f64Sqrt(a));
+        store64(dst,f64FromInt(cast<int64>(a)));
+        if (f64Equal(a,b)) { dst.push(1); } else { dst.push(0); }
+        if (f64Less(a,b)) { dst.push(1); } else { dst.push(0); }
+        if (output.write(dst,0,dst.size())!=dst.size()) { return 2; }
+    }
+    input.close(); output.close();
+    return 0;
+}

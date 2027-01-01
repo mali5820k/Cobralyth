@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+exception BinaryError { Bounds }
+
+struct BoundedBytes : Protocols(Copyable<BoundedBytes>) {
+    private view<Vector<uint8>> backing;
+    private int32 start;
+    private int32 extent;
+
+    constructor(view<Vector<uint8>> storage, int32 start, int32 count) {
+        this.backing = storage;
+        this.start = start;
+        this.extent = count;
+    }
+
+    BoundedBytes shallowCopy() {
+        return new BoundedBytes(this.backing,this.start,this.extent);
+    }
+
+    int32 readLE16(int32 offset) {
+        if (this.start < 0 || this.start > this.backing.size() || this.extent < 0 ||
+            this.extent > this.backing.size()-this.start) {
+            raise BinaryError.Bounds("byte region outside its backing storage");
+        }
+        if (offset < 0 || this.extent < 2 || offset > this.extent-2) {
+            raise BinaryError.Bounds("16-bit read outside the byte region");
+        }
+        int32 index = this.start+offset;
+        return cast<int32>(this.backing[index]) + 256*cast<int32>(this.backing[index+1]);
+    }
+}
+
+int32 main() {
+    Vector<uint8> packet = [255,52,18,99];
+    BoundedBytes region = new BoundedBytes(packet,1,2);
+    if (region.readLE16(0)!=4660) { return 1; }
+    packet[1]=53;
+    if (region.readLE16(0)!=4661) { return 2; }
+    try { if (region.readLE16(1)==0) { return 3; } }
+    catch (BinaryError.Bounds bounds) { return 0; }
+    return 4;
+}

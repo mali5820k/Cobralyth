@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cdb
+import clyth-tls
+
+void observe(view<CdbTrace> trace,string kind,int32 frame,int32 line,string name,string value,int32 object) {
+    CdbEvent event=cdbEvent(kind,1,frame,"main.clyth",line,5);
+    event.name=name;
+    event.value=value;
+    event.object=object;
+    if (kind=="move") { event.target=frame; }
+    trace.record(event);
+}
+
+string fingerprint(view<Sha256> hasher,string input,view<CdbTrace> trace) {
+    observe(trace,"enter",2,16,"fingerprint","",0);
+    Vector<uint8> bytes=string_to_bytes(input);
+    int32 length=bytes.size();
+    hasher.update(bytes,0,length); observe(trace,"local",2,19,"length",cdbDecimal(length),0);
+    string hex=hasher.finishHex(); observe(trace,"local",2,20,"sha256",hex,0);
+    observe(trace,"leave",2,21,"fingerprint","",0);
+    return hex;
+}
+
+CdbTrace loadOriginal(string path) {
+    if (path.length==0) { return new CdbTrace(); }
+    return cdbLoad(path);
+}
+
+int32 runFingerprint() {
+    ProcessControl process=new ProcessControl();
+    string output=cdbArg(process,1);
+    string argument=cdbArg(process,2);
+    string original=cdbArg(process,3);
+    string fork=cdbArg(process,4);
+    if (output.length==0 || output==original || (original.length==0 && (argument.length==0 || argument==output))) {
+        emitText("fingerprint TRACE INPUT-FILE or fingerprint TRACE REPLACEMENT ORIGINAL [INPUT-STEP]\n");
+        return 2;
+    }
+    CdbTrace previous=loadOriginal(original);
+    string input="";
+    if (original.length==0) {
+        Vector<uint8> data=new Vector<uint8>();
+        readBytes(argument,data);
+        input=string_from_bytes(data);
+    } else {
+        CdbEvent recorded=previous.event(3);
+        input=recorded.value;
+        if (fork.length>0) {
+            if (cdbNumber(fork)!=3) { raise CdbError.Replay("select the file contents at step 3"); }
+            input=argument;
+        }
+    }
+    CdbTrace trace=new CdbTrace();
+    observe(trace,"enter",1,55,"file","",0);
+    Sha256 context=new Sha256(); observe(trace,"own",1,56,"context","Sha256",1);
+    view<Sha256> borrowed=context; observe(trace,"borrow",1,57,"borrowed","Sha256",1);
+    observe(trace,"input",1,58,"contents",input,0);
+    string hex=fingerprint(borrowed,input,trace);
+    Sha256 completed=context.transfer(); observe(trace,"move",1,60,"completed","Sha256",1);
+    observe(trace,"local",1,61,"sha256",hex,0);
+    completed=null; observe(trace,"destroy",1,62,"completed","",1);
+    observe(trace,"leave",1,63,"file","",0);
+    if (original.length>0) {
+        if (fork.length>0) { cdbVerifyTape(previous,trace,3,input); }
+        else { if (cdbDifference(previous,trace)>=0) { raise CdbError.Replay("fingerprint replay diverged"); } }
+    }
+    trace.save(output);
+    emitText(hex); emitByte(10);
+    return 0;
+}
+int32 main() {
+    try { return runFingerprint(); }
+    catch (Exception error) { emitText(error.message); emitByte(10); return 1; }
+}

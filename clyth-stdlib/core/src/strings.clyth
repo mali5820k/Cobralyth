@@ -1,0 +1,121 @@
+// Counted byte strings. Offsets include embedded zero bytes.
+int64 string_length(string value) { return value.length; }
+int32 string_equals(string left, string right) {
+    if (left == right) { return 1; }
+    return 0;
+}
+int32 string_is_empty(string value) {
+    if (value.length == 0) { return 1; }
+    return 0;
+}
+bool string_matches_at(string value, int64 at, string pattern) {
+    return intrinsic_TextMatchesAt(value,at,pattern);
+}
+int64 core_string_find_tail(string value,string needle,int64 start,int64 limit) {
+    int32 first=textByte(needle,0);
+    while (start<=limit) {
+        int64 candidate=intrinsic_TextFindByte(value,start,limit+1,cast<char>(first));
+        if (candidate<0) { return -1; }
+        if (string_matches_at(value,candidate,needle)) { return candidate; }
+        start=candidate+1;
+    }
+    return -1;
+}
+int64 core_string_find_from(string value,string needle,int64 start) {
+    return intrinsic_TextFindWindow(value,needle,start);
+}
+int32 string_starts_with(string value, string prefix) {
+    if (string_matches_at(value, 0, prefix)) { return 1; }
+    return 0;
+}
+int32 string_ends_with(string value, string suffix) {
+    if (string_matches_at(value, value.length - suffix.length, suffix)) { return 1; }
+    return 0;
+}
+int64 string_find(string value, string needle) {
+    return core_string_find_from(value,needle,0);
+}
+int32 string_contains(string value, string needle) {
+    if (string_find(value, needle) >= 0) { return 1; }
+    return 0;
+}
+
+string string_storage(int64 count) { return " ".repeat(count); }
+string string_slice(string value,int64 offset,int64 length) { return value.slice(offset,length); }
+string string_copy(string value) { return value; }
+string string_concat(string left,string right) { return left+right; }
+string string_concat3(string first,string second,string third) { return first+second+third; }
+
+string string_from_bytes(view<Vector<uint8>> bytes) {
+    return intrinsic_TextFromBytes(bytes);
+}
+Vector<uint8> string_to_bytes(string value) {
+    Vector<uint8> bytes=new Vector<uint8>();
+    intrinsic_TextWriteBytes(bytes,value);
+    return bytes;
+}
+
+// Ported from the compiler-owned intrinsic string methods. Positions are byte
+// offsets, and case conversion changes ASCII only.
+struct StringRange {
+    int64 start; int64 end;
+    constructor(int64 first,int64 last) { this.start=first; this.end=last; }
+}
+string core_string_copy(string value) { return value; }
+string core_string_view(string value,view<StringRange> range) {
+    if (range.start<0 || range.end<range.start || range.end>value.length) { return ""; }
+    return value.slice(range.start,range.end-range.start);
+}
+string core_string_lowercase(string value) {
+    int64 i=0;
+    while (i<value.length) {
+        char c=value[i]; if (c>='A' && c<='Z') { value[i]=cast<char>(cast<int32>(c)+32); }
+        i=i+1;
+    }
+    return value;
+}
+string core_string_capitalize(string value) {
+    if (value.length>0) {
+        char c=value[0]; if (c>='a' && c<='z') { value[0]=cast<char>(cast<int32>(c)-32); }
+    }
+    return value;
+}
+bool core_string_contains(string value,string needle) { return core_string_find_from(value,needle,0)>=0; }
+string core_string_remove_last(string value,string needle) {
+    if (needle.length==0) { return value; }
+    // Only the rightmost match contributes to the result. Work backwards,
+    // preserving overlapping matches without revisiting discarded prefixes.
+    int64 found=value.length-needle.length;
+    int32 first=textByte(needle,0);
+    while (found>=0) {
+        if (textByte(value,cast<int32>(found))==first && string_matches_at(value,found,needle)) {
+            int64 after=found+needle.length;
+            return intrinsic_TextJoinSlices(value,0,found,value,after,value.length-after);
+        }
+        found=found-1;
+    }
+    return value;
+}
+string core_string_remove_all(string value,string needle) {
+    if (needle.length==0) { return value; }
+    int64 count=0; int64 at=core_string_find_from(value,needle,0);
+    while (at>=0) { count=count+1; at=core_string_find_from(value,needle,at+needle.length); }
+    if (count==0) { return value; }
+    string result=string_storage(value.length-count*needle.length);
+    int64 src=0; int64 dest=0; at=core_string_find_from(value,needle,0);
+    while (src<value.length) {
+        if (src==at) { src=src+needle.length; at=core_string_find_from(value,needle,src); }
+        else { result[dest]=value[src]; dest=dest+1; src=src+1; }
+    }
+    return result;
+}
+Vector<string> core_string_split(string value,string separator) {
+    Vector<string> parts=new Vector<string>();
+    if (separator.length==0) { parts.push(value); return parts; }
+    int64 start=0; int64 at=core_string_find_from(value,separator,0);
+    while (at>=0) {
+        parts.push(value.slice(start,at-start)); start=at+separator.length;
+        at=core_string_find_from(value,separator,start);
+    }
+    parts.push(value.slice(start,value.length-start)); return parts;
+}

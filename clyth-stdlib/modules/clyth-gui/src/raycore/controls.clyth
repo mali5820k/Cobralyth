@@ -1,0 +1,71 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND Zlib
+// SPDX-FileCopyrightText: Copyright (c) 2014-2023 Ramon Santamaria (@raysan5)
+// Provenance (raygui): GuiButton interaction, GetTextBounds, GuiListViewEx scrolling, row hit testing, and GetTextIcon adapted to explicit caller-provided input and style.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Altered raygui 4.0 port. GuiButton state transition, GetTextBounds,
+// GuiListViewEx viewport, and GetTextIcon. Style and input state are explicit.
+// The full original notice is in licenses/raygui-LICENSE.
+struct RayButtonResult {
+    int32 state; bool activated;
+    constructor(int32 state,bool activated){this.state=state;this.activated=activated;}
+}
+
+RayButtonResult rayButtonState(view<RayBox> bounds,int32 x,int32 y,bool down,bool released,int32 state,bool locked,bool dragging) {
+    if(state!=3 && !locked && !dragging && rayContains(bounds,x,y)){
+        if(down){return new RayButtonResult(2,released);}
+        return new RayButtonResult(1,released);
+    }
+    return new RayButtonResult(state,false);
+}
+
+int32 rayPixel(int64 v){return cast<int32>(rayBound(v,cast<int64>(0)-2147483647-1,2147483647));}
+
+RayBox rayTextBounds(view<RayBox> box,int32 border,int32 padding,bool rightAligned) {
+    int64 pad=cast<int64>(padding); int64 inset=cast<int64>(border)+pad;
+    int64 x=cast<int64>(box.x)+cast<int64>(border);
+    if(rightAligned){x=x-pad;}else{x=x+pad;}
+    return new RayBox(rayPixel(x),rayPixel(cast<int64>(box.y)+inset),
+        rayPixel(cast<int64>(box.width)-2*inset),rayPixel(cast<int64>(box.height)-2*inset));
+}
+
+struct RayListWindow {
+    int32 first; int32 count; bool scrollBar; int32 x; int32 y;
+    int32 width; int32 height; int32 stride;
+    private int32 clipX; private int32 clipY; private int64 clipRight; private int64 clipBottom;
+    constructor(view<RayBox> box,int32 items,int32 index,int32 rowHeight,int32 spacing,int32 border,int32 barWidth) {
+        if(items<0 || rowHeight<=0 || spacing<0 || box.height<0){return;}
+        this.clipX=box.x;this.clipY=box.y;
+        this.clipRight=cast<int64>(box.x)+cast<int64>(box.width);this.clipBottom=cast<int64>(box.y)+cast<int64>(box.height);
+        int64 step=cast<int64>(rowHeight)+cast<int64>(spacing);
+        if(step>2147483647){return;}
+        this.stride=cast<int32>(step); this.scrollBar=step*cast<int64>(items)>cast<int64>(box.height);
+        this.count=cast<int32>(rayBound(cast<int64>(box.height)/step,0,cast<int64>(items)));
+        if(index>=0 && index<=items-this.count){this.first=index;}
+        this.x=rayPixel(cast<int64>(box.x)+cast<int64>(spacing)); this.y=rayPixel(cast<int64>(box.y)+cast<int64>(spacing)+cast<int64>(border));
+        this.width=rayPixel(cast<int64>(box.width)-2*cast<int64>(spacing)-cast<int64>(border));
+        if(this.scrollBar){this.width=rayPixel(cast<int64>(this.width)-cast<int64>(barWidth));}
+        this.height=rowHeight;
+    }
+    int32 hit(int32 x,int32 y) {
+        if(x<this.clipX || y<this.clipY || cast<int64>(x)>=this.clipRight || cast<int64>(y)>=this.clipBottom){return 0-1;}
+        int64 dx=cast<int64>(x)-cast<int64>(this.x); int64 dy=cast<int64>(y)-cast<int64>(this.y);
+        if(this.stride<=0 || dx<0 || dx>=cast<int64>(this.width) || dy<0){return 0-1;}
+        int64 offset=dy/cast<int64>(this.stride);
+        if(offset>=cast<int64>(this.count) || dy%cast<int64>(this.stride)>=cast<int64>(this.height)){return 0-1;}
+        return this.first+cast<int32>(offset);
+    }
+}
+
+struct RayIconPrefix {
+    int32 icon; int32 bytes;
+    constructor(string text) {
+        this.icon=0-1;
+        if(text.length==0 || text[0]!='#'){return;}
+        int32 p=1; int32 value=0;
+        while(p<4 && cast<int64>(p)<text.length && text[p]>='0' && text[p]<='9'){
+            value=value*10+cast<int32>(text[p])-48;p=p+1;
+        }
+        if(cast<int64>(p)<text.length && text[p]=='#'){this.icon=value;this.bytes=p+1;}
+    }
+}

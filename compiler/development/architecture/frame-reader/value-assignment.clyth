@@ -1,0 +1,26 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+string stamp(string text) {
+    text=text+"!";
+    return text;
+}
+
+int32 main(){
+    string source="Map";
+    string other=source;
+    other=other+" changed";
+    int32 one=7;
+    int32 two=one;
+    two=9;
+    bool accepted=true;
+    bool flag=accepted;
+    flag=false;
+    int32[] first=new int32[](2);
+    first[0]=17;
+    int32[] second=first;
+    second[0]=23;
+    if(source!="Map" || other!="Map changed" || stamp(source)!="Map!" || source!="Map"){return 1;}
+    if(!accepted || flag || one!=7 || two!=9){return 2;}
+    if(first[0]!=17 || second[0]!=23){return 3;}
+    return 0;
+}

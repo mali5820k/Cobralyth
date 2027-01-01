@@ -1,0 +1,32 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [],
+  "description": "TLS 1.3 sessions, hashes, key derivation, authenticated encryption, key agreement and RSA-PSS using upstream OpenSSL 4.1.1.",
+  "license": "MIT",
+  "name": "c-openssl",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [
+    "secret-file-read",
+    "tcp-connect-ipv4",
+    "utc-clock",
+    "openssl-4.1",
+    "crypto-providers-1"
+  ],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/hash.clyth",
+    "examples/tlsclient/get.clyth",
+    "examples/tlsserver/native-https.clyth",
+    "licenses/openssl-LICENSE",
+    "scripts/render-licenses.py",
+    "tests/check.clyth",
+    "tests/native-service.py"
+  ],
+  "version": "1.1.0"
+}

@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+int32 readTable(int32 i) {
+    Vector<int32> cells = [i, 2, 3, 4, 5, 6, 7, 8];
+    return cells[bit_and(i, 7)];
+}
+
+int32 main() {
+    int32 i = 0;
+    int64 sum = 0;
+    uint64 start = monotonicNanos();
+    while (i < 200000) {
+        sum = sum + cast<int64>(readTable(i));
+        i = i + 1;
+    }
+    emitUnsigned(monotonicNanos() - start);
+    emitByte(32);
+    emitUnsigned(cast<uint64>(sum));
+    emitByte(10);
+    return 0;
+}

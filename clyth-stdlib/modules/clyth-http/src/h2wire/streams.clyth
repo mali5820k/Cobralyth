@@ -1,0 +1,278 @@
+// Buffered HTTP/2 streams, flow control and scheduler ownership.
+// Derived from the pinned lib/http2/{connection,stream}.c; see licenses/h2o-LICENSE.
+struct H2InboundStream {
+    int64 id; uint64 node; int64 sendWindow; int64 receiveWindow;
+    int32 nextFree; bool headersReceived; bool inputEnded; bool ready;
+    bool responding; bool sent; int32 offset;
+    H2HpackBlock request; Vector<uint8> body; string response;
+}
+void h2WordFrame(view<H2Buffer> out,int32 kind,int64 id,int64 word) {
+    out.reserve(13); view<Vector<uint8>> bytes=out.data(); int32 at=out.start+out.size;
+    h2EncodeFrameHeader(bytes,at,4,cast<int64>(kind),0,id);
+    h2WriteWord(bytes,at+9,cast<uint64>(word),4); out.size=out.size+13;
+}
+struct H2Session {
+    H2Buffer input;
+    H2Buffer output;
+    // Set before the first request to keep each small slab between batches.
+    // Disconnect always releases both, including on reuse of a peer slot.
+    bool retainIdleBuffers;
+    H2PeerSettings peer; H2HpackTable decoder; H2HpackTable encoder;
+    H2Scheduler scheduler;
+    // Stable object allocations; index zero means no stream. Stream IDs and
+    // scheduler handles are independent namespaces, including after recycling.
+    Vector<H2InboundStream> slots; Map<int64,int32> byId; Map<uint64,int32> byNode;
+    Vector<uint64> recent; Vector<int64> recentIds; int32 recentAt; int32 vacant;
+    Vector<int64> afterWrite; Vector<uint8> fragments; int64 continuation;
+    int64 maximumOpen; int32 idlePriority; int32 opened;
+    int64 sendWindow; int64 receiveWindow; bool prefaced; bool closing; bool draining;
+    constructor() {
+        this.sendWindow=65535; this.receiveWindow=16777216;
+        this.slots.growTo(1); this.recent.resize(10); this.recentIds.resize(10);
+    }
+    private uint64 parent(int64 id) {
+        if (id==0) { return 1; }
+        int32 i=0; while (i<10) {
+            if (this.recentIds[i]==id) { return this.recent[i]; } i=i+1;
+        }
+        int32 at=this.byId.get(id); if (at==0) { return 0; }
+        view<H2InboundStream> s=this.slots[at]; return s.node;
+    }
+    private void priority(int32 slot,view<H2FramePayload> p) {
+        view<H2InboundStream> s=this.slots[slot]; uint64 parent=this.parent(p.dependency);
+        int32 weight=cast<int32>(p.weight); bool exclusive=p.exclusive!=0;
+        if (parent==0) { parent=1; weight=16; exclusive=false; }
+        if (s.node==0) {
+            s.node=this.scheduler.open(parent,weight,exclusive); this.byNode.put(s.node,slot);
+        } else { this.scheduler.rebind(s.node,parent,weight,exclusive); }
+    }
+    private int32 open(int64 id,view<H2FramePayload> p) {
+        int32 at=this.vacant;
+        if (at==0) { at=this.slots.size(); this.slots.growTo(at+1); }
+        view<H2InboundStream> s=this.slots[at]; this.vacant=s.nextFree; s.nextFree=0;
+        s.id=id; s.sendWindow=cast<int64>(this.peer.initialWindowSize); s.receiveWindow=65535;
+        this.byId.put(id,at); this.priority(at,p); this.idlePriority=this.idlePriority+1; return at;
+    }
+    private void retire(int32 at) {
+        view<H2InboundStream> s=this.slots[at]; this.byId.remove(s.id); this.byNode.remove(s.node);
+        this.scheduler.deactivate(s.node); uint64 old=this.recent[this.recentAt];
+        if (old!=0) { this.scheduler.close(old); }
+        this.recent[this.recentAt]=this.scheduler.relocate(s.node); this.recentIds[this.recentAt]=s.id;
+        this.recentAt=(this.recentAt+1)%10;
+        if (s.headersReceived) { this.opened=this.opened-1; } else { this.idlePriority=this.idlePriority-1; }
+        s.request.clear(); s.body.resize(0); s.response=""; s.id=0; s.node=0;
+        s.headersReceived=false; s.inputEnded=false; s.responding=false; s.sent=false; s.ready=false; s.offset=0;
+        s.nextFree=this.vacant; this.vacant=at;
+    }
+    private void reset(int32 at,int32 code) {
+        view<H2InboundStream> s=this.slots[at]; h2WordFrame(this.output,3,s.id,cast<int64>(code)); this.retire(at);
+    }
+    private void finishInput(int32 at) {
+        view<H2InboundStream> s=this.slots[at];
+        if (s.request.contentLength!=18446744073709551615 && s.request.contentLength!=cast<uint64>(s.body.size())) {
+            this.reset(at,1); return;
+        }
+        s.inputEnded=true; s.ready=true;
+    }
+    private int64 section(view<H2Frame> f,view<H2FramePayload> p,view<Vector<uint8>> wire,int32 start) {
+        int32 at=this.byId.get(f.streamId);
+        if (f.type==1) {
+            int64 err=h2DecodeHeadersPayload(f,p); if (err!=0) { return err; }
+            if (f.streamId%2==0 || f.streamId==p.dependency) { return -1; }
+            if (f.streamId<=this.maximumOpen) {
+                if (at==0) { return -5; }
+                view<H2InboundStream> prev=this.slots[at];
+                if (prev.inputEnded || bit_and(f.flags,1)==0 || !prev.headersReceived) { return -1; }
+            } else {
+                if (at==0) { at=this.open(f.streamId,p); }
+                else { if (bit_and(f.flags,32)!=0) { this.priority(at,p); } }
+                this.maximumOpen=f.streamId;
+            }
+            view<H2InboundStream> s=this.slots[at]; s.inputEnded=bit_and(f.flags,1)!=0;
+            this.fragments.resize(0);
+        } else {
+            if (this.continuation==0 || this.continuation!=f.streamId || at==0) { return -1; }
+            p.offset=0; p.length=f.length;
+        }
+        int32 old=this.fragments.size(); int32 n=cast<int32>(p.length);
+        if (n>417792-old) { return -11; }
+        this.fragments.resize(old+n); this.fragments.copyRange(old,wire,start+cast<int32>(p.offset),n);
+        if (bit_and(f.flags,4)==0) { this.continuation=f.streamId; return 0; }
+        this.continuation=0;
+        view<H2InboundStream> s=this.slots[at]; int32 err=0;
+        if (s.headersReceived) {
+            H2HpackBlock trailers=new H2HpackBlock(); err=h2HpackParseRequest(this.decoder,this.fragments,false,trailers);
+            int32 i=0; while (i<trailers.count) { s.request.append(trailers.headers[i]); i=i+1; }
+        } else {
+            err=h2HpackParseRequest(this.decoder,this.fragments,true,s.request);
+            if (err==-9) { return -9; }
+            s.headersReceived=true; this.idlePriority=this.idlePriority-1; this.opened=this.opened+1;
+            if (this.opened>100) { this.reset(at,7); return 0; }
+            int32 must=7; int32 may=8;
+            if (s.request.method=="CONNECT") { must=9; may=0; if (s.request.protocolName!="") { must=31; } }
+            if (err==0 && (bit_and(s.request.pseudoMap,must)!=must || bit_or(s.request.pseudoMap,bit_or(must,may))!=bit_or(must,may))) {
+                this.reset(at,1); return 0;
+            }
+        }
+        if (err==-9) { return -9; }
+        if (err!=0) { this.reset(at,1); return 0; }
+        if (s.inputEnded) { this.finishInput(at); }
+        return 0;
+    }
+    private int64 dataFrame(view<H2Frame> f,view<H2FramePayload> p,view<Vector<uint8>> wire,int32 start) {
+        int64 code=h2DecodeDataPayload(f,p); if (code!=0) { return code; }
+        this.receiveWindow=this.receiveWindow-f.length; if (this.receiveWindow<0) { return -3; }
+        if (this.receiveWindow<8388608) { h2WordFrame(this.output,8,0,16777216-this.receiveWindow); this.receiveWindow=16777216; }
+        int32 at=this.byId.get(f.streamId);
+        if (at==0) { if (f.streamId>this.maximumOpen) { return -1; } h2WordFrame(this.output,3,f.streamId,5); return 0; }
+        view<H2InboundStream> s=this.slots[at]; if (!s.headersReceived || s.inputEnded) { this.reset(at,5); return 0; }
+        s.receiveWindow=s.receiveWindow-f.length; if (s.receiveWindow<0) { this.reset(at,3); return 0; }
+        int32 n=cast<int32>(p.length); int32 old=s.body.size();
+        if (n>2147483647-old) { this.reset(at,11); return 0; }
+        s.body.resize(old+n); s.body.copyRange(old,wire,start+cast<int32>(p.offset),n);
+        if (bit_and(f.flags,1)!=0) { this.finishInput(at); }
+        else { if (s.receiveWindow<32768) { h2WordFrame(this.output,8,s.id,65535-s.receiveWindow); s.receiveWindow=65535; } }
+        return 0;
+    }
+    int64 dispatch(view<H2Frame> f,view<H2FramePayload> p,view<Vector<uint8>> wire,int32 start) {
+        if (this.continuation!=0 && f.type!=9) { return -1; }
+        if (f.type==0) { return this.dataFrame(f,p,wire,start); }
+        if (f.type==1 || f.type==9) { return this.section(f,p,wire,start); }
+        if (f.type==4) {
+            int64 e=h2Http2Settings(f,this.peer,p,this.output); if (e!=0) { return e; }
+            if (p.initialWindowDelta!=0) {
+                int32 i=1; while (i<this.slots.size()) {
+                    view<H2InboundStream> s=this.slots[i]; if (s.id!=0) {
+                        s.sendWindow=s.sendWindow+p.initialWindowDelta; if (s.sendWindow>2147483647) { return -3; }
+                        if (s.responding && !s.sent) {
+                            if (s.sendWindow>0) { this.scheduler.activate(s.node); } else { this.scheduler.deactivate(s.node); }
+                        }
+                    } i=i+1;
+                }
+            } return 0;
+        }
+        if (f.type==6) { return h2Http2Ping(f,p,this.output); }
+        if (f.type==7) { int64 e=h2DecodeGoawayPayload(f,p); if (e==0) { this.draining=true; } return e; }
+        if (f.type==5) { return -1; }
+        int32 at=this.byId.get(f.streamId);
+        if (f.type==2) {
+            int64 err=h2DecodePriorityPayload(f,p); if (err!=0) { return err; }
+            if (p.dependency==f.streamId) { return -1; }
+            if (at!=0) { this.priority(at,p); }
+            else { if (f.streamId%2==1 && f.streamId>this.maximumOpen) {
+                if (this.idlePriority>=16) { return -11; } this.open(f.streamId,p);
+            } }
+        }
+        if (f.type==3) {
+            int64 err=h2DecodeResetPayload(f,p); if (err!=0) { return err; }
+            if (f.streamId>this.maximumOpen) { return -1; } if (at!=0) { this.retire(at); }
+        }
+        if (f.type==8) {
+            int64 err=h2DecodeWindowPayload(f,p);
+            if (err!=0) { if (p.streamError && at!=0) { this.reset(at,1); return 0; } return err; }
+            if (f.streamId==0) {
+                this.sendWindow=this.sendWindow+p.windowIncrement; if (this.sendWindow>2147483647) { return -3; }
+            } else {
+                if (f.streamId>this.maximumOpen) { return -1; }
+                if (at!=0) { view<H2InboundStream> s=this.slots[at]; s.sendWindow=s.sendWindow+p.windowIncrement;
+                    if (s.sendWindow>2147483647) { this.reset(at,3); }
+                    else { if (s.responding && !s.sent && s.sendWindow>0) { this.scheduler.activate(s.node); } }
+                }
+            }
+        }
+        return 0;
+    }
+    // Consume at most one complete envelope. The application handles a ready
+    // request before a later RST or a continuation can change its state.
+    int32 receive() {
+        if (this.closing) { return -1; }
+        if (!this.prefaced) {
+            int32 used=h2Http2AcceptPreface(this.input,this.output); if (used==-255) { return 0; }
+            if (used<0) { this.closing=true; return -1; }
+            this.input.consume(used); this.prefaced=true; return 1;
+        }
+        H2Frame f=new H2Frame(this.input.data()); H2FramePayload p=new H2FramePayload();
+        int64 n=f.decodeAvailable(this.input.start,this.input.size,16384); if (n==-255) { return 0; }
+        int64 e=n; if (n>0) { e=this.dispatch(f,p,this.input.data(),this.input.start+9); }
+        if (e<0) { h2Http2Goaway(this.output,this.maximumOpen,e,p.error); this.closing=true; return -1; }
+        int32 at=this.byId.get(f.streamId); this.input.consume(cast<int32>(n));
+        if (at!=0) { view<H2InboundStream> s=this.slots[at]; if (s.ready) { s.ready=false; return at+1; } }
+        return 1;
+    }
+    void respond(int32 at,int32 status,string contentType,string body,string server) {
+        H2HpackBlock fields=new H2HpackBlock(); fields.status=status;
+        this.respondFields(at,fields,contentType,body,server);
+    }
+    void respondFields(int32 at,view<H2HpackBlock> fields,string contentType,string body,string server) {
+        view<H2InboundStream> s=this.slots[at];
+        if (!s.inputEnded || s.responding || s.id==0) { failAt(0,"invalid response state"); return; }
+        if (fields.status<200 || fields.status>599) { failAt(0,"expected a final response status"); return; }
+        bool omit=fields.status==204 || fields.status==304;
+        if ((omit || fields.status==205) && body.length!=0) { failAt(0,"this status cannot carry a response body"); return; }
+        fields.contentLength=cast<uint64>(body.length);
+        if (omit) { fields.contentLength=18446744073709551615; }
+        bool end=body.length==0 || s.request.method=="HEAD";
+        int32 encoded=h2HpackFlattenFields(this.output,this.encoder,cast<int64>(this.peer.headerTableSize),s.id,
+                             cast<int32>(this.peer.maxFrameSize),fields,server,contentType,end,false);
+        if (encoded<0) { failAt(0,"could not encode response fields"); return; }
+        s.responding=true; if (end) { s.sent=true; this.afterWrite.push(s.id); }
+        else { s.response=body; if (s.sendWindow>0) { this.scheduler.activate(s.node); } }
+    }
+    void emitData() {
+        while (this.sendWindow>0 && this.output.size<81911 && !this.closing) {
+            uint64 token=this.scheduler.nextStream(); if (token==0) { return; }
+            int32 at=this.byNode.get(token); view<H2InboundStream> s=this.slots[at];
+            int64 n=s.response.length-cast<int64>(s.offset); if (n>this.sendWindow) { n=this.sendWindow; }
+            if (n>s.sendWindow) { n=s.sendWindow; }
+            if (n>cast<int64>(this.peer.maxFrameSize)) { n=cast<int64>(this.peer.maxFrameSize); }
+            if (n>cast<int64>(81911-this.output.size)) { n=cast<int64>(81911-this.output.size); }
+            if (n<=0) { this.scheduler.complete(token,false); continue; }
+            int32 size=cast<int32>(n); this.output.reserve(9+size); int32 pos=this.output.start+this.output.size;
+            view<Vector<uint8>> out=this.output.data(); bool end=cast<int64>(s.offset)+n==s.response.length;
+            int64 flags=0; if (end) { flags=1; } h2EncodeFrameHeader(out,pos,n,0,flags,s.id);
+            int32 i=0; while (i<size) { out[pos+9+i]=cast<uint8>(s.response[s.offset+i]); i=i+1; }
+            this.output.size=this.output.size+9+size; s.offset=s.offset+size;
+            s.sendWindow=s.sendWindow-n; this.sendWindow=this.sendWindow-n;
+            this.scheduler.complete(token,!end && s.sendWindow>0);
+            if (end) { s.sent=true; this.afterWrite.push(s.id); }
+        }
+    }
+    void disconnect() {
+        // Release peer-owned payloads before reusing a connection slot.
+        int32 i=1;
+        while (i<this.slots.size()) {
+            view<H2InboundStream> s=this.slots[i];
+            if (s.id!=0) { this.retire(i); } i=i+1;
+        }
+        i=0; while (i<10) {
+            if (this.recent[i]!=0) { this.scheduler.close(this.recent[i]); }
+            this.recent[i]=0; this.recentIds[i]=0; i=i+1;
+        }
+        this.recentAt=0; this.maximumOpen=0; this.continuation=0;
+        this.prefaced=false; this.closing=false; this.draining=false;
+        this.input.reset(); this.output.reset(); this.fragments.resize(0); this.afterWrite.resize(0);
+        this.decoder.resize(0); this.encoder.resize(0); this.decoder.resize(4096); this.encoder.resize(4096);
+        this.peer.headerTableSize=4096; this.peer.enablePush=1; this.peer.maxConcurrentStreams=4294967295;
+        this.peer.initialWindowSize=65535; this.peer.maxFrameSize=16384;
+        this.receiveWindow=16777216; this.sendWindow=65535;
+    }
+    // Called after the socket accepts the complete batch. A short write
+    // leaves both the pending streams and the unsent bytes with this session.
+    void written() {
+        if (this.output.size != 0) { return; }
+        int32 i = 0;
+        while (i < this.afterWrite.size()) {
+            int32 at = this.byId.get(this.afterWrite[i]);
+            if (at != 0) { this.retire(at); }
+            i = i + 1;
+        }
+        this.afterWrite.resize(0);
+
+        // An idle connection needs no storage for a completed batch. Keep
+        // any partial request bytes for the next read.
+        if (!this.retainIdleBuffers && this.opened == 0) {
+            this.output.reset();
+            if (this.input.size == 0) { this.input.reset(); }
+        }
+    }
+}

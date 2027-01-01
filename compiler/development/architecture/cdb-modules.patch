@@ -1,0 +1,174 @@
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -35,7 +35,7 @@
+ def llvm_string(text):
+     return ''.join(chr(x) if 32<=x<127 and x not in (34,92) else f'\\{x:02X}' for x in os.fsencode(text))
+ 
+-def decorate(probe_ir, original_ir, markers, source, optimized=False, boundaries=()):
++def decorate(probe_ir, original_ir, markers, source, optimized=False, boundaries=(), control_offset=0):
+     stripped=[]; sites={}; functions={}; labels=set(); current=None
+     lines=probe_ir.splitlines()
+     from cdb_symbols import region as statement_region
+@@ -135,9 +135,9 @@
+     def control_marker(action):
+         if optimized:
+             return ''
+-        symbol=f'__cdb_activation_{len(controls)}'
++        symbol=f'__cdb_activation_{control_offset+len(controls)}'
+         controls.append(dict(symbol=symbol,function=sym,action=action))
+-        hook=f'  call void @__clyth_cdb_site(i32 {-len(controls)}, i32 0, ptr null), !dbg {unknown}'
++        hook=f'  call void @__clyth_cdb_site(i32 {-control_offset-len(controls)}, i32 0, ptr null), !dbg {unknown}'
+         return hook+'\n'+f'  call void asm sideeffect ".local {symbol}\\0A{symbol}:\\0Anop", ""(), !dbg {unknown}'
+     scope=None;unknown=None
+     for i,line in enumerate(lines):
+@@ -240,6 +240,97 @@
+     lines.extend([f'!llvm.dbg.cu = !{{{cu}}}',f'!llvm.module.flags = !{{{", ".join(flags)}}}',*definitions])
+     return '\n'.join(lines)+'\n',hashlib.sha256(reference).hexdigest(),controls,site_functions
+ 
++def debug_imports(requests, modules, folder, cli, selection, run, decorate, src, files,
++                  selected, controls, site_functions, watches, types, source):
++    """Verify each original module first. Only the link copy gets probes."""
++    from embedded import sources, bindings
++    from cdb_symbols import candidates
++    wanted={}
++    for spec in requests:
++        name,sep,path=spec.partition('=')
++        if name in wanted or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*',name):
++            raise ValueError('expected a unique --debug-module NAME[=SOURCE]')
++        wanted[name]=(Path(path) if sep else here.parents[1]/'share/clyth/stdlib/modules'/name).resolve(strict=True)
++    available={}
++    results={}
++    checked={}
++    if not files:
++        files=[(source.name,len(src.splitlines()))]
++    if not re.fullmatch(r'[\w.-]{1,240}\.clyth',files[0][0],re.ASCII):
++        raise ValueError('expected simple project source file names')
++    for idx,archive in enumerate(modules):
++        table=run('ar','p',archive,'module.bind',capture_output=True).stdout.decode().splitlines()
++        name=table[0].split()[2]
++        if name in wanted:
++            path=wanted.pop(name)
++            data,rows=sources(path)
++            rows=rows or [(path.name,len(data.splitlines()))]
++            if any(not re.fullmatch(r'[\w.-]{1,240}\.clyth',f,re.ASCII) or f in dict(files) for f,_ in rows):
++                raise ValueError('debug modules need distinct, simple source filenames')
++            deps=[]
++            for item in table[1:]:
++                key,digest=item.split()
++                if key not in available or hashlib.sha256(available[key].read_bytes()).hexdigest()!=digest:
++                    raise ValueError('debug module dependency changed: '+key)
++                deps+=['--module',key+'='+str(available[key])]
++            unit=folder/f'debug-{idx}'
++            unit.mkdir()
++            def compile_unit(input_path,tag):
++                run(cli,'build-module',input_path,'--name',name,*selection,*deps,
++                    '--emit-llvm',unit/(tag+'.ll'),'-o',unit/(tag+'.cmod'))
++                return (unit/(tag+'.ll')).read_text()
++            original=compile_unit(path,'base')
++            if (unit/'base.cmod').read_bytes()!=archive.read_bytes():
++                raise ValueError('debug source does not reproduce compiled module '+name)
++            mode='share-by-default' if table[0].split()[-1]=='S' else 'copy-by-default'
++            (unit/'project.json').write_text(json.dumps({'Build':{'ModuleSemantics':mode}}))
++            positions=candidates(data)
++            shape=bindings(data,set(positions))
++            lines=data.splitlines(keepends=True)
++            offset=len(src.splitlines())
++            numbers={}
++            marker=1900000000
++            occupied=set(re.findall(r'\b\d{10}\b',original))
++            for n in positions:
++                while str(marker) in occupied or str(marker+1) in occupied:marker+=2
++                pos=offset+n
++                types[pos]=shape[n]
++                watches[pos]=list(shape[n])
++                names=[k+'()' if v=='length32' else k for k,v in shape[n].items()]
++                numbers[marker]=(pos,names,marker+1 if names else None)
++                terms=[str(marker),*(k for k in names if '[' not in k)]
++                if names:terms.append(str(marker+1))
++                lines[n-1]=('; '.join(terms)+';\n').encode()+lines[n-1]
++                marker+=2
++            instrumented=unit/'probed.clyth'
++            if path.is_dir():
++                instrumented=unit/'probed'
++                instrumented.mkdir()
++                (instrumented/'project.json').write_bytes((unit/'project.json').read_bytes())
++                (instrumented/'sources.txt').write_text(''.join(f+'\n' for f,_ in rows))
++                start=0
++                for f,count in rows:
++                    (instrumented/f).write_bytes(b''.join(lines[start:start+count]))
++                    start+=count
++            else:
++                instrumented.write_bytes(b''.join(lines))
++            annotated,proof,events,functions=decorate(compile_unit(instrumented,'marked'),original,numbers,path,
++                                                       control_offset=len(controls))
++            if sources(path)[0]!=data:raise ValueError('module changed during debug preparation')
++            output=unit/'debug.ll'
++            output.write_text(annotated)
++            run('llvm-as',output,'-o',unit/'checked.bc')
++            results[idx]=output
++            checked[name]=dict(unit=path.name,sourceSha256=hashlib.sha256(data).hexdigest(),archiveSha256=hashlib.sha256(archive.read_bytes()).hexdigest(),canonicalIrSha256=proof,lines=positions)
++            controls.extend(events)
++            selected.extend(offset+n for n in positions)
++            site_functions.update(functions)
++            src+=(b'' if src.endswith(b'\n') else b'\n')+data
++            files.extend(rows)
++        available[name]=archive
++    if wanted:raise ValueError('debug module is not in the resolved graph: '+', '.join(wanted))
++    return src,files,results,checked
++
+ def build(args):
+     from embedded import sources
+     source=args.source.resolve(strict=True);exe=args.output.resolve()
+@@ -336,8 +427,17 @@
+         annotated,proof,controls,site_functions=decorate((d/'marked.ll').read_text(),original,numbers,source,args.symbols,boundaries)
+         (d/'debug.ll').write_text(annotated)
+         run('llvm-as','debug.ll','-o','verified.bc')
++        project_src,project_files=src,files.copy()
++        debug_units={}; verified_modules={}
++        if args.debug_module:
++            if args.symbols:raise ValueError('debug imports require --debug')
++            src,files,debug_units,verified_modules=debug_imports(args.debug_module,modules,d,cli,selection,run,
++                decorate,src,files,selected,controls,site_functions,watches,types,source)
+         objects=[]
+         for i,archive in enumerate(modules):
++            if i in debug_units:
++                objects.append(debug_units[i])
++                continue
+             obj=d/f'module-{i}.o'
+             with obj.open('wb') as f:run('ar','p',archive,'unit.o',stdout=f)
+             objects.append(obj)
+@@ -374,20 +474,20 @@
+             embed(d,source,src,selected,controls,site_functions,watches,types,args.no_source,files)
+         run(sdk/'libexec/audit_no_gnu_abi.sh',d/'debug',stdout=subprocess.DEVNULL)
+         decoded=run('readelf','--debug-dump=decodedline','--wide',d/('with-symbols' if args.symbols else 'debug'),capture_output=True,text=True).stdout
+-        mapped={int(n) for n in re.findall(r'^'+re.escape(source.name)+r'\s+(\d+)\s+0x[0-9a-f]+',decoded,re.M)}
++        mapped={int(n) for n in re.findall(r'^'+('(?:'+'|'.join(map(re.escape,[source.name]+[m['unit'] for m in verified_modules.values()]))+')' if debug_units else re.escape(source.name))+r'\s+(\d+)\s+0x[0-9a-f]+',decoded,re.M)}
+         if args.symbols and not mapped.intersection(selected): raise ValueError("all selected locations disappeared during optimization")
+         if not args.symbols and not set(selected)<=mapped:raise ValueError('native line table lost a requested stop')
+         if args.symbols:
+             print('Mapped optimized lines:',*sorted(set(selected)&mapped))
+             if set(selected)-mapped:print('Unavailable after optimization:',*sorted(set(selected)-mapped))
+-        if sources(source)!=(src,files):raise ValueError('source changed during debug build')
++        if sources(source)!=(project_src,project_files):raise ValueError('source changed during debug build')
+         metadata=json.loads(run(cli,'--metadata',capture_output=True).stdout)
+         (d/'receipt.json').write_text(json.dumps(dict(sdk=metadata['release'],source=str(source),
+             backend='external-dwarf' if args.symbols else 'clyth-stops-v1',
+             symbolsSha256=hashlib.sha256((d/'symbols').read_bytes()).hexdigest() if args.symbols else None,
+             sourceFiles=files,mappedLines=sorted(set(selected)&mapped),sourceSha256=hashlib.sha256(src).hexdigest(),lines=selected,
+-            linkedModules=[item.name for item in modules],
+-            activationSites=controls,lineFunctions=site_functions,watches=watches,canonicalIrSha256=proof,
++            debugModules=verified_modules,linkedModules=[item.name for item in modules],
++            activationSites=controls,lineFunctions=site_functions,watches=watches,watchTypes=types,canonicalIrSha256=proof,
+             debugElfSha256=hashlib.sha256((d/'debug').read_bytes()).hexdigest()),indent=2)+'\n')
+         published=[]
+         try:
+@@ -412,7 +512,8 @@
+     p.add_argument('--symbols',action='store_true',help='keep the production executable and separate optimized line information')
+     p.add_argument('--watch',action='append',default=[],metavar='LINE:NAME',help='describe a local integer at a selected site (availability depends on optimization)')
+     p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--module',action='append',default=[])
+-    p.add_argument('--compiler',type=Path,default=Path(os.environ.get('CLYTHC') or default_compiler))
++    p.add_argument('--debug-module', action='append', default=[], metavar='NAME[=SOURCE]')
++    p.add_argument('--compiler' ,type=Path,default=Path(os.environ.get('CLYTHC') or default_compiler))
+     sys.path.insert(0,str(here.parent.parent/'lib/clyth/cdb'))
+     try:build(p.parse_args())
+     except (ValueError,OSError,subprocess.CalledProcessError) as exc:

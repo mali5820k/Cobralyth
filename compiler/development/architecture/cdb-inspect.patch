@@ -1,0 +1,109 @@
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -42,12 +42,22 @@
+     finishes={}
+     original_lines=lines.copy()
+     ignored=set()
++    from embedded import member_witness, vector_witness, PREVIEW_IR
+     field_addresses={}
++    descriptors=set()
++    preview_used=False
+     locals_seen={}
+     for i,line in enumerate(lines):
+         if line.startswith('define '):
+             current=i
+             locals_seen={}
++            descriptors=set()
++            # Kite puts descriptor allocas at the end of the function.
++            for idx in range(i+1,len(lines)):
++                decl=lines[idx]
++                if decl=='}':break
++                match=re.fullmatch(r'  (%o\d+) = alloca \{ptr,i32,i32\}',decl)
++                if match:descriptors.add(match[1])
+         slot=re.fullmatch(r'  (%\w+) = alloca i(1|8|16|32|64)',line)
+         if slot:
+             locals_seen[slot[1]]=int(slot[2])
+@@ -63,19 +73,25 @@
+             if current is None or number in labels:raise ValueError('ambiguous source probe')
+             witnesses=[]
+             last=i+1
++            vectors={}
+             for name in names:
++                if name.endswith('.size()'):
++                    root=name[:-7]
++                    vectors[root]=vector_witness(lines,last,name,number,descriptors,ignored)
++                    witnesses.append((root+'.size',0,vectors[root]))
++                    last+=1
++                    continue
++                if '[' in name:
++                    root=name.split('[')[0]
++                    if root not in vectors:raise ValueError('unverified preview')
++                    witnesses.append((name,-1,vectors[root]))
++                    preview_used=True
++                    continue
+                 if '.' in name and not optimized:
+-                    # Reuse only compiler-emitted, non-dereferencing projections
+-                    # followed by one scalar load. No calls or arbitrary pointer
+-                    # arithmetic can enter the debug expression evaluator.
+-                    field=re.fullmatch(r'  (%r\d+) = getelementptr %T\.\w+, ptr %\w+, i32 0, i32 \d+',lines[last])
+-                    alias=re.fullmatch(r'  (%o\d+) = getelementptr i8, ptr (%r\d+), i64 0',lines[last+1])
+-                    load=re.fullmatch(r'  %r\d+ = load i(1|8|16|32|64),\s*ptr (%\w+)(?:, !tbaa !\d+)?',lines[last+2])
+-                    if not field or not alias or not load or field[1]!=alias[2] or alias[1]!=load[2]:
+-                        raise ValueError(f'unverified field projection {name} at line {number}')
+-                    field_addresses.setdefault(i,[]).extend(lines[last:last+2])
+-                    ignored.update((last,last+1))
+-                    last+=2
++                    load,end_field=member_witness(lines,last,name,number)
++                    field_addresses.setdefault(i,[]).extend(lines[last:end_field])
++                    ignored.update(range(last,end_field))
++                    last=end_field
+                 else:
+                     load=re.fullmatch(r'  %r\d+ = load i(1|8|16|32|64),\s*ptr (%\w+)',lines[last])
+                     if not load or locals_seen.get(load[2])!=int(load[1]):
+@@ -176,6 +192,7 @@
+                 continue
+             marker=f'  call void asm sideeffect "nop", ""(), !dbg {loc}'
+             for j,(name,bits,address) in enumerate(witnesses):
++                if bits<=0:continue
+                 datatype=node(f'!DIBasicType(name: "raw{bits}", size: {bits}, encoding: DW_ATE_unsigned)')
+                 variable=node(f'!DILocalVariable(name: "{name}", scope: {region}, file: {file}, line: {number}, type: {datatype})')
+                 alias=f'%cdb_watch_{i}_{j}'
+@@ -184,8 +201,19 @@
+                 marker=(f'  store volatile ptr {address}, ptr {alias}\n'
+                         f'    #dbg_declare(ptr {alias}, {variable}, !DIExpression(DW_OP_deref), {loc})\n'+marker)
+             reads=[]
+-            for j,(_,bits,address) in enumerate(witnesses):
++            for j,(name,bits,address) in enumerate(witnesses):
+                 key=f'%cdb_val_{i}_{j}'
++                if bits<=0:
++                    if bits==0:
++                        reads.append(f'  {key}_len = call i32 @dir.size(ptr {address})')
++                        reads.append(f'  {key} = zext i32 {key}_len to i64')
++                    else:
++                        index=int(name.split('[')[1][:-1])
++                        if not 0<=index<31:raise ValueError('invalid vector preview index')
++                        reads.append(f'  {key} = call i64 @__clyth_cdb_preview32(ptr {address}, i32 {index})')
++                    reads.append(f'  {key}_slot = getelementptr [32 x i64], ptr %cdb_values, i32 0, i32 {j}')
++                    reads.append(f'  store i64 {key}, ptr {key}_slot')
++                    continue
+                 reads.extend([f'  {key} = load i{bits}, ptr {address}',
+                               f'  {key}_stable = freeze i{bits} {key}',
+                               f'  {key}_slot = getelementptr [32 x i64], ptr %cdb_values, i32 0, i32 {j}'])
+@@ -207,6 +235,7 @@
+         elif scope and 'call ' in line and '!dbg' not in line:
+             lines[i]=f'{line}, !dbg {unknown}'
+     if not optimized:
++        if preview_used:lines.append(PREVIEW_IR)
+         lines.append('declare void @__clyth_cdb_site(i32, i32, ptr)')
+     lines.extend([f'!llvm.dbg.cu = !{{{cu}}}',f'!llvm.module.flags = !{{{", ".join(flags)}}}',*definitions])
+     return '\n'.join(lines)+'\n',hashlib.sha256(reference).hexdigest(),controls,site_functions
+@@ -289,7 +318,9 @@
+             return current
+         for n in selected:
+             marker=fresh();names=watches.get(n,[]);end=fresh() if names else None
++            names=[k+'()' if types.get(n,{}).get(k)=='length32' else k for k in names]
+             numbers[marker]=(n,names,end)
++            names=[name for name in names if '[' not in name]
+             probe='; '.join([str(marker), *names, str(end)])+';' if names else f'{marker};'
+             if args.symbols:
+                 stmt=lines[n-1].strip()

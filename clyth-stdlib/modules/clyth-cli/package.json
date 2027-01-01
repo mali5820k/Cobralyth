@@ -1,0 +1,25 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [],
+  "description": "Options, help and responsive Linux terminal widgets with raw keyboard and mouse input.",
+  "license": "MIT",
+  "name": "clyth-cli",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [
+    "linux-termios"
+  ],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/picker.clyth",
+    "examples/tasks.clyth",
+    "scripts/render-licenses.py",
+    "tests/check.clyth"
+  ],
+  "version": "1.1.0"
+}

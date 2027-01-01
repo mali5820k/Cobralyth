@@ -1,0 +1,58 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+
+exception End { Early, Late }
+struct Packet {
+    int32 value;
+    Vector<int32> points;
+    constructor(Vector<int32> points) { this.points = points.transfer(); }
+}
+struct Frame {
+    Packet packet;
+    constructor(Packet packet) { this.packet = packet.transfer(); }
+}
+struct Reader : Protocols(Copyable<Reader>) {
+    view<Vector<int32>> data;
+    constructor(view<Vector<int32>> data) { this.data = data; }
+    Reader deepCopy() { return new Reader(this.data); }
+}
+
+int32 route = 0;
+Frame make() { return new Frame(new Packet([11,13])); }
+int32 inspect(view<Frame> frame, view<Packet> packet, view<Vector<int32>> cells) {
+    return cells[0];
+}
+
+int32 step() {
+    if (route == 3) { raise End.Late("after release"); }
+    return 8;
+}
+
+int32 decode() {
+    Frame owner = make();
+    Frame alias = owner;
+    Packet child = alias.packet;
+    Vector<int32> cells = child.points;
+    if (inspect(alias, child, cells) != 11) { return 90; }
+    try {
+        if (route == 1) { raise End.Late("before release"); }
+        try { if (route >= 2) { raise End.Early("inner"); } }
+        catch (End.Early inner) { owner = null; }
+        int32 next = step();
+        return next;
+    } catch (End.Late later) { return 7; }
+}
+
+int32 main() {
+    route = 0;
+    int32 a = decode();
+    route = 1;
+    int32 b = decode();
+    route = 2;
+    int32 c = decode();
+    route = 3;
+    int32 d = decode();
+    if (a != 8 || b != 7 || c != 8 || d != 7) { return 91; }
+    return 0;
+}

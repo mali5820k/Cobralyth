@@ -1,0 +1,287 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND BSD-3-Clause
+// Adapted from Go 1.24 encoding/xml xml.go, Copyright 2009 The Go Authors.
+// Strict pull reader with optional expanded names. See licenses/go/LICENSE.
+module-semantics: share-by-default
+exception XmlError { Syntax, Missing, Limit }
+
+bool xmlSpace(int32 c) { return c==32 || c==10 || c==13 || c==9; }
+bool xmlLetter(int32 c) { return (c>=65 && c<=90) || (c>=97 && c<=122) || c==95 || c==58; }
+void xmlCodepoint(view<Vector<uint8>> output,int32 cp) {
+    if ((cp<32 && !xmlSpace(cp)) || cp>1114111 || (cp>=55296 && cp<=57343) || cp==65534 || cp==65535) {
+        raise XmlError.Syntax("Invalid XML character");
+    }
+    if (cp<128) { output.push(cast<uint8>(cp)); return; }
+    if (cp<2048) { output.push(cast<uint8>(192+cp/64)); }
+    else {
+        if (cp<65536) { output.push(cast<uint8>(224+cp/4096)); }
+        else {
+            output.push(cast<uint8>(240+cp/262144));
+            output.push(cast<uint8>(128+cp/4096%64));
+        }
+        output.push(cast<uint8>(128+cp/64%64));
+    }
+    output.push(cast<uint8>(128+cp%64));
+}
+bool xmlUtf8(string value) {
+    int64 i=0;
+    while (i<value.length) {
+        int32 a=cast<int32>(cast<uint8>(value[i]));
+        i=i+1;
+        if ((a<32 && a!=9 && a!=10 && a!=13) || a==127) { return false; }
+        if (a<128) { continue; }
+        if (a<194 || a>244) { return false; }
+        int32 left=1;
+        if (a>=224) { left=2; }
+        if (a>=240) { left=3; }
+        if (value.length-i<cast<int64>(left)) { return false; }
+        int32 b=cast<int32>(cast<uint8>(value[i]));
+        if ((a==224 && b<160) || (a==237 && b>=160) ||
+            (a==240 && b<144) || (a==244 && b>=144)) { return false; }
+        while (left>0) {
+            int32 c=cast<int32>(cast<uint8>(value[i]));
+            if (c<128 || c>191) { return false; }
+            left=left-1; i=i+1;
+        }
+    }
+    return true;
+}
+
+struct XmlReader {
+    private string src;
+    private int64 pos;
+    private Vector<string> stack;
+    private Vector<string> keys;
+    private Vector<string> values;
+    private bool root;
+    private bool needClose;
+    private string event;
+    private string token;
+    // Keep raw names available to applications that need the original prefix.
+    // Expand only after all declarations on the current tag have been seen.
+    private bool resolve;
+    private Vector<string> prefixes;
+    private Vector<string> uris;
+    private Vector<int32> contexts;
+    private Vector<string> expandedKeys;
+    private string expanded;
+    constructor(string text) {
+        if (text.length>16777216) { raise XmlError.Limit("XML exceeds 16 MiB"); }
+        if (!xmlUtf8(text)) { raise XmlError.Syntax("Invalid text input"); }
+        this.src=text;
+    }
+    void enableNamespaces() {
+        if (this.pos!=0 || this.root) { raise XmlError.Syntax("Enable namespaces before reading"); }
+        this.resolve=true;
+    }
+    string expandedName() { return this.expanded; }
+    string expandedAttributeName(int32 i) { return this.expandedKeys[i]; }
+    private string expand(string name,bool attr) {
+        int64 sep=string_find(name,":");
+        string prefix="";
+        string local=name;
+        if (sep>=0) {
+            prefix=name.slice(0,sep);
+            local=name.slice(sep+1,name.length-sep-1);
+            if (sep==0 || local.length==0 || !xmlLetter(cast<int32>(local[0])) || string_find(local,":")>=0) {
+                raise XmlError.Syntax("Invalid qualified name");
+            }
+        } else { if (attr) { return name; } }
+        if (prefix=="xml") { return "{http://www.w3.org/XML/1998/namespace}"+local; }
+        if (prefix=="xmlns") { raise XmlError.Syntax("The xmlns prefix is reserved"); }
+        int32 i=this.prefixes.size();
+        while (i>0) {
+            i=i-1;
+            if (this.prefixes[i]==prefix) {
+                if (this.uris[i]=="") { return local; }
+                return "{"+this.uris[i]+"}"+local;
+            }
+        }
+        if (prefix=="") { return local; }
+        raise XmlError.Syntax("Undeclared namespace prefix");
+    }
+    private bool startTag() {
+        if (!this.resolve) { return true; }
+        this.contexts.push(this.prefixes.size());
+        int32 i=0;
+        while (i<this.keys.size()) {
+            string key=this.keys[i];
+            if (key=="xmlns" || string_starts_with(key,"xmlns:")==1) {
+                string prefix="";
+                if (key!="xmlns") {
+                    prefix=key.slice(6,key.length-6);
+                    if (prefix.length==0 || !xmlLetter(cast<int32>(prefix[0])) || string_find(prefix,":")>=0) {
+                        raise XmlError.Syntax("Invalid namespace prefix");
+                    }
+                }
+                string uri=this.values[i];
+                if (uri.length>4096 || this.prefixes.size()>=1024) { raise XmlError.Limit("Namespace scope too large"); }
+                if (prefix=="xmlns" || uri=="http://www.w3.org/2000/xmlns/" ||
+                    (prefix=="xml")!=(uri=="http://www.w3.org/XML/1998/namespace") ||
+                    (prefix!="" && uri=="") || string_find(uri,"}")>=0) {
+                    raise XmlError.Syntax("Invalid namespace declaration");
+                }
+                this.prefixes.push(prefix); this.uris.push(uri);
+                this.expandedKeys.push("");
+            } else { this.expandedKeys.push(key); }
+            i=i+1;
+        }
+        this.expanded=this.expand(this.token,false);
+        i=0;
+        while (i<this.keys.size()) {
+            if (this.expandedKeys[i]!="") {
+                string qualified=this.expand(this.keys[i],true);
+                int32 j=0;
+                while (j<i) {
+                    if (this.expandedKeys[j]==qualified) { raise XmlError.Syntax("Duplicate expanded attribute"); }
+                    j=j+1;
+                }
+                this.expandedKeys[i]=qualified;
+            }
+            i=i+1;
+        }
+        return true;
+    }
+    string kind() { return this.event; }
+    string value() { return this.token; }
+    int32 attributes() { return this.keys.size(); }
+    string attributeName(int32 i) { return this.keys[i]; }
+    string attribute(string name) {
+        int32 i=0;
+        while (i<this.keys.size()) { if (this.keys[i]==name) { return this.values[i]; } i=i+1; }
+        raise XmlError.Missing("No such attribute");
+    }
+    private int32 peek() {
+        if (this.pos>=this.src.length) { return -1; }
+        return cast<int32>(cast<uint8>(this.src[this.pos]));
+    }
+    private bool eat(string s) {
+        if (this.src.length-this.pos<s.length || !string_matches_at(this.src,this.pos,s)) { return false; }
+        this.pos=this.pos+s.length; return true;
+    }
+    private void spaces() { while (xmlSpace(this.peek())) { this.pos=this.pos+1; } }
+    private string name() {
+        int64 begin=this.pos;
+        if (!xmlLetter(this.peek())) { raise XmlError.Syntax("Expected element or attribute name"); }
+        int32 c=this.peek();
+        while (xmlLetter(c) || (c>=48 && c<=57) || c==45 || c==46) {
+            this.pos=this.pos+1; c=this.peek();
+        }
+        return string_slice(this.src,begin,this.pos-begin);
+    }
+    private void entity(view<Vector<uint8>> out) {
+        if (this.eat("amp;")) { out.push(38); return; }
+        if (this.eat("lt;")) { out.push(60); return; }
+        if (this.eat("gt;")) { out.push(62); return; }
+        if (this.eat("apos;")) { out.push(39); return; }
+        if (this.eat("quot;")) { out.push(34); return; }
+        if (!this.eat("#")) { raise XmlError.Syntax("Undefined XML entity"); }
+        int32 base=10;
+        if (this.eat("x")) { base=16; }
+        int64 start=this.pos;
+        int32 cp=0;
+        while (this.peek()!=59) {
+            int32 c=this.peek(); int32 digit=-1;
+            if (c>=48 && c<=57) { digit=c-48; }
+            if (c>=65 && c<=70) { digit=c-55; }
+            if (c>=97 && c<=102) { digit=c-87; }
+            if (digit<0 || digit>=base || cp>1114111) { raise XmlError.Syntax("Invalid XML character reference"); }
+            cp=cp*base+digit; this.pos=this.pos+1;
+        }
+        if (this.pos==start) { raise XmlError.Syntax("Empty character reference"); }
+        this.pos=this.pos+1; xmlCodepoint(out,cp);
+    }
+    private string text(int32 quote,bool literal) {
+        Vector<uint8> bytes=new Vector<uint8>();
+        while (this.pos<this.src.length) {
+            int32 c=this.peek();
+            if (quote==0 && c==93 && this.eat("]]>")) {
+                if (literal) { return string_from_bytes(bytes); }
+                raise XmlError.Syntax("Unexpected CDATA terminator");
+            }
+            if (c==60 && !literal) {
+                if (quote!=0) { raise XmlError.Syntax("Unexpected < inside attribute"); }
+                return string_from_bytes(bytes);
+            }
+            this.pos=this.pos+1;
+            if (quote!=0 && c==quote) { return string_from_bytes(bytes); }
+            if (c==38 && !literal) { this.entity(bytes); continue; }
+            if (c==13) { if (this.peek()==10) { this.pos=this.pos+1; } c=10; }
+            if (c<32 && !xmlSpace(c)) { raise XmlError.Syntax("Forbidden XML character"); }
+            if (quote!=0 && xmlSpace(c)) { c=32; }
+            bytes.push(cast<uint8>(c));
+        }
+        raise XmlError.Syntax("Unexpected end of XML input");
+    }
+    private void pop() {
+        int32 i=this.stack.size()-1;
+        if (i<0) { raise XmlError.Syntax("Unexpected closing tag"); }
+        this.event="end"; this.token=this.stack[i]; this.stack.resize(i);
+        if (this.resolve) {
+            this.expanded=this.expand(this.token,false);
+            int32 depth=this.contexts[i];
+            this.uris.resize(depth); this.prefixes.resize(depth);
+            this.contexts.resize(i);
+        }
+    }
+    bool next() {
+        this.expanded=""; this.expandedKeys.clear(); this.keys.clear(); this.values.clear(); this.event=""; this.token="";
+        if (this.needClose) { this.needClose=false; this.pop(); return true; }
+        while (true) {
+            if (this.stack.size()==0) { this.spaces(); }
+            if (this.pos==this.src.length) {
+                if (!this.root || this.stack.size()!=0) { raise XmlError.Syntax("Expected a complete root element"); }
+                return false;
+            }
+            if (!this.eat("<")) {
+                if (this.stack.size()==0) { raise XmlError.Syntax("Text outside the root"); }
+                this.event="text"; this.token=this.text(0,false); return true;
+            }
+            if (this.eat("!--")) {
+                while (this.pos<this.src.length && !this.eat("--")) { this.pos=this.pos+1; }
+                if (!this.eat(">")) { raise XmlError.Syntax("Malformed comment"); }
+                continue;
+            }
+            if (this.eat("?")) {
+                string target=this.name();
+                if (target=="xml" && this.pos!=5) { raise XmlError.Syntax("Misplaced XML declaration"); }
+                while (this.pos<this.src.length && !this.eat("?>")) { this.pos=this.pos+1; }
+                if (this.src.length<2 || string_slice(this.src,this.pos-2,2)!="?>") { raise XmlError.Syntax("Incomplete processing instruction"); }
+                continue;
+            }
+            if (this.eat("![CDATA[")) {
+                if (this.stack.size()==0) { raise XmlError.Syntax("CDATA outside the root"); }
+                this.event="text"; this.token=this.text(0,true); return true;
+            }
+            if (this.eat("/")) {
+                string closeName=this.name(); this.spaces(); this.pop();
+                if (this.token!=closeName || !this.eat(">")) { raise XmlError.Syntax("Mismatched closing tag"); }
+                return true;
+            }
+            if (this.peek()==33) { raise XmlError.Syntax("DTD and custom entities are disabled"); }
+            if (this.stack.size()==0 && this.root) { raise XmlError.Syntax("More than one root"); }
+            if (this.stack.size()>=256) { raise XmlError.Limit("Too many nested elements"); }
+            this.root=true; this.event="start"; this.token=this.name(); this.stack.push(this.token);
+            while (true) {
+                int64 at=this.pos; this.spaces();
+                if (this.eat("/>")) { this.needClose=true; return this.startTag(); }
+                if (this.eat(">")) { return this.startTag(); }
+                if (this.pos==at) { raise XmlError.Syntax("Expected whitespace before attribute"); }
+                if (this.keys.size()>=256) { raise XmlError.Limit("Too many attributes"); }
+                string key=this.name(); this.spaces();
+                int32 i=0;
+                while (i<this.keys.size()) {
+                    if (this.keys[i]==key) { raise XmlError.Syntax("Duplicate attribute"); }
+                    i=i+1;
+                }
+                if (!this.eat("=")) { raise XmlError.Syntax("Expected attribute value"); }
+                this.spaces(); int32 q=this.peek();
+                if (q!=34 && q!=39) { raise XmlError.Syntax("Expected quoted attribute"); }
+                this.pos=this.pos+1;
+                string val=this.text(q,false);
+                this.keys.push(key); this.values.push(val);
+            }
+        }
+        return false;
+    }
+}

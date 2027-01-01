@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: The Mbed TLS Contributors
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// Provenance (mbedtls-pkix-public-sha2-ec): see PROVENANCE.json and the full license notices in sources.txt.licenses.json.
+// Mbed TLS 3.6.7 library/sha512.c: initial state, constants, portable compression and final block.
+// Clyth supplies counted, bounded byte-array input for hashing public certificate data.
+uint64 pkixSigma0(uint64 x) {
+    return bit_xor(bit_xor((x/2+x*cast<uint64>(9223372036854775808)),(x/256+x*cast<uint64>(72057594037927936))),x/128);
+}
+uint64 pkixSigma1(uint64 x) {
+    return bit_xor(bit_xor((x/524288+x*cast<uint64>(35184372088832)),(x/2305843009213693952+x*cast<uint64>(8))),x/64);
+}
+uint64 pkixSigma2(uint64 x) {
+    return bit_xor(bit_xor((x/268435456+x*cast<uint64>(68719476736)),(x/17179869184+x*cast<uint64>(1073741824))),(x/549755813888+x*cast<uint64>(33554432)));
+}
+uint64 pkixSigma3(uint64 x) {
+    return bit_xor(bit_xor((x/16384+x*cast<uint64>(1125899906842624)),(x/262144+x*cast<uint64>(70368744177664))),(x/2199023255552+x*cast<uint64>(8388608)));
+}
+Vector<uint8> pkixWideHash(view<Vector<uint8>> bytes,int32 hashSize) {
+    x509Require(hashSize==48 || hashSize==64,"unsupported SHA-2 digest size");
+    x509Require(bytes.size()<=16777216,"hash input exceeds certificate profile");
+    array<uint64> k=[cast<uint64>(4794697086780616226), cast<uint64>(8158064640168781261), cast<uint64>(13096744586834688815),
+        cast<uint64>(16840607885511220156), cast<uint64>(4131703408338449720), cast<uint64>(6480981068601479193),
+        cast<uint64>(10538285296894168987), cast<uint64>(12329834152419229976), cast<uint64>(15566598209576043074),
+        cast<uint64>(1334009975649890238), cast<uint64>(2608012711638119052), cast<uint64>(6128411473006802146),
+        cast<uint64>(8268148722764581231), cast<uint64>(9286055187155687089), cast<uint64>(11230858885718282805),
+        cast<uint64>(13951009754708518548), cast<uint64>(16472876342353939154), cast<uint64>(17275323862435702243),
+        cast<uint64>(1135362057144423861), cast<uint64>(2597628984639134821), cast<uint64>(3308224258029322869),
+        cast<uint64>(5365058923640841347), cast<uint64>(6679025012923562964), cast<uint64>(8573033837759648693),
+        cast<uint64>(10970295158949994411), cast<uint64>(12119686244451234320), cast<uint64>(12683024718118986047),
+        cast<uint64>(13788192230050041572), cast<uint64>(14330467153632333762), cast<uint64>(15395433587784984357),
+        cast<uint64>(489312712824947311), cast<uint64>(1452737877330783856), cast<uint64>(2861767655752347644),
+        cast<uint64>(3322285676063803686), cast<uint64>(5560940570517711597), cast<uint64>(5996557281743188959),
+        cast<uint64>(7280758554555802590), cast<uint64>(8532644243296465576), cast<uint64>(9350256976987008742),
+        cast<uint64>(10552545826968843579), cast<uint64>(11727347734174303076), cast<uint64>(12113106623233404929),
+        cast<uint64>(14000437183269869457), cast<uint64>(14369950271660146224), cast<uint64>(15101387698204529176),
+        cast<uint64>(15463397548674623760), cast<uint64>(17586052441742319658), cast<uint64>(1182934255886127544),
+        cast<uint64>(1847814050463011016), cast<uint64>(2177327727835720531), cast<uint64>(2830643537854262169),
+        cast<uint64>(3796741975233480872), cast<uint64>(4115178125766777443), cast<uint64>(5681478168544905931),
+        cast<uint64>(6601373596472566643), cast<uint64>(7507060721942968483), cast<uint64>(8399075790359081724),
+        cast<uint64>(8693463985226723168), cast<uint64>(9568029438360202098), cast<uint64>(10144078919501101548),
+        cast<uint64>(10430055236837252648), cast<uint64>(11840083180663258601), cast<uint64>(13761210420658862357),
+        cast<uint64>(14299343276471374635), cast<uint64>(14566680578165727644), cast<uint64>(15097957966210449927),
+        cast<uint64>(16922976911328602910), cast<uint64>(17689382322260857208), cast<uint64>(500013540394364858),
+        cast<uint64>(748580250866718886), cast<uint64>(1242879168328830382), cast<uint64>(1977374033974150939),
+        cast<uint64>(2944078676154940804), cast<uint64>(3659926193048069267), cast<uint64>(4368137639120453308),
+        cast<uint64>(4836135668995329356), cast<uint64>(5532061633213252278), cast<uint64>(6448918945643986474),
+        cast<uint64>(6902733635092675308), cast<uint64>(7801388544844847127)];
+    array<uint64> initial=[cast<uint64>(7640891576956012808), cast<uint64>(13503953896175478587), cast<uint64>(4354685564936845355),
+        cast<uint64>(11912009170470909681), cast<uint64>(5840696475078001361), cast<uint64>(11170449401992604703),
+        cast<uint64>(2270897969802886507), cast<uint64>(6620516959819538809), cast<uint64>(14680500436340154072),
+        cast<uint64>(7105036623409894663), cast<uint64>(10473403895298186519), cast<uint64>(1526699215303891257),
+        cast<uint64>(7436329637833083697), cast<uint64>(10282925794625328401), cast<uint64>(15784041429090275239),
+        cast<uint64>(5167115440072839076)];
+    array<uint64> h=new array<uint64>(8); int32 i=0; int32 start=0;
+    if (hashSize==48) { start=8; }
+    while (i<8) { h[i]=initial[start+i]; i=i+1; }
+    array<uint64> w=new array<uint64>(80);
+    int32 n=bytes.size(); int32 padded=(n+144)/128*128;
+    int32 base=0; while (base<padded) {
+        i=0; while (i<16) {
+            uint64 word=0; int32 j=0;
+            while (j<8) {
+                int32 pos=base+i*8+j; word=word*256;
+                if (pos<n) { word=word+cast<uint64>(bytes[pos]); }
+                if (pos==n) { word=word+128; }
+                j=j+1;
+            }
+            w[i]=word; i=i+1;
+        }
+        if (base+128==padded) { w[15]=cast<uint64>(n)*8; }
+        while (i<80) { w[i]=pkixSigma1(w[i-2])+w[i-7]+pkixSigma0(w[i-15])+w[i-16]; i=i+1; }
+        uint64 a=h[0]; uint64 b=h[1]; uint64 c=h[2]; uint64 d=h[3];
+        uint64 e=h[4]; uint64 f=h[5]; uint64 g=h[6]; uint64 last=h[7];
+        i=0; while (i<80) {
+            uint64 choice=bit_xor(g,bit_and(e,bit_xor(f,g)));
+            uint64 majority=bit_or(bit_and(a,b),bit_and(c,bit_or(a,b)));
+            uint64 t1=last+pkixSigma3(e)+choice+k[i]+w[i];
+            uint64 t2=pkixSigma2(a)+majority;
+            last=g; g=f; f=e; e=d+t1; d=c; c=b; b=a; a=t1+t2; i=i+1;
+        }
+        h[0]=h[0]+a; h[1]=h[1]+b; h[2]=h[2]+c; h[3]=h[3]+d;
+        h[4]=h[4]+e; h[5]=h[5]+f; h[6]=h[6]+g; h[7]=h[7]+last;
+        base=base+128;
+    }
+    Vector<uint8> result=new Vector<uint8>(); i=0;
+    while (i<hashSize/8) { uint64 word=h[i]; int32 j=0;
+        while (j<8) { result.push(cast<uint8>(word/72057594037927936)); word=word*256; j=j+1; }
+        i=i+1;
+    }
+    return result;
+}
+Vector<uint8> pkixHash(view<Vector<uint8>> bytes,int32 count) {
+    if (count==32) { return x509Digest(bytes); }
+    return pkixWideHash(bytes,count);
+}

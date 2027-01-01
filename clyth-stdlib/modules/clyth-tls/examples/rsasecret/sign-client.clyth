@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Supply a PKCS#1 private key and a 32-byte TLS transcript digest.
+import clyth-tls
+int32 main() {
+    try {
+        SecretBytes input=new SecretBytes(4096); int32 n=input.readFile("server.pkcs1.der");
+        SecretBytes exact=new SecretBytes(n); int32 i=0;
+        while (i<n) { exact.set(i,input.get(i)); i=i+1; }
+        input.erase(); NativeTlsSigner signer=rsImportPkcs1(exact); exact.erase();
+        Vector<uint8> digest=new Vector<uint8>(); readBytes("transcript.sha256",digest);
+        Vector<uint8> result=signer.signClient(digest); writeBytes("signature.bin",result); return 0;
+    } catch (Exception problem) { emitText(problem.message); emitByte(10); return 1; }
+}

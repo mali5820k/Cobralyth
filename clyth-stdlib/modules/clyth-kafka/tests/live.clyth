@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: MIT
+import clyth-kafka
+int32 brokerPort(int32 index) {
+    ProcessControl args=new ProcessControl();
+    int32 i=0; int32 port=0;
+    while (args.argumentByte(index,i)>=0) { port=port*10+args.argumentByte(index,i)-48; i=i+1; }
+    return port;
+}
+int32 main() {
+    int32 first=brokerPort(1);
+    bool denied=false;
+    try {
+        KafkaPartition wrong=new KafkaPartition(2130706433,first,"events",0);
+        wrong.useScramFile("client","wrong");
+        wrong.refreshLeader();
+    } catch (KafkaError.Authentication error) { denied=true; }
+    if (!denied) { return 1; }
+    KafkaPartition log=new KafkaPartition(2130706433,first,"events",0);
+    log.useScramFile("client","password");
+    log.addSeed(2130706433,brokerPort(2)); log.addSeed(2130706433,brokerPort(3));
+    log.requireAllReplicas();
+    int32 leader=log.refreshLeader();
+    if (leader!=1) {return 2;}
+    int64 next=log.endOffset();
+    int64 offset=log.produce("before",1700000000000);
+    if (offset!=next || log.fetch(offset)!="before") {return 3;}
+    writeTextFile("committed","1");
+    PosixPoller timer=new PosixPoller();
+    if (timer.open()!=0) {return 9;}
+    Vector<uint64> tokens=new Vector<uint64>(); tokens.resize(1);
+    Vector<int32> events=new Vector<int32>(); events.resize(1);
+    uint64 deadline=monotonicNanos()+60000000000;
+    while (true) {
+        if (monotonicNanos()>deadline) {return 4;}
+        try { string marker=readTextFile("stopped"); if (marker=="1") {break;} }
+        catch (Exception missing) { timer.wait(tokens,events,50); }
+    }
+    bool disconnected=false;
+    try { log.endOffset(); } catch (KafkaError.Transport error) { disconnected=true; }
+    if (!disconnected) {return 5;}
+    int32 current=log.refreshLeader();
+    if (current!=2 && current!=3) {return 6;}
+    if (log.fetch(offset)!="before") {return 7;}
+    int64 nextOffset=log.produce("after",1700000000001);
+    if (nextOffset!=offset+1 || log.fetch(nextOffset)!="after") {return 8;}
+    emitText("SCRAM rejection and success, leader loss, acknowledged records before and after election passed\n");
+    return 0;
+}

@@ -105,3 +105,45 @@ class BudgetAndRecoveryTests(unittest.TestCase):
                 atomic_json(parent/'node-http-4/measurement.json',dict(lane='node-http',operations=120,failures=1))
                 with self.assertRaises(ValueError):
                     partial_app(area,'eff-http-h2-4')
+
+
+class WebsiteExportTests(unittest.TestCase):
+    """A failed import or render must leave a local documentation site unchanged."""
+
+    def setUp(self):
+        import website_export
+
+        self.export = website_export.export_site
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.site = Path(tmp.name)
+        tools = self.site / "tools"
+        tools.mkdir()
+        (tools / "build_site.py").touch()
+        (tools / "import_benchmarks.py").write_text(
+            "from pathlib import Path\nPath('index.html').write_text('new')\n")
+        (tools / "import_endurance.py").write_text("raise SystemExit(1)\n")
+        (self.site / "build.sh").write_text("test -f index.html\n")
+        (self.site / "index.html").write_text("old")
+
+    def test_import_failure_is_staged(self):
+        import subprocess
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.export(self.site, "comparison", "partial")
+        self.assertEqual((self.site / "index.html").read_text(), "old")
+
+    def test_render_failure_is_staged(self):
+        import subprocess
+        (self.site / "build.sh").write_text("exit 2\n")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.export(self.site, "comparison")
+        self.assertEqual((self.site / "index.html").read_text(), "old")
+
+    def test_export_changes_only_generated_files(self):
+        (self.site / "guide.md").write_text("author edits")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.export(self.site, "comparison")
+        self.assertEqual((self.site / "index.html").read_text(), "new")
+        self.assertEqual((self.site / "guide.md").read_text(), "author edits")
+        with self.assertRaises(ValueError):
+            self.export(self.site, "../missing")

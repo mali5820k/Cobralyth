@@ -1,0 +1,33 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// This adapter consumes the separate native Mbed TLS-derived RSA package.
+
+
+struct TlsNativeKey {
+    private NativeTlsSigner key;
+    private Vector<uint8> leaf;
+    private string dns;
+    constructor(NativeTlsSigner key,Vector<uint8> leaf,string dns) {
+        this.key=key.transfer(); this.leaf=leaf.transfer(); this.dns=dns;
+        this.verifyIdentity();
+    }
+    private void verifyIdentity() {
+        ProcessControl clock=new ProcessControl();
+        X509PublicCert cert=x509ReadCertAt(this.leaf,0,this.leaf.size(),false,this.dns,x509Time(clock.utcNow()));
+        Vector<uint8> publicKey=x509ServerKey(this.leaf,cert);
+        if (!this.key.matchesPublicModulus(publicKey)) { raise NativeRsaError.Input("server key does not match the certificate"); }
+    }
+    Vector<uint8> sign(view<Vector<uint8>> transcript) {
+        this.verifyIdentity();
+        return this.key.sign(transcript);
+    }
+}
+TlsNativeKey tlsLoadNativeIdentity(string path,view<Vector<uint8>> leaf,string dns) {
+    SecretBytes scratch=new SecretBytes(4096); int32 n=scratch.readFile(path);
+    if (n==0) { raise NativeRsaError.Input("empty private key"); }
+    SecretBytes der=new SecretBytes(n); int32 i=0;
+    while (i<n) { der.set(i,scratch.get(i)); i=i+1; }
+    scratch.erase(); NativeTlsSigner key=rsImportPkcs1(der); der.erase();
+    Vector<uint8> certificate=leaf.deepCopy();
+    return new TlsNativeKey(key.transfer(),certificate.transfer(),dns);
+}

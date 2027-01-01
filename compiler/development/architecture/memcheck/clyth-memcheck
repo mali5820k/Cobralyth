@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+# SPDX-License-Identifier: MIT
+"""Build a separate program with an exit-time mimalloc census, then run it."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def main(args):
+    if not args or args[0] in ('--help', '-h'):
+        print('Usage: clyth-memcheck SOURCE_OR_PROJECT [build options] [-- program arguments]')
+        print('Exit 0: clean run. 1: program failed. 2: incomplete check or build error. 3: live blocks.')
+        return 0 if args else 2
+    split = args.index('--') if '--' in args else len(args)
+    build = args[:split]
+    if not build or '-o' in build or '--emit-llvm' in build:
+        print('Specify a source or project. The checker manages its own output files.', file=sys.stderr)
+        return 2
+    prefix = Path(__file__).resolve().parents[1]
+    probe = prefix / 'lib/clyth/memcheck/exit-heap.o'
+    compiler = prefix / 'bin/clythc'
+    cache = Path.cwd() / '.build' / 'memcheck'
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache) as work, tempfile.TemporaryFile(dir=cache) as report:
+        exe = Path(work) / 'checked'
+        if subprocess.run([compiler, 'build', *build, '--link-object', probe, '-o', exe]).returncode:
+            return 2
+        fd = report.fileno()
+        proc = subprocess.Popen([exe, *args[split+1:]], pass_fds=(fd,),
+                                env=dict(os.environ, CLYTH_MEMCHECK_FD=str(fd)))
+        status = proc.wait()
+        report.seek(0)
+        fields = report.read(256).split()
+        if len(fields) != 3 or fields[0] != str(proc.pid).encode() or not all(x.isdigit() for x in fields):
+            print('clyth-memcheck: no complete exit scan. Check program termination, threads and /proc.'
+                  f' Program status {status}.', file=sys.stderr)
+            return 2
+        _, blocks, size = map(int, fields)
+        print(f'clyth-memcheck: {blocks} live blocks, {size} allocator bytes at exit. Program status {status}.',
+              file=sys.stderr)
+        if blocks:
+            print('Check retained allocations. The count includes reachable blocks.', file=sys.stderr)
+            return 3
+        return 1 if status else 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except OSError as error:
+        print(f'clyth-memcheck: {error}', file=sys.stderr)
+        sys.exit(2)

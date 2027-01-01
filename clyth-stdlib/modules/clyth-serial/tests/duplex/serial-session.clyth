@@ -1,0 +1,134 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Supervises a serial client process. Only the supervisor owns the tty.
+import clyth-serial
+
+string sessionArgument(int32 n) {
+    ProcessControl process=new ProcessControl(); Vector<uint8> value=new Vector<uint8>();
+    int32 i=0; int32 ch=process.argumentByte(n,i);
+    while(ch>=0){value.push(cast<uint8>(ch));i=i+1;ch=process.argumentByte(n,i);}
+    return string_from_bytes(value);
+}
+int32 decimalArgument(string text,int32 maximum) {
+    if(text.length==0 || text.length>10){return -1;}
+    int32 value=0;int32 i=0;
+    while(i<cast<int32>(text.length)){
+        int32 digit=cast<int32>(text[i])-48;
+        if(digit<0 || digit>9 || value>(maximum-digit)/10){return -1;}
+        value=value*10+digit;i=i+1;
+    }
+    if(value>maximum){return -1;}return value;
+}
+bool childArguments(view<Vector<uint8>> packed) {
+    Vector<uint8> raw=new Vector<uint8>();
+    if(readBytes("/proc/self/cmdline",raw)<=0){return false;}
+    int32 i=0;int32 fields=0;
+    while(i<raw.size() && fields<7){if(raw[i]==0){fields=fields+1;}i=i+1;}
+    if(i>=raw.size() || raw[i]==0 || raw[raw.size()-1]!=0){return false;}
+    while(i<raw.size()){packed.push(raw[i]);i=i+1;}
+    return true;
+}
+
+struct SessionChannel {
+    DuplexChild child;
+    ProcessControl process;
+    SupervisorControl supervisor;
+    private bool exited;
+    private int32 exitCode;
+
+    bool finished() {
+        if(!this.exited){
+            int32 status=this.child.pollExit();
+            if(status!=-11){
+                this.exited=true;
+                if(status<0){this.exitCode=1;}else{this.exitCode=status;}
+            }
+        }
+        return this.exited;
+    }
+    bool stopping(){return this.process.stopping() || this.finished();}
+    bool exchange(bool reply,view<Vector<uint8>> bytes,int32 count) {
+        int32 i=0;
+        while(i<count && !this.stopping()){
+            int32 n=0;
+            if(reply){n=this.child.send(bytes,i,count-i);}else{n=this.child.receive(bytes,i,count-i);}
+            if(n>0){i=i+n;}else{if(n!=-4 && n!=-11){return false;}}
+        }
+        return i==count;
+    }
+    int32 waitExit(bool malformed) {
+        this.child.closeStreams();bool asked=false;bool forced=false;uint64 stopAt=0;
+        while(!this.finished()){
+            if(!asked && (malformed || this.process.stopping())){
+                this.child.signalStop(0);asked=true;stopAt=monotonicNanos()+2000000000;
+            }
+            if(asked && !forced && monotonicNanos()>=stopAt){this.child.signalStop(1);forced=true;}
+            this.supervisor.pause(10);
+        }
+        return this.exitCode;
+    }
+}
+
+int32 pump(view<SessionChannel> session,view<NativeSerialPort> port,int32 timeout) {
+    Vector<uint8> header=new Vector<uint8>();header.resize(3);
+    Vector<uint8> payload=new Vector<uint8>();payload.resize(4096);
+    if(!session.exchange(false,header,3)){return 0;}
+    if(header[0]!=0 || header[1]!=0 || header[2]!=0){return -1;}
+    if(session.child.attached()!=0 || !session.exchange(true,header,3)){return 0;}
+    while(session.exchange(false,header,3)){
+        int32 op=cast<int32>(header[0]);int32 n=cast<int32>(header[1])+256*cast<int32>(header[2]);
+        if(op<1 || op>3 || n>4096 || (op==3 && n!=0)){return -1;}
+        if(op==3){return 1;}
+        if(op==2 && !session.exchange(false,payload,n)){return 0;}
+        int32 done=0;int32 status=0;uint64 deadline=monotonicNanos()+cast<uint64>(timeout)*1000000;
+        while(done<n && !session.stopping()){
+            int32 count=0;
+            if(op==1){count=port.read(payload,0,n);}else{count=port.write(payload,done,n-done);}
+            done=done+count;
+            if(port.lastStatus==2){status=2;break;}
+            if((op==1 && done>0) || done==n){break;}
+            uint64 now=monotonicNanos();
+            if(now>=deadline){status=1;break;}
+            int32 pause=cast<int32>((deadline-now+999999)/1000000);
+            if(pause>5){pause=5;}session.supervisor.pause(pause);
+        }
+        if(session.stopping()){return 0;}
+        header[0]=cast<uint8>(status);header[1]=cast<uint8>(done%256);header[2]=cast<uint8>(done/256);
+        if(!session.exchange(true,header,3)){return 0;}
+        if(op==1 && !session.exchange(true,payload,done)){return 0;}
+        if(status==2){return 0;}
+    }
+    return 0;
+}
+int32 serialSession(){
+    string device=sessionArgument(1);
+    if(device=="list" && sessionArgument(2)==""){
+        Vector<string> paths=serialDevices();int32 i=0;
+        while(i<paths.size()){emitText(paths[i]);emitText("\n");i=i+1;}return 0;
+    }
+    int32 baud=decimalArgument(sessionArgument(2),230400);
+    int32 timeout=decimalArgument(sessionArgument(5),60000);
+    string format=sessionArgument(3);string flow=sessionArgument(4);
+    if((baud!=1200 && baud!=2400 && baud!=4800 && baud!=9600 && baud!=19200 &&
+        baud!=38400 && baud!=57600 && baud!=115200 && baud!=230400) || timeout<0 ||
+        format.length!=3 || (format[0]!=55 && format[0]!=56) ||
+        (format[1]!=78 && format[1]!=69 && format[1]!=79) || (format[2]!=49 && format[2]!=50) ||
+        (flow!="none" && flow!="rtscts" && flow!="xonxoff") || sessionArgument(6)!="--"){return 2;}
+    Vector<uint8> args=new Vector<uint8>();if(!childArguments(args)){return 2;}
+    SessionChannel session=new SessionChannel();
+    if(session.supervisor.watchTermination()!=0){return 1;}
+    NativeSerialPort port=new NativeSerialPort(device,baud,format,flow,0);
+    if(session.child.start(args)!=0){return 1;}
+    int32 result=pump(session,port,timeout);bool restored=true;
+    try {port.close();}catch(Exception failed){restored=false;}
+    if(result==1){
+        Vector<uint8> ack=new Vector<uint8>();ack.resize(3);
+        if(!restored){ack[0]=2;}session.exchange(true,ack,3);
+    }
+    int32 exitCode=session.waitExit(result<0);
+    if(!restored || result<0){return 1;}return exitCode;
+}
+int32 main() {
+    try {return serialSession();}
+    catch(Exception fault){emitText(fault.message);emitText("\n");return 1;}
+}

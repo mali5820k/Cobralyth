@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-parsers
+int32 main() {
+    XmlReader doc=new XmlReader("<order id='42'><item>Tea &amp; coffee</item><paid/></order>");
+    while (doc.next()) {
+        if (doc.kind()=="start" && doc.value()=="order") { emitText(doc.attribute("id")+" "); }
+        if (doc.kind()=="text") { emitText(doc.value()); }
+    }
+    emitByte(10);
+    return 0;
+}

@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Fields refer to explicit semantic observations, never native addresses.
+exception CdbError { Format, Transition, Limit, Replay, IO }
+struct CdbEvent {
+    int32 kind; int32 thread; int32 frame; int32 object; int32 target;
+    int32 line; int32 column;
+    string file; string name; string value;
+}
+int32 cdbKind(string name) {
+    if (name=="enter") { return 1; }
+    if (name=="leave") { return 2; }
+    if (name=="local") { return 3; }
+    if (name=="own") { return 4; }
+    if (name=="borrow") { return 5; }
+    if (name=="move") { return 6; }
+    if (name=="destroy") { return 7; }
+    if (name=="input") { return 8; }
+    if (name=="bytes") { return 9; }
+    if (name=="line") { return 10; }
+    return 0;
+}
+string cdbKindName(int32 kind) {
+    if (kind==1) { return "enter"; }
+    if (kind==2) { return "leave"; }
+    if (kind==3) { return "local"; }
+    if (kind==4) { return "own"; }
+    if (kind==5) { return "borrow"; }
+    if (kind==6) { return "move"; }
+    if (kind==7) { return "destroy"; }
+    if (kind==8) { return "input"; }
+    if (kind==9) { return "bytes"; }
+    if (kind==10) { return "line"; }
+    return "unknown";
+}
+CdbEvent cdbEvent(string kind,int32 thread,int32 frame,string file,int32 line,int32 column) {
+    CdbEvent e=new CdbEvent();
+    e.kind=cdbKind(kind); e.thread=thread; e.frame=frame;
+    e.file=file; e.line=line; e.column=column;
+    return e;
+}
+bool cdbSame(view<CdbEvent> a,view<CdbEvent> b) {
+    return a.kind==b.kind && a.thread==b.thread && a.frame==b.frame &&
+        a.object==b.object && a.target==b.target && a.file==b.file &&
+        a.line==b.line && a.column==b.column && a.name==b.name && a.value==b.value;
+}
+void cdbPutWord(view<Vector<uint8>> out,int32 value) {
+    int32 i=0;
+    while (i<4) { out.push(cast<uint8>(value%256)); value=value/256; i=i+1; }
+}
+int32 cdbWord(view<Vector<uint8>> data,int32 pos) {
+    if (pos<0 || pos>data.size()-4 || data[pos+3]>127) {
+        raise CdbError.Format("invalid 31-bit trace integer");
+    }
+    int32 n=0; int32 i=3;
+    while (i>=0) { n=n*256+cast<int32>(data[pos+i]); i=i-1; }
+    return n;
+}
+void cdbPutText(view<Vector<uint8>> out,string value) {
+    int32 n=cast<int32>(value.length);
+    cdbPutWord(out,n);
+    int32 i=0;
+    while (i<n) { out.push(cast<uint8>(value[i])); i=i+1; }
+}
+int32 cdbTextEnd(view<Vector<uint8>> data,int32 pos) {
+    int32 len=cdbWord(data,pos);
+    if (len>1048576 || len>data.size()-pos-4) { raise CdbError.Format("invalid trace string length"); }
+    return pos+4+len;
+}
+string cdbReadText(view<Vector<uint8>> data,int32 pos) {
+    int32 end=cdbTextEnd(data,pos);
+    Vector<uint8> result=new Vector<uint8>(); result.reserve(end-pos-4);
+    int32 i=pos+4;
+    while (i<end) { result.push(data[i]); i=i+1; }
+    return string_from_bytes(result);
+}
+int32 cdbEventEnd(view<Vector<uint8>> data,int32 pos) {
+    if (pos<0 || pos>data.size()-25) { raise CdbError.Format("truncated trace event"); }
+    int32 f=cdbTextEnd(data,pos+25);
+    int32 n=cdbTextEnd(data,f);
+    return cdbTextEnd(data,n);
+}
+CdbEvent cdbReadEvent(view<Vector<uint8>> data,int32 pos) {
+    cdbEventEnd(data,pos);
+    CdbEvent e=new CdbEvent(); e.kind=cast<int32>(data[pos]);
+    e.thread=cdbWord(data,pos+1); e.frame=cdbWord(data,pos+5);
+    e.object=cdbWord(data,pos+9); e.target=cdbWord(data,pos+13);
+    e.line=cdbWord(data,pos+17); e.column=cdbWord(data,pos+21);
+    int32 n=cdbTextEnd(data,pos+25); int32 v=cdbTextEnd(data,n);
+    e.file=cdbReadText(data,pos+25); e.name=cdbReadText(data,n); e.value=cdbReadText(data,v);
+    return e;
+}

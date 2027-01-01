@@ -1,0 +1,412 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import c-openssl
+
+exception HttpsReadError { Configuration, Response, Limit }
+string httpsDecimal(int32 value) {
+    if (value==0) { return "0"; }
+    string digits="0123456789";
+    int32 rest=value; int32 width=0;
+    while (rest>0) { width=width+1; rest=rest/10; }
+    string text=string_storage(cast<int64>(width));
+    while (width>0) { width=width-1; text[width]=digits[value%10]; value=value/10; }
+    return text;
+}
+bool httpsAlphaNum(int32 c) {
+    return (c>=48 && c<=57) || (c>=65 && c<=90) || (c>=97 && c<=122);
+}
+bool httpsNameChar(int32 c) {
+    return httpsAlphaNum(c) || c==33 || c==35 || c==36 || c==37 || c==38 || c==39 || c==42 ||
+           c==43 || c==45 || c==46 || c==94 || c==95 || c==96 || c==124 || c==126;
+}
+void httpsValidate(string dns,int32 port,string path,view<SecretBytes> bearer) {
+    if (port<1 || port>65535 || dns.length<1 || dns.length>253 || path.length<1 ||
+        path.length>8192 || path[0]!=47 || bearer.size()>8192) {
+        raise HttpsReadError.Configuration("invalid HTTPS endpoint, target or credential length");
+    }
+    int32 i=0; int32 label=0;
+    while (i<cast<int32>(dns.length)) {
+        int32 c=cast<int32>(dns[i]);
+        if (c==46) {
+            if (label==0 || dns[i-1]==45) { raise HttpsReadError.Configuration("invalid DNS label"); }
+            label=0;
+        } else {
+            if (!httpsAlphaNum(c) && (c!=45 || label==0)) { raise HttpsReadError.Configuration("invalid DNS name"); }
+            label=label+1; if (label>63) { raise HttpsReadError.Configuration("DNS label too long"); }
+        }
+        i=i+1;
+    }
+    if (label==0 || dns[i-1]==45) { raise HttpsReadError.Configuration("invalid DNS label"); }
+    i=0;
+    while (i<cast<int32>(path.length)) {
+        int32 c=cast<int32>(path[i]);
+        if (c<=32 || c>=127 || c==35 || c==92) { raise HttpsReadError.Configuration("invalid origin-form request target"); }
+        i=i+1;
+    }
+    bool padding=false; i=0;
+    while (i<bearer.size()) {
+        int32 c=cast<int32>(bearer.get(i));
+        if (c==61 && i>0) { padding=true; }
+        else {
+            if (padding || (!httpsAlphaNum(c) && c!=45 && c!=46 && c!=95 && c!=126 && c!=43 && c!=47)) {
+                raise HttpsReadError.Configuration("invalid bearer credential");
+            }
+        }
+        i=i+1;
+    }
+}
+// Comparisons are ASCII case-insensitive and bounded by the parsed header range.
+bool httpsEqual(view<Vector<uint8>> wire,int32 start,int32 end,string lower) {
+    if (end-start!=cast<int32>(lower.length)) { return false; }
+    int32 i=0;
+    while (start<end) {
+        int32 c=cast<int32>(wire[start]);
+        if (c>=65 && c<=90) { c=c+32; }
+        if (c!=cast<int32>(lower[i])) { return false; }
+        start=start+1; i=i+1;
+    }
+    return true;
+}
+int32 httpsLine(view<Vector<uint8>> wire,int32 start,int32 end) {
+    int32 i=start;
+    while (i<end) {
+        if (wire[i]==10) { raise HttpsReadError.Response("bare line feed in response"); }
+        if (wire[i]==13) {
+            if (i+1>=end) { return -1; }
+            if (wire[i+1]!=10) { raise HttpsReadError.Response("invalid line ending"); }
+            return i;
+        }
+        i=i+1;
+    }
+    return -1;
+}
+struct HttpsGetResult {
+    int32 status;
+    string body;
+    string location;
+    constructor(int32 status,string body) { this.status=status; this.body=body; }
+}
+struct HttpsResponseReader {
+    private Vector<uint8> wire;
+    private Vector<uint8> body;
+    private string location;
+    private bool locationSeen;
+    private bool headReady;
+    private bool chunked;
+    private bool complete;
+    private bool needChunkEnd;
+    private int32 expected;
+    private int32 status;
+    private int32 cursor;
+    private int32 scanned;
+    private int32 remaining;
+    private int32 nextChunk;
+    private int32 wireLimit;
+    private int32 bodyLimit;
+    constructor(int32 bodyLimit) {
+        if (bodyLimit<1 || bodyLimit>33554432) { raise HttpsReadError.Configuration("body limit must be in 1..33554432"); }
+        this.bodyLimit=bodyLimit; this.wireLimit=bodyLimit+65536; this.expected=-1;
+    }
+    private void parseHead(int32 end) {
+        view<Vector<uint8>> w=this.wire; int32 line=httpsLine(w,0,end);
+        if (line<12 || !httpsEqual(w,0,9,"http/1.1 ") || (line>12 && w[12]!=32)) {
+            raise HttpsReadError.Response("expected HTTP/1.1 status line");
+        }
+        int32 i=9; int32 code=0;
+        while (i<12) { if (w[i]<48 || w[i]>57) { raise HttpsReadError.Response("invalid HTTP status"); }
+            code=code*10+cast<int32>(w[i])-48; i=i+1; }
+        if (code<200 || code>599) { raise HttpsReadError.Response("unsupported HTTP status"); }
+        this.status=code; int32 at=line+2; int32 fields=0;
+        while (at<end-2) {
+            line=httpsLine(w,at,end); if (line<=at) { raise HttpsReadError.Response("invalid header"); }
+            int32 colon=at;
+            while (colon<line && httpsNameChar(cast<int32>(w[colon]))) { colon=colon+1; }
+            if (colon==at || colon>=line || w[colon]!=58) { raise HttpsReadError.Response("invalid header name"); }
+            int32 first=colon+1; int32 last=line;
+            while (first<last && (w[first]==32 || w[first]==9)) { first=first+1; }
+            while (last>first && (w[last-1]==32 || w[last-1]==9)) { last=last-1; }
+            i=first;
+            while (i<last) { if ((w[i]<32 && w[i]!=9) || w[i]==127) { raise HttpsReadError.Response("invalid header value"); } i=i+1; }
+            if (httpsEqual(w,at,colon,"location")) {
+                if (this.locationSeen || first==last || last-first>8192) { raise HttpsReadError.Response("duplicate, empty or oversized redirect location"); }
+                this.locationSeen=true;
+                string location=string_storage(cast<int64>(last-first)); int32 j=first;
+                while(j<last) {
+                    if(w[j]<=32 || w[j]>=127) { raise HttpsReadError.Response("invalid Location header"); }
+                    location[j-first]=cast<char>(w[j]); j=j+1;
+                }
+                this.location=location;
+            }
+            if (httpsEqual(w,at,colon,"content-length")) {
+                if (this.expected>=0 || first==last) { raise HttpsReadError.Response("duplicate or empty content-length"); }
+                int32 n=0; i=first;
+                while (i<last) {
+                    int32 digit=cast<int32>(w[i])-48;
+                    if (digit<0 || digit>9) { raise HttpsReadError.Response("invalid content-length"); }
+                    if (n>this.bodyLimit/10 || n*10+digit>this.bodyLimit) { raise HttpsReadError.Limit("response body too large"); }
+                    n=n*10+digit; i=i+1;
+                }
+                this.expected=n;
+            }
+            if (httpsEqual(w,at,colon,"transfer-encoding")) {
+                if (this.chunked || !httpsEqual(w,first,last,"chunked")) { raise HttpsReadError.Response("unsupported transfer encoding"); }
+                this.chunked=true;
+            }
+            if (httpsEqual(w,at,colon,"content-encoding") && !httpsEqual(w,first,last,"identity")) {
+                raise HttpsReadError.Response("unsupported content encoding");
+            }
+            fields=fields+1; if (fields>100) { raise HttpsReadError.Limit("too many response headers"); }
+            at=line+2;
+        }
+        if (this.chunked && this.expected>=0) { raise HttpsReadError.Response("ambiguous response framing"); }
+        if (code==204 || code==304) {
+            if (this.chunked || (code==204 && this.expected>0)) { raise HttpsReadError.Response("invalid no-content framing"); }
+            this.expected=0;
+        }
+        if (!this.chunked && this.expected<0) { raise HttpsReadError.Response("response requires content-length or chunked framing"); }
+        this.headReady=true; this.cursor=end;
+    }
+    private void chunks() {
+        view<Vector<uint8>> w=this.wire;
+        while (!this.complete) {
+            if (this.nextChunk==2) {
+                if (w.size()-this.cursor<2) { return; }
+                if (w[this.cursor]!=13 || w[this.cursor+1]!=10) { raise HttpsReadError.Response("unsupported chunk trailer"); }
+                this.cursor=this.cursor+2; this.complete=true; return;
+            }
+            if (this.remaining>0) {
+                int32 n=this.remaining; if (n>w.size()-this.cursor) { n=w.size()-this.cursor; }
+                if (n==0) { return; }
+                int32 end=this.cursor+n;
+                while (this.cursor<end) { this.body.push(w[this.cursor]); this.cursor=this.cursor+1; }
+                this.remaining=this.remaining-n;
+                if (this.remaining==0) { this.needChunkEnd=true; }
+            } else {
+                if (this.needChunkEnd) {
+                    if (w.size()-this.cursor<2) { return; }
+                    if (w[this.cursor]!=13 || w[this.cursor+1]!=10) { raise HttpsReadError.Response("invalid chunk terminator"); }
+                    this.needChunkEnd=false; this.cursor=this.cursor+2;
+                }
+                int32 stop=httpsLine(w,this.cursor,w.size());
+                if (stop<0) { if (w.size()-this.cursor>32) { raise HttpsReadError.Limit("chunk length line too long"); } return; }
+                if (stop==this.cursor || stop-this.cursor>32) { raise HttpsReadError.Response("invalid chunk length"); }
+                int32 len=0;
+                while (this.cursor<stop) {
+                    int32 c=cast<int32>(w[this.cursor]); int32 d=c-48;
+                    if (c>=65 && c<=70) { d=c-55; } else { if (c>=97 && c<=102) { d=c-87; }
+                        else { if (c<48 || c>57) { raise HttpsReadError.Response("invalid or extended chunk length"); } } }
+                    if (len>this.bodyLimit/16 || len*16+d>this.bodyLimit-this.body.size()) { raise HttpsReadError.Limit("chunked body too large"); }
+                    len=len*16+d; this.cursor=this.cursor+1;
+                }
+                this.cursor=stop+2; this.remaining=len; if (len==0) { this.nextChunk=2; }
+            }
+        }
+    }
+    bool feed(view<SecretBytes> part) {
+        if (part.size()>this.wireLimit-this.wire.size()) { raise HttpsReadError.Limit("response wire size exceeded"); }
+        int32 i=0; while (i<part.size()) { this.wire.push(part.get(i)); i=i+1; }
+        view<Vector<uint8>> w=this.wire;
+        if (!this.headReady) {
+            while (this.scanned+3<w.size()) {
+                int32 n=this.scanned;
+                if (n+4>16384) { raise HttpsReadError.Limit("response headers too large"); }
+                if (w[n]==13 && w[n+1]==10 && w[n+2]==13 && w[n+3]==10) { this.parseHead(n+4); break; }
+                this.scanned=this.scanned+1;
+            }
+            if (!this.headReady) { return false; }
+        }
+        if (this.chunked) { this.chunks(); } else {
+            int32 count=w.size()-this.cursor; if (count>this.expected) { count=this.expected; }
+            int32 end=this.cursor+count;
+            while (this.cursor<end) { this.body.push(w[this.cursor]); this.cursor=this.cursor+1; }
+            this.expected=this.expected-count;
+            if (this.expected==0) { this.complete=true; }
+        }
+        if (this.complete && this.cursor!=w.size()) { raise HttpsReadError.Response("unexpected bytes after response"); }
+        return this.complete;
+    }
+    int32 responseStatus() { return this.status; }
+    int32 available() { return this.body.size(); }
+    uint8 byteAt(int32 i) { return this.body[i]; }
+    bool finished() { return this.complete; }
+    HttpsGetResult result() {
+        if (!this.complete) { raise HttpsReadError.Response("incomplete response"); }
+        HttpsGetResult reply=new HttpsGetResult(this.status,string_from_bytes(this.body));
+        reply.location=this.location; return reply.transfer();
+    }
+}
+SecretBytes httpsGetHeaders(string dns,int32 port,string path,view<SecretBytes> bearer) {
+    return httpsJsonHeaders(dns,port,path,bearer,"GET","");
+}
+SecretBytes httpsJsonHeaders(string dns,int32 port,string path,view<SecretBytes> bearer,string method,string body) {
+    httpsValidate(dns,port,path,bearer);
+    bool writing=method=="POST" || method=="PUT" || method=="PATCH";
+    if ((!writing && method!="GET" && method!="DELETE") || writing!=(body.length>0) || body.length>16384) {
+        raise HttpsReadError.Configuration("expected GET or DELETE without a body, or POST, PUT or PATCH with a JSON body");
+    }
+    string head=method+" "+path+" HTTP/1.1\r\nHost: "+dns+":"+httpsDecimal(port)+"\r\nAccept: application/json\r\nAccept-Encoding: identity\r\nConnection: close\r\n";
+    if (writing) {
+        string mime="application/json";
+        if (method=="PATCH") { mime="application/merge-patch+json"; }
+        head=head+"Content-Type: "+mime+"\r\nContent-Length: "+httpsDecimal(cast<int32>(body.length))+"\r\n";
+    }
+    if (bearer.size()>0) { head=head+"Authorization: Bearer "; }
+    int32 suffix=2; if (bearer.size()>0) { suffix=4; }
+    int32 h=cast<int32>(head.length);
+    int32 total=h+bearer.size()+suffix+cast<int32>(body.length);
+    if (total>16384) { raise HttpsReadError.Limit("request exceeds one 16384-byte TLS record"); }
+    SecretBytes request=new SecretBytes(total);
+    int32 i=0; while (i<h) { request.set(i,cast<uint8>(head[i])); i=i+1; }
+    i=0; while (i<bearer.size()) { request.set(h+i,bearer.get(i)); i=i+1; }
+    int32 tail=h+bearer.size(); i=0;
+    while (i<suffix) { request.set(tail+i,13); request.set(tail+i+1,10); i=i+2; }
+    i=0;
+    while (i<cast<int32>(body.length)) { request.set(tail+suffix+i,cast<uint8>(body[i])); i=i+1; }
+    return request.transfer();
+}
+// One authenticated exchange. Never replay a write on a redirect or failure.
+HttpsGetResult httpsJsonIPv4(uint32 address,string dns,int32 port,view<Vector<uint8>> root,
+                            string path,view<SecretBytes> bearer,int32 bodyLimit,string method,string body) {
+    HttpsResponseReader reader=new HttpsResponseReader(bodyLimit);
+    SecretBytes request=httpsJsonHeaders(dns,port,path,bearer,method,body);
+    OpenSslClientChannel channel=openSslConnectIPv4(address,port,3000,root,dns);
+    httpsSendHeaders(channel,request);
+    HttpsGetStream stream=new HttpsGetStream(channel.transfer(),reader.transfer());
+    return stream.readAll();
+}
+// One request per TLS connection. The stream owns both the channel and response parser.
+// Cancellation closes the socket immediately. HTTP redirects are returned to the caller.
+struct HttpsGetStream {
+    private OpenSslClientChannel channel;
+    private HttpsResponseReader reader;
+    private bool open;
+    private bool closedWrite;
+    private bool partial;
+    private int32 offset;
+    private uint64 started;
+    constructor(OpenSslClientChannel channel,HttpsResponseReader reader) {
+        this.channel=channel.transfer(); this.reader=reader.transfer();
+        this.started=monotonicNanos(); this.open=true;
+    }
+    void cancel() {
+        if (this.open) { this.open=false; this.channel.abort(); }
+    }
+    private void pump() {
+        if (!this.open) { raise HttpsReadError.Response("HTTP stream already closed"); }
+        try {
+            if (monotonicNanos()-this.started>15000000000) { raise HttpsReadError.Limit("response deadline exceeded"); }
+            if (this.channel.peerClosed()) { raise HttpsReadError.Response("TLS peer closed before the HTTP response completed"); }
+            SecretBytes part=this.channel.read();
+            if (this.reader.feed(part) && !this.closedWrite) { this.channel.closeWrite(); this.closedWrite=true; }
+        } catch (Exception problem) { this.cancel(); raise HttpsReadError.Response(problem.identity+": "+problem.message); }
+    }
+    int32 status() {
+        if (!this.open) { raise HttpsReadError.Response("HTTP stream already closed"); }
+        while (this.reader.responseStatus()==0) { this.pump(); }
+        return this.reader.responseStatus();
+    }
+    HttpsGetResult readAll() {
+        if (this.partial || !this.open) { raise HttpsReadError.Response("HTTP body is closed or partially consumed"); }
+        while (!this.reader.finished()) { this.pump(); }
+        this.open=false; return this.reader.result();
+    }
+    // A nonempty, LF-delimited UTF-8 JSON record, or an empty string at a clean
+    // response boundary. A partial final line and lines exceeding the caller's
+    // bound are errors. Cancellation between records needs no further network read.
+    string nextJsonLine(int32 maxBytes) {
+        if (!this.open || maxBytes<1 || maxBytes>1048576) { raise HttpsReadError.Response("closed stream or invalid record bound"); }
+        this.partial=true; Vector<uint8> line=new Vector<uint8>();
+        while (true) {
+            while (this.offset<this.reader.available()) {
+                uint8 octet=this.reader.byteAt(this.offset); this.offset=this.offset+1;
+                if (octet==10) {
+                    if (line.size()>0 && line[line.size()-1]==13) { line.resize(line.size()-1); }
+                    if (line.size()==0) { this.cancel(); raise HttpsReadError.Response("empty JSON line"); }
+                    return string_from_bytes(line);
+                }
+                if (line.size()>=maxBytes) { this.cancel(); raise HttpsReadError.Limit("JSON line exceeds configured limit"); }
+                line.push(octet);
+            }
+            if (this.reader.finished()) {
+                if (line.size()>0) { this.cancel(); raise HttpsReadError.Response("unterminated JSON line"); }
+                return "";
+            }
+            this.pump();
+        }
+        return "";
+    }
+}
+HttpsGetStream httpsOpenGetIPv4(uint32 address,string dns,int32 port,view<Vector<uint8>> root,
+                                string path,view<SecretBytes> bearer,int32 bodyLimit) {
+    HttpsResponseReader reader=new HttpsResponseReader(bodyLimit);
+    SecretBytes request=httpsGetHeaders(dns,port,path,bearer);
+    OpenSslClientChannel channel=openSslConnectIPv4(address,port,3000,root,dns);
+    httpsSendHeaders(channel,request);
+    return new HttpsGetStream(channel.transfer(),reader.transfer());
+}
+void httpsSendHeaders(view<OpenSslClientChannel> channel,view<SecretBytes> request) {
+    try { channel.write(request); }
+    catch (Exception problem) { channel.abort(); raise HttpsReadError.Response(problem.identity+": "+problem.message); }
+    request.erase();
+}
+HttpsGetResult httpsGetIPv4(uint32 address,string dns,int32 port,view<Vector<uint8>> root,
+                            string path,view<SecretBytes> bearer,int32 bodyLimit) {
+    HttpsGetStream stream=httpsOpenGetIPv4(address,dns,port,root,path,bearer,bodyLimit);
+    return stream.readAll();
+}
+
+// The caller must create a new authenticated connection for each redirect.
+// This parser never transfers an Authorization header across an origin change.
+struct HttpsLocation {
+    string dns;
+    int32 port;
+    string path;
+    constructor(string dns,int32 port,string path) {
+        SecretBytes empty=new SecretBytes(0); httpsValidate(dns,port,path,empty);
+        this.dns=dns; this.port=port; this.path=path;
+    }
+}
+string httpsRange(string s,int32 start,int32 end) {
+    string text=string_storage(cast<int64>(end-start));
+    int32 i=start; while(i<end){ text[i-start]=s[i]; i=i+1; }return text;
+}
+bool httpsRedirectStatus(int32 code) { return code==301 || code==302 || code==303 || code==307 || code==308; }
+HttpsLocation httpsRedirectTarget(string currentDns,int32 currentPort,string location) {
+    int32 size=cast<int32>(location.length);
+    if(size<1 || size>8192){raise HttpsReadError.Configuration("missing or oversized HTTPS redirect location");}
+    if(location[0]==47) {
+        if(size>1 && location[1]==47){raise HttpsReadError.Configuration("network-path redirects require an explicit HTTPS origin");}
+        return new HttpsLocation(currentDns,currentPort,location);
+    }
+    if(size<9 || httpsRange(location,0,8)!="https://"){raise HttpsReadError.Configuration("expected an absolute https URL or origin-form path");}
+    int32 end=8;while(end<size && location[end]!=58 && location[end]!=47 && location[end]!=63){end=end+1;}
+    if(end==8){raise HttpsReadError.Configuration("empty redirect authority");}
+    string dns=httpsRange(location,8,end);int32 port=443;
+    if(end<size && location[end]==58) {
+        end=end+1;int32 first=end;port=0;
+        while(end<size && location[end]!=47 && location[end]!=63) {
+            int32 digit=cast<int32>(location[end])-48;
+            if(digit<0 || digit>9 || port>6553){raise HttpsReadError.Configuration("invalid redirect port");}
+            port=port*10+digit;end=end+1;
+        }
+        if(first==end || port<1 || port>65535){raise HttpsReadError.Configuration("invalid redirect port");}
+    }
+    string path="/";
+    if(end<size){ path=httpsRange(location,end,size); if(location[end]==63){path="/"+path;} }
+    return new HttpsLocation(dns,port,path);
+}
+
+// Client certificate requests are sent to this one authenticated origin only.
+// The application never forwards this identity across redirects.
+HttpsGetStream httpsOpenGetIPv4Identity(uint32 address,string name,int32 port,view<Vector<uint8>> root,
+                                        string path,string clientLeaf,string clientKey,int32 bodyLimit) {
+    return httpsOpenGetIPv4Chain(address,name,port,root,path,clientLeaf,"",clientKey,bodyLimit);
+}
+HttpsGetStream httpsOpenGetIPv4Chain(uint32 address,string name,int32 port,view<Vector<uint8>> root,
+                                     string path,string clientLeaf,string issuerFile,string clientKey,int32 bodyLimit) {
+    HttpsResponseReader reader=new HttpsResponseReader(bodyLimit);
+    SecretBytes none=new SecretBytes(0);
+    SecretBytes request=httpsGetHeaders(name,port,path,none);
+    OpenSslClientChannel channel=openSslConnectIPv4ClientChain(address,port,3000,root,name,clientLeaf,issuerFile,clientKey);
+    httpsSendHeaders(channel,request); return new HttpsGetStream(channel.transfer(),reader.transfer());
+}

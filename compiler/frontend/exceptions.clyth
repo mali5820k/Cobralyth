@@ -1,0 +1,2966 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Nominal identities are qualified by the declaring module. Table indices
+// never cross the binary boundary: separately compiled modules match bytes.
+vector<int32> exceptionNames=new vector<int32>();
+vector<int32> exceptionParents=new vector<int32>();
+int32 exceptionMember(int32 token,int32 parent) {
+    int32 found= -1;
+    int32 i=0;
+    while (i<exceptionNames.size()) {
+        if (exceptionParents[i]==parent) { if (sameName(token,exceptionNames[i])) {
+                if (visible(token,exceptionNames[i])) {
+                    if (found>=0) { return error("ambiguous exception category"); }
+                    found=i;
+                }
+            } }
+        i=i+1;
+    }
+    return found;
+}
+
+int32 exceptionDeclaration(int32 parent) {
+    int32 token=need(1);
+    if (exceptionMember(token,parent)>=0) { return error("duplicate exception category"); }
+    int32 node=exceptionNames.size();
+    exceptionNames.push(token);
+    exceptionParents.push(parent);
+    if (accept(123)) {
+        if (!accept(125)) {
+            exceptionDeclaration(node);
+            while (accept(44)) { exceptionDeclaration(node); }
+            need(125);
+        }
+    }
+    return node;
+}
+
+int32 exceptionPath() {
+    int32 n=need(1);
+    int32 node=exceptionMember(n, -1);
+    if (node<0) {
+        diagnosticSpan(n,"exception-use");
+        return sourceError(starts[n],"unknown exception namespace");
+    }
+    while (accept(46)) {
+        int32 parent=node;
+        n=need(1);
+        node=exceptionMember(n,parent);
+        if (node<0) {
+            diagnosticSpan(exceptionNames[parent],"exception-parent");
+            diagnosticSpan(n,"exception-use");
+            return sourceError(starts[n],"unknown exception category");
+        }
+    }
+    return node;
+}
+
+int32 exceptionPathBytes(int32 n,bool write) {
+    int32 size=0;
+    int32 token=exceptionNames[n];
+    int32 unit=unitOf(token);
+    if (exceptionParents[n]>=0) {
+        size=exceptionPathBytes(exceptionParents[n],write)+1;
+        if (write) { emitByte(46); }
+    } else {
+        if (starts[token]>=trustedLength()) {
+            if (unit==0) {
+                size=11;
+                if (write) {
+                    emitText("application");
+                }
+            } else {
+                int32 i=unitNames[unit-1];
+                int32 end=unitNamesEnd[unit-1];
+                size=end-i;
+                if (write) {
+                    while (i<end) {
+                        emitByte(sourceByte(i));
+                        i=i+1;
+                    }
+                }
+            }
+            size=size+2;
+            if (write) {
+                emitText("::");
+            }
+        } }
+    if (write) { spelling(token); }
+    return size+ends[token]-starts[token];
+}
+
+int32 exceptionConstants() {
+    emitText("declare void @clyth_exception_raise(ptr,ptr)\ndeclare i32 @clyth_exception_matches(ptr,i32)\n");
+    emitText("declare ptr @clyth_exception_identity()\ndeclare ptr @clyth_exception_take_message()\n");
+    emitText("declare void @clyth_exception_save(ptr)\ndeclare void @clyth_exception_restore(ptr)\n");
+    int32 i=0;
+    while (i<exceptionNames.size()) {
+        int32 n=exceptionPathBytes(i,false);
+        emitText("@exception.");
+        emitNumber(i);
+        emitText(" = private constant {i32,[");
+        emitNumber(n);
+        emitText(" x i8]} {i32 ");
+        emitNumber(n);
+        emitText(",[");
+        emitNumber(n);
+        emitText(" x i8] c");
+        emitByte(34);
+        exceptionPathBytes(i,true);
+        emitByte(34);
+        emitText("},align 4\n");
+        i=i+1;
+    }
+    return 0;
+}
+vector<int32> catchLabels=new vector<int32>();
+vector<int32> catchBases=new vector<int32>();
+int32 catchDepth=0;
+int32 handlerBase() {
+    if (catchDepth==0) { return 0; }
+    return catchBases[catchDepth-1];
+}
+
+int32 handlerLabel() {
+    if (catchDepth==0) { return 0; }
+    return catchLabels[catchDepth-1];
+}
+
+int32 raiseStatement() {
+    if (inCleanupHook()) { return error("cleanup hook cannot raise"); }
+    int32 type=exceptionPath();
+    if (type+1<exceptionNames.size()) { if (exceptionParents[type+1]==type) {
+            diagnosticSpan(exceptionNames[type],"exception-parent");
+            diagnosticSpan(cursor-1,"exception-use");
+            return sourceError(starts[cursor-1],"raise requires a concrete exception leaf");
+        } }
+    need(40);
+    int32 first=cursor;
+    int32 message=expression(1);
+    require(currentType,textType);
+    bool literal=false;
+    if (kinds[first]==3) {
+        literal=cursor==first+1;
+    }
+    need(41);
+    need(59);
+    // A lexical inline string is a borrow even when its address is aligned.
+    // Materialize the payload independently before leaving its frame.
+    int32 owned=message;
+    if (!literal) {
+        owned=fresh();
+        result(owned);
+        emitText("call ptr @text.slice(ptr ");
+        reg(message);
+        emitText(",i64 0,i64 2147483647)\n");
+        kiteRequirePointer(owned);
+    }
+    emitText("  call void @clyth_exception_raise(ptr @exception.");
+    emitNumber(type);
+    emitText(",ptr ");
+    reg(owned);
+    emitText(")\n");
+    explicitRaise=type;
+    emitFailureExit( -1);
+    explicitRaise= -1;
+    return 1;
+}
+
+int32 caughtRecordType() {
+    int32 i=0;
+    while (i<resourceName.size()) {
+        if (named(resourceName[i],"CaughtException")) { return 100+4*i; }
+        i=i+1;
+    }
+    return error("missing compiler exception payload type");
+}
+
+int32 bindCaught(int32 name) {
+    int32 t=caughtRecordType();
+    int32 id=fresh();
+    result(id);
+    emitText("call ptr @clyth_exception_identity()\n");
+    int32 message=fresh();
+    result(message);
+    emitText("call ptr @clyth_exception_take_message()\n");
+    int32 previous=explicitRaise;
+    explicitRaise=nativeThrowLeaf();
+    kiteRequirePointer(message);
+    explicitRaise=previous;
+    ownText(message);
+    newStorage(name,t);
+    int32 field=fieldStart(t);
+    int32 dest=recordSlotPointer(name,t,field);
+    emitText("  store ptr ");
+    reg(id);
+    emitText(",ptr ");
+    reg(dest);
+    emitText("\n");
+    dest=recordSlotPointer(name,t,field+1);
+    takeText(message);
+    emitText("  store ptr ");
+    reg(message);
+    emitText(",ptr ");
+    reg(dest);
+    emitText("\n");
+    addLocal(name,t);
+    localStorage[liveLocals-1]=name;
+    return 0;
+}
+// One lexical try frame. Rows contain a possible exception identity followed
+// by the storage site for each binding that was in scope on entry. These
+// vectors belong to the compiler, never to the program being compiled.
+vector<int32> throwEdges=new vector<int32>();
+vector<int32> trySites=new vector<int32>();
+vector<int32> tryRoots=new vector<int32>();
+vector<int32> tryClears=new vector<int32>();
+
+// Each exceptional edge stores the lexical origins followed by the version of
+// each live borrowed field captured before this try. Zero means unproved.
+vector<int32> tryDefinitions=new vector<int32>();
+bool tracingThrows=false;
+int32 tracingDepth=0;
+int32 ambiguousDispatch=0;
+bool summarizedExit=false;
+int32 explicitRaise= -1;
+int32 nativeThrowLeaf() {
+    int32 i=0;
+    while (i<exceptionNames.size()) {
+        int32 n=exceptionNames[i];
+        int32 parent=exceptionParents[i];
+        if (starts[n]<trustedLength() && named(n,"NativeFailure") && parent>=0) {
+            int32 root=exceptionParents[parent];
+            if (root>=0 && exceptionParents[root]<0 && named(exceptionNames[root],"Exception") &&
+                named(exceptionNames[parent],"RuntimeException")) { return i; }
+        }
+        i=i+1;
+    }
+    return -1;
+}
+
+int32 recordThrowSites(int32 type,view<vector<int32>> state) {
+    throwEdges.push(type);
+    int32 i=0;
+    while (i<state.size()) {
+        throwEdges.push(state[i]);
+        i=i+1;
+    }
+    return 0;
+}
+// A dead owner and its source witness travel on the same exceptional edge,
+// including when an inner try forwards that edge to an outer handler.
+// Witness IDs are compiler-only and cannot satisfy a live origin or a loan.
+vector<int32> releaseProofIds=new vector<int32>();
+vector<int32> releaseProofNames=new vector<int32>();
+vector<int32> releaseProofTokens=new vector<int32>();
+int32 deadOriginAtThrow(int32 local) {
+    if (nestedDrops==0 || nestedDropIndex(local)<0 || local>=expiredAt.size() || expiredAt[local]<=0) { return emptySite; }
+    int32 i=releaseProofIds.size()-1;
+    while (i>=0) {
+        if (releaseProofTokens[i]==expiredAt[local] && releaseProofNames[i]==localName[local]) { return releaseProofIds[i]; }
+        i=i-1;
+    }
+    int32 id=symbolicSite();
+    releaseProofIds.push(id);
+    releaseProofNames.push(localName[local]);
+    releaseProofTokens.push(expiredAt[local]);
+    return id;
+}
+
+int32 releaseWitness(int32 origin,int32 name) {
+    int32 i=releaseProofIds.size()-1;
+    while (i>=0) {
+        if (releaseProofIds[i]==origin && releaseProofNames[i]==name) { return releaseProofTokens[i]; }
+        i=i-1;
+    }
+    return -1;
+}
+
+bool namesNestedRelease(int32 index,int32 token) {
+    if (token==nestedDropSites[index]) { return true; }
+    int32 i=0; while (i<releaseProofIds.size()) {
+        if (releaseProofNames[i]==nestedDropNames[index] && releaseProofTokens[i]==token) { return true; }
+        i=i+1;
+    }
+    return false;
+}
+
+int32 backingAtThrow(int32 local) {
+    int32 site=localStorage[local];
+    if (site!=emptySite) { return site; }
+    if (loanDepth==0) { return deadOriginAtThrow(local); }
+    int32 loan=savedLoan(local);
+    if (loan<0) {
+        return emptySite;
+    }
+    int32 point=symbolicSite();
+    proofSites.push(point);
+    proofLoans.push(loan);
+    proofEvents.push(eventLoan.size());
+    loanEvent(loan,0);
+    return point;
+}
+
+int32 snapshotCapturedFields(view<vector<int32>> state) {
+    int32 i=0;
+    while (i<tryDefinitions.size()) {
+        if (i<captures && captureValid[i]!=0 && captureDefinition[i]==tryDefinitions[i]) {
+            state.push(captureDefinition[i]);
+        } else {
+            int32 witness=0;
+            if (i<captures && captureDefinition[i]==tryDefinitions[i]) { witness=captureEndedAt[i]; }
+            state.push(0-witness);
+        }
+        i=i+1;
+    }
+    return 0;
+}
+
+int32 snapshotTry(view<vector<int32>> state) {
+    // A throw edge has exactly one column per live slot and captured field.
+    // Replacing a preliminary call snapshot must retain that width.
+    state.clear();
+    int32 i=0;
+    while (i<trySites.size()) {
+        state.push(backingAtThrow(i));
+        i=i+1;
+    }
+    return snapshotCapturedFields(state);
+}
+
+int32 recordThrow(int32 type) {
+    if (!tracingThrows || catchDepth==0 || summarizedExit) { return 0; }
+    if (catchDepth!=tracingDepth) {
+        ambiguousDispatch=ambiguousDispatch+1;
+        return 0;
+    }
+    throwEdges.push(type);
+    int32 i=0;
+    while (i<trySites.size()) {
+        throwEdges.push(backingAtThrow(i));
+        i=i+1;
+    }
+    return snapshotCapturedFields(throwEdges);
+}
+// An open throw set may include types from other modules. Keep exclusions
+// when a handler consumes an exception, even through nested forwarding.
+vector<int32> excludedGroup=new vector<int32>();
+vector<int32> excludedParent=new vector<int32>();
+bool universalCatch(int32 group) { return exceptionParents[group]<0 && named(exceptionNames[group],"Exception"); }
+bool exceptionWithin(int32 leaf,int32 group) {
+    if (universalCatch(group)) { return true; }
+    while (leaf>=0) {
+        if (leaf==group) {
+            return true;
+        }
+        leaf=exceptionParents[leaf];
+    }
+    return false;
+}
+
+bool catchesLeaf(int32 group,int32 edge) {
+    if (edge>=0) { return exceptionWithin(edge,group); }
+    while (edge< -1) {
+        int32 i= -2-edge;
+        if (exceptionWithin(group,excludedGroup[i])) { return false; }
+        edge=excludedParent[i];
+    }
+    return true;
+}
+
+int32 excludeGroup(int32 edge,int32 group) {
+    if (edge>=0 || !catchesLeaf(group,edge)) { return edge; }
+    int32 i=0;
+    while (i<excludedGroup.size()) {
+        if (excludedGroup[i]==group && excludedParent[i]==edge) { return -2-i; }
+        i=i+1;
+    }
+    excludedGroup.push(group);
+    excludedParent.push(edge);
+    return -2-i;
+}
+
+int32 otherThanLeaf(int32 leaf) { return excludeGroup(-1,leaf); }
+bool consumesEdge(int32 group,int32 edge) {
+    if (edge<0) { return universalCatch(group); }
+    return catchesLeaf(group,edge);
+}
+
+bool handlerReceives(int32 type,view<vector<int32>> earlier,int32 leaf) {
+    bool matches=catchesLeaf(type,leaf);
+    int32 j=0;
+    while (matches && j<earlier.size()) {
+        if (consumesEdge(earlier[j],leaf)) { matches=false; }
+        else {
+            leaf=excludeGroup(leaf,earlier[j]);
+            matches=catchesLeaf(type,leaf);
+        }
+        j=j+1;
+    }
+    return matches;
+}
+
+int32 caughtSite(int32 local,int32 width,int32 type,view<vector<int32>> earlier,view<vector<int32>> sites,view<vector<int32>> edges,view<vector<int32>> needed) {
+    int32 at=0;
+    int32 site=sites[local];
+    bool incoming=false;
+    while (at<edges.size()) {
+        int32 leaf=edges[at];
+        if (handlerReceives(type,earlier,leaf)) {
+            incoming=true;
+            int32 from=edges[at+1+local];
+            if (from!=site) {
+                int32 p=proofSites.size()-1;
+                while (p>=0 && proofSites[p]!=from) {
+                    p=p-1;
+                }
+                if (p<0 || loanSites[proofLoans[p]]!=site) { return emptySite; }
+                needed.push(proofEvents[p]);
+            }
+        }
+        at=at+1+width;
+    }
+    if (!incoming) { return emptySite; }
+    return site;
+}
+// Flow facts are compiler data. A loan starts at a proven handler entry.
+// Its origin is immutable. The worklist visits each (block, live/dead) pair
+// once per loan, including back-edges and out-of-line placement cleanup.
+vector<int32> proofSites=new vector<int32>();
+vector<int32> proofLoans=new vector<int32>();
+vector<int32> proofEvents=new vector<int32>();
+vector<int32> dependencyEvent=new vector<int32>();
+vector<int32> dependencyLoan=new vector<int32>();
+vector<int32> loanNames=new vector<int32>();
+vector<int32> loanSites=new vector<int32>();
+vector<int32> loanRoots=new vector<int32>();
+vector<int32> loanStarts=new vector<int32>();
+vector<int32> bindingEvents=new vector<int32>();
+vector<int32> activeLoans=new vector<int32>();
+int32 loanDepth=0;
+vector<int32> edgeSource=new vector<int32>();
+vector<int32> edgeDest=new vector<int32>();
+vector<int32> eventLoan=new vector<int32>();
+vector<int32> eventBlock=new vector<int32>();
+vector<int32> eventToken=new vector<int32>();
+// Most loans have a single origin. A pointer selected at a join has one
+// origin per incoming edge. These tables exist only during compilation.
+vector<int32> killedBacking=new vector<int32>();
+vector<int32> eventGuard=new vector<int32>();
+int32 guardedClear=0;
+vector<int32> choiceLoans=new vector<int32>();
+vector<int32> choiceBlocks=new vector<int32>();
+vector<int32> choiceSites=new vector<int32>();
+vector<int32> choiceRoots=new vector<int32>();
+vector<int32> choiceGuards=new vector<int32>();
+vector<int32> choiceWitness=new vector<int32>();
+int32 choiceArm(int32 loan,int32 block,int32 site,int32 root,int32 guard,int32 witness) {
+    choiceLoans.push(loan);
+    choiceBlocks.push(block);
+    choiceSites.push(site);
+    choiceRoots.push(root);
+    choiceGuards.push(guard);
+    choiceWitness.push(witness);
+    return 0;
+}
+// A loop-selected local holds only an ordinary pointer in the program.
+int32 iterLoan=-1;
+// Named places come first, followed by captured fields and local snapshots.
+vector<int32> iterPointers=new vector<int32>();
+int32 iterBinding(int32 loan) {
+    if (iterLoan<0 || loan<iterLoan || loan-iterLoan>=iterPointers.size()) { return -1; }
+    return loan-iterLoan;
+}
+int32 iterLimit=-1;
+
+int32 iterViewInput= -1;
+int32 iterGuardName=-1;
+vector<int32> iterGuardValues=new vector<int32>();
+vector<int32> iterGuardSigns=new vector<int32>();
+vector<int32> iterEdgeGuard=new vector<int32>();
+vector<int32> iterGuardStores=new vector<int32>();
+vector<int32> iterGuardOperation=new vector<int32>();
+// A mask contains the possible boolean values at the end of this proof block.
+int32 iterGuardOut(int32 block,int32 bit) {
+    int32 mask=bit+1;
+    int32 i=0;
+    while (i<iterGuardStores.size()) {
+        if (iterGuardStores[i]==block) {
+            int32 op=iterGuardOperation[i];
+            if (op==0) { mask=3; }
+            if (op==1 || op==2) { mask=op; }
+            if (op==4 && mask!=3) { mask=3-mask; }
+        }
+        i=i+1;
+    }
+    return mask;
+}
+
+int32 refineGuardStore(int32 dst,int32 start,int32 end) {
+    if (iterGuardName<0 || iterGuardName!=dst) { return 0; }
+    int32 op=0;
+    if (start+1==end) {
+        if (named(start,"false")) { op=1; }
+        if (named(start,"true")) { op=2; }
+        if (sameName(start,dst)) { op=3; }
+    }
+    if (start+2==end && kinds[start]==33 && sameName(start+1,dst)) { op=4; }
+    iterGuardOperation[iterGuardOperation.size()-1]=op;
+    return 0;
+}
+// Exceptional edges retain the identity of a statically known thrown type.
+vector<int32> iterThrowEdge=new vector<int32>();
+vector<int32> iterThrowType=new vector<int32>();
+vector<int32> iterCatchBlock=new vector<int32>();
+vector<int32> iterCatchType=new vector<int32>();
+vector<int32> iterCatchYes=new vector<int32>();
+vector<int32> iterCatchNo=new vector<int32>();
+// A verified directory call can raise before or after its invalidation.
+// Split only the proof block. No new LLVM label or instruction is emitted.
+int32 iterSplitBlock= -1;
+int32 iterSuffix= -1;
+int32 iterCallBefore= -1;
+int32 iterCallAfter= -1;
+bool iterReplay=false;
+int32 iterReplaySign=0;
+int32 iterReplayFlag= -1;
+bool iterUsedFlag=false;
+vector<int32> iterRaisedGuard=new vector<int32>();
+vector<int32> iterRaised=new vector<int32>();
+vector<int32> iterRaiseAfter=new vector<int32>();
+vector<int32> iterEdgeSource=new vector<int32>();
+vector<int32> iterEventBlock=new vector<int32>();
+int32 iterBlock() {
+    if (iterSplitBlock==lastLabel) { return iterSuffix; }
+    return lastLabel;
+}
+
+int32 iterOnlyEdge(int32 src,int32 dst,int32 type) {
+    if (type>=0) {
+        iterThrowEdge.push(edgeDest.size());
+        iterThrowType.push(type);
+    }
+    edgeSource.push(-1);
+    iterEdgeSource.push(src);
+    edgeDest.push(dst);
+    edgeGuard.push(0);
+    iterEdgeGuard.push(0);
+    return 0;
+}
+
+int32 splitIterCall() {
+    int32 before=iterBlock();
+    iterSplitBlock=lastLabel;
+    iterSuffix=fresh();
+    iterOnlyEdge(before,iterSuffix, -1);
+    return before;
+}
+
+int32 typedFailureBranch(int32 dest,int32 type) {
+    if (iterCallBefore>=0 && summarizedExit) {
+        int32 i=0;
+        while (i<iterRaised.size()) {
+            int32 source=iterCallBefore;
+            if (iterRaiseAfter[i]!=0) {
+                source=iterCallAfter;
+            }
+            int32 arc=edgeDest.size();
+            iterOnlyEdge(source,dest,iterRaised[i]);
+            if (iterReplayFlag>=0 && iterRaisedGuard[i]!=0) {
+                if (choiceTable<0 && iterReplayFlag==loanFlag) {
+                    edgeGuard[arc]=iterRaisedGuard[i];
+                    iterUsedFlag=true;
+                }
+                if (iterReplayFlag==iterGuardName) { iterEdgeGuard[arc]=iterRaisedGuard[i]; }
+            }
+            i=i+1;
+        }
+        int32 edge=edgeDest.size();
+        branch(dest);
+        iterEdgeSource[edge]= -1;
+        return 0;
+    }
+    if (loanGraph && type>=0) {
+        iterThrowEdge.push(edgeDest.size());
+        iterThrowType.push(type);
+    }
+    return branch(dest);
+}
+vector<int32> iterDefinitions=new vector<int32>();
+// A field can be rebound at several sites. Report the definition
+// reached by the failing read, rather than the loop header.
+vector<int32> iterBoundAt=new vector<int32>();
+vector<int32> iterOrigins=new vector<int32>();
+vector<int32> iterRoots=new vector<int32>();
+vector<int32> iterWrites=new vector<int32>();
+// All definitions and reads use the same place numbering across back-edges.
+vector<int32> iterMarkers=new vector<int32>();
+vector<int32> iterActionPlace=new vector<int32>();
+vector<int32> iterActionSource=new vector<int32>();
+vector<int32> iterEventPlace=new vector<int32>();
+vector<int32> iterArgSites=new vector<int32>();
+vector<int32> iterArgPlaces=new vector<int32>();
+int32 iterArgument(int32 site) {
+    int32 i=0;
+    while (i<iterArgSites.size()) {
+        if (iterArgSites[i]==site) {
+            return iterArgPlaces[i];
+        }
+        i=i+1;
+    }
+    return -1;
+}
+
+int32 iterMarkerSlot(int32 site) {
+    int32 i=0;
+    while (i<iterMarkers.size()) {
+        if (hasOrigin(site,iterMarkers[i])) { return i+iterPointers.size(); }
+        i=i+1;
+    }
+    return -1;
+}
+
+int32 iterPlaceEvent(int32 place,int32 token) {
+    int32 e=eventLoan.size();
+    loanEvent(iterLoan,token);
+    while (iterEventPlace.size()<=e) { iterEventPlace.push(0); }
+    iterEventPlace[e]=place;
+    return 0;
+}
+
+int32 iterDefinition(int32 dst,int32 src,int32 site,int32 root) {
+    iterBoundAt.push(0);
+    iterDefinitions.push(eventLoan.size());
+    iterOrigins.push(site);
+    iterRoots.push(root);
+    iterActionPlace.push(dst);
+    iterActionSource.push(src);
+    return iterPlaceEvent(dst,0);
+}
+
+int32 newIterCapture(int32 owner,int32 field,int32 src,int32 site) {
+    int32 marker=symbolicSite();
+    iterMarkers.push(marker);
+    setCapture(owner,field,marker);
+    iterDefinition(iterPointers.size()+iterMarkers.size()-1,src,site,site);
+    return marker;
+}
+
+int32 iterReadPlace(int32 site,int32 at) {
+    if (iterLoan>=0) {
+        int32 slot=iterMarkerSlot(site);
+        if (slot>0) {
+            iterPlaceEvent(slot,at);
+        }
+    }
+    return 0;
+}
+
+int32 defineIterLoan(int32 dst,int32 src,int32 site,int32 root) {
+    iterDefinition(dst,src,site,root);
+    emitText("  store ptr ");
+    managedAddress(site);
+    emitText(", ptr ");
+    reg(iterPointers[dst]);
+    return emitText("\n");
+}
+bool loanGraph=false;
+int32 loanFlag= -1;
+vector<int32> predicateValue=new vector<int32>();
+vector<int32> predicateSign=new vector<int32>();
+vector<int32> edgeGuard=new vector<int32>();
+// A boolean value parameter has no address accessible to callees. Restrict
+// the refinement to simple value occurrences throughout the function. Any
+// assignment, shadowing declaration, projection or address-taking disables it.
+int32 stableLoanFlag(int32 fn) {
+    int32 base=paramBase[fn];
+    int32 i=0;
+    while (i<paramCount[fn]) {
+        if (paramType[base+i]==truth) {
+            int32 name=paramName[base+i];
+            bool immutable=true;
+            int32 at=bodyBegin[fn]+1;
+            while (at<bodyEnd[fn]) {
+                if (sameName(at,name)) {
+                    int32 prev=kinds[at-1];
+                    int32 next=kinds[at+1];
+                    bool snapshot=prev==61 && next==59 && at>=3 && kinds[at-2]==1 && named(at-3,"bool");
+                    if (!snapshot && ((prev!=40 && prev!=33 && prev!=44) || (next!=41 && next!=44))) { immutable=false; }
+                }
+                at=at+1;
+            }
+            if (immutable) { return name; }
+        }
+        i=i+1;
+    }
+    return -1;
+}
+// If a complete predicate cannot be modeled, A && B implies A on
+// success, and A || B implies !A on failure. Never constrain the other
+// edge or pretend the complete test can act as an equivalent selector.
+int32 impliedTest= -1;
+int32 impliedTrue=0;
+int32 impliedFalse=0;
+int32 rememberLoanGuard(int32 value,int32 first,int32 end) {
+    if (!loanGraph || loanDepth==0) { return 0; }
+    int32 at=first;
+    int32 sign=1;
+    if (kinds[at]==33) {
+        at=at+1;
+        sign= -1;
+    }
+    if (iterGuardName>=0 && at+1==end && kinds[at]==1) {
+        int32 local=findLocal(at);
+        if (local>=0 && localName[local]==iterGuardName) {
+            iterGuardValues.push(value);
+            iterGuardSigns.push(sign);
+        }
+    }
+    int32 before=predicateValue.size();
+    rememberChoiceGuard(value,first,end);
+    if (predicateValue.size()!=before || iterLoan>=0) { return 0; }
+    int32 cut=first;
+    if (kinds[cut]==33) {
+        cut=cut+1;
+    }
+    if (cut+2>=end || kinds[cut]!=1) { return 0; }
+    int32 op=kinds[cut+1];
+    if (op!=400 && op!=401) {
+        return 0;
+    }
+    if (op==400) {
+        int32 j=cut+2;
+        while (j<end) {
+            if (kinds[j]==401) {
+                return 0;
+            }
+            j=j+1;
+        }
+    }
+    int32 fact=choiceGuardSign(first,cut+1);
+    impliedTest=value;
+    impliedTrue=0;
+    impliedFalse=0;
+    if (op==400) {
+        impliedTrue=fact;
+    } else {
+        impliedFalse=0-fact;
+    }
+    return 0;
+}
+// A bool copied from the unchanged value parameter has the same truth
+// value. Identify the declaration, not just its spelling. Any later use
+// outside simple tests (including a write or a shadow) drops refinement.
+bool sameChoicePredicate(int32 local) {
+    int32 name=localName[local];
+    if (name==loanFlag) { return true; }
+    if (localType[local]!=truth || name<=bodyBegin[activeFunction] || !named(name-1,"bool") ||
+        kinds[name+1]!=61 || !sameName(name+2,loanFlag) || kinds[name+3]!=59) { return false; }
+    int32 at=name+4;
+    while (at<bodyEnd[activeFunction]) {
+        if (sameName(at,name)) {
+            int32 begin=at-1;
+            if (kinds[begin]==33) {
+                begin=begin-1;
+            }
+            if (kinds[begin]!=40 || !named(begin-1,"if") || kinds[at+1]!=41) { return false; }
+        }
+        at=at+1;
+    }
+    return true;
+}
+// Classify side-effect-free Boolean expressions on unchanged
+// value parameters. One decision partitions the existing loan graph. Never
+// conflate a composite decision with a callee's individual exception flag.
+int32 choiceTable= -1;
+int32 firstDecision= -1;
+vector<int32> otherDecisions=new vector<int32>();
+// Zero is unconditional, +/-1 denotes the original partition and 2
+// remains reserved for an unreachable constant edge. Additional signed
+// guards start at 3. At capacity, leave both edges in the analysis.
+int32 addDecision(int32 mask) {
+    int32 i=0;
+    while (i<otherDecisions.size()) {
+        if (otherDecisions[i]==mask) { return i+3; }
+        if (otherDecisions[i]==65535-mask) { return 0-i-3; }
+        i=i+1;
+    }
+    if (i>=3) { return 0; }
+    otherDecisions.push(mask);
+    return i+3;
+}
+
+bool loanPathIncludes(int32 guard,int32 assignment) {
+    if (guard==0) { return true; }
+    if (guard==2) { return false; }
+    int32 key=guard;
+    if (key<0) {
+        key=0-key;
+    }
+    if (key>1) { key=key-1; }
+    while (key>1) {
+        assignment=assignment/2;
+        key=key-1;
+    }
+    return (assignment%2==1)==(guard>0);
+}
+// Only skip assignments proved impossible. A depleted Boolean budget
+// must retain the path, even when that means declining a valid borrow.
+bool feasibleAssignment(int32 assignment) {
+    if (otherDecisions.size()==0 || firstDecision<0) { return true; }
+    decisionFuel=4096;
+    int32 possible=firstDecision;
+    if (assignment%2==0) { possible=65535-possible; }
+    int32 i=0;
+    while (i<otherDecisions.size()) {
+        assignment=assignment/2;
+        int32 term=otherDecisions[i];
+        if (assignment%2==0) { term=65535-term; }
+        possible=decisionApply(400,possible,term);
+        if (possible==0) { return false; }
+        if (possible<0) { return true; }
+        i=i+1;
+    }
+    return true;
+}
+// Every reference must resolve to the same declaration. Skip the
+// declaration token itself, but reject another declaration, an assignment,
+// or a use outside the checked Boolean expression grammar.
+bool choiceInput(int32 name) {
+    int32 i=bodyBegin[activeFunction]+1;
+    while (i<bodyEnd[activeFunction]) {
+        if (i!=name && sameName(i,name)) {
+            int32 before=kinds[i-1];
+            int32 after=kinds[i+1];
+            if (before!=33 && before!=40 && before!=44 && before!=400 && before!=401 &&
+                before!=333 && before!=361 && before!=61) { return false; }
+            if (after!=41 && after!=44 && after!=59 && after!=400 && after!=401 &&
+                after!=333 && after!=361) { return false; }
+        }
+        i=i+1;
+    }
+    return true;
+}
+// Reduced ordered decisions, scoped to a single function. Terminals and
+// complemented edges keep the same signature/complement convention as
+// the loan graph. Negative results always mean "no proof".
+vector<int32> decisionVar=new vector<int32>();
+vector<int32> decisionLow=new vector<int32>();
+vector<int32> decisionHigh=new vector<int32>();
+int32 decisionFuel=0;
+int32 decisionNode(int32 key,int32 lo,int32 hi) {
+    if (lo<0 || hi<0) { return -1; }
+    if (lo==hi) { return lo; }
+    bool invert=lo>32767;
+    if (invert) {
+        lo=65535-lo;
+        hi=65535-hi;
+    }
+    int32 i=0;
+    while (i<decisionVar.size()) {
+        if (decisionVar[i]==key && decisionLow[i]==lo && decisionHigh[i]==hi) {
+            if (invert) { return 65535-(i+1); }
+            return i+1;
+        }
+        i=i+1;
+    }
+    if (i>=2048) { return -1; }
+    decisionVar.push(key);
+    decisionLow.push(lo);
+    decisionHigh.push(hi);
+    if (invert) { return 65535-(i+1); }
+    return i+1;
+}
+
+int32 decisionApply(int32 op,int32 x,int32 y) {
+    if (x<0 || y<0 || decisionFuel<=0) { return -1; }
+    decisionFuel=decisionFuel-1;
+    // Operands have already been checked, including any discarded here.
+    if (x>y) {
+        int32 swap=x;
+        x=y;
+        y=swap;
+    }
+    if (op==400) {
+        if (x==0 || x==65535-y) { return 0; }
+        if (x==y || y==65535) { return x; }
+    }
+    if (op==401) {
+        if (y==65535 || x==65535-y) { return 65535; }
+        if (x==y || x==0) { return y; }
+    }
+    if (op==333 || op==361) {
+        if (x==y || x==65535-y || x==0 || y==65535) {
+            int32 equal=0;
+            if (x==y) { equal=65535; }
+            if (x==0) { equal=65535-y; }
+            if (y==65535) { equal=x; }
+            if (op==361) { return equal; }
+            return 65535-equal;
+        }
+    }
+    int32 i=x-1;
+    int32 j=y-1;
+    if (x>32767) { i=65535-x-1; }
+    if (y>32767) { j=65535-y-1; }
+    int32 key=decisionVar[i];
+    if (decisionVar[j]<key) { key=decisionVar[j]; }
+    int32 xl=x;
+    int32 xh=x;
+    int32 yl=y;
+    int32 yh=y;
+    if (decisionVar[i]==key) {
+        xl=decisionLow[i];
+        xh=decisionHigh[i];
+        if (x>32767) {
+            xl=65535-xl;
+            xh=65535-xh;
+        }
+    }
+    if (decisionVar[j]==key) {
+        yl=decisionLow[j];
+        yh=decisionHigh[j];
+        if (y>32767) {
+            yl=65535-yl;
+            yh=65535-yh;
+        }
+    }
+    int32 lo=decisionApply(op,xl,yl);
+    if (lo<0) { return -1; }
+    int32 hi=decisionApply(op,xh,yh);
+    return decisionNode(key,lo,hi);
+}
+// Operators are split at the rightmost lowest-precedence token, using
+// the expression parser's associativity. Unknown operands never refine.
+int32 choiceTruth(int32 first,int32 end,int32 budget) {
+    if (first>=end || budget<=0 || end-first>96 || decisionFuel<=0) { return -1; }
+    decisionFuel=decisionFuel-1;
+    if (end==first+1) {
+        if (named(first,"true")) { return 65535; }
+        if (named(first,"false")) { return 0; }
+        if (kinds[first]!=1) { return -1; }
+        int32 local=findLocal(first);
+        if (local<0 || localType[local]!=truth) { return -1; }
+        int32 name=localName[local];
+        // Resolve a saved subexpression only through a strictly earlier
+        // visible definition. No replay of a call, no reliance on a later
+        // binding of the same spelling, and no independent runtime guard.
+        if (name>bodyBegin[activeFunction]) {
+            if (name>=first || !named(name-1,"bool") || kinds[name+1]!=61) { return -1; }
+            if (!choiceInput(name)) { return -1; }
+            int32 limit=name+2;
+            while (limit<first && kinds[limit]!=59) { limit=limit+1; }
+            if (limit>=first) { return -1; }
+            return choiceTruth(name+2,limit,budget-1);
+        }
+        int32 p=paramBase[activeFunction];
+        int32 stop=p+paramCount[activeFunction];
+        while (p<stop) {
+            if (paramType[p]==truth) {
+                if (name==paramName[p]) {
+                    if (!choiceInput(name)) { return -1; }
+                    return decisionNode(name,0,65535);
+                }
+            }
+            p=p+1;
+        }
+        return -1;
+    }
+    int32 split= -1;
+    int32 rank=4;
+    int32 depth=0;
+    int32 i=first;
+    while (i<end) {
+        int32 op=kinds[i];
+        if (op==40) { depth=depth+1; }
+        if (op==41) {
+            depth=depth-1;
+            if (depth<0) {
+                return -1;
+            }
+        }
+        if (depth==0 && (op==400 || op==401 || op==333 || op==361)) {
+            int32 prec=precedence(op);
+            if (prec<=rank) {
+                rank=prec;
+                split=i;
+            }
+        }
+        i=i+1;
+    }
+    if (depth!=0) { return -1; }
+    if (split>=0) {
+        int32 lhs=choiceTruth(first,split,budget-1);
+        int32 rhs=choiceTruth(split+1,end,budget-1);
+        if (lhs<0 || rhs<0) { return -1; }
+        int32 op=kinds[split];
+        return decisionApply(op,lhs,rhs);
+    }
+    if (kinds[first]==40 && kinds[end-1]==41) { return choiceTruth(first+1,end-1,budget-1); }
+    if (kinds[first]==33) {
+        int32 value=choiceTruth(first+1,end,budget-1);
+        if (value>=0) { return 65535-value; }
+    }
+    return -1;
+}
+
+int32 choiceSignature(int32 first,int32 end) {
+    decisionFuel=4096;
+    return choiceTruth(first,end,20);
+}
+
+int32 choiceGuardSign(int32 first,int32 end) {
+    int32 sign=0;
+    if (choiceTable<0 && loanFlag>=0) {
+        int32 at=first;
+        int32 direction=1;
+        if (kinds[at]==33) {
+            at=at+1;
+            direction= -1;
+        }
+        if (at+1==end && kinds[at]==1) {
+            int32 local=findLocal(at);
+            if (local>=0 && sameChoicePredicate(local)) { sign=direction; }
+        }
+    }
+    if (sign==0) {
+        int32 mask=choiceSignature(first,end);
+        if (mask<=0 || mask==65535) { return 0; }
+        if (choiceTable<0) {
+            if (predicateValue.size()>0 || iterUsedFlag) {
+                // If the existing partition came from an immutable value
+                // parameter, compare to its table without changing axes.
+                if (loanFlag<0) { return 0; }
+                int32 base=choiceSignature(loanFlag,loanFlag+1);
+                if (base<0) { return 0; }
+                firstDecision=base;
+                if (mask==base) { sign=1; }
+                if (mask==65535-base) { sign= -1; }
+            } else {
+                choiceTable=mask;
+                firstDecision=mask;
+            }
+        }
+        if (choiceTable>=0) {
+            if (mask==choiceTable) { sign=1; }
+            if (mask==65535-choiceTable) { sign= -1; }
+        }
+        if (sign==0 && firstDecision>=0) { sign=addDecision(mask); }
+    }
+    return sign;
+}
+
+int32 rememberChoiceGuard(int32 value,int32 first,int32 end) {
+    int32 sign=choiceGuardSign(first,end);
+    if (sign!=0) {
+        predicateValue.push(value);
+        predicateSign.push(sign);
+    }
+    return 0;
+}
+
+int32 resetLoanGraph(int32 fn) {
+    iterGuardName= -1;
+    iterGuardValues.clear();
+    iterGuardSigns.clear();
+    iterEdgeGuard.clear();
+    iterGuardStores.clear();
+    iterGuardOperation.clear();
+    iterSplitBlock= -1;
+    iterSuffix= -1;
+    iterCallBefore= -1;
+    iterCallAfter= -1;
+    iterReplay=false;
+    iterUsedFlag=false;
+    iterRaisedGuard.clear();
+    iterReplayFlag= -1;
+    iterReplaySign=0;
+    iterEdgeSource.clear();
+    iterEventBlock.clear();
+    iterRaised.clear();
+    iterRaiseAfter.clear();
+    iterThrowEdge.clear();
+    iterThrowType.clear();
+    iterCatchBlock.clear();
+    iterCatchType.clear();
+    iterCatchYes.clear();
+    iterCatchNo.clear();
+    iterArgSites.clear();
+    iterArgPlaces.clear();
+    iterPointers.clear();
+    iterMarkers.clear();
+    iterActionPlace.clear();
+    iterActionSource.clear();
+    iterEventPlace.clear();
+    iterLoan= -1;
+    iterViewInput= -1;
+    iterLimit= -1;
+    iterBoundAt.clear();
+    iterDefinitions.clear();
+    iterOrigins.clear();
+    iterRoots.clear();
+    iterWrites.clear();
+    proofSites.clear();
+    proofLoans.clear();
+    proofEvents.clear();
+    releaseProofIds.clear();
+    releaseProofNames.clear();
+    releaseProofTokens.clear();
+    dependencyEvent.clear();
+    dependencyLoan.clear();
+    bindingEvents.clear();
+    loanNames.clear();
+    loanSites.clear();
+    loanRoots.clear();
+    loanStarts.clear();
+    loanDepth=0;
+    eventGuard.clear();
+    killedBacking.clear();
+    choiceLoans.clear();
+    choiceBlocks.clear();
+    choiceSites.clear();
+    choiceRoots.clear();
+    choiceGuards.clear();
+    choiceWitness.clear();
+    edgeSource.clear();
+    edgeDest.clear();
+    eventLoan.clear();
+    eventBlock.clear();
+    eventToken.clear();
+    otherDecisions.clear();
+    firstDecision= -1;
+    decisionVar.clear();
+    decisionLow.clear();
+    decisionHigh.clear();
+    loanGraph=false;
+    choiceTable= -1;
+    loanFlag= -1;
+    lastLabel=0;
+    impliedTest= -1;
+    predicateValue.clear();
+    predicateSign.clear();
+    edgeGuard.clear();
+    int32 at=bodyBegin[fn];
+    while (at<bodyEnd[fn]) {
+        if (named(at,"try")) {
+            loanGraph=true;
+            loanFlag=stableLoanFlag(fn);
+            return 0;
+        }
+        at=at+1;
+    }
+    return 0;
+}
+
+int32 loanEdge(int32 dest) {
+    if (loanGraph) {
+        edgeSource.push(lastLabel);
+        iterEdgeSource.push(iterBlock());
+        edgeDest.push(dest);
+        edgeGuard.push(0);
+        iterEdgeGuard.push(0);
+    }
+    return 0;
+}
+
+int32 loanEvent(int32 loan,int32 token) {
+    eventLoan.push(loan);
+    eventBlock.push(lastLabel);
+    iterEventBlock.push(iterBlock());
+    eventToken.push(token);
+    eventGuard.push(0);
+    killedBacking.push(emptySite);
+    return 0;
+}
+
+int32 savedLoan(int32 local) {
+    if (local<0 || localStorage[local]!=emptySite) { return -1; }
+    int32 i=loanDepth;
+    while (i>0) {
+        i=i-1;
+        int32 n=activeLoans[i];
+        if (loanCapture[n]<0 && localName[local]==loanNames[n]) { return n; }
+    }
+    return -1;
+}
+
+int32 readLoan(int32 loan,int32 at) {
+    int32 place=iterBinding(loan);
+    if (place>=0) {
+        iterPlaceEvent(place,at);
+        int32 id=fresh();
+        result(id);
+        emitText("load ptr, ptr ");
+        reg(iterPointers[place]);
+        emitText("\n");
+        int32 site=symbolicSite();
+        iterArgSites.push(site);
+        iterArgPlaces.push(place);
+        return viewAddress(site,id);
+    }
+    loanEvent(loan,at);
+    return loanSites[loan];
+}
+// A binding has its own validity interval. Ending that name leaves siblings
+// alone; destruction of the origin reaches all intervals through killLoans.
+int32 rememberBindingExpiry(int32 local,int32 at) {
+    while (expiredAt.size()<=local) { expiredAt.push( -1); }
+    expiredAt[local]=at;
+    return 0;
+}
+vector<int32> loanCapture=new vector<int32>();
+int32 activeCaptureLoan(int32 c) {
+    int32 n=captureLoans[c];
+    if (n<0) {
+        return -1;
+    }
+    int32 j=0; while (j<loanDepth) {
+        if (activeLoans[j]==n && loanCapture[n]==c) { return n; }
+        j=j+1;
+    }
+    return -1;
+}
+
+int32 startBoundLoan(int32 name,int32 site,int32 root,int32 event) {
+    planPut(activeLoans,loanDepth,loanNames.size());
+    loanDepth=loanDepth+1;
+    planPut(loanCapture,loanNames.size(),-1);
+    bindingEvents.push(event);
+    loanNames.push(name);
+    loanSites.push(site);
+    loanRoots.push(root);
+    loanStarts.push(lastLabel);
+    if (event>=0) {
+        int32 parent=eventLoan[event];
+        int32 arm=0;
+        while (arm<choiceLoans.size() && choiceLoans[arm]!=parent) { arm=arm+1; }
+        if (arm<choiceLoans.size()) {
+            while (arm<choiceLoans.size() && choiceLoans[arm]==parent) {
+                choiceArm(loanNames.size()-1,choiceBlocks[arm],choiceSites[arm],choiceRoots[arm],choiceGuards[arm],choiceWitness[arm]);
+                arm=arm+1;
+            }
+        }
+    }
+    return 0;
+}
+
+int32 namedSourceLoan(int32 kind) {
+    if (loanDepth==0 || !isBorrow(kind) || kinds[cursor]!=1 || kinds[cursor+1]!=59) { return -1; }
+    int32 local=findLocal(cursor);
+    int32 n=savedLoan(local);
+    if (n>=0) { require(localType[local],kind); }
+    return n;
+}
+int32 handlerBindingDepth= -1;
+int32 endBoundName(int32 name,int32 at) {
+    int32 j=0; while (j<loanDepth) {
+        int32 n=activeLoans[j];
+        if (loanCapture[n]<0 && loanNames[n]==name) {
+            loanEvent(n,0-at-1);
+        }
+        j=j+1;
+    }
+    return 0;
+}
+
+int32 killLoans(int32 site,int32 at) {
+    int32 i=0;
+    while (i<loanDepth) {
+        int32 n=activeLoans[i];
+        if (n==iterLoan || site==emptySite || mayAlias(site,loanSites[n]) || mayAlias(site,loanRoots[n])) {
+            loanEvent(n,0-at-1);
+            killedBacking[killedBacking.size()-1]=site;
+            eventGuard[eventGuard.size()-1]=guardedClear;
+        }
+        i=i+1;
+    }
+    return 0;
+}
+
+bool trackedDirectory(int32 site) {
+    int32 i=0; while (i<loanDepth) {
+        if (loanRoots[activeLoans[i]]==site) {
+            return true;
+        }
+        i=i+1;
+    }
+    return false;
+}
+// Widening a directory clear across a control-flow edge is safe only for
+// the loans covered by this domain. Refuse untracked captures and composite
+// aliases, including an otherwise-live unregistered alias on a back-edge.
+bool isolatedLoanDirectory(int32 dir) {
+    if (!trackedDirectory(dir)) { return false; }
+    int32 j=0;
+    while (j<memberships) {
+        if (parentSite[j]==dir) {
+            int32 child=childSite[j];
+            int32 i=0;
+            while (i<liveLocals) {
+                if (isBorrow(localType[i]) && localStorage[i]!=emptySite && mayAlias(child,localStorage[i])) { return false; }
+                i=i+1;
+            }
+            i=0;
+            while (i<captures) {
+                if (captureValid[i]!=0 && mayAlias(child,captureTarget[i])) {
+                    return false;
+                }
+                i=i+1;
+            }
+            i=0; while (i<memberships) {
+                if (memberBorrowed[i]!=0 && memberExpired[i]==0 && mayAlias(child,childSite[i])) { return false; }
+                i=i+1;
+            }
+        }
+        j=j+1;
+    }
+    return true;
+}
+
+int32 verifyLoanGraph() {
+    loanGraph=false;
+    if (predicateValue.size()==0 && !iterUsedFlag) { return verifyLoanPaths(0); }
+    int32 count=2;
+    int32 i=0;
+    while (i<otherDecisions.size()) {
+        count=count*2;
+        i=i+1;
+    }
+    i=0;
+    while (i<count) {
+        if (feasibleAssignment(i)) { verifyLoanPaths(i); }
+        i=i+1;
+    }
+    return 0;
+}
+
+int32 verifyLoanPaths(int32 flag) {
+    int32 n=0;
+    vector<int32> inherited=new vector<int32>();
+    inherited.resize(loanSites.size());
+    vector<int32> reached=new vector<int32>();
+    reached.resize(eventLoan.size());
+    while (n<loanSites.size()) {
+        if (iterBinding(n)>=0) {
+            if (n==iterLoan) { verifyIterLoan(flag); }
+            n=n+1;
+            continue;
+        }
+        int32 birth=bindingEvents[n];
+        if (birth>=0 && reached[birth]==0) {
+            n=n+1;
+            continue;
+        }
+        int32 arm=0;
+        while (arm<choiceLoans.size() && choiceLoans[arm]!=n) {
+            arm=arm+1;
+        }
+        if (arm==choiceLoans.size()) { verifyLoanArm(n,flag, -1,inherited,reached); }
+        else {
+            while (arm<choiceLoans.size() && choiceLoans[arm]==n) {
+                verifyLoanArm(n,flag,arm,inherited,reached);
+                arm=arm+1;
+            }
+        }
+        n=n+1;
+    }
+    return 0;
+}
+// Walk back from an actual use to the last definition of the place used.
+// A copy follows the source as it stood at that point. A later write to
+// that source cannot change the copy. For each possible backing, remember
+// whether its destruction was crossed. Only reachable edges participate.
+int32 verifyIterLoan(int32 flag) {
+    // An exception stays typed through the complete unwind, including an
+    // unmatched inner catch. Entering a matching handler consumes the type.
+    vector<int32> leaves=[-1];
+    vector<int32> thrown=new vector<int32>();
+    thrown.resize(edgeDest.size());
+    vector<int32> catches=new vector<int32>();
+    catches.resize(edgeDest.size());
+    int32 i=0; while (i<iterThrowEdge.size()) {
+        int32 j=1;
+        while (j<leaves.size() && leaves[j]!=iterThrowType[i]) {
+            j=j+1;
+        }
+        if (j==leaves.size()) { leaves.push(iterThrowType[i]); }
+        thrown[iterThrowEdge[i]]=j;
+        i=i+1;
+    }
+    i=0; while (i<iterCatchBlock.size()) {
+        int32 e=0; while (e<edgeDest.size()) {
+            if (iterEdgeSource[e]==iterCatchBlock[i]) {
+                if (edgeDest[e]==iterCatchYes[i]) { catches[e]=i+1; }
+                if (edgeDest[e]==iterCatchNo[i]) { catches[e]=0-i-1; }
+            }
+            e=e+1;
+        }
+        i=i+1;
+    }
+    int32 bits=1;
+    if (iterGuardName>=0) {
+        bits=2;
+    }
+    int32 width=bits*leaves.size();
+    vector<int32> reachable=new vector<int32>();
+    vector<int32> queue=[loanStarts[iterLoan]*width];
+    if (bits==2) { queue.push(loanStarts[iterLoan]*width+1); }
+    vector<int32> sources=new vector<int32>();
+    vector<int32> targets=new vector<int32>();
+    i=0; while (i<queue.size()) {
+        int32 state=queue[i];
+        i=i+1;
+        int32 b=state/width;
+        if (reachable.size()<=state) { reachable.resize(state+1); }
+        if (reachable[state]!=0) {
+            continue;
+        }
+        reachable[state]=1;
+        int32 outgoing=iterGuardOut(b,state%bits);
+        int32 e=0; while (e<edgeDest.size()) {
+            if (iterEdgeSource[e]==b && loanPathIncludes(edgeGuard[e],flag)) {
+                int32 tag=(state%width)/bits;
+                if (thrown[e]>0) {
+                    tag=thrown[e];
+                }
+                int32 arm=catches[e];
+                if (arm!=0 && tag>0) {
+                    int32 index=arm-1;
+                    if (arm<0) {
+                        index=0-arm-1;
+                    }
+                    bool yes=catchesLeaf(iterCatchType[index],leaves[tag]);
+                    if (yes!=(arm>0)) {
+                        e=e+1;
+                        continue;
+                    }
+                }
+                if (arm>0) { tag=0; }
+                int32 bit=0; while (bit<bits) {
+                    int32 sign=bit*2-1;
+                    if ((outgoing==3 || outgoing==bit+1) && (iterEdgeGuard[e]==0 || iterEdgeGuard[e]==sign)) {
+                        int32 next=edgeDest[e]*width+tag*bits+bit;
+                        sources.push(state);
+                        targets.push(next);
+                        queue.push(next);
+                    }
+                    bit=bit+1;
+                }
+            }
+            e=e+1;
+        }
+    }
+    vector<int32> actions=new vector<int32>();
+    actions.resize(eventLoan.size());
+    i=0;
+    while (i<iterDefinitions.size()) {
+        actions[iterDefinitions[i]]=i+1;
+        i=i+1;
+    }
+    i=0; while (i<eventLoan.size()) {
+        if (eventLoan[i]==iterLoan && eventToken[i]>0) {
+            int32 bit=0; while (bit<width) {
+                int32 state=iterEventBlock[i]*width+bit;
+                if (state<reachable.size() && reachable[state]!=0) {
+                    int32 d=0; while (d<iterDefinitions.size()) {
+                        if (iterActionSource[d]<0) { verifyIterUse(i,d,state,width,sources,targets,actions); }
+                        d=d+1;
+                    }
+                }
+                bit=bit+1;
+            }
+        }
+        i=i+1;
+    }
+    return 0;
+}
+
+int32 verifyIterUse(int32 use,int32 origin,int32 state,int32 width,view<vector<int32>> sources,view<vector<int32>> targets,view<vector<int32>> actions) {
+    int32 place=0;
+    if (use<iterEventPlace.size()) {
+        place=iterEventPlace[use];
+    }
+    vector<int32> blocks=[state];
+    vector<int32> places=[place];
+    vector<int32> reasons=[0];
+    vector<int32> seen=new vector<int32>();
+    int32 k=0;
+    while (k<blocks.size()) {
+        int32 point=blocks[k];
+        int32 b=point/width;
+        place=places[k];
+        int32 reason=reasons[k];
+        int32 e=eventLoan.size();
+        k=k+1;
+        if (k==1) { e=use; }
+        else {
+            int32 key=(point*(iterMarkers.size()+iterPointers.size())+place)*2;
+            if (reason!=0) { key=key+1; }
+            if (seen.size()<=key) { seen.resize(key+1); }
+            if (seen[key]!=0) {
+                continue;
+            }
+            seen[key]=1;
+        }
+        bool defined=false;
+        while (e>0 && !defined) {
+            e=e-1;
+            if (eventLoan[e]==iterLoan && iterEventBlock[e]==b) {
+                int32 def=actions[e]-1;
+                if (def>=0) {
+                    if (iterActionPlace[def]==place) {
+                        place=iterActionSource[def];
+                        defined=place<0;
+                        if (defined && def==origin && reason!=0) {
+                            int32 source=iterActionPlace[origin];
+                            if (source>=iterPointers.size()) {
+                                source=0;
+                            }
+                            int32 bound=iterBoundAt[origin];
+                            if (bound==0) {
+                                bound=loanNames[iterLoan+source];
+                            }
+                            cursor=eventToken[use];
+                            diagnosticSpan(bound,"borrow");
+                            diagnosticSpan(reason-1,"destruction");
+                            diagnosticSpan(cursor,"use");
+                            return error("use after transfer or destruction");
+                        }
+                    }
+                } else {
+                    if (eventToken[e]<0 && reason==0) {
+                        int32 killed=killedBacking[e];
+                        if (killed==emptySite || mayAlias(killed,iterOrigins[origin]) || mayAlias(killed,iterRoots[origin])) {
+                            reason=0-eventToken[e];
+                        }
+                    } }
+            }
+        }
+        if (!defined) {
+            e=0; while (e<targets.size()) {
+                if (targets[e]==point) {
+                    blocks.push(sources[e]);
+                    places.push(place);
+                    reasons.push(reason);
+                }
+                e=e+1;
+            }
+        }
+    }
+    return 0;
+}
+
+int32 verifyLoanArm(int32 n,int32 flag,int32 arm,view<vector<int32>> inherited,view<vector<int32>> reached) {
+    int32 start=loanStarts[n];
+    int32 initial=inherited[n];
+    if (arm>=0) {
+        if (!loanPathIncludes(choiceGuards[arm],flag)) { return 0; }
+        int32 witness=choiceWitness[arm];
+        if (witness>=0) {
+            if (reached[witness]==0) { return 0; }
+            if (reached[witness]<0) { initial=0-reached[witness]; }
+        }
+        start=choiceBlocks[arm];
+    }
+    vector<int32> queue=[start];
+    vector<int32> cause=[initial];
+    vector<int32> live=new vector<int32>();
+    vector<int32> dead=new vector<int32>();
+    int32 k=0;
+    while (k<queue.size()) {
+        int32 b=queue[k];
+        int32 reason=cause[k];
+        k=k+1;
+        if (b==start) { reason=initial; }
+        while (live.size()<=b) {
+            live.push(0);
+            dead.push(0);
+        }
+        if (reason==0) {
+            if (live[b]!=0) {
+                continue;
+            }
+            live[b]=1;
+        } else {
+            if (dead[b]!=0) {
+                continue;
+            }
+            dead[b]=1;
+        }
+        int32 e=0; while (e<eventLoan.size()) {
+            if (eventLoan[e]==n && eventBlock[e]==b) {
+                if (reason!=0) {
+                    reached[e]=0-reason;
+                } else {
+                    if (reached[e]==0) {
+                        reached[e]=1;
+                    }
+                }
+                int32 at=eventToken[e];
+                if (at<0) {
+                    int32 killed=killedBacking[e];
+                    if (loanPathIncludes(eventGuard[e],flag) &&
+                        (arm<0 || killed==emptySite || mayAlias(killed,choiceSites[arm]) || mayAlias(killed,choiceRoots[arm]))) {
+                        reason=0-at;
+                    }
+                } else { if (at==0) {
+                        if (reason!=0) {
+                            int32 d=0; while (d<dependencyEvent.size()) {
+                                if (dependencyEvent[d]==e) { inherited[dependencyLoan[d]]=reason; }
+                                d=d+1;
+                            }
+                        }
+                    } else {
+                        if (reason!=0) {
+                            if (loanCapture[n]>=0) {
+                                cursor=at;
+                                diagnosticSpan(at,"capture-use");
+                                diagnosticSpan(loanNames[n],"capture-bound");
+                                diagnosticSpan(reason-1,"capture-end");
+                                return error("record contains an expired view");
+                            }
+                            cursor=at;
+                            diagnosticSpan(loanNames[n],"borrow");
+                            diagnosticSpan(reason-1,"destruction");
+                            diagnosticSpan(at,"use");
+                            return error("use after transfer or destruction");
+                        } } }
+            }
+            e=e+1;
+        }
+        e=0; while (e<edgeDest.size()) {
+            if (edgeSource[e]==b && loanPathIncludes(edgeGuard[e],flag)) {
+                queue.push(edgeDest[e]);
+                cause.push(reason);
+            } e=e+1;
+        }
+    }
+    return 0;
+}
+// A captured field is readable only if the very same definition was valid
+// on every exceptional edge entering this handler. A different or newly
+// introduced definition needs a separate proof.
+int32 openCaughtFields(int32 type,view<vector<int32>> earlier,int32 locals,view<vector<int32>> definitions,view<vector<int32>> edges,bool precise) {
+    int32 width=locals+definitions.size();
+    vector<int32> live=new vector<int32>();
+    int32 i=0;
+    while (i<definitions.size()) {
+        live.push(1);
+        i=i+1;
+    }
+    bool reached=false;
+    int32 at=0;
+    while (precise && at<edges.size()) {
+        if (handlerReceives(type,earlier,edges[at])) {
+            reached=true;
+            i=0;
+            while (i<definitions.size()) {
+                int32 fact=edges[at+1+locals+i];
+                if (fact!=definitions[i] && live[i]>0) { live[i]=fact; }
+                i=i+1;
+            }
+        }
+        at=at+1+width;
+    }
+    i=0; while (i<captures) {
+        if (reached && i<definitions.size() && captureDefinition[i]==definitions[i]) {
+            if (live[i]>0) {
+                captureValid[i]=1;
+                captureEndedAt[i]=0;
+            } else {
+                captureValid[i]=0;
+                captureEndedAt[i]=0-live[i];
+            }
+        } else {
+            captureValid[i]=0;
+            captureEndedAt[i]=0;
+        }
+        i=i+1;
+    }
+    return 0;
+}
+// A terminating arm can clear a vector and raise. The normal join restores
+// the view for the other arm, but that edge says nothing about the catch.
+// Save each affected slot so sibling handlers start from the same facts.
+// openCaughtReads reopens it only with proof from every matching throw.
+int32 suspendCaughtViews(view<vector<int32>> sites, view<vector<int32>> clears,
+    view<vector<int32>> suspended) {
+    int32 i = 0;
+    while (i < sites.size()) {
+        if (clears[i] >= 0 && isBorrow(localType[i]) && sites[i] != emptySite &&
+            localStorage[i] == sites[i] && savedLoan(i) < 0) {
+            suspended.push(i);
+            suspended.push(expiredAt[i]);
+            localStorage[i] = emptySite;
+            expiredAt[i] = clears[i];
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Keep a dead edge only if it can reach the code after the handlers.
+// Handler-scoped loans end here. Their conditional validity cannot be
+// used as a certificate for a later, unconditional read.
+int32 finishCaughtViews(view<vector<int32>> suspended, view<vector<int32>> sites,
+    view<vector<int32>> continued, bool fallsThrough) {
+    int32 at = 0;
+    while (at < suspended.size()) {
+        int32 i = suspended[at];
+        if (fallsThrough && localStorage[i] == emptySite) {
+            continued.push(i);
+            continued.push(expiredAt[i]);
+        }
+        localStorage[i] = sites[i];
+        expiredAt[i] = suspended[at + 1];
+        at = at + 2;
+    }
+    return 0;
+}
+
+int32 openCaughtReads(int32 width,int32 type,view<vector<int32>> earlier,view<vector<int32>> sites,view<vector<int32>> clears,view<vector<int32>> roots,view<vector<int32>> edges) {
+    int32 i=0; while (i<sites.size()) {
+        if (iterBinding(savedLoan(i))<0 && isBorrow(localType[i]) && localStorage[i]==emptySite && sites[i]!=emptySite &&
+            i<expiredAt.size() && expiredAt[i]==clears[i] && clears[i]>=0) {
+            vector<int32> needed=new vector<int32>();
+            int32 site=caughtSite(i,width,type,earlier,sites,edges,needed);
+            if (site!=emptySite) {
+                int32 j=0; while (j<needed.size()) {
+                    dependencyEvent.push(needed[j]);
+                    dependencyLoan.push(loanNames.size());
+                    j=j+1;
+                }
+                startBoundLoan(localName[i],site,roots[i], -1);
+            }
+        }
+        i=i+1;
+    }
+    return 0;
+}
+
+// Replay only a body already accepted by directoryEffect. For one concrete
+// boolean the body has one path. Recurse through verified plain forwards,
+// recording the entry or cleared state at a literal raise. An unknown or
+// over-budget path contributes an unrestricted exceptional edge instead.
+int32 directoryThrowPath(int32 fn,bool flag,bool cleared,view<vector<int32>> before,view<vector<int32>> fuel) {
+    int32 base=paramBase[fn];
+    int32 arg=paramName[base];
+    int32 at=bodyBegin[fn]+1;
+    int32 end=bodyEnd[fn]-1;
+    while (at<end) {
+        if (fuel[0]<=0) {
+            return -1;
+        }
+        fuel[0]=fuel[0]-1;
+        if (named(at,"if")) {
+            bool enter=flag;
+            at=at+2;
+            if (kinds[at]==33) {
+                enter=!enter;
+                at=at+1;
+            }
+            at=at+3;
+            if (!enter) {
+                int32 nesting=1;
+                while (nesting>0) {
+                    if (kinds[at]==123) { nesting=nesting+1; }
+                    if (kinds[at]==125) { nesting=nesting-1; }
+                    at=at+1;
+                }
+                if (named(at,"else")) { at=at+2; }
+            }
+        } else {
+            if (kinds[at]==125) {
+                at=at+1;
+                if (named(at,"else")) {
+                    at=at+2;
+                    int32 depth=1;
+                    while (depth>0) {
+                        if (kinds[at]==123) { depth=depth+1; }
+                        if (kinds[at]==125) { depth=depth-1; }
+                        at=at+1;
+                    }
+                }
+            } else {
+                if (named(at,"raise")) {
+                    int32 parent=exceptionMember(at+1,-1);
+                    if (parent<0) {
+                        return -1;
+                    }
+                    int32 type=exceptionMember(at+3,parent);
+                    if (type<0) {
+                        return -1;
+                    }
+                    if (iterReplay) {
+                        iterRaised.push(type);
+                        iterRaisedGuard.push(iterReplaySign);
+                        if (cleared) {
+                            iterRaiseAfter.push(1);
+                        } else {
+                            iterRaiseAfter.push(0);
+                        }
+                    }
+                    if (cleared) {
+                        recordThrow(type);
+                    } else {
+                        recordThrowSites(type,before);
+                    }
+                    return 2;
+                } else {
+                    if (sameName(at,arg)) {
+                        if (named(at+2,"clear")) { cleared=true; }
+                        at=at+6;
+                    } else {
+                        if (kinds[at]!=1 || kinds[at+1]!=40 || !sameName(at+2,arg)) { return -1; }
+                        int32 target=top(at);
+                        if (directoryEffect(target)<0) {
+                            return -1;
+                        }
+                        bool input=flag;
+                        if (paramCount[target]==2) {
+                            if (named(at+4,"true")) { input=true; }
+                            if (named(at+4,"false")) { input=false; }
+                            at=at+2;
+                        }
+                        int32 outcome=directoryThrowPath(target,input,cleared,before,fuel);
+                        if (outcome<0 || outcome==2) { return outcome; }
+                        cleared=outcome==1;
+                        at=at+5;
+                    } } } }
+    }
+    if (cleared) {
+        return 1;
+    }
+    return 0;
+}
+
+bool recordDirectoryThrows(int32 fn,int32 inputs,view<vector<int32>> before) {
+    if (inputs==0) { return false; }
+    vector<int32> fuel=[256];
+    iterReplaySign= -1;
+    if (inputs!=2) { if (directoryThrowPath(fn,false,false,before,fuel)<0) { return false; } }
+    iterReplaySign=1;
+    if (inputs!=1) { if (directoryThrowPath(fn,true,false,before,fuel)<0) { return false; } }
+    // The verified grammar permits no user constructors, finalizers, or
+    // unmanaged calls. Any implicit runtime failure has the native identity.
+    int32 native=nativeThrowLeaf();
+    if (iterReplay) {
+        iterRaised.push(native);
+        iterRaisedGuard.push(0);
+        iterRaiseAfter.push(1);
+    }
+    recordThrow(native);
+    return true;
+}
+
+// Simple named arguments are checked before emitting a vector call. A
+// checked scalar-record body can raise only its explicit typed exceptions,
+// a forwarded exception, or a native failure (including index bounds).
+int32 vectorActualSite(int32 token) {
+    if (kinds[token]!=1) { return emptySite; }
+    int32 local=findLocal(token);
+    if (local<0) {
+        return emptySite;
+    }
+    return localStorage[local];
+}
+
+bool exitPreservesRoot(int32 root,int32 mask,int32 first,int32 second) {
+    // Partial restoration needs exact roots. A selected descriptor can denote
+    // either operand; a zero-effect exit is handled separately by its snapshot.
+    if (selectedVectorChoice(first)>=0 || selectedVectorChoice(second)>=0) { return false; }
+    if (root==emptySite || (root!=first && root!=second)) { return false; }
+    if (intersectEffects(mask,1)!=0 && (first==emptySite || root==first)) { return false; }
+    if (intersectEffects(mask,2)!=0 && (second==emptySite || root==second)) { return false; }
+    return true;
+}
+
+bool recordVisitorThrows(int32 fn,int32 callSite,view<vector<int32>> before,int32 first,int32 second) {
+    if (!hasVisitorExits(fn)) { return false; }
+    return recordVectorExitRows(visitorExits,visitorExitStart[fn],visitorExitEnd[fn],callSite,before,first,second);
+}
+
+bool canTraceVisitor(int32 mask) {
+    if (!tracingThrows || catchDepth!=tracingDepth || loanDepth!=0 || iterLoan>=0) { return false; }
+    if (breakTarget==0) { return true; }
+    // An iteration-local lifetime permits the ordinary typed-exit summary.
+    // Check every possibly destructive actual before applying any effects.
+    int32 pos=0; while (pos<2) {
+        if (intersectEffects(mask,pos+1)!=0) {
+            int32 token=cursor+pos*2;
+            if (token>=kinds.size() || kinds[token]!=1) {
+                return false;
+            }
+            int32 local=findLocal(token);
+            if (local<0) {
+                return false;
+            }
+            int32 t=backingType(localType[local]);
+            int32 dir=localStorage[local];
+            if (!directory(t) || !privateLoopPopulation(exactLocalOwner(local,t,dir),t,dir)) { return false; }
+        }
+        pos=pos+1;
+    }
+    return true;
+}
+
+bool capturedExitPreserves(int32 column,int32 mask,int32 callSite,int32 first,int32 second) {
+    int32 index=column-trySites.size();
+    if (index<0 || index>=captures || captureEndedAt[index]!=callSite ||
+        tryDefinitions[index]!=captureDefinition[index]) { return false; }
+    int32 root=captureClearedBy[index];
+    if (!exitPreservesRoot(root,mask,first,second)) { return false; }
+    if (intersectEffects(mask,1)!=0 && mayAlias(first,root)) { return false; }
+    if (intersectEffects(mask,2)!=0 && mayAlias(second,root)) { return false; }
+    return true;
+}
+
+bool recordVectorExitRows(view<vector<int32>> rows,int32 begin,int32 end,int32 callSite,view<vector<int32>> before,int32 first,int32 second) {
+    vector<int32> after=new vector<int32>();
+    snapshotTry(after);
+    vector<int32> state=new vector<int32>();
+    int32 i=begin;
+    while (i<end) {
+        int32 mask=rows[i+1];
+        if (mask==0) { recordThrowSites(rows[i],before); }
+        else {
+            state.clear();
+            int32 local=0;
+            while (local<after.size()) {
+                // Recover only a binding killed by this exact call. Both
+                // positions may name the same root. Missing origins stay unknown.
+                if ((local<trySites.size() && tryClears[local]==callSite && exitPreservesRoot(tryRoots[local],mask,first,second)) ||
+                    (before[local]>0 && capturedExitPreserves(local,mask,callSite,first,second))) {
+                    state.push(before[local]);
+                } else {
+                    state.push(after[local]);
+                }
+                local=local+1;
+            }
+            recordThrowSites(rows[i],state);
+        }
+        i=i+2;
+    }
+    // Keep the least favorable backing state for implicit runtime failures.
+    recordThrow(nativeThrowLeaf());
+    return true;
+}
+
+int32 copyFrame(view<vector<int32>> dst,view<vector<int32>> src) {
+    dst.clear();
+    int32 i=0;
+    while (i<src.size()) {
+        dst.push(src[i]);
+        i=i+1;
+    }
+    return 0;
+}
+
+int32 forwardUncaught(int32 locals,view<vector<int32>> definitions,view<vector<int32>> edges,view<vector<int32>> groups) {
+    int32 at=0; while (at<edges.size()) {
+        int32 leaf=edges[at];
+        int32 j=0;
+        bool caught=false;
+        while (j<groups.size()) {
+            if (consumesEdge(groups[j],leaf)) { caught=true; }
+            else { leaf=excludeGroup(leaf,groups[j]); }
+            j=j+1;
+        }
+        if (!caught) {
+            throwEdges.push(leaf);
+            j=0;
+            while (j<trySites.size()) {
+                throwEdges.push(edges[at+1+j]);
+                j=j+1;
+            }
+            j=0; while (j<tryDefinitions.size()) {
+                if (j<definitions.size() && tryDefinitions[j]==definitions[j]) {
+                    throwEdges.push(edges[at+1+locals+j]);
+                } else {
+                    throwEdges.push(0);
+                }
+                j=j+1;
+            }
+        }
+        at=at+locals+definitions.size()+1;
+    }
+    return 0;
+}
+// Reserve a dominating address for each outer owner assigned an owned
+// call result directly in this try body. Catch paths and allocation-failure
+// edges can then use the same cleanup slot, even before the first commit.
+vector<int32> factoryWrites=new vector<int32>();
+vector<int32> factoryLocals=new vector<int32>();
+vector<int32> factoryOrigins=new vector<int32>();
+int32 factoryDepth=0;
+// Split a protected replacement at the commit. Throws in the factory
+// see the original. A completed call publishes a separate object even
+// when the next statement raises the very same exception.
+int32 exitWrite= -1;
+int32 exitResult= -1;
+int32 raisedAfterCommit= -1;
+int32 preservedFactory(int32 open) {
+    if (catchDepth!=0 || breakTarget!=0 || loanDepth!=0 || pendingHandles.size()!=0 ||
+        !shareSemantics(open) || kinds[open]!=123) { return -1; }
+    int32 limit=bodyEnd[activeFunction];
+    int32 close=visitorClose(open,limit-1);
+    if (close<0) { return -1; }
+    int32 after=close+1;
+    while (after<limit && named(after,"catch")) {
+        while (after<limit && kinds[after]!=123) { after=after+1; }
+        if (after>=limit) { return -1; }
+        int32 end=visitorClose(after,limit-1);
+        if (end<0) { return -1; }
+        after=end+1;
+    }
+    int32 pos=open+1;
+    // A prefix of simple scalar initializers has no outstanding drops.
+    while (pos+4<close && kinds[pos+1]==1 && kinds[pos+2]==61 && kinds[pos+4]==59 &&
+        (named(pos,"int32") || named(pos,"bool")) && findLocal(pos+1)<0) { pos=pos+5; }
+    // A literal raise after the commit has the same dispatch as a
+    // factory failure, but reaches it with both objects live.
+    int32 last=close;
+    int32 scan=pos;
+    while (scan<close && kinds[scan]!=59) { scan=scan+1; }
+    if (scan+1<close) {
+        last=scan+1;
+        if (!named(last,"raise") || last+5>=close || kinds[last+1]!=1 ||
+            kinds[close-4]!=40 || kinds[close-3]!=3 || kinds[close-2]!=41 || kinds[close-1]!=59) { return -1; }
+        int32 part=last+2;
+        while (part<close-4 && kinds[part]==46 && kinds[part+1]==1) { part=part+2; }
+        if (part!=close-4) { return -1; }
+        after=close+1;
+    }
+    close=last;
+    if (pos+6>close || kinds[pos]!=1 || kinds[pos+1]!=61 || kinds[pos+3]!=40 ||
+        kinds[close-1]!=59 || kinds[close-2]!=41) { return -1; }
+    int32 i=findLocal(pos);
+    if (i<scopeBegin || i<paramCount[activeFunction] || joinedOwner(i) || partialIndex(i)>=0 ||
+        cleanupByName(localName[i])>=0 || !scalarLocalRecord(localType[i]) ||
+        !independentResult(pos+2,localType[i]) || named(pos+2,"new") ||
+        !liveWholeUse(i,localStorage[i],after,-1) || !hasWholeAlias(localStorage[i],localType[i])) { return -1; }
+    int32 k=pos+4;
+    while (k<close-2) {
+        if (kinds[k]==59 || kinds[k]==123 || kinds[k]==125 || named(k,"transfer")) { return -1; }
+        k=k+1;
+    }
+    return pos+2;
+}
+// The first predecessor committed the replacement. The rest reached
+// this join without a result. Every path still owns the original.
+// Reuse the branch replacement representation, including its drop order.
+int32 joinFactoryResult(int32 token,int32 site,view<vector<int32>> rows,int32 width) {
+    int32 owner=findLocal(token);
+    if (owner<0 || site==emptySite || rows.size()<width) {
+        return error("missing factory result at the normal exit");
+    }
+    if (rows.size()==width) {
+        if (!retainAssignment(owner,token,site)) {
+            return error("factory result needs an independent owner at the normal exit");
+        }
+        return 0;
+    }
+    int32 old=localStorage[owner];
+    int32 at=0;
+    if (old==emptySite || !extendStack(site) || !extendStack(old) ||
+        !hasWholeAlias(old,localType[owner]) || !detachSharedName(owner,token+1,false)) {
+        return error("handler continuation requires two independent local owners");
+    }
+    int32 edge=fresh();
+    int32 result=symbolicSite();
+    int32 pass=0;
+    while (pass<2) {
+        emitText("  ");
+        if (pass==0) {
+            reg(edge);
+            emitText(" = phi i1 ");
+        } else {
+            managedAddress(result);
+            emitText(" = phi ptr ");
+        }
+        at=0;
+        while (at<rows.size()) {
+            if (at!=0) { emitText(", "); }
+            emitText("[");
+            if (pass==0) {
+                if (at==0) {
+                    emitText("true");
+                } else {
+                    emitText("false");
+                }
+            } else {
+                if (at==0) {
+                    managedAddress(site);
+                } else {
+                    managedAddress(old);
+                }
+            }
+            if (rows[at]==0) { emitText(", %body]"); }
+            else {
+                emitText(", %b");
+                emitNumber(rows[at]);
+                emitText("]");
+            }
+            at=at+width;
+        }
+        emitText("\n");
+        pass=pass+1;
+    }
+    includeOrigins(result,site);
+    includeOrigins(result,old);
+    choiceSite.push(result);
+    choiceLeft.push(site);
+    choiceRight.push(old);
+    choiceTest.push(edge);
+    stackedChoice.push(result);
+    int32 name=localName[liveLocals-1];
+    partialPublic.push(name);
+    partialSlot.push(owner);
+    partialReturn.push(-1);
+    partialClear.push(edge);
+    partialMarker.push(localName[owner]);
+    partialTest.push(edge);
+    localStorage[liveLocals-1]=result;
+    saveEdgeCleanup(name,result,edge);
+    return 0;
+}
+
+int32 prepareFactoryTry() {
+    int32 at=cursor+1;
+    int32 depth=1;
+    while (depth>0 && kinds[at]!=0) {
+        if (depth==1 && at+3<bodyEnd[activeFunction] && kinds[at]==1 && kinds[at+1]==61 &&
+            (kinds[at-1]==59 || kinds[at-1]==123 || kinds[at-1]==125)) {
+            int32 local=findLocal(at);
+            if (local>=0 && (local>=scopeBegin || joinedOwner(local)) && owningFactory(at+2,localType[local])) {
+                // Leave a shadowed binding to ordinary lexical analysis.
+                int32 prior=cursor+1;
+                while (prior<at && !(sameName(prior,at) && kinds[prior+1]==61 && kinds[prior-1]!=59 &&
+                    kinds[prior-1]!=123 && kinds[prior-1]!=125)) { prior=prior+1; }
+                if (at+2!=exitWrite && prior==at && prepareJoinedOwner(local)) {
+                    planPut(factoryWrites,factoryDepth,at+2);
+                    planPut(factoryLocals,factoryDepth,local);
+                    planPut(factoryOrigins,factoryDepth,localStorage[local]);
+                    factoryDepth=factoryDepth+1;
+                }
+            }
+        }
+        if (kinds[at]==123) { depth=depth+1; }
+        if (kinds[at]==125) { depth=depth-1; }
+        at=at+1;
+    }
+    return 0;
+}
+
+bool verifiedFactoryWrite(int32 local) {
+    int32 i=factoryDepth; while (i>0) {
+        i=i-1;
+        if (factoryWrites[i]==cursor && factoryLocals[i]==local) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int32 rememberFactoryOrigin(int32 local,int32 site) {
+    int32 i=0; while (i<factoryDepth) {
+        if (factoryLocals[i]==local) { factoryOrigins[i]=mergeJoinBacking(factoryOrigins[i],site); }
+        i=i+1;
+    }
+    return 0;
+}
+// A handler can discharge a lexical owner on its own edge. The same proof
+// checks compiler-generated cleanup of each admitted child.
+vector<int32> handlerDropLocals=new vector<int32>();
+vector<int32> handlerDropSites=new vector<int32>();
+vector<int32> handlerDropTokens=new vector<int32>();
+int32 handlerDropBase=0;
+int32 handlerDropCount=0;
+int32 handlerDropsUsed=0;
+// A user drop is inert for other owners only if the complete body consists
+// of direct writes of literal zero to integer fields of the dying receiver.
+// Calls, projections, global writes, exceptions and unknown effects stay out.
+bool localDropBody(int32 t) {
+    int32 fn=cleanupFn[(t-100)/4];
+    if (fn<0) { return true; }
+    int32 at=bodyBegin[fn]+1;
+    int32 finish=bodyEnd[fn]-1;
+    if (at>finish || kinds[at-1]!=123 || kinds[finish]!=125) { return false; }
+    while (at<finish) {
+        if (at+6>finish || !named(at,"this") || kinds[at+1]!=46 || kinds[at+2]!=1 ||
+            kinds[at+3]!=61 || kinds[at+4]!=2 || !named(at+4,"0") || kinds[at+5]!=59) { return false; }
+        int32 i=fieldStart(t);
+        int32 stop=i+recordFields(t);
+        while (i<stop && !sameName(fieldName[i],at+2)) { i=i+1; }
+        if (i==stop || integerBits(fieldType[i])<=0) { return false; }
+        at=at+6;
+    }
+    return true;
+}
+// Walk the owned type graph with an explicit stack. A pending node is not
+// a proof. Only reuse a completed subtree. Views never add cleanup edges.
+bool handlerOwnerForDrop(int32 t,bool allowBuffers) {
+    if (!ordinary(t) || !owns(t) || routineHandle(t)) { return false; }
+    if (!allowBuffers && cleanupFn[(t-100)/4]>=0) { return false; }
+    vector<int32> pending=new vector<int32>();
+    vector<int32> state=new vector<int32>();
+    pending.push(t);
+    while (pending.size()>0) {
+        int32 current=pending.transfer(pending.size()-1);
+        if (current<0) {
+            state[(0-current-100)/4]=2;
+            continue;
+        }
+        int32 id=(current-100)/4;
+        while (id>=state.size()) { state.push(0); }
+        if (state[id]==2) { continue; }
+        if (state[id]==1 || !localDropBody(current)) { return false; }
+        state[id]=1;
+        pending.push(0-current);
+        int32 f=fieldStart(current);
+        int32 end=f+recordFields(current);
+        while (f<end) {
+            int32 field=fieldType[f];
+            if (!guardScalar(field) && !isBorrow(field)) {
+                if (!allowBuffers || !owns(field)) { return false; }
+                if (denseVector(field)) {
+                    if (fixedArray(field) || !guardScalar(denseItem(field))) { return false; }
+                } else {
+                    if (!ordinary(field) || routineHandle(field)) { return false; }
+                    pending.push(field);
+                }
+            }
+            f=f+1;
+        }
+    }
+    return true;
+}
+// A nested catch can discharge an owner whose entire lifetime is inside
+// the enclosing protected scope. Unwinding to that outer handler drops it.
+bool handlerLocalCleanup(int32 local) {
+    if (catchDepth>0 && local<handlerBase()) { return false; }
+    if (breakTarget!=0 && local<loopLocals) { return false; }
+    return true;
+}
+// An empty return or scalar literal cannot raise after a checked release. If every
+// remaining destructor is nonthrowing, this edge terminates the function
+// without passing the discharged obligation to an enclosing handler.
+// The same scalar return immediately following the last catch may be
+// emitted on the release edge. The original statement remains on every
+// other continuing path. Its operand must need no evaluation or cleanup.
+int32 simpleReturnEnd(int32 at) {
+    int32 limit=bodyEnd[activeFunction];
+    if (at+1>=limit || !named(at,"return")) { return -1; }
+    int32 value=at+1;
+    int32 kind=declType[activeFunction];
+    if (kind==voidType && kinds[value]==59) { return value+1; }
+    if (!guardScalar(kind)) { return -1; }
+    if (kinds[value]==45) {
+        value=value+1;
+        if (value>=limit || kinds[value]!=2) {
+            return -1;
+        }
+    } else {
+        if (kinds[value]!=2 && !named(value,"true") && !named(value,"false")) {
+            return -1;
+        }
+    }
+    if (value+1>=limit || kinds[value+1]!=59) { return -1; }
+    return value+2;
+}
+
+int32 followingScalarReturn(int32 token) {
+    if (token+5<bodyEnd[activeFunction] && kinds[token+4]==125 && simpleReturnEnd(token+5)>=0) { return token+5; }
+    return -1;
+}
+
+bool terminalHandlerRelease(int32 local,int32 token) {
+    if (breakTarget!=0 || catchDepth<=0 || local>=handlerBase() || loanDepth!=0 ||
+        token+4>=bodyEnd[activeFunction]) { return false; }
+    int32 finish=simpleReturnEnd(token+4);
+    if ((finish<0 || kinds[finish]!=125) && followingScalarReturn(token)<0) { return false; }
+    int32 i=0; while (i<liveLocals) {
+        int32 t=localType[i];
+        if (owns(t) && owedCleanup(i)!=emptySite && t!=caughtRecordType() &&
+            !handlerOwnerForDrop(t,true) && !(denseVector(t) && guardScalar(denseItem(t)))) { return false; }
+        i=i+1;
+    }
+    return true;
+}
+// The containing try may receive an exception before or after a nested
+// handler has released an outer owner. Keep the pointer still owed for
+// cleanup separate from the compile-time proof that a source read is valid.
+// A slot belongs to one lexical try and one original allocation. LLVM can
+// promote it to SSA. No borrow operation reads or writes this slot.
+vector<int32> nestedDropNames=new vector<int32>();
+vector<int32> nestedDropSlots=new vector<int32>();
+vector<int32> nestedDropOrigins=new vector<int32>();
+vector<int32> nestedDropSites=new vector<int32>();
+int32 nestedDrops=0;
+int32 nestedDropIndex(int32 local) {
+    int32 i=0;
+    while (i<nestedDrops) {
+        if (nestedDropNames[i]==localName[local]) { return i; }
+        i=i+1;
+    }
+    return -1;
+}
+// The first supported shape has a single allocation generation per owner.
+// Other writes, transfers, shadowed names and conditional field topology
+// changes keep their existing analysis. Scan only to select cleanup slots.
+// Admission at the actual write still requires the reaching catch origins.
+int32 prepareNestedDrops() {
+    if (catchDepth!=0 || breakTarget!=0 || nestedDrops!=0) { return 0; }
+    int32 start=cursor;
+    int32 end=start;
+    int32 protectedEnd=start;
+    while (kinds[end]==123) {
+        int32 depth=1;
+        end=end+1;
+        while (end<bodyEnd[activeFunction] && depth>0) {
+            if (kinds[end]==123) { depth=depth+1; }
+            if (kinds[end]==125) {
+                depth=depth-1;
+            }
+            end=end+1;
+        }
+        if (protectedEnd==start) { protectedEnd=end; }
+        if (!named(end,"catch")) { break; }
+        while (end<bodyEnd[activeFunction] && kinds[end]!=123) { end=end+1; }
+    }
+    int32 token=start+1;
+    while (token+3<protectedEnd) {
+        if (named(token,"catch")) {
+            int32 at=token+1;
+            while (at<end && kinds[at]!=123) { at=at+1; }
+            int32 level=1;
+            at=at+1;
+            while (at+3<end && level>0) {
+                // A literal return can still unwind through another live owner. Plan the
+                // cleanup edge here; terminalHandlerRelease checks its actual environment later.
+                if (level==1 && kinds[at]==1 && kinds[at+1]==61 && named(at+2,"null") &&
+                    kinds[at+3]==59) {
+                    int32 local=findLocal(at);
+                    if (local>=0 && !joinedOwner(local) && localStorage[local]!=emptySite &&
+                        handlerOwnerForDrop(localType[local],true) && nestedDropIndex(local)<0) {
+                        bool eligible=true;
+                        int32 j=start;
+                        while (j<end && eligible) {
+                            if (sameName(j,at)) {
+                                if (kinds[j+1]==61 && (!named(j+2,"null") ||
+                                    (kinds[j-1]!=123 && kinds[j-1]!=59 && kinds[j-1]!=125))) { eligible=false; }
+                                if (kinds[j+1]==46 && named(j+2,"transfer")) { eligible=false; }
+                            }
+                            j=j+1;
+                        }
+                        if (eligible) {
+                            int32 slot=symbolicSite();
+                            emitText("  ");
+                            managedAddress(slot);
+                            emitText(" = alloca ptr\n");
+                            publishJoinedOwner(slot,localStorage[local]);
+                            planPut(nestedDropNames,nestedDrops,localName[local]);
+                            planPut(nestedDropSlots,nestedDrops,slot);
+                            planPut(nestedDropOrigins,nestedDrops,localStorage[local]);
+                            planPut(nestedDropSites,nestedDrops,at);
+                            nestedDrops=nestedDrops+1;
+                        }
+                    }
+                }
+                if (kinds[at]==123) { level=level+1; }
+                if (kinds[at]==125) {
+                    level=level-1;
+                }
+                at=at+1;
+            }
+        }
+        token=token+1;
+    }
+    return 0;
+}
+
+bool enclosedHandlerRelease(int32 local) {
+    return catchDepth==1 && breakTarget==0 && nestedDropIndex(local)>=0;
+}
+
+bool checkedConditionalDrop(int32 local) {
+    if (catchDepth!=1 || cleanupArmDepth==0 || blockDepth!=cleanupArmDepth ||
+        breakTarget!=0 || loanDepth!=0 || !named(cursor,"null")) { return false; }
+    int32 index=nestedDropIndex(local);
+    return index>=0 && localStorage[local]==nestedDropOrigins[index];
+}
+
+int32 clearNestedDrop(int32 local) {
+    int32 index=nestedDropIndex(local);
+    if (index<0) {
+        return 0;
+    }
+    emitText("  store ptr null, ptr ");
+    managedAddress(nestedDropSlots[index]);
+    return emitText("\n");
+}
+// At dispatch, a normal-continuation phi need not dominate this block.
+// The cleanup pointer comes from the executed release, while read permission
+// is recovered only when every throw edge received by this catch proves it.
+// Normal edges describe the state after each continuing arm. Return and
+// unwind have no row here. A handler instead uses the typed throw edges.
+bool nestedBackingPreserved(int32 local,int32 width,int32 type,view<vector<int32>> groups,
+    view<vector<int32>> sites,view<vector<int32>> edges,bool exact,bool normal) {
+    if (!exact || sites[local]==emptySite) { return false; }
+    if (normal) {
+        int32 at=0;
+        while (at<edges.size()) {
+            if (edges[at+1+local]!=sites[local]) { return false; }
+            at=at+width;
+        }
+        return edges.size()>0;
+    }
+    if (type<0) { return false; }
+    vector<int32> needed=new vector<int32>();
+    return caughtSite(local,width,type,groups,sites,edges,needed)==sites[local] && needed.size()==0;
+}
+
+int32 enterNestedDispatch(int32 base,int32 count,int32 type,view<vector<int32>> groups,view<vector<int32>> sites,
+    int32 width,view<vector<int32>> edges,bool exact,bool normal) {
+    int32 j=base;
+    while (j<count) {
+        int32 local=findLocal(nestedDropNames[j]);
+        int32 original=nestedDropOrigins[j];
+        int32 previous=residualFor(local);
+        if (previous>=0) {
+            residualName[previous]= -1;
+        }
+        if (sites[local]==original && nestedBackingPreserved(local,width,type,groups,sites,edges,exact,normal)) {
+            localStorage[local]=original;
+        } else {
+            int32 witness=nestedDropSites[j];
+            int32 at=0;
+            while (exact && !normal && type>=0 && at<edges.size()) {
+                if (handlerReceives(type,groups,edges[at])) {
+                    int32 token=releaseWitness(edges[at+1+local],nestedDropNames[j]);
+                    if (token>0) {
+                        witness=token;
+                        break;
+                    }
+                }
+                at=at+1+width;
+            }
+            destructionToken=witness;
+            endLifetime(original,localType[local]);
+            destructionToken=0;
+            localStorage[local]=emptySite;
+            planPut(expiredAt,local,witness);
+            int32 alias=0;
+            while (alias<sites.size()) {
+                if (isBorrow(localType[alias]) && localStorage[alias]==emptySite &&
+                    alias<expiredAt.size() && namesNestedRelease(j,expiredAt[alias])) {
+                    expiredAt[alias]=witness;
+                }
+                alias=alias+1;
+            }
+            int32 pointer=loadJoinedOwner(nestedDropSlots[j],symbolicSite());
+            residualName.push(localName[local]);
+            residualPointer.push(pointer);
+            residualOrigin.push(original);
+        }
+        j=j+1;
+    }
+    if (exact && (type>=0 || normal)) {
+        int32 i=0;
+        while (i<sites.size()) {
+            if (isBorrow(localType[i]) && localStorage[i]==emptySite && sites[i]!=emptySite) {
+                int32 k=base;
+                while (k<count && !namesNestedRelease(k,expiredAt[i])) { k=k+1; }
+                if (k<count) {
+                    int32 owner=findLocal(nestedDropNames[k]);
+                    if (localStorage[owner]==nestedDropOrigins[k] &&
+                        nestedBackingPreserved(i,width,type,groups,sites,edges,exact,normal)) {
+                        localStorage[i]=sites[i];
+                        expiredAt[i]= -1;
+                    }
+                }
+            }
+            i=i+1;
+        }
+    }
+    return 0;
+}
+
+int32 prepareHandlerDrops(int32 type,view<vector<int32>> groups,view<vector<int32>> sites,int32 width,view<vector<int32>> edges) {
+    // Declarations in the handler have distinct slots. Only inspect direct
+    // null assignments to owners already live on entry to this try.
+    int32 at=cursor+1;
+    int32 depth=1;
+    while (at<bodyEnd[activeFunction] && depth>0) {
+        if (depth==1 && at+3<bodyEnd[activeFunction] && kinds[at]==1 && kinds[at+1]==61 && named(at+2,"null") && kinds[at+3]==59) {
+            int32 local=findLocal(at);
+            if (local>=0 && local<sites.size() && (handlerLocalCleanup(local) || terminalHandlerRelease(local,at) || enclosedHandlerRelease(local)) && localStorage[local]==sites[local] &&
+                sites[local]!=emptySite && handlerOwnerForDrop(localType[local],true) && !joinedOwner(local)) {
+                int32 e=0;
+                bool found=false;
+                bool valid=true;
+                while (e<edges.size() && valid) {
+                    if (handlerReceives(type,groups,edges[e])) {
+                        found=true;
+                        if (edges[e+1+local]!=sites[local]) {
+                            valid=false;
+                        }
+                    }
+                    e=e+width+1;
+                }
+                if (found && valid) {
+                    planPut(handlerDropLocals,handlerDropCount,local);
+                    planPut(handlerDropTokens,handlerDropCount,at);
+                    planPut(handlerDropSites,handlerDropCount,sites[local]);
+                    handlerDropCount=handlerDropCount+1;
+                }
+            }
+        }
+        if (kinds[at]==123) {
+            depth=depth+1;
+        }
+        if (kinds[at]==125) {
+            depth=depth-1;
+        }
+        at=at+1;
+    }
+    return 0;
+}
+
+bool checkedHandlerDrop(int32 local) {
+    if (blockDepth!=handlerBindingDepth || !named(cursor,"null") || kinds[cursor+1]!=59) { return false; }
+    int32 i=handlerDropBase; while (i<handlerDropCount) {
+        if (handlerDropLocals[i]==local && handlerDropTokens[i]==cursor-2 && localStorage[local]==handlerDropSites[i]) {
+            // Recheck after lowering earlier handler statements. They may
+            // have introduced a local whose destructor was absent on entry.
+            if (!handlerLocalCleanup(local) && !terminalHandlerRelease(local,cursor-2) && !enclosedHandlerRelease(local)) { return false; }
+            handlerDropsUsed=handlerDropsUsed+1;
+            return true;
+        }
+        i=i+1;
+    }
+    return false;
+}
+// Each row describes the pointer actually owned on an edge to the common
+// continuation. The rows are compiler data. Only a mixed cleanup needs an
+// LLVM phi, and only for the owner that was conditionally released.
+int32 saveCleanupEdge(view<vector<int32>> rows,int32 width) {
+    rows.push(lastLabel);
+    int32 i=0;
+    while (i<width) {
+        rows.push(localStorage[i]);
+        i=i+1;
+    }
+    return 0;
+}
+
+int32 joinCleanupEdges(view<vector<int32>> drops,view<vector<int32>> endedAt,view<vector<int32>> sites,view<vector<int32>> rows) {
+    int32 i=0;
+    int32 width=sites.size()+1;
+    while (i<drops.size()) {
+        int32 local=drops[i];
+        int32 original=sites[local];
+        int32 at=0;
+        bool live=false;
+        bool dead=false;
+        while (at<rows.size()) {
+            int32 fact=rows[at+1+local];
+            if (fact==emptySite) { dead=true; }
+            else {
+                if (fact!=original) {
+                    return error("handler cleanup needs a single incoming owner");
+                }
+                live=true;
+            }
+            at=at+width;
+        }
+        if (dead) {
+            if (live) {
+                int32 phi=symbolicSite();
+                emitText("  ");
+                managedAddress(phi);
+                emitText(" = phi ptr ");
+                at=0;
+                while (at<rows.size()) {
+                    if (at!=0) {
+                        emitText(", ");
+                    }
+                    emitText("[");
+                    if (rows[at+1+local]==emptySite) { emitText("null"); }
+                    else { managedAddress(original); }
+                    if (rows[at]==0) { emitText(", %body]"); }
+                    else {
+                        emitText(", %b");
+                        emitNumber(rows[at]);
+                        emitText("]");
+                    }
+                    at=at+width;
+                }
+                emitText("\n");
+                residualName.push(localName[local]);
+                residualPointer.push(phi);
+                residualOrigin.push(original);
+            }
+            localStorage[local]=emptySite;
+        }
+        i=i+1;
+    }
+    // Once all phis are emitted, expire aliases of each possibly released
+    // object. Its borrowed fields refer to independent owners.
+    i=0; while (i<drops.size()) {
+        int32 local=drops[i];
+        if (localStorage[local]==emptySite) {
+            int32 previous=destructionToken;
+            destructionToken=endedAt[i];
+            endLifetime(sites[local],localType[local]);
+            destructionToken=previous;
+            expiredAt[local]=endedAt[i];
+        }
+        i=i+1;
+    }
+    return 0;
+}
+
+int32 tryStatement() {
+    int32 move=tryMoveSource(cursor);
+    int32 moveType=0;
+    if (move>=0) { moveType=element(localType[findLocal(move)]); }
+    int32 previousMove=checkedMoveSource;
+    checkedMoveSource=move;
+    int32 outerWrite=exitWrite;
+    int32 outerResult=exitResult;
+    int32 previousRaise=raisedAfterCommit;
+    raisedAfterCommit= -1;
+    exitWrite=preservedFactory(cursor);
+    exitResult=emptySite;
+    int32 factoryBase=factoryDepth;
+    prepareFactoryTry();
+    int32 nestedBase=nestedDrops;
+    prepareNestedDrops();
+    int32 nestedEnd=nestedDrops;
+    int32 dispatch=fresh();
+    int32 done=fresh();
+    planPut(catchBases,catchDepth,liveLocals);
+    planPut(catchLabels,catchDepth,dispatch);
+    bool parent=tracingThrows;
+    int32 depth=tracingDepth;
+    int32 epoch=ambiguousDispatch;
+    vector<int32> parentSites=new vector<int32>();
+    vector<int32> parentRoots=new vector<int32>();
+    vector<int32> parentClears=new vector<int32>();
+    vector<int32> parentEdges=new vector<int32>();
+    vector<int32> parentDefinitions=new vector<int32>();
+    if (parent) {
+        copyFrame(parentDefinitions,tryDefinitions);
+        copyFrame(parentSites,trySites);
+        copyFrame(parentRoots,tryRoots);
+        copyFrame(parentClears,tryClears);
+        copyFrame(parentEdges,throwEdges);
+    }
+    tryDefinitions.clear();
+    int32 c=0;
+    while (c<captures) {
+        tryDefinitions.push(captureDefinition[c]);
+        c=c+1;
+    }
+    trySites.clear();
+    throwEdges.clear();
+    tryClears.clear();
+    tryRoots.clear();
+    int32 local=0;
+    while (local<liveLocals) {
+        int32 loan=savedLoan(local);
+        if (loan<0) {
+            trySites.push(localStorage[local]);
+            tryClears.push(-1);
+            tryRoots.push(emptySite);
+        } else {
+            trySites.push(loanSites[loan]);
+            tryClears.push(expiredAt[local]);
+            tryRoots.push(loanRoots[loan]);
+        }
+        local=local+1;
+    }
+    tracingThrows=true;
+    tracingDepth=catchDepth+1;
+    catchDepth=catchDepth+1;
+    int32 ended=block();
+    catchDepth=catchDepth-1;
+    checkedMoveSource=previousMove;
+    int32 completed=exitWrite;
+    int32 returned=exitResult;
+    int32 afterCommit=raisedAfterCommit;
+    raisedAfterCommit=previousRaise;
+    exitWrite=outerWrite;
+    exitResult=outerResult;
+    int32 f=factoryBase; while (f<factoryDepth) {
+        localStorage[factoryLocals[f]]=factoryOrigins[f];
+        f=f+1;
+    }
+    factoryDepth=factoryBase;
+    vector<int32> definitions=tryDefinitions;
+    vector<int32> sites=trySites;
+    vector<int32> roots=tryRoots;
+    vector<int32> clears=tryClears;
+    vector<int32> edges=throwEdges;
+    tracingThrows=parent;
+    tracingDepth=depth;
+    if (parent) {
+        copyFrame(tryDefinitions,parentDefinitions);
+        copyFrame(trySites,parentSites);
+        copyFrame(tryRoots,parentRoots);
+        copyFrame(tryClears,parentClears);
+        copyFrame(throwEdges,parentEdges);
+        local=0; while (local<trySites.size()) {
+            if (trySites[local]==sites[local] && clears[local]>=0) {
+                tryClears[local]=clears[local];
+                tryRoots[local]=roots[local];
+            }
+            local=local+1;
+        }
+    }
+    vector<int32> cleanupRows=new vector<int32>();
+    vector<int32> cleanupDrops=new vector<int32>();
+    vector<int32> cleanupEndedAt=new vector<int32>();
+    if (ended==0) {
+        saveCleanupEdge(cleanupRows,sites.size());
+        branch(done);
+    }
+    label(dispatch);
+    if (afterCommit>=0) {
+        // Descriptor allocation and the factory itself still target
+        // dispatch. Only the subsequent raise uses afterCommit.
+        int32 merged=fresh();
+        branch(merged);
+        label(afterCommit);
+        branch(merged);
+        label(merged);
+        vector<int32> incoming=new vector<int32>();
+        incoming.push(afterCommit);
+        incoming.push(dispatch);
+        joinFactoryResult(completed-2,returned,incoming,1);
+        completed= -1;
+    }
+    if (!named(cursor,"catch")) { return error("try requires a catch clause"); }
+    vector<int32> groups=new vector<int32>();
+    vector<int32> groupUses=new vector<int32>();
+    vector<int32> continuingFields=new vector<int32>();
+    c=0; while (c<definitions.size()) {
+        if (c<captures && captureValid[c]!=0) { continuingFields.push(captureDefinition[c]); }
+        else {
+            int32 witness=0;
+            if (c<captures) {
+                witness=captureEndedAt[c];
+            }
+            continuingFields.push(0-witness);
+        }
+        c=c+1;
+    }
+    vector<int32> continuedViews = new vector<int32>();
+    int32 emittedOuterReturn= -1;
+    bool hasContinuation=ended==0;
+    while (keyword("catch")) {
+        need(40);
+        int32 type=exceptionPath();
+        int32 use=cursor-1;
+        int32 name=need(1);
+        need(41);
+        if (diagnosticMode) {
+            int32 j=0;
+            bool covered=false;
+            while (j<groups.size()) {
+                int32 parent=type;
+                int32 previous=groups[j];
+                if (exceptionParents[previous]<0) { if (named(exceptionNames[previous],"Exception")) { covered=true; } }
+                while (parent>=0) {
+                    if (parent==previous) {
+                        covered=true;
+                    }
+                    parent=exceptionParents[parent];
+                }
+                if (covered) {
+                    diagnosticSpan(groupUses[j],"catch-first");
+                    diagnosticSpan(use,"catch-shadow");
+                    j=groups.size();
+                } else {
+                    j=j+1;
+                }
+            }
+            groupUses.push(use);
+        }
+        int32 universal=0;
+        if (exceptionParents[type]<0) { if (named(exceptionNames[type],"Exception")) { universal=1; } }
+        int32 matches=fresh();
+        result(matches);
+        emitText("call i32 @clyth_exception_matches(ptr @exception.");
+        emitNumber(type);
+        emitText(",i32 ");
+        emitNumber(universal);
+        emitText(")\n");
+        int32 ok=fresh();
+        result(ok);
+        emitText("icmp ne i32 ");
+        reg(matches);
+        emitText(",0\n");
+        int32 yes=fresh();
+        int32 no=fresh();
+        if (loanGraph) {
+            iterCatchBlock.push(lastLabel);
+            iterCatchType.push(type);
+            iterCatchYes.push(yes);
+            iterCatchNo.push(no);
+        }
+        conditional(ok,yes,no);
+        label(yes);
+        if (nestedEnd>nestedBase) {
+            enterNestedDispatch(nestedBase,nestedEnd,type,groups,sites,sites.size()+definitions.size(),edges,ambiguousDispatch==epoch,false);
+        }
+        int32 outer=liveLocals;
+        int32 oldScope=scopeBegin;
+        scopeBegin=outer;
+        int32 outerLoans=loanDepth;
+        int32 enclosingDropBase=handlerDropBase;
+        int32 enclosingDropCount=handlerDropCount;
+        int32 enclosingDropUses=handlerDropsUsed;
+        handlerDropBase=handlerDropCount;
+        handlerDropsUsed=0;
+        if (ambiguousDispatch==epoch) {
+            prepareHandlerDrops(type,groups,sites,sites.size()+definitions.size(),edges);
+        }
+        openCaughtFields(type,groups,sites.size(),definitions,edges,ambiguousDispatch==epoch);
+        vector<int32> suspended = new vector<int32>();
+        suspendCaughtViews(sites, clears, suspended);
+        if (ambiguousDispatch==epoch) { openCaughtReads(sites.size()+definitions.size(),type,groups,sites,clears,roots,edges); }
+        groups.push(type);
+        vector<int32> moveFacts=new vector<int32>();
+        int32 priorCaptures=captures;
+        int32 priorMembers=memberships;
+        if (move>=0 || handlerDropCount>handlerDropBase) { saveFieldJoinFacts(moveFacts); }
+        if (move>=0) {
+            destructionToken=move+2;
+            endLifetime(move,moveType);
+            destructionToken=0;
+        }
+        bindCaught(name);
+        int32 enclosingBindings=handlerBindingDepth;
+        handlerBindingDepth=blockDepth+1;
+        int32 handlerEnd=block();
+        if (handlerEnd==0 && handlerDropsUsed>0 && named(cursor,"return")) {
+            int32 j=handlerDropBase;
+            while (j<handlerDropCount) {
+                if (handlerDropLocals[j]<handlerBase() && followingScalarReturn(handlerDropTokens[j])==cursor) {
+                    int32 resume=cursor;
+                    handlerEnd=statement();
+                    cursor=resume;
+                    emittedOuterReturn=resume;
+                }
+                j=j+1;
+            }
+        }
+        if (handlerEnd==0 && handlerDropsUsed>0) {
+            int32 j=handlerDropBase; while (j<handlerDropCount) {
+                int32 target=handlerDropLocals[j];
+                int32 k=0;
+                while (k<cleanupDrops.size() && cleanupDrops[k]!=target) { k=k+1; }
+                if (k==cleanupDrops.size() && localStorage[target]==emptySite) {
+                    cleanupDrops.push(target);
+                    cleanupEndedAt.push(handlerDropTokens[j]);
+                }
+                j=j+1;
+            }
+        }
+        if (handlerEnd==0) {
+            dropChecked(outer,emptySite,0);
+            saveCleanupEdge(cleanupRows,sites.size());
+            branch(done);
+            c=0; while (c<definitions.size()) {
+                if (c>=captures) { continuingFields[c]=0; }
+                else { if (captureValid[c]==0) { continuingFields[c]=0-captureEndedAt[c]; }
+                    else { if (!hasContinuation) { continuingFields[c]=captureDefinition[c]; }
+                        else { if (continuingFields[c]>0 && captureDefinition[c]!=continuingFields[c]) { continuingFields[c]=0; } } } }
+                c=c+1;
+            }
+            hasContinuation=true;
+            ended=0;
+        }
+        if ((handlerEnd!=0 && move>=0) || handlerDropsUsed>0) {
+            // A terminating handler contributes no ownership facts to normal
+            // continuation. Restore only the bindings and captures in scope
+            // on its entry. Handler-local declarations have separate slots.
+            int32 i=0; while (i<outer) {
+                localStorage[i]=moveFacts[2*i];
+                expiredAt[i]=moveFacts[2*i+1];
+                i=i+1;
+            }
+            i=0;
+            while (i<priorCaptures) {
+                captureValid[i]=moveFacts[2*outer+i];
+                i=i+1;
+            }
+            i=0;
+            while (i<priorMembers) {
+                memberExpired[i]=moveFacts[2*outer+priorCaptures+i];
+                i=i+1;
+            }
+        }
+        handlerDropBase=enclosingDropBase;
+        handlerDropCount=enclosingDropCount;
+        handlerDropsUsed=enclosingDropUses;
+        finishCaughtViews(suspended, sites, continuedViews, handlerEnd == 0);
+        handlerBindingDepth=enclosingBindings;
+        loanDepth=outerLoans;
+        liveLocals=outer;
+        scopeBegin=oldScope;
+        label(no);
+    }
+    if (hasContinuation) {
+        int32 viewIndex = 0;
+        while (viewIndex < continuedViews.size()) {
+            int32 slot = continuedViews[viewIndex];
+            localStorage[slot] = emptySite;
+            expiredAt[slot] = continuedViews[viewIndex + 1];
+            viewIndex = viewIndex + 2;
+        }
+        c=0; while (c<definitions.size()) {
+            if (c<captures) {
+                if (continuingFields[c]==captureDefinition[c]) {
+                    captureValid[c]=1;
+                    captureEndedAt[c]=0;
+                } else {
+                    captureValid[c]=0;
+                    captureEndedAt[c]=0;
+                    if (continuingFields[c]<0) { captureEndedAt[c]=0-continuingFields[c]; }
+                }
+            }
+            c=c+1;
+        }
+    }
+    if (nestedEnd>nestedBase) {
+        enterNestedDispatch(nestedBase,nestedEnd,-1,groups,sites,sites.size()+definitions.size(),edges,false,false);
+    }
+    if (parent) { forwardUncaught(sites.size(),definitions,edges,groups); }
+    summarizedExit=true;
+    emitFailureExit( -1);
+    summarizedExit=false;
+    if (ended==0) {
+        label(done);
+        joinCleanupEdges(cleanupDrops,cleanupEndedAt,sites,cleanupRows);
+        if (nestedEnd>nestedBase) {
+            enterNestedDispatch(nestedBase,nestedEnd,-1,groups,sites,sites.size()+1,cleanupRows,true,true);
+        } }
+    else { if (emittedOuterReturn==cursor) { cursor=simpleReturnEnd(cursor); } }
+    nestedDrops=nestedBase;
+    if (completed>=0) {
+        if (ended!=0) { return error("missing normal factory continuation"); }
+        int32 owner=findLocal(completed-2);
+        int32 edge=0;
+        while (edge<cleanupRows.size()) {
+            if (owner<0 || owner>=sites.size() || cleanupRows[edge+1+owner]!=sites[owner]) {
+                return error("handler changed the retained factory owner");
+            }
+            edge=edge+sites.size()+1;
+        }
+        joinFactoryResult(completed-2,returned,cleanupRows,sites.size()+1);
+    }
+    return ended;
+}

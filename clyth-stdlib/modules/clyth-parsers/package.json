@@ -1,0 +1,35 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [],
+  "description": "Read YAML, TOML and XML with one import. See the format guides for supported syntax.",
+  "license": "MIT",
+  "name": "clyth-parsers",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "TOML.md",
+    "UPSTREAM_PROVENANCE.md",
+    "XML.md",
+    "YAML.md",
+    "examples/toml-read.clyth",
+    "examples/xml-read.clyth",
+    "examples/yaml-read.clyth",
+    "licenses/go/LICENSE",
+    "licenses/pyyaml/LICENSE",
+    "licenses/tomli/LICENSE",
+    "scripts/render-licenses.py",
+    "tests/toml-probe.clyth",
+    "tests/toml-reference.py",
+    "tests/xml-probe.clyth",
+    "tests/xml-reference.py",
+    "tests/yaml-probe.clyth",
+    "tests/yaml-reference.py"
+  ],
+  "version": "1.1.0"
+}

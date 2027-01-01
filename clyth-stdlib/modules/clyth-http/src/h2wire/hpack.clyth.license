@@ -1,0 +1,8 @@
+SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+SPDX-License-Identifier: MIT
+SPDX-FileCopyrightText: 2014-2016 DeNA Co., Ltd., Kazuho Oku, Fastly, Inc.
+SPDX-FileCopyrightText: 2012, 2014, 2015, 2016 Tatsuhiro Tsujikawa
+SPDX-FileCopyrightText: 2012, 2014, 2015, 2016 nghttp2 contributors
+SPDX-FileCopyrightText: 2016 Fastly, Inc.
+Provenance (h2o): lib/http2/hpack.c integer and Huffman decoder
+See ExternalLicenses.json for revisions, original notices and license texts.

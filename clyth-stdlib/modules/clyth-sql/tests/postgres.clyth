@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MIT
+import clyth-sql
+int32 main() {
+    ProcessControl args=new ProcessControl();
+    int32 port=0; int32 i=0;
+    while (args.argumentByte(1,i)>=0) {
+        port=port*10+args.argumentByte(1,i)-48; i=i+1;
+    }
+    SecretBytes password=new SecretBytes(32);
+    if (password.readFile("password")!=32) { return 1; }
+    PgConnection conn=new PgConnection(2130706433,port,10000);
+    conn.login("tester","postgres",password);
+    emitText("authenticated\n");
+    SqlRows create=conn.execute("create temporary table events (id int, label text, info text)");
+    conn.begin();
+    PgParams args1=new PgParams();
+    args1.add("42"); args1.add("Lee's $3"); args1.addNull();
+    SqlRows rows=conn.query("insert into events values ($1,$2,$3) returning *",args1);
+    if (rows.count!=1 || rows.value(0,1)!="Lee's $3" || !rows.isNull(0,2) || rows.columns[1]!="label") {return 2;}
+    conn.commit(); conn.begin();
+    SqlRows update=conn.execute("delete from events");
+    bool failed=false;
+    try { SqlRows bad=conn.execute("select 42/0"); } catch (SqlError.Database e) { failed=true; }
+    if (!failed || conn.transactionStatus()!=69) {return 3;}
+    conn.rollback();
+    SqlRows check=conn.execute("select id,label,'',info from events");
+    if (check.count!=1 || check.value(0,0)!="42" || check.value(0,2)!="" || check.isNull(0,2)) {return 4;}
+    conn.close();
+    if (check.value(0,1)!="Lee's $3") {return 5;}
+    bool denied=false;
+    try {
+        SecretBytes wrong=new SecretBytes(32);
+        PgConnection second=new PgConnection(2130706433,port,10000);
+        second.login("tester","postgres",wrong);
+    } catch (SqlError.Authentication err) { denied=true; }
+    if (!denied) {return 6;}
+    emitText("parameters, nulls, commit, error recovery, rollback and rejected login passed\n");
+    return 0;
+}

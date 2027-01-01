@@ -1,0 +1,189 @@
+--- a/bin/cdb-record
++++ b/bin/cdb-record
+@@ -26,13 +26,14 @@
+ def selected_stops(exe, requested):
+     receipt = json.loads(Path(str(exe) + '.cdb.json').read_bytes())
+     checked_digest(exe, receipt['debugElfSha256'])
+-    source = Path(receipt['source']).resolve(strict=True)
+-    checked_digest(source, receipt['sourceSha256'])
++    source = Path(receipt['source'])
++    if not receipt.get('sourceFiles'):
++        checked_digest(source, receipt['sourceSha256'])
+     chosen = set(requested or receipt['lines'])
+     if not chosen or not chosen.issubset(receipt['lines']):
+         raise ValueError('each requested line must have a verified debug stop')
+     decoded = subprocess.check_output(['readelf', '--debug-dump=decodedline', '--wide', exe], text=True)
+-    pattern = '^' + re.escape(source.name) + r'\s+(\d+)\s+(0x[\da-f]+)\b'
++    pattern = '^' + ('(?:'+'|'.join(map(re.escape,[source.name]+[key for key,_ in receipt.get('sourceFiles',[])]+[m['unit'] for m in receipt.get('debugModules',{}).values() if 'unit' in m]))+')' if receipt.get('sourceFiles') else re.escape(source.name)) + r'\s+(\d+)\s+(0x[\da-f]+)\b'
+     locations = {}
+     for line, address in re.findall(pattern, decoded, re.M):
+         line = int(line)
+@@ -46,7 +47,7 @@
+         if isinstance(names, str):  # original single-watch debug companion
+             names = [names]
+         if (not isinstance(names, list) or len(names) > 32 or
+-                not all(isinstance(n, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', n) for n in names)):
++                not all(isinstance(n, str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*(?:\[[0-9]{1,2}\])?', n) for n in names)):
+             raise ValueError('invalid watch names in debug receipt')
+         watches[line] = names
+     if 'activationSites' not in receipt and 'lineFunctions' not in receipt:
+@@ -156,11 +157,18 @@
+     return text
+ 
+ 
+-def encode_observations(text, source, watches, controls, functions, *, paused=False):
++def encode_observations(text, source, watches, controls, functions, *, paused=False, session=None):
+     payload = bytearray(b'CDBT\x01\0\0\0\0')
+     count = 0
+     def emit(kind, thread, frame, line, name='', value='', file=source):
+         nonlocal count
++        if file==source and session and session.get('documents'):
++            for key,doc,extent in session['documents']:
++                if line<=extent:
++                    file=key
++                    break
++                line-=extent
++            else: raise ValueError('source position outside debug map')
+         body = bytearray(struct.pack('<B6I', kind, thread, frame, 0, 0, line, 1))
+         for field in (str(file), name, value):
+             raw = field.encode()
+@@ -231,7 +239,15 @@
+                     frame = snapshots
+                     emit(1, thread, frame, line, 'native stop', stack[0])
+                 for name, value in zip(watches[line], words):
+-                    display = f'{int(value,16)}  ({value})' if paused else value
++                    word=int(value,16)
++                    kind=(session or {}).get('types',{}).get(str(line),{}).get(name,'')
++                    if kind=='preview32' and word==4294967296:
++                        continue
++                    if kind=='preview32':kind='int32'
++                    if kind in ('int8','int16','int32','int64'):
++                        bits=int(kind[3:])
++                        if word>=1<<(bits-1):word-=1<<bits
++                    display = f'{word}  ({value})' if paused else value
+                     emit(3, thread, frame, line, name, display)
+                 emit(3, thread, frame, line, '[native stack]', '\n'.join(stack))
+                 emit(10, thread, frame, line, 'native source stop')
+@@ -254,14 +270,19 @@
+ 
+ def frontend_command(frontend, rows, source, watches, controls, functions, stops, session):
+     # No fabricated returns. The last entry is the real paused source stop.
+-    payload, _, _ = encode_observations('\n'.join(rows), source, watches, controls, functions, paused=True)
++    payload, _, _ = encode_observations('\n'.join(rows), source, watches, controls, functions, paused=True, session=session)
+     at = str(struct.unpack_from('<I', payload, 5)[0] - 1)
+     bin_dir = Path(__file__).resolve().parent
+     with tempfile.TemporaryDirectory(prefix='cdb-stop-') as temp:
+         path = Path(temp) / 'current.cdbt'
+         path.write_bytes(payload)
+         if frontend=='gui':
+-            command=[bin_dir/'cdb-gui',path,'--source-map',str(source),source,'--live-stop','--at',at]
++            command=[bin_dir/'cdb-gui',path,'--live-stop','--at',at]
++            for key,doc,extent in session['documents']:
++                command.extend(['--source-map',key,doc])
++            if session.get('play'):command.append('--playing')
++            for fr,name in session.get('tracked',[]):command.extend(['--track',str(fr),name])
++            command.extend((['--tracked'] if session.get('tab',0)&7==4 else []) + (['--collapsed'] if session.get('tab',0)&8 else []))
+             if session.get('light'):
+                 command.append('--light')
+             for n in sorted(watches):
+@@ -269,12 +290,27 @@
+             with tempfile.TemporaryFile() as reply:
+                 fd=reply.fileno()
+                 result=subprocess.run([*command,'--control-fd',str(fd)], pass_fds=(fd,))
+-                if 81 <= result.returncode <= 84:
++                if result.returncode in (81,82,83,84,86,87):
++                    session['play']=result.returncode==86
+                     reply.seek(0)
+-                    packet=reply.read(4*len(watches)+5)
+-                    if not packet or len(packet)%4:
+-                        raise ValueError('invalid GUI state')
+-                    theme,*lines=struct.unpack('<'+'I'*(len(packet)//4),packet)
++                    packet=reply.read(4*len(watches)+131073)
++                    if len(packet)<16 or len(packet)%4:raise ValueError('invalid GUI state')
++                    theme,tab,n,t=struct.unpack_from('<4I',packet)
++                    if t>64 or n>len(watches) or tab>12 or (tab&7)>4:raise ValueError('invalid GUI selection')
++                    session['tab']=tab
++                    pos=16+4*n
++                    lines=struct.unpack_from('<'+'I'*n,packet,16)
++                    tracked=[]
++                    for _ in range(t):
++                        fr,size=struct.unpack_from('<II',packet,pos)
++                        pos+=8
++                        if not fr or not 1<=size<=1024:raise ValueError('invalid tracked name')
++                        text=packet[pos:pos+size].decode('ascii')
++                        if not re.fullmatch(r'[a-zA-Z_0-9.\[\] ()+*/%!<>=&|-]+',text):raise ValueError('invalid tracked expression')
++                        tracked.append((fr,text))
++                        pos+=(size+3)//4*4
++                    if pos!=len(packet):raise ValueError('invalid inspector state')
++                    session['tracked']=tracked
+                     if theme>1 or len(set(lines))!=len(lines) or not set(lines).issubset(watches):
+                         raise ValueError('unavailable live breakpoint')
+                     stops.clear()
+@@ -282,7 +318,7 @@
+                     session['light']=bool(theme)
+         else:
+             result=subprocess.run([bin_dir/'cdb','tui',path,'--live-stop','--at',at])
+-    commands = {0:'quit', 81:'step', 82:'next', 83:'out', 84:'continue'}
++    commands = {0:'quit', 81:'step', 82:'next', 83:'out', 84:'continue', 86:'step', 87:'restart'}
+     if result.returncode not in commands:
+         raise ValueError(f'{frontend} inspector failed ({result.returncode})')
+     return commands[result.returncode]
+@@ -332,11 +368,37 @@
+         selected = set(args.line or locations)
+         if not selected.issubset(locations):
+             raise ValueError('line was not selected in the debug build')
+-        session={}
+-        def request(rows,stops):
+-            return frontend_command(args.frontend, rows, source, watches, controls, functions, stops, session)
+-        text = observe(exe,args.args,source,receipt,selected,args.max_stops,args.timeout,args.interactive,
+-                       request if args.frontend else None)
++        with tempfile.TemporaryDirectory(prefix='cdb-source-') as td:
++            docs=[(str(source),source,0)]
++            if receipt.get('sourceFiles'):
++                # The executable has already passed its digest check. Never
++                # reopen a stale project source or write a supplied filename.
++                path=Path(td)/'map'
++                subprocess.run(['llvm-objcopy','--dump-section','.clyth.cdb='+str(path),exe,Path(td)/'copy'],check=True)
++                fields=path.read_bytes().split(b'\n')
++                length=int(fields[2])
++                if not length:raise ValueError('this build omitted the embedded project sources')
++                if length!=sum(n for _,n in receipt['sourceFiles']):raise ValueError('invalid source extent')
++                source=Path(td)/'joined.clyth'
++                source.write_bytes(b'\n'.join(fields[3:3+length])+b'\n')
++                start=3
++                docs=[]
++                for key,n in receipt['sourceFiles']:
++                    doc=Path(td)/str(start)
++                    doc.write_bytes(b'\n'.join(fields[start:start+n])+b'\n')
++                    docs.append((key,doc,n))
++                    start+=n
++            session={'documents':docs if receipt.get('sourceFiles') else [(str(source),source,len(source.read_bytes().splitlines()))],
++                     'types':receipt.get('watchTypes',{})}
++            def request(rows,stops,site):
++                if site in stops:session['play']=False
++                return frontend_command(args.frontend,rows,source,watches,controls,functions,stops,session)
++            if args.frontend=='gui' and not args.line:selected=set()
++            while True:
++                text=observe(exe,args.args,source,receipt,selected,args.max_stops,args.timeout,args.interactive,
++                             request if args.frontend else None)
++                if text is not False:break
++                session.update(play=False,tracked=[],tab=0)
+         if text is None or not output:
+             return
+     with tempfile.TemporaryDirectory(dir=output.parent) as td:
+@@ -344,7 +406,7 @@
+         if not native:
+             script = debugger_script(locations, watches, args.max_stops, controls)
+             text = capture(exe, args.args, directory, script, args.timeout)
+-        data, stops, status = encode_observations(text, source, watches, controls, functions)
++        data, stops, status = encode_observations(text, source, watches, controls, functions,session=session if native and receipt.get('sourceFiles') else None)
+         trace = directory / 'observed.cdbt'
+         trace.write_bytes(data)
+         subprocess.run([args.cdb, 'verify', trace], check=True)
+@@ -355,5 +417,5 @@
+ if __name__ == '__main__':
+     try:
+         main()
+-    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
++    except (ValueError, KeyError, OSError, struct.error, subprocess.SubprocessError) as error:
+         sys.exit('cdb native capture: ' + str(error))

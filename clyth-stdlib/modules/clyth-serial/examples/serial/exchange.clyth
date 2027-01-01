@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-serial
+string serialArgument(int32 n) {
+    ProcessControl ps=new ProcessControl(); Vector<uint8> value=new Vector<uint8>();
+    int32 i=0; int32 c=ps.argumentByte(n,i);
+    while(c>=0) { value.push(cast<uint8>(c)); i=i+1; c=ps.argumentByte(n,i); }
+    return string_from_bytes(value);
+}
+int32 main() {
+    try {
+        NativeSerialPort port=new NativeSerialPort(serialArgument(1),115200,"8N1","none",1000);
+        Vector<uint8> data=new Vector<uint8>(); data.push(65); data.push(0); data.push(255); data.push(10);
+        if (port.write(data,0,4)!=4 || port.lastStatus!=0) { return 1; }
+        data.resize(8);
+        if (port.read(data,4,4)!=4 || port.lastStatus!=0) { return 2; }
+        int32 i=0; while(i<4){ if(data[i]!=data[i+4]){ return 3; } i=i+1; }
+        port.close(); emitText("Four binary bytes echoed.\n"); return 0;
+    } catch (Exception e) { emitText(e.message); emitByte(10); return 4; }
+}

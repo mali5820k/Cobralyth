@@ -1,0 +1,5 @@
+SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+SPDX-License-Identifier: MIT
+SPDX-FileCopyrightText: 2015 DeNA Co., Ltd.
+Provenance (h2o): lib/http2/scheduler.c priority tree and queue
+See ExternalLicenses.json for revisions, original notices and license texts.

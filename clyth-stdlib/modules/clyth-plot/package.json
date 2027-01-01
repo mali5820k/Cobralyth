@@ -1,0 +1,26 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [
+    "clyth-gui@1.1.0",
+    "clyth-math@1.1.0"
+  ],
+  "description": "Line charts, scatter plots and histograms rendered with clyth-gui. Includes an interactive damped oscillator.",
+  "license": "MIT",
+  "name": "clyth-plot",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/oscillator.clyth",
+    "scripts/render-licenses.py",
+    "tests/check.clyth",
+    "tests/interactions.py"
+  ],
+  "version": "1.1.0"
+}

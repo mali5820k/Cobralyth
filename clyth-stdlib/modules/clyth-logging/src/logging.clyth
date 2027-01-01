@@ -1,0 +1,109 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+exception LogError { Format, Config, Limit, Closed }
+
+string formatText(string pattern,view<Vector<string>> args) {
+    int64 i=0; int64 start=0; int32 arg=0;
+    string text="";
+    while (i<pattern.length) {
+        if (pattern[i]!=37) { i=i+1; continue; }
+        text=text+string_slice(pattern,start,i-start);
+        i=i+1;
+        if (i>=pattern.length) { raise LogError.Format("Incomplete format"); }
+        if (pattern[i]==37) { text=text+"%"; }
+        else {
+            if (pattern[i]!=115 || arg>=args.size()) { raise LogError.Format("Expected %s and a string argument"); }
+            text=text+args[arg]; arg=arg+1;
+        }
+        i=i+1; start=i;
+    }
+    if (arg!=args.size()) { raise LogError.Format("Unused format arguments"); }
+    return text+string_slice(pattern,start,i-start);
+}
+
+struct StandardOutput {
+    void print(string message) {
+        emitText(message);
+    }
+    void println(string message) { this.print(message+"\n"); }
+    void printf(string pattern,view<Vector<string>> args) { this.print(formatText(pattern,args)); }
+}
+StandardOutput stdout=new StandardOutput();
+struct StandardError {
+    void print(string message) {
+        FileStream stream=new FileStream("/dev/stderr","ab");
+        stream.writeText(message); stream.close();
+    }
+    void println(string message) { this.print(message+"\n"); }
+    void printf(string pattern,view<Vector<string>> args) { this.print(formatText(pattern,args)); }
+}
+StandardError stderr=new StandardError();
+
+int32 logLimit(string raw,int32 maximum) {
+    if (raw.length==0 || raw.length>9) { raise LogError.Config("Expected a positive integer"); }
+    int64 i=0; int32 value=0;
+    while (i<raw.length) {
+        int32 digit=cast<int32>(raw[i])-48;
+        if (digit<0 || digit>9) { raise LogError.Config("Expected a positive integer"); }
+        value=value*10+digit; i=i+1;
+    }
+    if (value==0 || value>maximum) { raise LogError.Config("Rotation limit out of range"); }
+    return value;
+}
+
+// One exclusive writer. Numbered files are an explicitly replaceable ring.
+struct FileLogger {
+    private string base;
+    private int32 threshold;
+    private int32 limit;
+    private int32 files;
+    private int32 slot;
+    private int32 bytes;
+    private bool closed;
+    constructor(string base,string configuration) {
+        JSONModel model=JSON.parse(configuration);
+        if (!model.valid() || base.length==0) { raise LogError.Config("Invalid log configuration"); }
+        JSONValue opts=model.root();
+        if (opts.kind()!=7 || opts.size()!=3 || !opts.contains("level") ||
+            !opts.contains("maxBytes") || !opts.contains("files")) {
+            raise LogError.Config("Specify level, maxBytes and files");
+        }
+        JSONValue level=opts["level"];
+        JSONValue size=opts["maxBytes"];
+        JSONValue count=opts["files"];
+        string name=level.write();
+        this.threshold=0;
+        if (name=="\"debug\"") { this.threshold=1; }
+        if (name=="\"info\"") { this.threshold=2; }
+        if (name=="\"warn\"") { this.threshold=3; }
+        if (name=="\"error\"") { this.threshold=4; }
+        if (this.threshold==0) { raise LogError.Config("Unknown log level"); }
+        this.limit=logLimit(size.write(),999999999);
+        this.files=logLimit(count.write(),10);
+        this.base=base; this.slot=0; this.bytes=0;
+    }
+    private void record(int32 level,string prefix,string message) {
+        if (this.closed) { raise LogError.Closed("Logger closed"); }
+        if (level<this.threshold) { return; }
+        if (message.length+prefix.length+1>cast<int64>(this.limit)) { raise LogError.Limit("Log entry exceeds maxBytes"); }
+        if (string_find(message,"\n")>=0 || string_find(message,"\r")>=0) { raise LogError.Format("Write one line at a time"); }
+        string line=prefix+message+"\n";
+        if (cast<int64>(this.bytes)+line.length>cast<int64>(this.limit)) {
+            this.slot=(this.slot+1)%this.files; this.bytes=0;
+        }
+        string path=this.base+"."+string_slice("0123456789",cast<int64>(this.slot),1);
+        string mode="ab";
+        if (this.bytes==0) { mode="wb"; }
+        this.closed=true;
+        FileStream stream=new FileStream(path,mode);
+        stream.writeText(line); stream.close();
+        this.bytes=this.bytes+cast<int32>(line.length);
+        this.closed=false;
+    }
+    void debug(string text) { this.record(1,"DEBUG ",text); }
+    void info(string text) { this.record(2,"INFO ",text); }
+    void warn(string text) { this.record(3,"WARN ",text); }
+    void error(string text) { this.record(4,"ERROR ",text); }
+    void close() { this.closed=true; }
+}

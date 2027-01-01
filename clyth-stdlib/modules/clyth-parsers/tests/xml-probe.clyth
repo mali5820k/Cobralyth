@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-parsers
+int32 main() {
+    Vector<uint8> raw=new Vector<uint8>();
+    if (readBytes("input.txt",raw)<0) { return 3; }
+    try {
+        XmlReader doc=new XmlReader(string_from_bytes(raw));
+        doc.enableNamespaces();
+        while (doc.next()) {
+            emitText(doc.kind()); emitByte(9); if (doc.kind()=="text") { emitText(doc.value()); } else { emitText(doc.expandedName()); } emitByte(10);
+            int32 i=0;
+            while (i<doc.attributes()) {
+                string k=doc.attributeName(i);
+                string full=doc.expandedAttributeName(i);
+                if (full=="") { i=i+1; continue; }
+                emitText(full); emitByte(9); emitText(doc.attribute(k)); emitByte(10); i=i+1;
+            }
+        }
+    } catch (XmlError.Syntax e) { return 2; }
+    catch (XmlError.Limit e) { return 2; }
+    return 0;
+}

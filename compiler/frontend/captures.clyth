@@ -1,0 +1,378 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// View fields are native pointers. Their definite initialization and backing
+// dependencies are function-local proof facts, including for copied records.
+vector<int32> captureOwner = new vector<int32>();
+vector<int32> captureField = new vector<int32>();
+vector<int32> captureTarget = new vector<int32>();
+vector<int32> captureValid = new vector<int32>();
+vector<int32> formalLeaves = new vector<int32>();
+// A stable slot can acquire a different borrowed field on reassignment.
+// Distinguish those definitions when restoring an exception predecessor.
+vector<int32> captureDefinition = new vector<int32>();
+vector<int32> captureBoundAt=new vector<int32>();
+vector<int32> captureEndedAt=new vector<int32>();
+// Set only while a checked operation is invalidating the elements of this
+// exact directory. Multiple possible roots at one call remove the proof.
+int32 clearingCaptureRoot= -1;
+vector<int32> captureClearedBy=new vector<int32>();
+// The guard belongs to one definition of this field. A copy or rebind starts
+// a new definition. No extra pointer or flag is stored in the user's record.
+vector<int32> captureLoans=new vector<int32>();
+int32 stampCapture(int32 index,int32 owner) {
+    int32 at=cursor;
+    if (activeFunction>=0 && activeFunction<bodyBegin.size() && owner>=bodyBegin[activeFunction] && owner<bodyEnd[activeFunction]) { at=owner; }
+    planPut(captureLoans,index,-1);
+    planPut(captureClearedBy,index,emptySite);
+    planPut(captureBoundAt,index,at);
+    planPut(captureEndedAt,index,0);
+    return 0;
+}
+int32 captures = 0;
+int32 formals = 0;
+bool carriesViews(int32 t) {
+    if (!ordinary(t)) { return false; }
+    int32 i = fieldStart(t);
+    int32 end = i + recordFields(t);
+    while (i < end) {
+        if (isBorrow(fieldType[i])) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+// A reassignment replaces one field definition. Exception snapshots
+// identify definitions by generation so that a stale field cannot be
+// revived by a write to the same slot in a different arm.
+int32 setCapture(int32 owner, int32 field, int32 target) {
+    int32 i = 0;
+    while (i < captures) {
+        if (captureOwner[i] == owner) {
+            if (captureField[i] == field) {
+                stampCapture(i,owner);
+                captureDefinition[i] = captureDefinition[i]+1;
+                captureTarget[i] = target;
+                captureValid[i] = 1;
+                return 0;
+            }
+        }
+        i = i + 1;
+    }
+    stampCapture(i,owner);
+    if (i == captureOwner.size()) {
+        captureOwner.push(owner);
+        captureField.push(field);
+        captureTarget.push(target);
+        captureValid.push(1);
+        captureDefinition.push(1);
+    } else {
+        captureDefinition[i] = captureDefinition[i]+1;
+        captureOwner[i] = owner;
+        captureField[i] = field;
+        captureTarget[i] = target;
+        captureValid[i] = 1;
+    }
+    captures = captures + 1;
+    return 0;
+}
+
+int32 representedField(int32 resultSite, int32 owner, int32 f) {
+    int32 at=cursor;
+    if (resultSite>=0 && resultSite<kinds.size() && kinds[resultSite]==1) {
+        at=resultSite;
+    }
+    return representedFieldAt(resultSite,owner,f,at);
+}
+// Resolve every possible owner of a borrowed field. The read is legal
+// only if each matching definition is live at the read site.
+int32 representedFieldAt(int32 resultSite,int32 owner,int32 f,int32 at) {
+    bool found = false;
+    int32 i = 0;
+    while (i < captures) {
+        if (captureField[i] == f) {
+            if (hasOrigin(owner, captureOwner[i])) {
+                iterReadPlace(captureTarget[i],at);
+                if (captureValid[i] == 0) {
+                    int32 loan=activeCaptureLoan(i);
+                    if (loan>=0 && captureEndedAt[i]>0 && captureClearedBy[i]==loanRoots[loan]) {
+                        loanEvent(loan,at);
+                    } else {
+                        cursor=at;
+                        diagnosticSpan(at,"token");
+                        if (captureEndedAt[i]>0) {
+                            diagnosticSpan(at,"capture-use");
+                            diagnosticSpan(captureBoundAt[i],"capture-bound");
+                            diagnosticSpan(captureEndedAt[i],"capture-end");
+                        }
+                        return error("record contains an expired view");
+                    }
+                }
+                if (resultSite >= 0) { includeOrigins(resultSite, captureTarget[i]); }
+                found = true;
+            }
+        }
+        i = i + 1;
+    }
+    if (!found) { return error("view field has no verified initialization"); }
+    return 0;
+}
+
+int32 checkCaptures(int32 owner, int32 kind, bool returning) {
+    return checkCapturesAt(owner,kind,returning,cursor);
+}
+
+int32 checkCapturesAt(int32 owner,int32 kind,bool returning,int32 at) {
+    if (!carriesViews(kind)) { return 0; }
+    int32 f = fieldStart(kind);
+    int32 end = f + recordFields(kind);
+    while (f < end) {
+        if (isBorrow(fieldType[f])) {
+            int32 anchor = symbolicSite();
+            representedFieldAt(anchor,owner,f,at);
+            if (returning) {
+                if (iterLoan>=0 && iterMarkerSlot(anchor)>0) { return error("returned record outlives loop-selected backing"); }
+                verifyReturnView(anchor);
+            }
+        }
+        f = f + 1;
+    }
+    return 0;
+}
+
+int32 enterFormal(int32 site, int32 t) {
+    if (!carriesViews(t)) { return 0; }
+    int32 f = fieldStart(t);
+    int32 end = f + recordFields(t);
+    while (f < end) {
+        if (isBorrow(fieldType[f])) {
+            int32 leaf = symbolicSite();
+            allowFormalLeaf(leaf);
+            setCapture(site, f, leaf);
+        }
+        f = f + 1;
+    }
+    return 0;
+}
+
+int32 captureLoad(int32 base, int32 t, int32 token, int32 f) {
+    int32 slot = recordFieldAddress(base, t, symbolicSite(), f);
+    int32 origin=token;
+    if (token==iterViewInput) { origin=symbolicSite(); }
+    representedFieldAt(origin,base,f,token);
+    int32 place= -1;
+    if (iterLoan>=0) {
+        place=iterMarkerSlot(origin);
+    }
+    if (place>0 && token==iterViewInput) {
+        // Snapshot the pointer now. Later writes to the field change that
+        // field's proof place, but cannot retarget the newly bound name.
+        int32 source=iterRecordPlace(base);
+        if (source!=place) { return error("local borrow needs one proven captured field"); }
+        int32 marker=symbolicSite();
+        iterMarkers.push(marker);
+        includeOrigins(token,marker);
+        iterDefinition(iterPointers.size()+iterMarkers.size()-1,source,emptySite,emptySite);
+    } else {
+        if (origin!=token) { includeOrigins(token,origin); }
+        if (place>0) {
+            if (kinds[token+1]!=46) { return error("loop-selected field requires a local borrow or direct scalar access"); }
+            int32 member=fieldLookup(fieldType[f],token+2);
+            if (member<0 || !guardScalar(fieldType[member])) { return error("loop-selected field requires a direct scalar access"); }
+        }
+    }
+    int32 val = fresh();
+    result(val);
+    emitText("load ptr, ptr ");
+    managedAddress(slot);
+    emitText("\n");
+    return viewAddress(token, val);
+}
+// Compose an opaque function result with each type-compatible formal path.
+bool attachPath(int32 dst, int32 actual, int32 t, int32 wanted) {
+    t = backingType(t);
+    if (t == wanted) {
+        includeOrigins(dst, actual);
+        return true;
+    }
+    if (directory(t)) {
+        if (!projectsTo(element(t), wanted)) { return false; }
+        int32 children = symbolicSite();
+        includeMembers(children, actual);
+        return attachPath(dst, children, element(t), wanted);
+    }
+    bool found = false;
+    if (ordinary(t)) {
+        int32 f = fieldStart(t);
+        int32 end = f + recordFields(t);
+        while (f < end) {
+            int32 ft = fieldType[f];
+            if (backingType(ft) != t && projectsTo(ft, wanted)) {
+                if (isBorrow(ft)) {
+                    int32 target = symbolicSite();
+                    representedField(target, actual, f);
+                    attachPath(dst, target, ft, wanted);
+                } else {
+                    int32 child = symbolicSite();
+                    fieldOrigins(child,actual,f);
+                    attachPath(dst,child,ft,wanted);
+                }
+                found = true;
+            }
+            f = f + 1;
+        }
+    }
+    return found;
+}
+
+int32 callBacking(int32 dst, int32 wanted, int32 base, int32 fn, int32 io, int32 count) {
+    if (io==0) {
+        if (fn<resultComplete.size() && resultComplete[fn]!=0) {
+            int32 j=0;
+            while (j<resultFunction.size()) {
+                if (resultFunction[j]==fn) {
+                    int32 i=resultParameter[j];
+                    int32 actual=argValues[base+i];
+                    int32 kind=callType(fn,io,i);
+                    if (resultField[j]>=0) {
+                        int32 child=symbolicSite();
+                        if (isBorrow(fieldType[resultField[j]])) {
+                            representedField(child,actual,resultField[j]);
+                        } else {
+                            fieldOrigins(child,actual,resultField[j]);
+                        }
+                        actual=child;
+                        kind=fieldType[resultField[j]];
+                    }
+                    if (!attachPath(dst,actual,kind,wanted)) {
+                        return error("cannot prove which borrowed input keeps the result alive");
+                    }
+                }
+                j=j+1;
+            }
+            return 0;
+        }
+    }
+    bool found = false;
+    int32 i = 0;
+    while (i < count) {
+        int32 t = callType(fn, io, i);
+        if (isBorrow(t)) {
+            if (attachPath(dst, argValues[base + i], t, wanted)) { found = true; }
+            // Forward declarations may lack a checked result summary. A
+            // same-type result can name the receiver or its borrowed link.
+            if (backingType(t)==wanted && carriesViews(t)) {
+                int32 f=fieldStart(t);
+                int32 end=f+recordFields(t);
+                while (f<end) {
+                    if (isBorrow(fieldType[f]) && backingType(fieldType[f])==wanted) {
+                        representedField(dst,argValues[base+i],f);
+                    }
+                    f=f+1;
+                }
+            }
+        }
+        i = i + 1;
+    }
+    if (!found) { includeOrigins(dst, -2147483647); }
+    return 0;
+}
+
+int32 iterRecordPlace(int32 site) {
+    if (iterLoan<0) { return -1; }
+    int32 slot= -1;
+    bool other=false;
+    int32 c=0;
+    while (c<captures) {
+        if (hasOrigin(site,captureOwner[c])) {
+            int32 found=iterMarkerSlot(captureTarget[c]);
+            if (found<0) { other=true; }
+            else {
+                if (slot>0 && found!=slot) { other=true; }
+                slot=found;
+            }
+        }
+        c=c+1;
+    }
+    if (slot>0 && other) { return error("record copy has multiple possible captured origins"); }
+    return slot;
+}
+
+bool exactViewCopy(int32 fn,int32 t) {
+    if (fn<0 || !owns(t) || !ordinary(t) || methodOwner[fn]!=t || declType[fn]!=t || paramCount[fn]!=1) { return false; }
+    int32 f=fieldStart(t);
+    if (!exactCaptureConstructor(t,f)) {
+        return false;
+    }
+    int32 at=bodyBegin[fn]+1;
+    return named(at,"return") && named(at+1,"new") && resourceType(at+2)==t && kinds[at+3]==40 &&
+    named(at+4,"this") && kinds[at+5]==46 && sameName(at+6,fieldName[f]) && kinds[at+7]==41 &&
+    kinds[at+8]==59 && kinds[at+9]==125 && at+10==bodyEnd[fn];
+}
+
+int32 composeCapturedCopy(int32 dst, int32 t, int32 src) {
+    if (!carriesViews(t)) { return 0; }
+    int32 slot=iterRecordPlace(src);
+    if (slot>0) {
+        newIterCapture(dst,fieldStart(t),slot,emptySite);
+        return 0;
+    }
+    int32 f = fieldStart(t);
+    int32 end = f + recordFields(t);
+    while (f < end) {
+        if (isBorrow(fieldType[f])) {
+            int32 target = symbolicSite();
+            // The parent and its link may have the same type. Copy the
+            // field's binding, never infer its address from the parent type.
+            if (backingType(fieldType[f])==backingType(t)) {
+                representedField(target, src, f);
+            } else {
+                attachPath(target, src, t, backingType(fieldType[f]));
+            }
+            setCapture(dst, f, target);
+        }
+        f = f + 1;
+    }
+    return 0;
+}
+
+int32 allowFormalLeaf(int32 leaf) {
+    if (formals == formalLeaves.size()) { formalLeaves.push(leaf); }
+    else { formalLeaves[formals] = leaf; }
+    formals = formals + 1;
+    return 0;
+}
+
+// Follow exact, local non-owning links to diagnose a closing edge. The
+// bound is the number of live definitions, including any prior cycle.
+// Expiry is enforced by the normal capture records on every field read.
+int32 checkViewLink(int32 owner, int32 field, int32 target, int32 token) {
+    int32 source = target;
+    int32 j = 0;
+    while (j < origins) {
+        if (originSite[j] == target) {
+            if (source != target && source != originLeaf[j]) {
+                return error("a borrowed link needs one proven target");
+            }
+            source = originLeaf[j];
+        }
+        j = j + 1;
+    }
+    int32 i = paramCount[activeFunction];
+    while (i < liveLocals && (localStorage[i] != source || !owns(localType[i]))) {
+        i = i + 1;
+    }
+    if (i == liveLocals) { return error("a borrowed link needs a live local owner"); }
+    int32 remaining = captures + 1;
+    while (remaining > 0) {
+        if (hasOrigin(source, owner)) {
+            diagnosticSpan(token, "view-cycle");
+            return 0;
+        }
+        i = 0;
+        while (i < captures && (captureField[i] != field || captureValid[i] == 0 ||
+            !hasOrigin(source, captureOwner[i]))) { i = i + 1; }
+        if (i == captures) { return 0; }
+        source = captureTarget[i];
+        remaining = remaining - 1;
+    }
+    return 0;
+}

@@ -1,0 +1,97 @@
+--- a/bin/cdb-desktop
++++ b/bin/cdb-desktop
+@@ -7,6 +7,23 @@
+ sdk_libs="$bin/../lib/clyth/cdb-desktop/lib"
+ sdk_loader="$sdk_libs/ld-musl-x86_64.so.1"
+ case "${1:-}" in
++    --demo)
++        if [ "$#" -gt 2 ]; then echo 'Usage: cdb-desktop --demo [NEW-DIRECTORY]' >&2; exit 2; fi
++        if [ "$#" = 2 ]; then
++            mkdir -- "$2"
++            session=$(realpath -- "$2")
++        else
++            root=${XDG_STATE_HOME:-$HOME/.local/state}/clyth/cdb
++            mkdir -p -- "$root"
++            session=$(mktemp -d "$root/invoice.XXXXXXXX")
++        fi
++        echo "Invoice workshop   $session"
++        cd -- "$session"
++        cp "$bin/../share/clyth/examples/cdb-workshop/invoice.clyth" .
++        "$bin/clyth" build invoice.clyth -o invoice
++        ./invoice ordinary.cdbt 4
++        set -- ordinary.cdbt invoice.clyth 66 --source invoice.clyth --at 13 --recorder ./invoice --output five.cdbt
++        ;;
+     --check)
+         for f in "$bin/cdb-gui" "$bin/cdb-session-host" "$desktop/graphics" "$desktop/run-presenter.sh" "$desktop/display-glx" "$desktop/display" "$sdk_loader"; do
+             test -x "$f" || { echo "Missing CDB executable: $f" >&2; exit 1; }
+@@ -16,7 +33,8 @@
+         echo 'CDB renderer and offline X11/GLX libraries verified. Wayland and hardware-accelerated X11 use an installed musl EGL driver.'
+         exit 0 ;;
+     --help|-h|'')
+-        echo 'Usage: cdb-desktop [--capture-once FRAME.ppm] TRACE [SOURCE LINE] [--source PATH] [--native-capture] [--recorder EXEC --output NEW-TRACE]'
++        echo 'Usage: cdb-desktop [--capture-once FRAME.ppm] TRACE [SOURCE LINE] [--at STEP] [--light] [--source PATH] [--native-capture] [--recorder EXEC --output NEW-TRACE]'
++        echo '       cdb-desktop --demo [NEW-DIRECTORY]'
+         echo 'Display selection: CLYTH_GUI_BACKEND=auto|wayland|x11|sdk-x11. Set CLYTH_MUSL_ROOT for a private musl EGL runtime.'
+         exit 0 ;;
+ esac
+--- a/bin/cdb-desktop
++++ b/bin/cdb-desktop
+@@ -6,7 +6,14 @@
+ desktop="$bin/../lib/clyth/cdb-native"
+ sdk_libs="$bin/../lib/clyth/cdb-desktop/lib"
+ sdk_loader="$sdk_libs/ld-musl-x86_64.so.1"
++if [ "${1:-}" = --capture-once ] && [ "${3:-}" = attach ]; then
++    [ "$#" = 4 ] || { echo 'Usage: cdb-desktop --capture-once FRAME.ppm attach PID' >&2; exit 2; }
++    exec "$desktop/run-presenter.sh" "$desktop" --capture-once "$2" --title "CDB — Attached to $4" -- "$bin/cdb-record" --attach-desktop "$4"
++fi
+ case "${1:-}" in
++    attach)
++        [ "$#" = 2 ] || { echo 'Usage: cdb-desktop attach PID' >&2; exit 2; }
++        exec "$desktop/run-presenter.sh" "$desktop" --title "CDB — Attached to $2" -- "$bin/cdb-record" --attach-desktop "$2" ;;
+     --demo)
+         if [ "$#" -gt 2 ]; then echo 'Usage: cdb-desktop --demo [NEW-DIRECTORY]' >&2; exit 2; fi
+         if [ "$#" = 2 ]; then
+@@ -34,6 +41,7 @@
+         exit 0 ;;
+     --help|-h|'')
+         echo 'Usage: cdb-desktop [--capture-once FRAME.ppm] TRACE [SOURCE LINE] [--at STEP] [--light] [--source PATH] [--native-capture] [--recorder EXEC --output NEW-TRACE]'
++        echo '       cdb-desktop attach PID'
+         echo '       cdb-desktop --demo [NEW-DIRECTORY]'
+         echo 'Display selection: CLYTH_GUI_BACKEND=auto|wayland|x11|sdk-x11. Set CLYTH_MUSL_ROOT for a private musl EGL runtime.'
+         exit 0 ;;
+--- a/bin/cdb-desktop
++++ b/bin/cdb-desktop
+@@ -11,6 +11,10 @@
+     exec "$desktop/run-presenter.sh" "$desktop" --capture-once "$2" --title "CDB — Attached to $4" -- "$bin/cdb-record" --attach-desktop "$4"
+ fi
+ case "${1:-}" in
++    run)
++        shift
++        [ "$#" -gt 0 ] || { echo 'Usage: cdb-desktop run PROGRAM [ARGS...]' >&2; exit 2; }
++        exec "$bin/cdb-debug" --gui "$@" ;;
+     attach)
+         [ "$#" = 2 ] || { echo 'Usage: cdb-desktop attach PID' >&2; exit 2; }
+         exec "$desktop/run-presenter.sh" "$desktop" --title "CDB — Attached to $2" -- "$bin/cdb-record" --attach-desktop "$2" ;;
+@@ -37,13 +41,19 @@
+         done
+         test -r "$desktop/inter-atlas.gray" || { echo 'Missing CDB font atlas.' >&2; exit 1; }
+         "$sdk_loader" --library-path "$sdk_libs" --list "$desktop/display-glx" >/dev/null
+-        echo 'CDB renderer and offline X11/GLX libraries verified. Wayland and hardware-accelerated X11 use an installed musl EGL driver.'
++        if [ -x "$desktop/display-shm" ]; then
++            "$sdk_loader" --library-path "$desktop/wayland:$sdk_libs" --list "$desktop/display-shm" >/dev/null
++            echo 'Verified bundled Wayland and X11/GLX libraries. The EGL renderer uses a separate musl driver.'
++        else
++            echo 'Verified X11/GLX libraries. This build needs a musl EGL driver for Wayland.'
++        fi
+         exit 0 ;;
+     --help|-h|'')
+         echo 'Usage: cdb-desktop [--capture-once FRAME.ppm] TRACE [SOURCE LINE] [--at STEP] [--light] [--source PATH] [--native-capture] [--recorder EXEC --output NEW-TRACE]'
+-        echo '       cdb-desktop attach PID'
++        echo '       cdb-desktop run PROGRAM [ARGS...]'
++        echo '       cdb-desktop attach PID    (build with --debug --attachable or start with CLYTH_CDB_ATTACH=1)'
+         echo '       cdb-desktop --demo [NEW-DIRECTORY]'
+-        echo 'Display selection: CLYTH_GUI_BACKEND=auto|wayland|x11|sdk-x11. Set CLYTH_MUSL_ROOT for a private musl EGL runtime.'
++        echo 'Display selection: CLYTH_GUI_BACKEND=auto|wayland|x11|sdk-x11|sdk-wayland. Set CLYTH_MUSL_ROOT for a private musl EGL runtime.'
+         exit 0 ;;
+ esac
+ capture=

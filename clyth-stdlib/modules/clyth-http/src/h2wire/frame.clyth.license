@@ -1,0 +1,6 @@
+SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+SPDX-License-Identifier: MIT
+SPDX-FileCopyrightText: 2018 Fastly Inc, Ichito Nagata
+SPDX-FileCopyrightText: 2014 DeNA Co., Ltd.
+Provenance (h2o): lib/http2/frame.c frame envelope
+See ExternalLicenses.json for revisions, original notices and license texts.

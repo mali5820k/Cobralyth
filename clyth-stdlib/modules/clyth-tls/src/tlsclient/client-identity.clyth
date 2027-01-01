@@ -1,0 +1,126 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// RFC 8446 sections 4.2.3, 4.2.4 and 4.4.2–4.4.4. One locally configured
+// RSA client leaf issued directly by a CA trusted by the server.
+
+
+
+bool tlsIncludesScheme(view<Vector<uint8>> request,int32 offset,int32 length,int32 scheme) {
+    int32 i=offset+2;
+    while(i<offset+length){if(tlsNumber(request,i,2)==scheme){return true;} i=i+2;}
+    return false;
+}
+int32 tlsClientCertScheme(int32 kind) {
+    // A directly issued leaf carries no issuer key. PKCS#1 certificate
+    // signatures identify their TLS scheme without assuming an issuer curve
+    // or choosing between rsa_pss_rsae and rsa_pss_pss.
+    if(kind==1){return 1025;} if(kind==3){return 1281;} if(kind==4){return 1537;}
+    return 0;
+}
+bool tlsRequestedCredential(view<Vector<uint8>> request,view<Vector<uint8>> leaf,view<X509PublicCert> cert) {
+    Vector<uint8> absent=new Vector<uint8>();X509PublicCert none=new X509PublicCert();
+    return tlsRequestedChain(request,leaf,cert,absent,none);
+}
+bool tlsRequestedChain(view<Vector<uint8>> request,view<Vector<uint8>> leaf,view<X509PublicCert> cert,
+                       view<Vector<uint8>> ca,view<X509PublicCert> issuer) {
+    // The caller already checked every extension's framing and uniqueness.
+    bool proof=false; bool sig=false; bool certificateList=false; bool certificateSig=false;
+    int32 scheme=tlsClientCertScheme(cert.signatureKind);
+    int32 caScheme=scheme;
+    if(ca.size()>0){caScheme=tlsClientCertScheme(issuer.signatureKind);}
+    if(scheme==0 || caScheme==0){return false;}
+    int32 p=7;
+    while(p<request.size()){
+        int32 kind=tlsNumber(request,p,2); int32 count=tlsNumber(request,p+2,2);p=p+4;
+        if(kind==13){
+            proof=tlsIncludesScheme(request,p,count,2052);
+            sig=tlsIncludesScheme(request,p,count,scheme) && tlsIncludesScheme(request,p,count,caScheme);
+        }
+        if(kind==50){certificateList=true; certificateSig=tlsIncludesScheme(request,p,count,scheme) && tlsIncludesScheme(request,p,count,caScheme);}
+        if(kind==47){
+            bool match=false;int32 j=p+2;
+            while(j<p+count){int32 width=tlsNumber(request,j,2);j=j+2;
+                if(width==cert.issuerSize && x509EqualRange(request,j,leaf,cert.issuerStart,width)){match=true;}
+                if(ca.size()>0 && width==issuer.issuerSize && x509EqualRange(request,j,ca,issuer.issuerStart,width)){match=true;}
+                j=j+width;
+            }
+            if(!match){return false;}
+        }
+        // No credential-selection implementation for nonempty OID filters.
+        if(kind==48 && (count!=2 || tlsNumber(request,p,2)!=0)){return false;}
+        p=p+count;
+    }
+    if(certificateList){sig=certificateSig;}
+    return proof && sig;
+}
+// The existing certificate reader checks signatures, validity, critical CA
+// constraints and key usage. Its public result omits the CA's EKU list.
+// This first client-identity profile accepts only four understood extensions.
+// More constrained intermediate certificates require an explicit client-purpose
+// path API and are rejected here.
+X509PublicCert tlsReadClientIssuer(view<Vector<uint8>> der,string utc) {
+    if(der.size()==0){return new X509PublicCert();}
+    return x509ReadCert(der,true,"",x509Time(utc));
+}
+bool tlsPlainClientIssuer(view<Vector<uint8>> der,view<X509PublicCert> cert) {
+    X509Reader signedPart=new X509Reader(cert.signedStart,cert.signedStart+cert.signedSize);
+    X509Field tbs=signedPart.field(der,48);
+    X509Reader body=new X509Reader(tbs.body,tbs.end);
+    int32 index=0;
+    while(index<7){
+        int32 tag=48;if(index==0){tag=160;}if(index==1){tag=2;}
+        X509Field skipped=body.field(der,tag);index=index+1;
+    }
+    X509Field ext=body.field(der,163);body.done();
+    X509Reader outer=new X509Reader(ext.body,ext.end);X509Field sequence=outer.field(der,48);outer.done();
+    X509Reader fields=new X509Reader(sequence.body,sequence.end);
+    while(fields.position<fields.end){
+        X509Field field=fields.field(der,48);X509Reader entry=new X509Reader(field.body,field.end);
+        X509Field type=entry.field(der,6);string id=x509Oid(der,type);
+        if(id!="551d13" && id!="551d0f" && id!="551d0e" && id!="551d23"){return false;}
+    }
+    return !x509SelfIssued(der,cert);
+}
+void tlsAppendClientIdentity(view<Vector<uint8>> request,view<Vector<uint8>> outgoing,view<Vector<uint8>> transcript,
+                             string utc,string leafFile,string keyFile) {
+    tlsAppendClientChain(request,outgoing,transcript,utc,leafFile,"",keyFile);
+}
+void tlsAppendClientChain(view<Vector<uint8>> request,view<Vector<uint8>> outgoing,view<Vector<uint8>> transcript,
+                          string utc,string leafFile,string issuerFile,string keyFile) {
+    SecretBytes file=new SecretBytes(8193);int32 n=file.readFile(leafFile);
+    if(n<1 || n>8192){raise TlsClientError.InvalidPeer("expected a client certificate of at most 8192 DER bytes");}
+    Vector<uint8> leaf=tlsBytes(file,n); X509PublicCert cert=x509ReadOwnClientCert(leaf,utc);
+    Vector<uint8> ca=new Vector<uint8>();
+    if(issuerFile!=""){
+        int32 len=file.readFile(issuerFile);
+        if(len<1 || len>8192 || n+len>12288){raise TlsClientError.InvalidPeer("client certificate chain exceeds the 12 KiB limit");}
+        int32 k=0;while(k<len){ca.push(file.get(k));k=k+1;}
+    }
+    X509PublicCert issuer=tlsReadClientIssuer(ca,utc);
+    if(ca.size()>0){
+        if(!tlsPlainClientIssuer(ca,issuer) || !x509IssuerMatches(leaf,cert,ca,issuer)){
+            raise TlsClientError.InvalidPeer("configured intermediate is not an eligible issuer of the client leaf");
+        }
+        x509IssuedSignature(leaf,cert,ca,issuer);
+    }
+    if(cert.keyScheme!=2052 || !tlsRequestedChain(request,leaf,cert,ca,issuer)){
+        raise TlsClientError.InvalidPeer("no matching client certificate for the requested issuer or signature algorithms");
+    }
+    SecretBytes packed=new SecretBytes(4097);int32 size=packed.readFile(keyFile);
+    if(size<1 || size>4096){raise TlsClientError.InvalidPeer("expected an RSA PKCS#1 DER client key of at most 4096 bytes");}
+    SecretBytes exact=new SecretBytes(size);int32 i=0;
+    while(i<size){exact.set(i,packed.get(i));i=i+1;} packed.erase();
+    NativeTlsSigner signer=rsImportPkcs1(exact);exact.erase();
+    Vector<uint8> key=x509ServerKey(leaf,cert);
+    if(!signer.matchesPublicModulus(key)){raise TlsClientError.InvalidPeer("client key does not match its certificate");}
+    Vector<uint8> list=new Vector<uint8>();list.push(0);
+    int32 length=n+5;
+    if(ca.size()>0){length=length+ca.size()+5;}
+    tlsWidth(list,length,3);tlsWidth(list,n,3);tlsAppend(list,leaf,0,n);tlsWidth(list,0,2);
+    if(ca.size()>0){tlsWidth(list,ca.size(),3);tlsAppend(list,ca,0,ca.size());tlsWidth(list,0,2);}
+    Vector<uint8> message=tlsFrame(11,list);tlsAppend(transcript,message,0,message.size());
+    Vector<uint8> digest=tlsTranscriptHash(transcript);Vector<uint8> signature=signer.signClient(digest);
+    Vector<uint8> verify=new Vector<uint8>();tlsWidth(verify,2052,2);tlsWidth(verify,signature.size(),2);tlsAppend(verify,signature,0,signature.size());
+    Vector<uint8> proof=tlsFrame(15,verify);tlsAppend(transcript,proof,0,proof.size());
+    tlsAppend(outgoing,message,0,message.size());tlsAppend(outgoing,proof,0,proof.size());
+}

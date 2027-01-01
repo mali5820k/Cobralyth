@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MIT
+import clyth-sql
+int32 main() {
+    SQLiteSnapshot db=new SQLiteSnapshot(readTextFile("fixture.db"));
+    SQLiteTable rows=db.table("items");
+    if (rows.count()!=900 || rows.rowIds[0]!=1 || rows.width(0)!=5) { return 1; }
+    int32 i=0;
+    while (i<900) {
+        if (rows.integer(i,0)!=cast<int64>(i)-444 || rows.text(i,1)!="café" ||
+            rows.blob(i,2)!="a\0b" || !rows.isNull(i,3) || rows.integer(i,4)!= -1234567890123) {return 2;}
+        i=i+1;
+    }
+    SQLiteTable large=db.table("large");
+    if (large.text(0,0)!="xy".repeat(40000)) { return 3; }
+    bool bad=false;
+    try { SQLiteSnapshot broken=new SQLiteSnapshot(readTextFile("bad.db")); SQLiteTable fail=broken.table("items"); }
+    catch (Exception err) { bad=true; }
+    if (!bad) {return 4;}
+    emitText("900 SQLite rows, overflow chain and bad image passed\n");
+    return 0;
+}

@@ -1,0 +1,400 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Original Clyth HTTP/1.1 origin-server profile, RFC 9110 and RFC 9112.
+
+
+string http1Decimal(int64 value) {
+    int64 width=1; int64 n=value; while (n>=10) { n=n/10; width=width+1; }
+    string digits=string_storage(width);
+    while (width>0) { width=width-1; digits[width]=cast<char>(48+value%10); value=value/10; }
+    return digits;
+}
+string http1Reason(int32 code) {
+    if (code==201) { return "Created"; } if (code==409) { return "Conflict"; }
+    if (code==403) { return "Forbidden"; } if (code==415) { return "Unsupported Media Type"; }
+    if (code==200) { return "OK"; } if (code==204) { return "No Content"; }
+    if (code==303) { return "See Other"; } if (code==304) { return "Not Modified"; }
+    if (code==400) { return "Bad Request"; } if (code==404) { return "Not Found"; }
+    if (code==413) { return "Content Too Large"; } if (code==417) { return "Expectation Failed"; }
+    if (code==431) { return "Request Header Fields Too Large"; }
+    if (code==500) { return "Internal Server Error"; } if (code==501) { return "Not Implemented"; }
+    if (code==503) { return "Service Unavailable"; } if (code==505) { return "HTTP Version Not Supported"; }
+    return "";
+}
+void http1AppendText(view<H2Buffer> out,string text) {
+    if (text.length>2147483647-cast<int64>(out.size)) { failAt(0,"HTTP/1 response exceeds transport limit"); }
+    int32 length=cast<int32>(text.length);
+    if (length>0) {
+        out.reserve(length); view<Vector<uint8>> bytes=out.data(); int32 i=0;
+        while (i<length) { bytes[out.start+out.size+i]=cast<uint8>(text[i]); i=i+1; }
+        out.size=out.size+length;
+    }
+}
+// Build the initialized wire range in a single reservation. Sizes below
+// are checked against the same signed transport bound as H2Buffer.reserve.
+int32 http1Digits(int64 value) {
+    int32 width=1;
+    while(value>=10){value=value/10;width=width+1;}
+    return width;
+}
+int32 http1WriteNumber(view<Vector<uint8>> bytes,int32 at,int32 width,int64 value) {
+    int32 end=at+width;
+    int32 p=end;
+    while(p>at){p=p-1;bytes[p]=cast<uint8>(48+value%10);value=value/10;}
+    return end;
+}
+int32 http1WriteText(view<Vector<uint8>> bytes,int32 at,string text) {
+    int32 length=cast<int32>(text.length);
+    int32 i=0;
+    while(i<length){bytes[at+i]=cast<uint8>(text[i]);i=i+1;}
+    return at+length;
+}
+// All ranges come from the already validated request frame. Compare within
+// that range so protocol token checks never need an intermediate string.
+bool http1EqualsToken(view<Vector<uint8>> bytes,int32 first,int32 end,string expected,bool fold) {
+    if (cast<int64>(end-first)!=expected.length) { return false; }
+    int32 i=first;
+    while (i<end) {
+        int32 c=cast<int32>(bytes[i]); if (fold && c>=65 && c<=90) { c=c+32; }
+        if (c!=cast<int32>(expected[i-first])) { return false; }
+        i=i+1;
+    }
+    return true;
+}
+string http1Span(view<Vector<uint8>> bytes,int32 first,int32 end,bool lowercase) {
+    string result=string_storage(cast<int64>(end-first)); int32 i=first;
+    while (i<end) {
+        int32 c=cast<int32>(bytes[i]); if (lowercase && c>=65 && c<=90) { c=c+32; }
+        result[i-first]=cast<char>(c); i=i+1;
+    }
+    return result;
+}
+// Recognize frequently used tokens only after the field grammar has been
+// checked. A literal has no owning allocation. Preserve extension verbs and
+// lowercase unfamiliar header names in the normal counted-byte path.
+string http1Method(view<Vector<uint8>> bytes,int32 end) {
+    if (end==3) {
+        if (http1EqualsToken(bytes,0,end,"GET",false)) { return "GET"; }
+        if (http1EqualsToken(bytes,0,end,"PUT",false)) { return "PUT"; }
+    }
+    if (end==4) {
+        if (http1EqualsToken(bytes,0,end,"POST",false)) { return "POST"; }
+        if (http1EqualsToken(bytes,0,end,"HEAD",false)) { return "HEAD"; }
+    }
+    if (end==5 && http1EqualsToken(bytes,0,end,"PATCH",false)) { return "PATCH"; }
+    if (end==6 && http1EqualsToken(bytes,0,end,"DELETE",false)) { return "DELETE"; }
+    if (end==7 && http1EqualsToken(bytes,0,end,"OPTIONS",false)) { return "OPTIONS"; }
+    return http1Span(bytes,0,end,false);
+}
+string http1FieldName(view<Vector<uint8>> bytes,int32 at,int32 end) {
+    int32 n=end-at;
+    if (n==4 && http1EqualsToken(bytes,at,end,"host",true)) { return "host"; }
+    if (n==6 && http1EqualsToken(bytes,at,end,"accept",true)) { return "accept"; }
+    if (n==10) {
+        if (http1EqualsToken(bytes,at,end,"user-agent",true)) { return "user-agent"; }
+        if (http1EqualsToken(bytes,at,end,"connection",true)) { return "connection"; }
+    }
+    if (n==12 && http1EqualsToken(bytes,at,end,"content-type",true)) { return "content-type"; }
+    if (n==14 && http1EqualsToken(bytes,at,end,"content-length",true)) { return "content-length"; }
+    if (n==15 && http1EqualsToken(bytes,at,end,"accept-encoding",true)) { return "accept-encoding"; }
+    if (n==17 && http1EqualsToken(bytes,at,end,"transfer-encoding",true)) { return "transfer-encoding"; }
+    return http1Span(bytes,at,end,true);
+}
+bool http1Token(uint8 c) {
+    if ((c>=48 && c<=57) || (c>=65 && c<=90) || (c>=97 && c<=122)) { return true; }
+    return c==33 || c==35 || c==36 || c==37 || c==38 || c==39 || c==42 ||
+        c==43 || c==45 || c==46 || c==94 || c==95 || c==96 || c==124 || c==126;
+}
+bool http1Hex(uint8 c) {
+    return (c>=48 && c<=57) || (c>=65 && c<=70) || (c>=97 && c<=102);
+}
+// Admit ASCII DNS labels / dotted IPv4 and an optional decimal port.
+bool http1Authority(string host) {
+    if (host.length==0 || host.length>259) { return false; }
+    int64 i=0; int64 label=0;
+    while (i<host.length && host[i]!=':') {
+        char c=host[i];
+        if (c=='.') {
+            if (label==0 || host[i-1]=='-') { return false; }
+            label=0;
+        } else {
+            if (!((c>='a' && c<='z') || (c>='A' && c<='Z') || (c>='0' && c<='9') || c=='-')) { return false; }
+            if (label==0 && c=='-') { return false; }
+            label=label+1; if (label>63) { return false; }
+        }
+        i=i+1;
+    }
+    if (label==0 || i>253 || host[i-1]=='-') { return false; }
+    if (i==host.length) { return true; }
+    i=i+1; int32 port=0; int64 digits=host.length-i; if (digits<1 || digits>5) { return false; }
+    while (i<host.length) {
+        char c=host[i]; if (c<'0' || c>'9') { return false; }
+        port=port*10+cast<int32>(c)-48; i=i+1;
+    }
+    return port<=65535;
+}
+int32 http1LineEnd(view<Vector<uint8>> bytes,int32 start,int32 limit) {
+    int32 i=start;
+    while (i<limit-1) {
+        if (bytes[i]==13) { if (bytes[i+1]==10) { return i; } return -1; }
+        if (bytes[i]==10) { return -1; } i=i+1;
+    }
+    return -1;
+}
+// The close option is case-insensitive in any Connection field or list position.
+bool http1CloseOption(view<Vector<uint8>> bytes,int32 first,int32 end) {
+    int32 i=first;
+    while (i<end) {
+        while (i<end && (bytes[i]==32 || bytes[i]==9 || bytes[i]==44)) { i=i+1; }
+        int32 at=i; while (i<end && http1Token(bytes[i])) { i=i+1; }
+        if (at==i && i<end) { return true; }
+        if (http1EqualsToken(bytes,at,i,"close",true)) { return true; }
+        while (i<end && (bytes[i]==32 || bytes[i]==9)) { i=i+1; }
+        if (i<end && bytes[i]!=44) { return true; }
+    }
+    return false;
+}
+int32 http1Head(view<HttpPeer> peer,view<HttpRequest> request) {
+    view<Vector<uint8>> bytes=peer.http.input.data();
+    int32 line=http1LineEnd(bytes,0,peer.headBytes);
+    if (line<=0) { return 400; }
+    int32 method=0; while (method<line && http1Token(bytes[method])) { method=method+1; }
+    if (method==0 || method>=line || bytes[method]!=32) { return 400; }
+    request.method=http1Method(bytes,method); peer.headMethod=request.method=="HEAD";
+    int32 target=method+1; int32 stop=target;
+    if (target>=line || bytes[target]!=47) { return 400; }
+    while (stop<line && bytes[stop]!=32) {
+        uint8 c=bytes[stop]; if (c<33 || c>=127 || c==35) { return 400; }
+        if (c==37 && (stop+2>=line || !http1Hex(bytes[stop+1]) || !http1Hex(bytes[stop+2]))) { return 400; }
+        stop=stop+1;
+    }
+    if (line-stop!=9) { return 400; }
+    if (!http1EqualsToken(bytes,stop+1,line,"HTTP/1.1",false)) { return 505; }
+    request.setTarget(http1Span(bytes,target,stop,false));
+    int32 fields=0; bool lengthSeen=false; bool transfer=false; bool expectation=false; bool unsupported=false;
+    int32 at=line+2;
+    while (at<peer.headBytes-2) {
+        // Find the colon and the value terminator while validating the bytes.
+        // CRLF is mandatory. Leading and trailing SP / HTAB are field padding.
+        fields=fields+1; if (fields>100) { return 431; }
+        int32 colon=at; int32 limit=peer.headBytes-2;
+        while (colon<limit && http1Token(bytes[colon])) { colon=colon+1; }
+        if (colon==at || colon>=limit || bytes[colon]!=58) { return 400; }
+        string name=http1FieldName(bytes,at,colon);
+        int32 from=colon+1;
+        while (from<limit && (bytes[from]==9 || bytes[from]==32)) { from=from+1; }
+        int32 end=from; int32 i=from;
+        while (i<limit && bytes[i]!=13) {
+            uint8 octet=bytes[i];
+            if ((octet<32 && octet!=9) || octet==127) { return 400; }
+            i=i+1;
+            if (octet!=32 && octet!=9) { end=i; }
+        }
+        if (i+1>=limit || bytes[i+1]!=10) { return 400; }
+        line=i;
+        string value=http1Span(bytes,from,end,false);
+        if (name=="connection" && http1CloseOption(bytes,from,end)) { peer.closeAfter=true; }
+        if (name=="host") {
+            if (request.authority.length!=0 || !http1Authority(value)) { return 400; }
+            request.authority=value;
+        } else { if (name=="content-length") {
+            if (lengthSeen || from==end) { return 400; }
+            lengthSeen=true; i=from; int32 count=0;
+            while (i<end) {
+                if (bytes[i]<48 || bytes[i]>57) { return 400; }
+                if (count<=1048576) { count=count*10+cast<int32>(bytes[i])-48; }
+                i=i+1;
+            }
+            peer.bodyBytes=count;
+        } else { if (name=="transfer-encoding") {
+            if (transfer || from==end) { return 400; }
+            transfer=true; if (!http1EqualsToken(bytes,from,end,"chunked",true)) { unsupported=true; }
+        }
+        else { if (name=="expect") { expectation=true; }
+        else { if ((name=="upgrade" && !http1EqualsToken(bytes,from,end,"websocket",true)) || name=="trailer") { unsupported=true; } } } } }
+        request.headerNames.push(name); request.headerValues.push(value);
+        at=line+2;
+    }
+    if (request.authority.length==0 || (transfer && lengthSeen)) { return 400; }
+    if (peer.bodyBytes>1048576) { return 413; } if (expectation) { return 417; }
+    if (unsupported) { return 501; } peer.chunked=transfer;
+    return 0;
+}
+// Read into the shared H2O buffer, bounded by the current request phase. Each
+// incomplete peer yields to epoll. An absolute request deadline starts at accept.
+int32 http1Read(view<HttpPeer> peer) {
+    view<H2Buffer> input=peer.http.input; int32 limit=16384;
+    if (peer.websocket) { limit=65543; }
+    if (peer.headBytes!=0) { limit=peer.headBytes+peer.bodyBytes; }
+    if (peer.chunked) { limit=peer.headBytes+1048576+65536; }
+    int32 wanted=limit-input.size;
+    if (wanted<=0) { return 0; } if (wanted>8192) { wanted=8192; }
+    input.reserve(wanted); int32 got=peer.socket.read(input.data(),input.start+input.size,wanted);
+    while (got==-4) { got=peer.socket.read(input.data(),input.start+input.size,wanted); }
+    if (got==-11) { return 0; } if (got<=0) { return -1; }
+    input.size=input.size+got; return 0;
+}
+bool http1Bws(uint8 c) { return c==32 || c==9; }
+// Validate then ignore extensions. Quoted values may contain quoted-pairs.
+bool http1Extensions(view<Vector<uint8>> bytes,int32 start,int32 end) {
+    int32 i=start;
+    while (i<end) {
+        while (i<end && http1Bws(bytes[i])) { i=i+1; }
+        if (i>=end || bytes[i]!=59) { return false; } i=i+1;
+        while (i<end && http1Bws(bytes[i])) { i=i+1; }
+        int32 first=i; while (i<end && http1Token(bytes[i])) { i=i+1; }
+        if (i==first) { return false; }
+        int32 after=i; while (i<end && http1Bws(bytes[i])) { i=i+1; }
+        if (i<end && bytes[i]==61) {
+            i=i+1; while (i<end && http1Bws(bytes[i])) { i=i+1; }
+            if (i<end && bytes[i]==34) {
+                i=i+1;
+                while (i<end && bytes[i]!=34) {
+                    if (bytes[i]==92) { i=i+1; if (i==end) { return false; } }
+                    if ((bytes[i]<32 && bytes[i]!=9) || bytes[i]==127) { return false; }
+                    i=i+1;
+                }
+                if (i==end) { return false; } i=i+1;
+            } else {
+                first=i; while (i<end && http1Token(bytes[i])) { i=i+1; } if (i==first) { return false; }
+            }
+        } else { i=after; }
+    }
+    return true;
+}
+// Keep header bytes intact for dispatch and compact completed chunks in place.
+// Validated source ranges always start beyond the decoded destination.
+int32 http1Chunks(view<HttpPeer> peer) {
+    view<H2Buffer> input=peer.http.input; view<Vector<uint8>> bytes=input.data();
+    while (true) {
+        int32 i=peer.nextChunk;
+        if (i-peer.headBytes-peer.bodyBytes>65536) { return 413; }
+        if (peer.chunkSize<0) {
+            if (input.size<=i) { return 1; }
+            if (bytes[i]!=13) { return 400; }
+            if (input.size-i<2) { return 1; }
+            if (bytes[i+1]!=10) { return 400; }
+            if (i+2-peer.headBytes-peer.bodyBytes>65536) { return 413; }
+            peer.nextChunk=i+2; return 0;
+        }
+        if (peer.chunkSize==0) {
+            int32 line=i;
+            while (line<input.size && bytes[line]!=13) {
+                if (line-i>=256) { return 413; }
+                if (bytes[line]==10) { return 400; }
+                line=line+1;
+            }
+            if (input.size-line<2) { return 1; }
+            if (bytes[line+1]!=10) { return 400; }
+            int32 count=0; int32 first=i;
+            while (i<line && http1Hex(bytes[i])) {
+                int32 d=cast<int32>(bytes[i]); if (d>=97) { d=d-87; } else { if (d>=65) { d=d-55; } else { d=d-48; } }
+                count=count*16+d; if (count>1048576-peer.bodyBytes) { return 413; } i=i+1;
+            }
+            if (i==first || !http1Extensions(bytes,i,line)) { return 400; }
+            peer.nextChunk=line+2;
+            if (count==0) { peer.chunkSize=-1; }
+            else {
+                peer.chunkCount=peer.chunkCount+1; if (peer.chunkCount>4096) { return 413; }
+                peer.chunkSize=count;
+            }
+        } else {
+            int32 end=i+peer.chunkSize;
+            if (input.size-end<2) { return 1; }
+            if (bytes[end]!=13 || bytes[end+1]!=10) { return 400; }
+            bytes.copyRange(peer.headBytes+peer.bodyBytes,bytes,i,peer.chunkSize);
+            peer.bodyBytes=peer.bodyBytes+peer.chunkSize; peer.nextChunk=end+2; peer.chunkSize=0;
+        }
+    }
+    return 400;
+}
+int32 http1Frame(view<HttpPeer> peer,view<HttpRequest> request) {
+    view<H2Buffer> input=peer.http.input; view<Vector<uint8>> bytes=input.data();
+    bool first=peer.headBytes==0;
+    if (first) {
+        int32 i=peer.scanned;
+        while (i+3<input.size) {
+            if (bytes[i]==13 && bytes[i+1]==10 && bytes[i+2]==13 && bytes[i+3]==10) {
+                peer.headBytes=i+4; break;
+            }
+            i=i+1;
+        }
+        peer.scanned=i;
+        if (peer.headBytes==0) { if (input.size>=16384) { return 431; } return 1; }
+        int32 result=http1Head(peer,request); if (result!=0) { return result; }
+        peer.nextChunk=peer.headBytes;
+    }
+    if (peer.chunked) {
+        int32 state=http1Chunks(peer);
+        if (state==1 && input.size>=peer.headBytes+1048576+65536) { return 413; }
+        if (state!=0) { return state; }
+    } else { if (input.size<peer.headBytes+peer.bodyBytes) { return 1; } }
+    if (!first) {
+        // Headers remain intact when a body spans events. Build the application
+        // request once more after completion, keeping partial peers inexpensive.
+        int32 result=http1Head(peer,request); if (result!=0) { return result; }
+    }
+    if (peer.bodyBytes==0) { request.body=""; }
+    else { request.body=http1Span(bytes,peer.headBytes,peer.headBytes+peer.bodyBytes,false); }
+    return 0;
+}
+void http1NextRequest(view<HttpPeer> peer) {
+    int32 wireBytes=peer.headBytes+peer.bodyBytes;
+    if (peer.chunked) { wireBytes=peer.nextChunk; }
+    view<H2Buffer> input=peer.http.input;
+    int32 remaining=input.size-wireBytes;
+    if (remaining>0) {
+        view<Vector<uint8>> bytes=input.data(); bytes.copyRange(0,bytes,wireBytes,remaining);
+    } else { if (input.size>16384) { input.reset(); } }
+    input.size=remaining;
+    peer.resetRequest();
+}
+int32 http1Pump<App>(view<App> app,view<HttpRouter> routes,view<HttpPeer> peer,int32 events) {
+    peer.responseCompleted=false;
+    if (peer.interest!=4) {
+        if (bit_and(events,1)==0 || http1Read(peer)<0) { return -1; }
+    }
+    view<H2Buffer> output=peer.http.output;
+    while (true) {
+        if (output.size==0) {
+            if (peer.http.input.size==0) { return 1; }
+            if (peer.websocket) {
+                if (wsFrame<App>(app,peer)==1) { return 1; }
+                if (output.size==0) { continue; }
+            } else {
+                HttpRequest request=new HttpRequest(); int32 framed=http1Frame(peer,request);
+                if (framed==1) { return 1; }
+                HttpResponse reply=new HttpResponse();
+                bool upgrade=request.header("upgrade")!="";
+                if (framed==0 && upgrade && (peer.closeAfter || peer.chunked || !wsHandshake(request))) { framed=400; }
+                string challenge="";
+                if (framed==0 && upgrade) { challenge=wsAcceptKey(request.header("sec-websocket-key")); }
+                if (framed==0) { httpHandle<App>(app,routes,request,reply); }
+                else { peer.closeAfter=true; reply.text(framed,http1Reason(framed)); }
+                if (framed==0 && reply.upgrading() && upgrade && request.action>0) {
+                    http1AppendText(output,"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: "+challenge+"\r\n\r\n");
+                    peer.wsRoute=request.route; peer.wsAction=request.action; peer.wsPath=request.path;
+                    peer.websocket=true;
+                } else {
+                    if (reply.upgrading()) { reply.text(400,"Expected a WebSocket upgrade"); }
+                    if (upgrade) { peer.closeAfter=true; }
+                    reply.writeHttp1(output,peer.headMethod,peer.closeAfter);
+                }
+                if (!peer.closeAfter) { http1NextRequest(peer); }
+            }
+        }
+        while (output.size>0) {
+            int32 sent=peer.socket.write(output.data(),output.start,output.size);
+            if (sent==-4) { continue; } if (sent==-11) { return 4; } if (sent<=0) { return -1; }
+            // Only the connection owns this drained response buffer. Keep a small
+            // allocation across persistent requests and release large replies promptly.
+            view<Vector<uint8>> storage=output.data();
+            if (sent==output.size && !peer.closeAfter && storage.size()<=16384) {
+                output.start=0; output.size=0;
+            } else { output.consume(sent); }
+        }
+        if (peer.closeAfter) { return -1; }
+        peer.responseCompleted=true;
+    }
+    return -1;
+}

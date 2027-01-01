@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-http
+int32 main() {
+    HttpRouter router=new HttpRouter();
+    router.add("GET","/literal:a/",1);
+    router.add("GET","/v1/:id/item",2);
+    router.add("GET","/v1/:id/:action",3);
+    HttpRequest req=new HttpRequest();
+    req.method="GET";req.setTarget("/v1/42/item?verbose=yes");
+    if(router.resolve(req)!=2 || req.parameter("id")!="42"){return 1;}
+    req.setTarget("/literal:a/");
+    if(router.resolve(req)!=1 || req.parameters.size()!=0){return 2;}
+    req.setTarget("/literal:a");
+    if(router.resolve(req)!=0){return 3;}
+    req.setTarget("/v1/42/items");
+    if(router.resolve(req)!=3 || req.parameter("action")!="items"){return 4;}
+    req.method="POST";
+    if(router.resolve(req)!=0 || req.parameters.size()!=0){return 5;}
+    return 0;
+}

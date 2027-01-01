@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+bool acceptsSniReply(bool offered,string payload) {
+    TlsTransport stream=new TlsTransport(new TcpSocket(),new Vector<FileStream>());
+    Vector<uint8> fields=string_to_bytes(payload);
+    Vector<uint8> msg=tlsFrame(8,fields);
+    try { tlsCheckOfferedExtensions(msg,stream,"",offered);return true; }
+    catch(TlsClientError.InvalidPeer rejected) { return false; }
+}
+int32 main() {
+    if (tlsReferenceIPv4("release.example")!=-1 || tlsReferenceIPv4("127.0.0.1")!=2130706433 ||
+        tlsReferenceIPv4("255.255.255.255")!=4294967295 || tlsReferenceIPv4("0.0.0.0")!=0){return 1;}
+    string ack="\0\x04\0\0\0\0";
+    if (acceptsSniReply(false,ack) || !acceptsSniReply(true,ack)){return 2;}
+    if (!acceptsSniReply(false,"\0\0") || !acceptsSniReply(true,"\0\0")){return 3;}
+    if (acceptsSniReply(true,"\0\x08\0\0\0\0\0\0\0\0")){return 4;}
+    if (acceptsSniReply(true,"\0\x05\0\0\0\x01x")){return 5;}
+    return 0;
+}

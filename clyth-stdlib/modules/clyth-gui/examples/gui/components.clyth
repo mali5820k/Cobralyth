@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-gui
+
+int32 main() {
+    GuiWindow window=new GuiWindow();
+    int32 root=window.root();
+    window.style(root,"surface"); window.stack(root,false,16,0); window.center(root,true);
+    int32 panel=window.panel(root);
+    window.size(panel,420,guiFit()); window.stack(panel,false,24,10);
+
+    int32 heading=window.label(panel,"Release checklist"); window.size(heading,guiFill(),guiFit()); window.style(heading,"heading");
+    int32 status=window.label(panel,"Current filter: All packages"); window.size(status,guiFill(),32);
+    int32 field=window.textField(panel,""); window.size(field,guiFill(),32);
+    int32 options=window.panel(panel); window.stack(options,true,0,8); window.size(options,guiFill(),32);
+    int32 theme=window.checkbox(options,"Light theme"); window.size(theme,guiFill(),32);
+    int32 reset=window.button(options,"Reset filter"); window.size(reset,guiFill(),32);
+    int32 packages=window.list(panel); window.size(packages,guiFill(),84);
+    window.addItem(packages,"Compiler"); window.addItem(packages,"Standard library");
+    window.addItem(packages,"Debugger"); window.addItem(packages,"Graphics");
+    window.addItem(packages,"Package manager"); window.addItem(packages,"HTTP");
+    int32 close=window.button(panel,"Close"); window.size(close,guiFill(),32); window.style(close,"primary");
+
+    FileStream events=new FileStream("/dev/stdin","rb");
+    FileStream display=new FileStream("/dev/stdout","wb");
+    GuiInput event=new GuiInput();
+    while (true) {
+        int32 changed=window.drive(events,display,event);
+        if (changed<0 || changed==close) { return 0; }
+        if (changed==theme) { window.theme(window.isChecked(theme)); }
+        if (changed==reset) { window.setText(field,""); }
+        if (changed==field || changed==reset) {
+            string filter=window.text(field);
+            if (filter.length==0) { filter="All packages"; }
+            window.setText(status,"Current filter: "+filter);
+            window.filter(packages,window.text(field));
+        }
+    }
+    return 0;
+}

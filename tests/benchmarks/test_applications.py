@@ -23,7 +23,8 @@ class AppTests(unittest.TestCase):
         self.assertTrue(stability([point]*30)['verified'])
         self.assertFalse(stability([point]*26+[dict(point,p99_us=6)]*4)['verified'])
     def test_published_portfolio(self):
-        root=ROOT/'benchmarks/results'
+        from common import RESULTS
+        root=RESULTS
         catalog=json.loads((root/'latest.json').read_text())
         for ref in catalog.get('application_portfolio',[]):
             d=json.loads((root/ref['file']).read_text())

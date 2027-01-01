@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-FileCopyrightText: Ash Vardanian and StringZilla contributors. See the original CITATION.cff, DOI 10.5281/zenodo.21472333.
+// Provenance (stringzilla): Checked long byte equality and aligned fill derived from compare/haswell.h and memory/haswell.h. Portable LLVM vector lowering and terminal overlap.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Clyth adaptation of StringZilla v5.3.2 by Ash Vardanian, Apache-2.0.
+// compare/haswell.h and memory/haswell.h at 3cd0f9bcab97912dd36ca4ca4253f1f46b33ef8e.
+// Portable LLVM vectors operate only within the supplied spans. The final
+// overlapping block handles unaligned tails without reading or writing padding.
+// Full attribution is in ExternalLicenses.json and the application notices.
+int32 emitLongByteEquality() {
+    emitText("define internal i1 @bytes.equal.long(ptr %a,ptr %b,i64 %len) {\n  %last = sub nuw i64 %len,32\n  br label %loop\n");
+    emitText("loop:\n  %i = phi i64 [0,%0],[%next,%advance]\n  %ap = getelementptr i8,ptr %a,i64 %i\n  %bp = getelementptr i8,ptr %b,i64 %i\n  %x = load <32 x i8>,ptr %ap,align 1\n  %y = load <32 x i8>,ptr %bp,align 1\n  %cmp = icmp eq <32 x i8> %x,%y\n  %bits = bitcast <32 x i1> %cmp to i32\n  %all = icmp eq i32 %bits,-1\n  br i1 %all,label %matched,label %no\n");
+    emitText("matched:\n  %done = icmp eq i64 %i,%last\n  br i1 %done,label %yes,label %advance\n");
+    emitText("advance:\n  %inc = add nuw i64 %i,32\n  %past = icmp ugt i64 %inc,%last\n  %next = select i1 %past,i64 %last,i64 %inc\n  br label %loop\n");
+    emitText("no:\n  ret i1 false\n");
+    emitText("yes:\n  ret i1 true\n}\n");
+    return 0;
+}
+
+int32 emitDynamicByteFill() {
+    emitText("define internal void @bytes.fill(ptr %p,i8 %byte,i64 %len) {\n  %small = icmp ult i64 %len,64\n  br i1 %small,label %ordinary,label %big\n");
+    emitText("ordinary:\n  call void @llvm.memset.p0.i64(ptr %p,i8 %byte,i64 %len,i1 false)\n  ret void\n");
+    emitText("big:\n  %u = insertelement <32 x i8> poison,i8 %byte,i32 0\n  %splat = shufflevector <32 x i8> %u,<32 x i8> poison,<32 x i32> zeroinitializer\n  store <32 x i8> %splat,ptr %p,align 1\n  %addr = ptrtoint ptr %p to i64\n  %misaligned = and i64 %addr,31\n  %head = sub nuw i64 32,%misaligned\n  %last = sub nuw i64 %len,32\n  br label %group\n");
+    emitText("group:\n  %offset = phi i64 [%head,%big],[%next,%group]\n  %at = getelementptr i8,ptr %p,i64 %offset\n  store <32 x i8> %splat,ptr %at,align 32\n  %next = add nuw i64 %offset,32\n  %more = icmp ult i64 %next,%last\n  br i1 %more,label %group,label %finish\n");
+    emitText("finish:\n  %end = getelementptr i8,ptr %p,i64 %last\n  store <32 x i8> %splat,ptr %end,align 1\n  ret void\n}\n");
+    return 0;
+}

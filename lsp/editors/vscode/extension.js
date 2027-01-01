@@ -161,9 +161,15 @@ async function activate(context) {
   context.subscriptions.push(vscode.languages.registerCompletionItemProvider(sel, {
     async provideCompletionItems(doc, pos) {
       const r = await request('textDocument/completion', { textDocument: docID(doc), position: toPos(pos) });
-      return (r?.items || []).map(i => { const x = new vscode.CompletionItem(i.label, Math.max(0, (i.kind || 1) - 1)); x.detail = i.detail; return x; });
+      return (r?.items || []).map(i => { const x = new vscode.CompletionItem(i.label, Math.max(0, (i.kind || 1) - 1)); x.detail = i.detail;
+        if (i.textEdit) {
+          x.range = toRange(i.textEdit.range);
+          x.insertText = i.textEdit.newText;
+          x.filterText = i.textEdit.newText;
+        }
+        return x; });
     }
-  }, '.', ':'));
+  }, '.', ':', '-'));
   context.subscriptions.push(vscode.languages.registerHoverProvider(sel, {
     async provideHover(doc, pos) {
       const r = await request('textDocument/hover', { textDocument: docID(doc), position: toPos(pos) });

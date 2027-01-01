@@ -1,0 +1,35 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+
+// Only published and deterministically generated test inputs enter this executable.
+int32 main() {
+    Vector<uint8> scalar = new Vector<uint8>();
+    Vector<uint8> peer = new Vector<uint8>();
+    readBytes("key.bin", scalar);
+    readBytes("peer.bin", peer);
+    SecretBytes key = new SecretBytes(scalar.size());
+    int32 i = 0;
+    while (i < scalar.size()) {
+        key.set(i, scalar[i]);
+        i = i + 1;
+    }
+    try {
+        Vector<uint8> publicPoint = x25519Public(key);
+        if (writeBytes("public.bin", publicPoint) != 32) { return 3; }
+        SecretBytes shared = x25519Shared(key, peer);
+        Vector<uint8> dump = new Vector<uint8>();
+        i = 0;
+        while (i < 32) {
+            if (key.get(i) != scalar[i]) { return 5; }
+            dump.push(shared.get(i));
+            i = i + 1;
+        }
+        if (writeBytes("result.bin", dump) != 32) { return 4; }
+        return 0;
+    } catch (X25519Error.LowOrder error) {
+        return 7;
+    } catch (X25519Error.Length error) {
+        return 8;
+    }
+}

@@ -1,0 +1,82 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+// All inputs are borrowed for this call. Results have separate, zeroizing owners.
+// Seal returns ciphertext followed by a 16-byte tag. Open publishes no result on failure.
+SecretBytes openSslSha256(view<SecretBytes> message) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(1,0,message, message, message, message,32);
+}
+
+SecretBytes openSslSha384(view<SecretBytes> message) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(2,0,message, message, message, message,48);
+}
+
+SecretBytes openSslSha512(view<SecretBytes> message) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(3,0,message, message, message, message,64);
+}
+
+SecretBytes openSslHmacSha256(view<SecretBytes> key, view<SecretBytes> message) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(4,0,key, message, key, key,32);
+}
+
+SecretBytes openSslHkdfSha256(view<SecretBytes> key, view<SecretBytes> salt, view<SecretBytes> info, int32 length) {
+    if (length<1 || length>8160) { raise Exception.RuntimeException.NativeFailure("invalid openSslHkdfSha256 parameters"); }
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(5,0,key, salt, info, key,length);
+}
+
+SecretBytes openSslPbkdf2Sha256(view<SecretBytes> password, view<SecretBytes> salt, int32 rounds) {
+    if (rounds<1) { raise Exception.RuntimeException.NativeFailure("invalid openSslPbkdf2Sha256 parameters"); }
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(6,rounds,password, salt, password, password,32);
+}
+
+SecretBytes openSslX25519(view<SecretBytes> privateKey, view<SecretBytes> peer) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(7,0,privateKey, peer, privateKey, privateKey,32);
+}
+
+SecretBytes openSslP256(view<SecretBytes> privateDer, view<SecretBytes> peerSpki) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(8,0,privateDer, peerSpki, privateDer, privateDer,32);
+}
+
+SecretBytes openSslAesGcmSeal(view<SecretBytes> key, view<SecretBytes> nonce, view<SecretBytes> aad, view<SecretBytes> message) {
+    if (message.size()>2147483631) { raise Exception.RuntimeException.NativeFailure("invalid openSslAesGcmSeal parameters"); }
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(9,0,key, nonce, aad, message,message.size()+16);
+}
+
+SecretBytes openSslAesGcmOpen(view<SecretBytes> key, view<SecretBytes> nonce, view<SecretBytes> aad, view<SecretBytes> sealed) {
+    if (sealed.size()<16) { raise Exception.RuntimeException.NativeFailure("invalid openSslAesGcmOpen parameters"); }
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(10,0,key, nonce, aad, sealed,sealed.size()-16);
+}
+
+SecretBytes openSslChaCha20Poly1305Seal(view<SecretBytes> key, view<SecretBytes> nonce, view<SecretBytes> aad, view<SecretBytes> message) {
+    if (message.size()>2147483631) { raise Exception.RuntimeException.NativeFailure("invalid openSslChaCha20Poly1305Seal parameters"); }
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(11,0,key, nonce, aad, message,message.size()+16);
+}
+
+SecretBytes openSslChaCha20Poly1305Open(view<SecretBytes> key, view<SecretBytes> nonce, view<SecretBytes> aad, view<SecretBytes> sealed) {
+    if (sealed.size()<16) { raise Exception.RuntimeException.NativeFailure("invalid openSslChaCha20Poly1305Open parameters"); }
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(12,0,key, nonce, aad, sealed,sealed.size()-16);
+}
+
+SecretBytes openSslRsaPssSign(view<SecretBytes> privateDer, view<SecretBytes> message, int32 bits) {
+    if (bits!=2048 && bits!=3072 && bits!=4096) { raise Exception.RuntimeException.NativeFailure("invalid openSslRsaPssSign parameters"); }
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(13,0,privateDer, message, privateDer, privateDer,bits/8);
+}
+
+bool openSslRsaPssVerify(view<SecretBytes> publicSpki, view<SecretBytes> message, view<SecretBytes> signature) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    SecretBytes verified=call.invoke(14,0,publicSpki, message, signature, publicSpki,1);
+    return verified.get(0)==1;
+}

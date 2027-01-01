@@ -1,0 +1,297 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-FileCopyrightText: 2008 Google Inc.
+// SPDX-License-Identifier: MIT AND BSD-3-Clause
+// Varint fast path adapted from Google Protocol Buffers v21.12,
+// parse_context.h (VarintParse). Copyright 2008 Google Inc. All rights reserved.
+// See licenses/protobuf/LICENSE and UPSTREAM_PROVENANCE.md for BSD terms.
+module-semantics: share-by-default
+
+exception ProtoError { Field, Wire, Truncated, Overflow, Type, Text, State }
+
+// Validate text only when the schema says that a length-delimited field is a string.
+bool protoUtf8(string value) {
+    int64 i=0;
+    while (i<value.length) {
+        int32 a=cast<int32>(cast<uint8>(value[i]));
+        i=i+1;
+        if (a<128) { continue; }
+        if (a<194 || a>244) { return false; }
+        int32 left=1;
+        if (a>=224) { left=2; }
+        if (a>=240) { left=3; }
+        if (value.length-i<cast<int64>(left)) { return false; }
+        int32 b=cast<int32>(cast<uint8>(value[i]));
+        if ((a==224 && b<160) || (a==237 && b>=160) ||
+            (a==240 && b<144) || (a==244 && b>=144)) { return false; }
+        while (left>0) {
+            int32 c=cast<int32>(cast<uint8>(value[i]));
+            if (c<128 || c>191) { return false; }
+            left=left-1; i=i+1;
+        }
+    }
+    return true;
+}
+
+// Compute packed length before writing the field directly into the enclosing writer.
+int64 protoVarintSize(uint64 n) {
+    int64 width=1;
+    while (n>=128) { n=n/128; width=width+1; }
+    return width;
+}
+int64 protoUnZigZag(uint64 bits) {
+    int64 half=cast<int64>(bits/2);
+    if (bits%2==1) { return -1-half; }
+    return half;
+}
+uint64 protoZigZag(int64 n) {
+    if (n<0) { return cast<uint64>(0-(n+1))*2+1; }
+    return cast<uint64>(n)*2;
+}
+
+struct ProtoWriter {
+    private Vector<uint8> data;
+
+    private void varint(uint64 v) {
+        while (v>=128) {
+            this.data.push(cast<uint8>(v%128+128));
+            v=v/128;
+        }
+        this.data.push(cast<uint8>(v));
+    }
+    private void tag(int32 field,int32 wire) {
+        if (field<1 || field>536870911 || (field>=19000 && field<=19999)) {
+            raise ProtoError.Field("Invalid or reserved field number");
+        }
+        this.varint(cast<uint64>(field)*8+cast<uint64>(wire));
+    }
+    // Packed payloads omit the tags inside the length-delimited field.
+    void packedUInt(uint64 value) { this.varint(value); }
+    void packedInt(int64 value) { this.varint(cast<uint64>(value)); }
+    void packedSInt(int64 value) {
+        this.varint(protoZigZag(value));
+    }
+    void putUInt(int32 field,uint64 value) {
+        this.tag(field,0);
+        this.varint(value);
+    }
+    void putInt(int32 field,int64 value) {
+        this.putUInt(field,cast<uint64>(value));
+    }
+    void putSInt(int32 field,int64 value) {
+        // Encode negative values without negating the minimum signed integer.
+        this.tag(field,0);
+        this.packedSInt(value);
+    }
+    private void little(uint64 value,int32 width) {
+        while (width>0) {
+            this.data.push(cast<uint8>(value%256));
+            value=value/256; width=width-1;
+        }
+    }
+    void packedFixed32(uint32 value) { this.little(cast<uint64>(value),4); }
+    void packedFixed64(uint64 value) { this.little(value,8); }
+    void putFixed32(int32 field,uint32 value) {
+        this.tag(field,5);
+        this.little(cast<uint64>(value),4);
+    }
+    void putFixed64(int32 field,uint64 value) {
+        this.tag(field,1);
+        this.little(value,8);
+    }
+    void putLength(int32 field,int64 length) {
+        if (length<0 || length>2147483647) { raise ProtoError.Overflow("Payload length outside range"); }
+        this.tag(field,2);
+        this.varint(cast<uint64>(length));
+    }
+    void putBytes(int32 field,string value) {
+        this.putLength(field,value.length);
+        if (value.length>=64) {
+            int32 base=this.data.size();
+            if (value.length>2147483647-cast<int64>(base)) { raise ProtoError.Overflow("Message exceeds the length limit"); }
+            Vector<uint8> part=string_to_bytes(value);
+            this.data.append_all(part);
+            return;
+        }
+        int64 i=0;
+        while (i<value.length) {
+            this.data.push(cast<uint8>(value[i])); i=i+1;
+        }
+    }
+    void putText(int32 field,string value) {
+        if (!protoUtf8(value)) { raise ProtoError.Text("Expected UTF-8 text"); }
+        this.putBytes(field,value);
+    }
+    string finish() { return string_from_bytes(this.data); }
+    void clear() { this.data.clear(); }
+}
+
+// Generated parsers keep one source string for the entire cursor walk.
+// The cursor holds offsets and decoded scalars, never a reference to that input.
+struct ProtoCursor {
+    private int32 offset;
+    private int32 current;
+    private int32 kind;
+    private uint64 numeric;
+    private int32 start;
+    private int32 count;
+    private bool failed;
+
+    private uint64 varint(string data,int32 limit) {
+        // The C++ parser has extra readable bytes. Clyth callers supply
+        // counted strings, so guard each fetch including the second byte.
+
+        int32 start=this.offset;
+        if (start>=limit) { raise ProtoError.Truncated("Incomplete varint"); }
+        uint64 first=cast<uint64>(cast<uint8>(data[start]));
+        if (first<128) { this.offset=start+1; return first; }
+        if (start+1>=limit) { raise ProtoError.Truncated("Incomplete varint"); }
+        uint64 second=cast<uint64>(cast<uint8>(data[start+1]));
+        this.offset=start+2;
+        uint64 result=first-128+second*128;
+        if (second<128) { return result; }
+        result=result-16384;
+        uint64 factor=16384;
+        int32 n=2;
+        while (n<10) {
+            if (this.offset>=limit) { raise ProtoError.Truncated("Incomplete varint"); }
+            uint64 octet=cast<uint64>(cast<uint8>(data[this.offset]));
+            this.offset=this.offset+1;
+            if (n==9 && octet>1) { raise ProtoError.Overflow("Varint exceeds 64 bits"); }
+            result=result+(octet%128)*factor;
+            if (octet<128) { return result; }
+            factor=factor*128; n=n+1;
+        }
+        raise ProtoError.Overflow("Varint exceeds ten bytes");
+    }
+    private uint64 little(string data,int32 width) {
+        if (width>cast<int32>(data.length)-this.offset) { raise ProtoError.Truncated("Incomplete fixed-width value"); }
+        uint64 result=0;
+        while (width>0) {
+            width=width-1;
+            result=result*256+cast<uint64>(cast<uint8>(data[this.offset+width]));
+        }
+        return result;
+    }
+    // Adapted from EpsCopyInputStream::ReadPackedVarint. A packed run
+    // is bounded by the field, even when the following tag looks like part
+    // of a final varint. start/count describe the unconsumed run.
+    bool packedElement(string data,int32 kind) {
+        this.expect(2);
+        if (this.failed) { raise ProtoError.State("Discard the reader after a decoding error"); }
+        if (this.count==0) { return false; }
+        this.failed=true;
+        int32 limit=this.offset;
+        if (cast<int64>(limit)>data.length) { raise ProtoError.Truncated("Packed field exceeds input"); }
+        this.offset=this.start;
+        this.parsePacked(data,kind,limit);
+        this.start=this.offset;
+        this.count=limit-this.start;
+        this.offset=limit;
+        this.failed=false;
+        return true;
+    }
+    private void parsePacked(string data,int32 kind,int32 limit) {
+        if (kind==0) { this.numeric=this.varint(data,limit); return; }
+        if (kind!=1 && kind!=5) { raise ProtoError.Wire("Invalid packed field type"); }
+        int32 width=4; if (kind==1) { width=8; }
+        if (width>limit-this.offset) { raise ProtoError.Truncated("Incomplete packed value"); }
+        this.numeric=this.little(data,width);
+        this.offset=this.offset+width;
+    }
+    // Call only after a successful packedElement. Raw bits are interpreted
+    // by the field type in the generated parser.
+    uint64 packedBits() { return this.numeric; }
+    bool nextPacked(string data,int32 kind) {
+        if (this.failed) { raise ProtoError.State("Discard the reader after a decoding error"); }
+        if (data.length>2147483647 || this.offset>cast<int32>(data.length)) { raise ProtoError.Overflow("Invalid input extent"); }
+        this.current=0;
+        if (this.offset==cast<int32>(data.length)) { return false; }
+        this.failed=true;
+        this.kind=kind;
+        this.parsePacked(data,kind,cast<int32>(data.length));
+        this.current=1;
+        this.failed=false;
+        return true;
+    }
+    bool next(string data) {
+        if (this.failed) { raise ProtoError.State("Discard the reader after a decoding error"); }
+        if (data.length>2147483647 || this.offset>cast<int32>(data.length)) { raise ProtoError.Overflow("Invalid input extent"); }
+        this.current=0;
+        if (this.offset==cast<int32>(data.length)) { return false; }
+        this.failed=true;
+        int32 begin=this.offset;
+        uint64 tag=this.varint(data,cast<int32>(data.length));
+        if (this.offset-begin>5) { raise ProtoError.Field("Field tag exceeds five bytes"); }
+        if (tag<8 || tag>4294967295) { raise ProtoError.Field("Field number outside the wire range"); }
+        this.kind=cast<int32>(tag%8);
+        if (this.kind==0) { this.numeric=this.varint(data,cast<int32>(data.length)); }
+        if (this.kind==1) {
+            this.numeric=this.little(data,8); this.offset=this.offset+8;
+        }
+        if (this.kind==5) {
+            this.numeric=this.little(data,4); this.offset=this.offset+4;
+        }
+        if (this.kind==2) {
+            uint64 length=this.varint(data,cast<int32>(data.length));
+            if (length>2147483647) { raise ProtoError.Overflow("Payload exceeds the length limit"); }
+            if (length>cast<uint64>(cast<int32>(data.length)-this.offset)) {
+                raise ProtoError.Truncated("Payload extends beyond the message");
+            }
+            this.count=cast<int32>(length);
+            this.start=this.offset;
+            this.offset=this.offset+this.count;
+        }
+        if (this.kind==3 || this.kind==4 || this.kind>=6) { raise ProtoError.Wire("Unsupported group or unknown wire type"); }
+        this.current=cast<int32>(tag/8);
+        this.failed=false;
+        return true;
+    }
+    int32 field() { return this.current; }
+    int32 wire() {
+        if (this.current==0) { raise ProtoError.State("Call next before reading a field"); }
+        return this.kind;
+    }
+    private void expect(int32 kind) {
+        if (this.wire()!=kind) { raise ProtoError.Type("Field has a different wire type"); }
+    }
+    uint64 readUInt() { this.expect(0); return this.numeric; }
+    int64 readInt() { this.expect(0); return cast<int64>(this.numeric); }
+    int64 readSInt() {
+        this.expect(0);
+        return protoUnZigZag(this.numeric);
+    }
+    uint32 readFixed32() { this.expect(5); return cast<uint32>(this.numeric); }
+    uint64 readFixed64() { this.expect(1); return this.numeric; }
+    string readBytes(string data) {
+        this.expect(2);
+        if (cast<int64>(this.start)+cast<int64>(this.count)>data.length) { raise ProtoError.Truncated("Payload extends beyond input"); }
+        return data.slice(cast<int64>(this.start),cast<int64>(this.count));
+    }
+    string readText(string data) {
+        string text=this.readBytes(data);
+        if (!protoUtf8(text)) { raise ProtoError.Text("Expected UTF-8 text"); }
+        return text;
+    }
+}
+
+// The standalone reader owns a stable snapshot for applications reading
+// one field at a time. Both APIs use the same checked cursor.
+struct ProtoReader {
+    private string data;
+    private ProtoCursor cursor;
+    constructor(string message) {
+        if (message.length>2147483647) { raise ProtoError.Overflow("Message exceeds the length limit"); }
+        this.data=message;
+    }
+    bool next() { return this.cursor.next(this.data); }
+    bool nextPacked(int32 kind) { return this.cursor.nextPacked(this.data,kind); }
+    int32 field() { return this.cursor.field(); }
+    int32 wire() { return this.cursor.wire(); }
+    uint64 readUInt() { return this.cursor.readUInt(); }
+    int64 readInt() { return this.cursor.readInt(); }
+    int64 readSInt() { return this.cursor.readSInt(); }
+    uint32 readFixed32() { return this.cursor.readFixed32(); }
+    uint64 readFixed64() { return this.cursor.readFixed64(); }
+    string readBytes() { return this.cursor.readBytes(this.data); }
+    string readText() { return this.cursor.readText(this.data); }
+}

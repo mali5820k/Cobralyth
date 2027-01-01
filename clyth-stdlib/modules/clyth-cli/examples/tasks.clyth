@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cli
+
+int32 main() {
+    CliParser args=new CliParser();
+    args.flag("help","h","Show this help");
+    args.flag("once","o","Print once without terminal controls");
+    args.option("at","a","Initial row, starting at zero");
+    try {
+        args.read(1);
+        if (args.has("help")) { emitText(args.help("tasks [OPTIONS] TASK...")); return 0; }
+        TerminalList list=new TerminalList("Tasks",6);
+        int32 i=0;
+        while (i<args.positionals.size()) { list.rows.push(args.positionals[i]); i=i+1; }
+        list.select(args.number("at",0));
+        if (args.has("once")) { emitText(list.render(false)); }
+        else { list.run(true); }
+        return 0;
+    } catch (CliError e) { emitText(terminalText(e.message)+"\n"); return 2; }
+}

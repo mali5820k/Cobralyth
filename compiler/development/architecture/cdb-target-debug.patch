@@ -1,0 +1,61 @@
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -371,7 +371,7 @@
+                 watches[pos]=list(shape[n])
+                 names=[k+'()' if v=='length32' else k+'.length' if v=='string' else k for k,v in shape[n].items()]
+                 roots[pos]=local[n]
+-                names.extend('@'+key for key,t in roots[pos].items() if t!='string' and not t.startswith('Vector<'))
++                names.extend('@'+key for key,t in roots[pos].items() if t!='string' and not t.startswith(('Vector<','array<')))
+                 numbers[marker]=(pos,names,marker+1 if names else None)
+                 terms=[str(marker),*(k.lstrip('@') for k in names if '[' not in k)]
+                 if names:terms.append(str(marker+1))
+@@ -483,6 +483,17 @@
+     cli=args.compiler.resolve(strict=True);sdk=cli.parents[1]
+     with tempfile.TemporaryDirectory(dir=exe.parent) as td:
+         d=Path(td)
++        # The ordinary and marked builds still have private source, IR,
++        # objects and diagnostics. Share Zig's content-addressed compiler
++        # cache with this project so each debug build needn't rebuild musl.
++        global_cache=d/'.build/clythc/zig-global'
++        global_cache.parent.mkdir(parents=True,exist_ok=True)
++        project_cache=Path.cwd()/'.build/clythc/zig-global'
++        try:
++            project_cache.mkdir(parents=True,exist_ok=True)
++            global_cache.symlink_to(project_cache, target_is_directory=True)
++        except OSError:
++            global_cache.mkdir(exist_ok=True)
+         def run(*cmd,**kw):return subprocess.run(cmd,cwd=d,check=True,**kw)
+         # The qualification and third-party notice are derived from the public
+         # compiler accepting the real source and all the exact module archives.
+@@ -520,7 +531,7 @@
+             watches={n:list(types[n]) for n in selected}
+         for n in selected:
+             marker=fresh();names=list(watches.get(n,[]))
+-            if roots:names.extend('@'+key for key,t in roots[n].items() if t!='string' and not t.startswith('Vector<'))
++            if roots:names.extend('@'+key for key,t in roots[n].items() if t!='string' and not t.startswith(('Vector<','array<')))
+             end=fresh() if names else None
+             names=[k+'()' if types.get(n,{}).get(k)=='length32' else k+'.length' if types.get(n,{}).get(k)=='string' else k for k in names]
+             numbers[marker]=(n,names,end)
+@@ -555,7 +566,12 @@
+             with obj.open('wb') as f:run('ar','p',archive,'unit.o',stdout=f)
+             objects.append(obj)
+         zig=run(sdk/'libexec/resolve-zig.sh',capture_output=True,text=True).stdout.strip()
+-        env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=str(d/'zig-global'),ZIG_LOCAL_CACHE_DIR=str(d/'zig-local'))
++        triple=target['target']
++        if triple not in ('aarch64-linux-musl','x86_64-linux-musl'):
++            raise ValueError('CDB requires a supported Linux target')
++        if args.symbols and triple!='x86_64-linux-musl':
++            raise ValueError('Separate optimized symbols currently require x86-64. Use --debug on ARM64.')
++        env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=str(global_cache),ZIG_LOCAL_CACHE_DIR=str(d/'zig-local'))
+         inputs=[sdk/'lib/platform.o',d/'selected-native.o',*objects,sdk/'lib/allocator.o']
+         if args.symbols:
+             run(sdk/'libexec/zig-c.sh','-g','-c','-Wno-override-module','debug.ll','-o','symbols.o',env=env)
+@@ -581,7 +597,7 @@
+                 raise ValueError('optimized layout differs from production; no symbol mapping published')
+             shutil.copy2(d/'reference',d/'debug')
+         else:
+-            run(zig,'cc','-target','x86_64-linux-musl','-static','-O0','-g','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-Wno-override-module',
++            run(zig,'cc','-target',triple,'-static','-O0','-g','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-Wno-override-module',
+                 *(['-DCLYTH_CDB_ATTACHABLE=1'] if args.attachable else []),
+                 'debug.ll',here.parent.parent/'lib/clyth/cdb/channel.c',*inputs,'-pthread','-o','debug',env=env)
+         if not args.symbols:

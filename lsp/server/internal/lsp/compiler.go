@@ -20,7 +20,15 @@ import (
 func (s *server) configureCompiler(bindings []string) {
 	path := os.Getenv("CLYTH_LSP_COMPILER")
 	if path == "" {
-		path, _ = exec.LookPath("clythc")
+		if exe, err := os.Executable(); err == nil {
+			sibling := filepath.Join(filepath.Dir(exe), "clythc")
+			if fi, err := os.Stat(sibling); err == nil && fi.Mode().IsRegular() && fi.Mode()&0111 != 0 {
+				path = sibling
+			}
+		}
+		if path == "" {
+			path, _ = exec.LookPath("clythc")
+		}
 	}
 	if !filepath.IsAbs(path) {
 		return
@@ -90,6 +98,7 @@ func (s *server) checkBuffer(d document) ([]map[string]any, error) {
 		argv = append(argv, "--module", b)
 	}
 	cmd := exec.CommandContext(ctx, s.compiler, argv...)
+	cmd.Dir = buildDirectory(path)
 	cmd.Stdin = bytes.NewReader(input)
 	raw, err := cmd.Output()
 	var exit *exec.ExitError

@@ -1,0 +1,1380 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Directory facts live only during compilation. Clearing an outer owner
+// requires a proof covering its possible elements and surviving borrows.
+vector<int32> directoryElements = new vector<int32>();
+vector<int32> parentSite = new vector<int32>();
+vector<int32> childSite = new vector<int32>();
+int32 memberships = 0;
+vector<int32> fixedDirectories = new vector<int32>();
+bool fixedDirectory(int32 t) {
+    if (!directory(t)) { return false; }
+    return fixedDirectories[(t-102)/4]!=0;
+}
+
+int32 internDirectory(int32 t,bool fixed) {
+    int32 shape=0;
+    if (fixed) {
+        shape=1;
+    }
+    int32 referent = backingType(t);
+    if (!denseVector(referent)) {
+        if (referent < 100) { return error("unsupported element type"); }
+        if (directory(referent)) { return error("nested directories need escaping element storage"); }
+    }
+    int32 i = 0;
+    while (i < directoryElements.size()) {
+        if (directoryElements[i] == t) {
+            if (fixedDirectories[i]==shape) { return 102 + 4 * i; }
+        }
+        i = i + 1;
+    }
+    fixedDirectories.push(shape);
+    directoryElements.push(t);
+    return 102 + 4 * i;
+}
+
+bool directory(int32 t) {
+    if (t < 100) {
+        return false;
+    }
+    return t % 4 == 2;
+}
+
+int32 element(int32 t) {
+    return directoryElements[(t - 102) / 4];
+}
+
+// Summary for the first borrowed directory parameter: bit 0 = may clear
+// when the boolean is false; bit 1 = may clear when true. Unknown is never
+// a preservation certificate. The separate exception ABI retains all throws.
+vector<int32> directoryEffectCache=new vector<int32>();
+int32 directoryEffect(int32 fn) {
+    if (fn<0 || declKind[fn]!=1 || declType[fn]!=voidType || methodOwner[fn]!=0 || routineFunction(fn)) { return -1; }
+    if (paramCount[fn]!=1 && paramCount[fn]!=2) { return -1; }
+    int32 base=paramBase[fn];
+    int32 arg=paramType[base];
+    int32 t=backingType(arg);
+    if (!isBorrow(arg) || !directory(t) || fixedDirectory(t)) { return -1; }
+    if (paramCount[fn]==2 && paramType[base+1]!=truth) { return -1; }
+    while (directoryEffectCache.size()<=fn) { directoryEffectCache.push(-2); }
+    if (directoryEffectCache[fn]!= -2) { return directoryEffectCache[fn]; }
+    directoryEffectCache[fn]= -1;
+    int32 item=element(t);
+    if (!owns(item) || !ordinary(item) || cleanupFn[(item-100)/4]>=0) { return -1; }
+    int32 f=fieldStart(item);
+    int32 limit=f+recordFields(item);
+    while (f<limit) {
+        if (integerBits(fieldType[f])==0 && fieldType[f]!=truth) { return -1; }
+        f=f+1;
+    }
+    int32 flag= -1;
+    if (paramCount[fn]==2) {
+        flag=paramName[base+1];
+    }
+    vector<int32> state=[bodyBegin[fn]+1,0];
+    if (!directoryEffectBlock(paramName[base],arg,flag,3,bodyEnd[fn]-1,state)) { return -1; }
+    if (state[0]!=bodyEnd[fn]) { return -1; }
+    directoryEffectCache[fn]=state[1];
+    return state[1];
+}
+
+int32 booleanMask(int32 arg,int32 flag) {
+    if (named(arg,"true")) { return 2; }
+    if (named(arg,"false")) { return 1; }
+    if (flag>=0 && sameName(arg,flag)) { return 3; }
+    return 0;
+}
+
+int32 intersectEffects(int32 a,int32 b) {
+    if (a==b || b==3) { return a; }
+    if (a==3) { return b; }
+    return 0;
+}
+
+int32 unionEffects(int32 a,int32 b) {
+    if (a==b || b==0) { return a; }
+    if (a==0) { return b; }
+    return 3;
+}
+
+bool directoryEffectBlock(int32 arg,int32 kind,int32 flag,int32 paths,int32 end,view<vector<int32>> state) {
+    int32 at=state[0];
+    while (at<end && kinds[at]!=125) {
+        if (named(at,"if")) {
+            if (kinds[at+1]!=40) { return false; }
+            at=at+2;
+            bool inverted=kinds[at]==33;
+            if (inverted) {
+                at=at+1;
+            }
+            if (flag<0 || !sameName(at,flag) || kinds[at+1]!=41 || kinds[at+2]!=123) { return false; }
+            int32 yes=2;
+            if (inverted) {
+                yes=1;
+            }
+            state[0]=at+3;
+            if (!directoryEffectBlock(arg,kind,flag,intersectEffects(paths,yes),end,state)) { return false; }
+            at=state[0];
+            if (named(at,"else")) {
+                if (kinds[at+1]!=123) { return false; }
+                state[0]=at+2;
+                if (!directoryEffectBlock(arg,kind,flag,intersectEffects(paths,3-yes),end,state)) { return false; }
+                at=state[0];
+            }
+        } else {
+            if (named(at,"raise")) {
+                if (at+8>end || kinds[at+1]!=1 || kinds[at+2]!=46 || kinds[at+3]!=1 || kinds[at+4]!=40 ||
+                    kinds[at+5]!=3 || kinds[at+6]!=41 || kinds[at+7]!=59 || kinds[at+8]!=125) { return false; }
+                at=at+8;
+            } else {
+                if (sameName(at,arg)) {
+                    if (at+6>end || kinds[at+1]!=46 || kinds[at+3]!=40 || kinds[at+4]!=41 || kinds[at+5]!=59) { return false; }
+                    if (named(at+2,"clear")) { state[1]=unionEffects(state[1],paths); }
+                    else { if (!named(at+2,"size")) { return false; } }
+                    at=at+6;
+                } else {
+                    if (at+4>=end || kinds[at]!=1 || kinds[at+1]!=40 || !sameName(at+2,arg) ||
+                        (flag>=0 && sameName(at,flag)) || ioKind(at)!=0 || reserved(at)) { return false; }
+                    int32 target=top(at);
+                    int32 mask=directoryEffect(target);
+                    if (mask<0 || paramType[paramBase[target]]!=kind) { return false; }
+                    at=at+3;
+                    if (paramCount[target]==2) {
+                        if (kinds[at]!=44) { return false; }
+                        int32 supplied=booleanMask(at+1,flag);
+                        if (supplied==0) { return false; }
+                        if (supplied!=3) {
+                            if (intersectEffects(mask,supplied)!=0) {
+                                mask=3;
+                            } else {
+                                mask=0;
+                            }
+                        }
+                        at=at+2;
+                    }
+                    if (kinds[at]!=41 || kinds[at+1]!=59) { return false; }
+                    state[1]=unionEffects(state[1],intersectEffects(paths,mask));
+                    at=at+2;
+                } } }
+    }
+    if (at>end || kinds[at]!=125) { return false; }
+    state[0]=at+1;
+    return true;
+}
+
+int32 clearElementsFormal(int32 fn) {
+    if (directoryEffect(fn)<=0) { return -1; }
+    return paramBase[fn];
+}
+
+int32 applyClearElements(int32 fn,int32 base,int32 callSite) {
+    if (argDepth!=0 || (kinds[callSite-1]!=59 && kinds[callSite-1]!=123 && kinds[callSite-1]!=125)) {
+        return error("element invalidation requires a standalone call");
+    }
+    // Only a body checked in its entirety may delegate its formal's effect.
+    // Such a body has no local element aliases and cannot retain its input.
+    int32 callerBase=paramBase[activeFunction];
+    if (paramCount[activeFunction]>0 && sameName(cursor,paramName[callerBase]) && directoryEffect(activeFunction)>=0) { return 0; }
+    if (delegatedVectorClear(cursor)) { return 0; }
+    if (paramCount[fn]==2 && kinds[cursor+1]==44 && kinds[cursor+3]==41) {
+        int32 supplied=booleanMask(cursor+2,-1);
+        if (supplied!=0 && intersectEffects(directoryEffect(fn),supplied)==0) { return 0; }
+    }
+    int32 tail=cursor+1;
+    if (paramCount[fn]==2) {
+        if (kinds[tail]!=44) { return error("element invalidation requires a named owner"); }
+        tail=tail+1;
+        if (!named(tail,"true") && !named(tail,"false")) {
+            int32 flag=findLocal(tail);
+            if (flag<0 || localType[flag]!=truth) { return error("element invalidation requires a local boolean or literal"); }
+        }
+        tail=tail+1;
+    }
+    if (kinds[tail]!=41 || kinds[tail+1]!=59) { return error("element invalidation requires simple arguments"); }
+
+    clearActualDirectory(cursor,backingType(paramType[base]),callSite,emptySite);
+    return 0;
+}
+
+bool delegatedVectorClear(int32 token) {
+    if (observedVisitorBinding(activeFunction)>=0) { return false; }
+    int32 effect=vectorArgumentEffects(activeFunction);
+    if (effect<=0) { return false; }
+    int32 base=paramBase[activeFunction];
+    int32 count=paramCount[activeFunction];
+    if (vectorCallback(paramType[base+count-1])) { count=count-1; }
+    int32 position=visitorFormal(token,base,count);
+    return position>=0 && intersectEffects(effect,position+1)!=0;
+}
+
+int32 applyVectorEffects(int32 fn,int32 effect,int32 callSite) {
+    int32 base=paramBase[fn];
+    int32 count=paramCount[fn];
+    int32 vectors=count;
+    if (vectorCallback(paramType[base+count-1])) { vectors=vectors-1; }
+    int32 second=paramType[base];
+    if (vectors==2) {
+        second=paramType[base+1];
+    }
+    return applyVectorArguments(count,vectors,backingType(paramType[base]),backingType(second),effect,callSite,observedVisitorBinding(fn)>=0);
+}
+
+int32 applyVectorArguments(int32 count,int32 vectors,int32 kind,int32 second,int32 effect,int32 callSite,bool scalarResult) {
+    bool directResult=scalarResult && callSite>=3 && (named(callSite-1,"return") ||
+        (kinds[callSite-1]==61 && kinds[callSite-2]==1 && guardScalar(simpleType(callSite-3))));
+    if (argDepth!=0 || (!directResult && kinds[callSite-1]!=59 && kinds[callSite-1]!=123 && kinds[callSite-1]!=125)) {
+        return error("element invalidation requires a standalone call");
+    }
+    int32 pos=0;
+    int32 at=cursor;
+    int32 previous=emptySite;
+    while (pos<count) {
+        if (pos>0) {
+            if (kinds[at]!=44) {
+                return error("element invalidation requires named arguments");
+            }
+            at=at+1;
+        }
+        if (kinds[at]!=1) { return error("element invalidation requires named arguments"); }
+        if (pos<vectors && intersectEffects(effect,pos+1)!=0 && !delegatedVectorClear(at)) {
+            int32 t=kind;
+            if (pos==1) {
+                t=second;
+            }
+            previous=clearActualDirectory(at,t,callSite,previous);
+        }
+        at=at+1;
+        pos=pos+1;
+    }
+    if (kinds[at]!=41 || (!directResult && kinds[at+1]!=59)) { return error("element invalidation requires simple arguments"); }
+    return 0;
+}
+int32 observedVisitorDirectory= -1;
+int32 selectedInputToken= -1;
+bool selectedVectorArgument(int32 token) {
+    int32 local=findLocal(token);
+    return local>=0 && isBorrow(localType[local]) && selectedVectorSites.size()>0 && selectedVectorChoice(localStorage[local])>=0;
+}
+vector<int32> selectedVectorSites=new vector<int32>();
+vector<int32> selectedVectorLeft=new vector<int32>();
+vector<int32> selectedVectorRight=new vector<int32>();
+vector<int32> selectedVectorGuard=new vector<int32>();
+// Recover only lexical element bindings whose exact owner is being cleared.
+// Every use then traverses Kite's ordinary loan graph. Other captures and
+// structural facts keep the conservative invalidation.
+int32 clearSelectedArm(int32 dir,int32 t,int32 token,int32 sign) {
+    if (sign!=0 && (catchDepth==0 || (tracingThrows && catchDepth==tracingDepth)) && breakTarget==0 && iterLoan<0) {
+        int32 i=0; while (i<liveLocals) {
+            int32 site=localStorage[i];
+            if (site!=emptySite && isBorrow(localType[i]) && ordinary(localType[i]) && backingType(localType[i])==element(t)) {
+                int32 j=0;
+                bool exact=false;
+                while (j<memberships && !exact) {
+                    exact=parentSite[j]==dir && memberExpired[j]==0 && hasOrigin(site,childSite[j]);
+                    j=j+1;
+                }
+                if (exact) { startBoundLoan(localName[i],site,dir,-1); }
+            }
+            i=i+1;
+        }
+        // A stored borrow may have no surviving lexical name. Give the
+        // captured field its own compiler-only loan at the same guarded kill.
+        int32 c=0; while (c<captures) {
+            if (captureValid[c]!=0 && activeCaptureLoan(c)<0) {
+                int32 j=0;
+                bool exact=false;
+                while (j<memberships && !exact) {
+                    exact=parentSite[j]==dir && memberExpired[j]==0 && hasOrigin(captureTarget[c],childSite[j]);
+                    j=j+1;
+                }
+                if (exact) {
+                    int32 n=loanNames.size();
+                    startBoundLoan(captureBoundAt[c],captureTarget[c],dir,-1);
+                    loanCapture[n]=c;
+                    captureLoans[c]=n;
+                }
+            }
+            c=c+1;
+        }
+        guardedClear=sign;
+    }
+    invalidateDirectoryMembers(dir,t,token,true);
+    guardedClear=0;
+    return 0;
+}
+
+int32 selectedVectorChoice(int32 site) {
+    int32 i=selectedVectorSites.size();
+    while (i>0) {
+        i=i-1;
+        if (selectedVectorSites[i]==site) {
+            return i;
+        }
+    }
+    return -1;
+}
+// A loop can clear a separate directory when none of its elements are
+// borrowed by a binding, a captured field, or a loop-carried loan. Richer
+// element projections continue to require the regular isolation proof.
+bool independentLoopDirectory(int32 owner,int32 t,int32 dir) {
+    if (iterLoan<0 || localType[owner]!=t || !boundedLocalRecord(element(t)) || imprecise(dir)) { return false; }
+    int32 j=0;
+    while (j<memberships) {
+        if (parentSite[j]==dir) {
+            int32 child=childSite[j];
+            int32 i=0;
+            while (i<liveLocals) {
+                if (isBorrow(localType[i]) && localStorage[i]!=emptySite && mayAlias(localStorage[i],child)) { return false; }
+                i=i+1;
+            }
+            i=0; while (i<captures) {
+                if (captureValid[i]!=0 && mayAlias(child,captureTarget[i])) {
+                    return false;
+                }
+                i=i+1;
+            }
+            i=0; while (i<loanDepth) {
+                int32 n=activeLoans[i];
+                if (mayAlias(loanSites[n],child) || mayAlias(loanRoots[n],dir)) {
+                    return false;
+                }
+                i=i+1;
+            }
+            i=0; while (i<iterDefinitions.size()) {
+                if (mayAlias(iterOrigins[i],child) || mayAlias(iterRoots[i],dir)) {
+                    return false;
+                }
+                i=i+1;
+            }
+        }
+        j=j+1;
+    }
+    return true;
+}
+// Each iteration creates these owners anew. A view into one is eligible
+// for the usual throw-edge proof only when it is confined to this iteration.
+bool iterationOwnsCapture(int32 site) {
+    if (site<=localName[loopLocals] || site>=cursor) { return false; }
+    int32 i=0;
+    bool found=false;
+    while (i<liveLocals) {
+        if (i<loopLocals && localStorage[i]!=emptySite && mayAlias(localStorage[i],site)) { return false; }
+        if (i>=loopLocals && localStorage[i]==site && owns(localType[i])) { found=true; }
+        i=i+1;
+    }
+    if (!found) { return false; }
+    i=0;
+    while (i<captures) {
+        if (captureValid[i]!=0 && mayAlias(captureTarget[i],site)) {
+            return false;
+        }
+        i=i+1;
+    }
+    i=0;
+    while (i<memberships) {
+        if (memberExpired[i]==0 && mayAlias(childSite[i],site)) {
+            return false;
+        }
+        i=i+1;
+    }
+    return true;
+}
+// Find the back-edge that could bring a pre-loop view back to a read.
+// A break in an inner loop alone does not rule out another outer trip.
+int32 enclosingWhileEnd() {
+    int32 at = outerWhileToken;
+    if (at <= bodyBegin[activeFunction]) { return -1; }
+    while (at < bodyEnd[activeFunction] && kinds[at] != 123) {
+        at = at + 1;
+    }
+    return visitorClose(at, bodyEnd[activeFunction] - 1);
+}
+
+// A direct assignment after the loop kills the old binding. Its source
+// must be independent of that name. The normal assignment checker still
+// has to prove the lifetime and access rights of the replacement.
+bool overwrittenAfterLoop(int32 name, int32 at) {
+    if (tracingThrows || catchDepth != 0) { return false; }
+    while (at < bodyEnd[activeFunction] && kinds[at] == 1) {
+        if (sameName(name, at)) {
+            if (kinds[at + 1] != 61) { return false; }
+            int32 source = at + 2;
+            if (named(source, "view")) { source = source + 1; }
+            return kinds[source] == 1 && !sameName(source, name) &&
+            kinds[source + 1] == 59 && findLocal(source) >= 0;
+        }
+        int32 end = fieldJoinScalarEnd(at);
+        if (end < 0) { return false; }
+        while (at < end) {
+            if (kinds[at] == 1 && sameName(name, at)) { return false; }
+            at = at + 1;
+        }
+    }
+    return false;
+}
+
+// A local view may remain in scope after its last read. Start at the
+// outermost test because a read before clear can repeat on a back-edge.
+// Other aliases, captures and stored loans are checked separately.
+bool unusedBeforeLoop(int32 i) {
+    int32 start = outerWhileToken;
+    int32 name = localName[i];
+    if (!isBorrow(localType[i]) || i < paramCount[activeFunction] ||
+        name <= bodyBegin[activeFunction] || name >= start ||
+        kinds[name] != 1 || savedLoan(i) >= 0) { return false; }
+    int32 close = enclosingWhileEnd();
+    if (close < 0) { return false; }
+
+    // At a direct clear the cursor points to '('. Only the outer loop's
+    // own final break rules out a back-edge. Invalidation still reaches
+    // code after that loop, including reads through secondary aliases.
+    if (cursor + 5 == close && kinds[cursor] == 40 && kinds[cursor + 1] == 41 &&
+        kinds[cursor + 2] == 59 && named(cursor + 3, "break") &&
+        kinds[cursor + 4] == 59 && named(cursor - 1, "clear")) { return true; }
+    while (start < bodyEnd[activeFunction]) {
+        if (start == close + 1 && overwrittenAfterLoop(name, start)) { return true; }
+        if (kinds[start] == 1 && sameName(name, start)) { return false; }
+        start = start + 1;
+    }
+    return true;
+}
+
+bool escapesIteration(int32 site,bool localClear) {
+    int32 i=0; while (i<loopLocals) {
+        if (localStorage[i]!=emptySite && mayAlias(localStorage[i],site) &&
+            (!localClear || !unusedBeforeLoop(i))) { return true; }
+        i=i+1;
+    }
+    i=0; while (i<loanDepth) {
+        int32 n=activeLoans[i];
+        if (mayAlias(loanSites[n],site) || mayAlias(loanRoots[n],site)) {
+            int32 j=loopLocals;
+            while (j<liveLocals && localName[j]!=loanNames[n]) {
+                j=j+1;
+            }
+            if (j==liveLocals) { return true; }
+        }
+        i=i+1;
+    }
+    i=0; while (i<captures) {
+        if (captureValid[i]!=0 && mayAlias(captureTarget[i],site) && !iterationOwnsCapture(captureOwner[i])) { return true; }
+        i=i+1;
+    }
+    i=0; while (i<memberships) {
+        if (memberBorrowed[i]!=0 && memberExpired[i]==0 && mayAlias(childSite[i],site)) { return true; }
+        i=i+1;
+    }
+    return false;
+}
+
+bool privateLoopPopulation(int32 owner,int32 t,int32 dir) {
+    if (breakTarget==0 || iterLoan>=0 || owner<loopLocals || owner>=liveLocals || localType[owner]!=t) { return false; }
+    int32 first=localName[loopLocals];
+    if (dir<=first || dir>=cursor || !named(dir,"new") || !boundedMembership(dir) || !visitorElement(element(t))) { return false; }
+    int32 j=0;
+    while (j<memberships) {
+        if (parentSite[j]==dir) {
+            int32 child=childSite[j];
+            if (child<=first || child>=cursor || !named(child,"new") || escapesIteration(child,false)) { return false; }
+            int32 f=fieldStart(element(t));
+            int32 end=f+recordFields(element(t));
+            while (f<end) {
+                if (owns(fieldType[f])) {
+                    int32 a=0;
+                    bool fresh=false;
+                    while (a<adopted && !fresh) {
+                        if (adoptedParent[a]==child && adoptedField[a]==f) {
+                            int32 backing=adoptedSite[a];
+                            if (backing<=first || backing>=cursor || !(named(backing,"new") || kinds[backing]==91) || escapesIteration(backing,false)) { return false; }
+                            fresh=true;
+                        }
+                        a=a+1;
+                    }
+                    if (!fresh) { return false; }
+                }
+                f=f+1;
+            }
+        }
+        j=j+1;
+    }
+    return true;
+}
+// No element can survive in this exact, locally constructed empty owner.
+// A borrowed formal, an opaque factory result, or incomplete membership
+// never qualifies merely because its table happens to have zero entries.
+bool knownEmptyDirectory(int32 dir) {
+    return dir>=0 && dir<kinds.size() && named(dir,"new") && !imprecise(dir) && memberCount(dir)==0;
+}
+
+bool checkedObservedDirectory(int32 dir) {
+    return dir==observedVisitorDirectory && breakTarget==0 && iterLoan<0 &&
+    (blockDepth==1 || (tracingThrows && catchDepth==tracingDepth && blockDepth==catchDepth+1) ||
+        trackedObserverBranch());
+}
+
+int32 clearActualDirectory(int32 token,int32 t,int32 callSite,int32 previous) {
+    int32 local=findLocal(token);
+    if (local<0) { return error("element invalidation requires a named local vector"); }
+    int32 dir=liveSite(local);
+    // The previous argument of this very call already validated and
+    // invalidated this exact descriptor. Its elements need only one clear.
+    if (previous!=emptySite && dir==previous) { return dir; }
+    // Resolve the descriptor to its live lexical owner before checking scope
+    // or expiring element origins. Two argument names can denote this same site.
+    int32 choice=selectedVectorChoice(dir);
+    if (choice>=0) {
+        if (breakTarget!=0 || (blockDepth!=1 && !(tracingThrows && blockDepth==catchDepth+1))) {
+            return error("selected vector mutation needs a checked lexical call");
+        }
+        int32 left=selectedVectorLeft[choice];
+        int32 right=selectedVectorRight[choice];
+        if (imprecise(left) || imprecise(right) || (memberCount(left)==0 && !knownEmptyDirectory(left)) ||
+            (memberCount(right)==0 && !knownEmptyDirectory(right))) {
+            return error("selected vector invalidation needs known element origins");
+        }
+        // Either backing can be cleared on return. Keep the descriptor names
+        // valid. Restoring a borrow on a protected throw uses the pre-call state.
+        if (left!=previous) { clearSelectedArm(left,t,callSite,selectedVectorGuard[choice]); }
+        if (right!=left && right!=previous) { clearSelectedArm(right,t,callSite,0-selectedVectorGuard[choice]); }
+        return dir;
+    }
+    if (checkedObservedDirectory(dir)) {
+        if (dir!=previous) { invalidateDirectoryMembers(dir,t,callSite,true); }
+        return dir;
+    }
+    int32 actual=exactLocalOwner(local,t,dir);
+    // In a one-statement try the state at the call also reaches every
+    // handler. No subsequent rebinding can overwrite the exceptional facts.
+    bool handled=blockDepth==catchDepth+1 && catchDepth>0 && tracingThrows;
+    bool closedSet=protectedPopulation(dir,t);
+    // The enclosing branch separately joins every original binding, captured
+    // view and owed cleanup. An erase-only callback in its direct try may
+    // destroy any known member, but cannot introduce a different member.
+    if (cleanupArmDepth>0 && blockDepth==cleanupArmDepth+1 && tracingThrows && catchDepth==tracingDepth &&
+        breakTarget==0 && iterLoan<0 && loanDepth==0 && actual>=0) {
+        if (localVisitorPopulation(dir,t)) { closedSet=true; }
+    }
+    bool flowClear=privateLoopPopulation(actual,t,dir);
+    if (!flowClear && actual>=0 && loanDepth>0) { flowClear=isolatedLoanDirectory(localStorage[actual]) || independentLoopDirectory(actual,t,dir); }
+    if (actual<0 || (!flowClear && breakTarget!=0) || (!handled && !closedSet && !flowClear && (actual<scopeBegin || blockDepth!=1 || catchDepth!=0))) {
+        return error("element invalidation requires a local owner with known members");
+    }
+    if (dir==previous) { return dir; }
+    bool empty=knownEmptyDirectory(dir);
+    if ((!flowClear && !closedSet && imprecise(dir)) || (memberCount(dir)==0 && !empty)) { return error("element invalidation needs known member origins"); }
+    int32 origin=0;
+    while (origin<origins) {
+        if (originSite[origin]==dir) { return error("element invalidation needs an exact directory origin"); }
+        origin=origin+1;
+    }
+    invalidateDirectoryMembers(dir,t,callSite,!empty);
+    return dir;
+}
+
+int32 invalidateDirectoryMembers(int32 dir,int32 t,int32 callSite,bool keepOrigins) {
+    int32 previousRoot=clearingCaptureRoot;
+    clearingCaptureRoot=dir;
+    checkPlaceDestruction(dir);
+    destructionToken=callSite;
+    int32 j=0;
+    while (j<memberships) {
+        if (parentSite[j]==dir) {
+            if (owns(element(t))) { endLifetime(childSite[j],element(t)); }
+            if (!keepOrigins) { parentSite[j]=emptySite; }
+        }
+        j=j+1;
+    }
+    if (tracingThrows) {
+        int32 i=0; while (i<trySites.size()) {
+            if (isBorrow(localType[i]) && localStorage[i]==emptySite && i<expiredAt.size() && expiredAt[i]==callSite && tryClears[i]!=callSite) {
+                tryClears[i]=callSite;
+                tryRoots[i]=dir;
+            }
+            i=i+1;
+        }
+    }
+    clearingCaptureRoot=previousRoot;
+    destructionToken=0;
+    if (keepOrigins) {
+        markDirectoryOpen(dir,true);
+    }
+    return 0;
+}
+
+// Direct aliases share the descriptor site with their lexical owner. Use the
+// owner's scope for membership changes, particularly for an outer loop owner.
+// An origin union or a projection from an arbitrary caller is insufficient.
+int32 exactLocalOwner(int32 local,int32 t,int32 site) {
+    if (localStorage[local]!=site) { return -1; }
+    if (localType[local]==t) { return local; }
+    if (localType[local]!=t+1) { return -1; }
+    int32 i=liveLocals;
+    while (i>0) {
+        i=i-1;
+        if (localType[i]==t && localStorage[i]==site) { return i; }
+    }
+    return -1;
+}
+// A single transfer between known slots has two commits. Removal from the
+// source precedes insertion into the destination. On an insertion failure
+// the temporary owns the child and releases it before control reaches catch.
+int32 checkedMoveSource= -1;
+// The first transfer proof admits handlers that only inspect scalar state.
+// A handler with arbitrary side effects needs a separate membership join.
+bool observingMoveHandlers(int32 at,int32 limit) {
+    while (at<limit && named(at,"catch")) {
+        at=at+1;
+        if (kinds[at]!=40) {
+            return false;
+        }
+        while (at<limit && kinds[at]!=41) { at=at+1; }
+        at=at+1;
+        if (at>=limit || kinds[at]!=123) {
+            return false;
+        }
+        at=at+1; if (kinds[at]!=125) {
+            if (!named(at,"return")) {
+                return false;
+            }
+            at=at+1;
+            while (at<limit && kinds[at]!=59) {
+                int32 k=kinds[at];
+                if (k==1) {
+                    int32 local=findLocal(at);
+                    if (local<0) {
+                        return false;
+                    }
+                    int32 t=backingType(localType[local]);
+                    if (directory(t) && kinds[at+1]==46 && named(at+2,"size") &&
+                        kinds[at+3]==40 && kinds[at+4]==41) { at=at+5; }
+                    else { if (denseVector(t) && kinds[at+1]==91 && kinds[at+2]==2 && kinds[at+3]==93) { at=at+4; }
+                        else {
+                            if (!guardScalar(t)) {
+                                return false;
+                            }
+                            at=at+1;
+                        }
+                    }
+                } else {
+                    if (k!=2 && k!=43 && k!=45 && k!=42 && k!=40 && k!=41) { return false; }
+                    at=at+1;
+                }
+            }
+            if (at>=limit || kinds[at]!=59) {
+                return false;
+            }
+            at=at+1;
+        }
+        if (kinds[at]!=125) {
+            return false;
+        }
+        at=at+1;
+    }
+    return true;
+}
+
+int32 tryMoveSource(int32 open) {
+    if (catchDepth!=0 || blockDepth!=1 || breakTarget!=0 || loanDepth!=0 || open+13>=bodyEnd[activeFunction]) { return -1; }
+    if (kinds[open]!=123 || kinds[open+1]!=1 || kinds[open+2]!=46 || !named(open+3,"push") ||
+        kinds[open+4]!=40 || kinds[open+5]!=1 || kinds[open+6]!=46 || !named(open+7,"transfer") ||
+        kinds[open+8]!=40 || kinds[open+9]!=2 || kinds[open+10]!=41 || kinds[open+11]!=41 ||
+        kinds[open+12]!=59 || kinds[open+13]!=125) { return -1; }
+    int32 from=findLocal(open+5);
+    int32 to=findLocal(open+1);
+    if (from<0 || to<0 || from==to || joinedOwner(from) || joinedOwner(to)) { return -1; }
+    int32 t=localType[from];
+    if (!directory(t) || fixedDirectory(t) || localType[to]!=t || !denseVector(element(t))) { return -1; }
+    int32 src=localStorage[from];
+    int32 dst=localStorage[to];
+    int32 slot=checkedNumber(open+9);
+    if (src==emptySite || dst==emptySite || mayAlias(src,dst) || imprecise(src) ||
+        slot<0 || slot>=memberCount(src)) { return -1; }
+    if (!observingMoveHandlers(open+14,bodyEnd[activeFunction])) { return -1; }
+    return open+5;
+}
+
+int32 localDirectory(int32 name) {
+    int32 i = findLocal(name);
+    if (i < scopeBegin) {
+        return error("directory mutation crosses a control-flow scope");
+    }
+    if (!directory(localType[i])) {
+        return error("expected directory owner");
+    }
+    return liveSite(i);
+}
+
+int32 memberCount(int32 site) {
+    int32 i = 0;
+    int32 count = 0;
+    while (i < memberships) {
+        if (parentSite[i] == site) {
+            count = count + 1;
+        }
+        i = i + 1;
+    }
+    return count;
+}
+
+int32 memberIndex(int32 site, int32 number) {
+    int32 i = 0;
+    while (i < memberships) {
+        if (parentSite[i] == site) {
+            if (number == 0) {
+                return i;
+            }
+            number = number - 1;
+        }
+        i = i + 1;
+    }
+    return error("directory index has no live element");
+}
+
+vector<int32> memberBorrowed = new vector<int32>();
+vector<int32> memberExpired = new vector<int32>();
+int32 requireMembersLive(int32 dir) {
+    int32 i = 0;
+    while (i < memberships) {
+        if (parentSite[i] != emptySite) {
+            if (hasOrigin(dir, parentSite[i])) {
+                if (memberExpired[i] != 0) { return error("container holds an expired view"); }
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+int32 addMember(int32 dir, int32 child, int32 kind) {
+    if (memberships == parentSite.size()) {
+        memberBorrowed.push(0);
+        memberExpired.push(0);
+        parentSite.push(dir);
+        childSite.push(child);
+    } else {
+        parentSite[memberships] = dir;
+        childSite[memberships] = child;
+    }
+    memberBorrowed[memberships] = 0;
+    memberExpired[memberships] = 0;
+    if (isBorrow(kind)) { memberBorrowed[memberships] = 1; }
+    memberships = memberships + 1;
+    return 0;
+}
+
+// On normal completion the runtime-selected pointer becomes the owner. The
+// exceptional predecessor still has the complete original directory.
+int32 readMember(int32 token, int32 dir, int32 item, bool remove) {
+    bool literal = false;
+    int32 ix = 0;
+    if (kinds[cursor] == 2) {
+        int32 close = 93;
+        if (remove) { close = 41; }
+        if (kinds[cursor + 1] == close) {
+            literal = true;
+            ix = checkedNumber(cursor);
+        }
+    }
+    int32 index = expression(1);
+    require(currentType, scalar);
+    if (remove) {
+        need(41);
+    } else {
+        need(93);
+    }
+    int32 value=0;
+    if (localBatchDirect && dir==localBatchDirectory) {
+        if (remove) { return error("local batch unexpectedly removes an element"); }
+        value=readLocalBatch(dir,index,item,token==admittedBracket);
+    } else {
+        int32 slotAddress=0;
+        if (token==admittedBracket) { slotAddress=directorySlotAddress(dir,index,item); }
+        else { slotAddress=kiteDirectorySlot(dir,index,item,"@directory.bounds"); }
+        value=nativeLoad(item,slotAddress);
+    }
+    if (remove) {
+        // The same descriptor and checked index reach the native shift.
+        // There is no user operation or suspension between check and commit.
+        emitText("  call void @d_remove(ptr ");
+        managedAddress(dir);
+        emitText(",i32 ");
+        reg(index);
+        emitText(")\n");
+    }
+    int32 count = memberCount(dir);
+    if (imprecise(dir)) { literal = false; }
+    if (literal) {
+        if (ix >= count) { literal = false; }
+    }
+    if (literal) {
+        int32 slot = memberIndex(dir, ix);
+        if (memberExpired[slot] != 0) { return error("container holds an expired view"); }
+        includeOrigins(token, childSite[slot]);
+        if (remove) { parentSite[slot] = emptySite; }
+    } else {
+        requireMembersLive(dir);
+        includeMembers(token, dir);
+        if (remove) {
+            if (!imprecise(dir)) {
+                // Slot k retains old k or shifts old k+1. Intersections between
+                // possible origins are conservative; emitted destruction visits
+                // only actual remaining elements in reverse insertion order.
+                int32 k = 0;
+                while (k + 1 < count) {
+                    int32 slot = memberIndex(dir, k);
+                    int32 merged = symbolicSite();
+                    includeOrigins(merged, childSite[slot]);
+                    includeOrigins(merged, childSite[memberIndex(dir, k + 1)]);
+                    childSite[slot] = merged;
+                    k = k + 1;
+                }
+                if (count > 0) { parentSite[memberIndex(dir, count - 1)] = emptySite; }
+            }
+            // A lexical commit in a loop can represent many dynamic commits.
+            // Borrow directories can also hold the very same pointer twice.
+            if (breakTarget == 0) {
+                if (owns(item)) {
+                    int32 witness = symbolicSite();
+                    markSide(token,witness);
+                    int32 j = 0;
+                    while (j < memberships) {
+                        if (parentSite[j] == dir) {
+                            int32 remaining = symbolicSite();
+                            includeOrigins(remaining,childSite[j]);
+                            markSide(remaining,0 - witness);
+                            childSite[j] = remaining;
+                        }
+                        j = j + 1;
+                    }
+                }
+            }
+        }
+    }
+    if (!remove && pathVectorBorrow(dir,0)) { includeOrigins(token,dir); }
+    return viewAddress(token, value);
+}
+
+int32 removeElement(int32 name) {
+    int32 dir=0;
+    if (name==checkedMoveSource) {
+        dir=liveSite(findLocal(name));
+    } else {
+        dir=localDirectory(name);
+    }
+    if (fixedDirectory(localType[findLocal(name)])) { return error("fixed array length cannot change"); }
+    need(40);
+    return readMember(name, dir, element(localType[findLocal(name)]), true);
+}
+
+int32 tempType = 0;
+int32 tempSite = 0;
+// This opt-in borrow is valid for the exact adopted Path and PathChild vector fields.
+// Appending grows an array of pointers, leaving existing Position addresses intact.
+bool pathVectorBorrow(int32 site,int32 t) {
+    int32 origin=site;
+    int32 leaves=0;
+    int32 i=0;
+    while (i<origins) {
+        if (originSite[i]==site) {
+            origin=originLeaf[i];
+            leaves=leaves+1;
+        }
+        i=i+1;
+    }
+    if (leaves>1) { return false; }
+    i=0;
+    while (i<adopted) {
+        if (adoptedSite[i]==origin) {
+            int32 r=0;
+            while (r<resourceName.size()) {
+                int32 record=100+4*r;
+                if (arenaPathLayout(record) || arenaPathChild(record)) {
+                    int32 field=fieldStart(record);
+                    if (field==adoptedField[i] && (t==0 || fieldType[field]==t)) { return true; }
+                }
+                r=r+1;
+            }
+        }
+        i=i+1;
+    }
+    return false;
+}
+
+int32 appendDirectorySlot(int32 dir,int32 site) {
+    int32 committed=fresh();
+    result(committed);
+    emitText("call i1 @dir.append(ptr ");
+    managedAddress(dir);
+    emitText(", ptr ");
+    managedAddress(site);
+    emitText(")\n");
+    return committed;
+}
+
+int32 pushElement(int32 name, int32 t) {
+    if (fixedDirectory(t)) { return error("fixed array length cannot change"); }
+    int32 owner = findLocal(name);
+    if (owner < 0) { return error("push requires a directory owner"); }
+    int32 dir = liveSite(owner);
+    int32 lexical=exactLocalOwner(owner,t,dir);
+    if (lexical>=0) { owner=lexical; }
+    else {
+        if (!isBorrow(localType[owner]) || owner<scopeBegin || !pathVectorBorrow(dir,t)) {
+            return error("push requires a directory owner");
+        }
+    }
+    int32 kind = element(t);
+    if (owner < scopeBegin) {
+        if (!owns(kind)) { return error("borrowed insertion crosses a control-flow scope"); }
+        openDirectory(dir);
+    }
+    need(40);
+    int32 namedOwner = -1;
+    int32 site = 0;
+    bool consumeBinding = false;
+    if (owns(kind)) {
+        if (kinds[cursor] == 1) {
+            if (kinds[cursor + 1] == 41) { consumeBinding = true; }
+        }
+    }
+    if (consumeBinding) {
+        int32 source = need(1);
+        namedOwner = findLocal(source);
+        if (namedOwner < scopeBegin) { return error("push requires a live local owner"); }
+        require(localType[namedOwner], kind);
+        site = liveSite(namedOwner);
+        if (arenaPathSite(site)) { return error("arena Path cannot transfer out of its lexical binding"); }
+    } else {
+        site = placeInit(kind,true);
+    }
+    need(41);
+    if (owns(kind)) { stableAddress(site); }
+    checkCaptures(site, kind, owner < scopeBegin);
+    if (localBatchFillBase!=0 && dir==localBatchDirectory) {
+        if (site!=localBatchItem || namedOwner<0) { return error("unproved member in deferred batch fill"); }
+        localStorage[namedOwner]=emptySite;
+        addMember(dir,site,kind);
+        return site;
+    }
+    int32 committed=0;
+    if (localBatchDirect && dir==localBatchDirectory) {
+        if (site!=localBatchItem) { return error("local batch unexpectedly publishes a different element"); }
+        committed=appendLocalBatch(dir,site);
+    } else {
+        committed=appendDirectorySlot(dir,site);
+    }
+    if (namedOwner < 0) {
+        if (owns(kind)) { tempType = kind; }
+        tempSite = site;
+    }
+    kiteRequire(committed,"");
+    tempType = 0;
+    if (namedOwner >= 0) {
+        localStorage[namedOwner] = emptySite;
+    }
+    addMember(dir, site, kind);
+    return site;
+}
+
+int32 destroyMembers(int32 site, int32 t) {
+    if (isBorrow(element(t))) { return 0; }
+    emitText("  call void @dir.cleanup.");
+    emitNumber(t);
+    emitText("(ptr ");
+    managedAddress(site);
+    return emitText(")\n");
+}
+
+// A direct clear only removes members. Keep the union of possible origins
+// for the zero-trip and untaken edges. Runtime cleanup visits the current
+// length, so an empty vector on a later iteration owes no element drops.
+// Repeated control flow also requires that no earlier iteration can leave
+// a live borrower of the elements or their owned buffers behind.
+bool localClearPopulation(int32 owner,int32 t,int32 dir) {
+    if (owner<paramCount[activeFunction] || owner>=liveLocals || localType[owner]!=t ||
+        dir<0 || dir>=kinds.size() || !named(dir,"new") || !boundedMembership(dir) ||
+        !localElementLayout(element(t)) || joinedOwner(owner) || iterLoan>=0) { return false; }
+    if (breakTarget==0) { return true; }
+    int32 j=0;
+    while (j<memberships) {
+        if (parentSite[j]==dir) {
+            int32 child=childSite[j];
+            if (escapesIteration(child,true)) { return false; }
+            int32 a=0;
+            while (a<adopted) {
+                if (hasOrigin(child,adoptedParent[a]) && escapesIteration(adoptedSite[a],true)) { return false; }
+                a=a+1;
+            }
+        }
+        j=j+1;
+    }
+    return true;
+}
+
+int32 directoryExpr(int32 name, int32 site, int32 t) {
+    if (kinds[cursor]==91) {
+        int32 item=element(t);
+        if (ownedRoutineDirectory(name,site,item)) {
+            int32 child=kiteIndexedPlace(site,item);
+            enterPlace(child);
+            int32 v=recordOperationAt(item+1,child,true);
+            leavePlace();
+            return v;
+        }
+        return kiteElementOperation(site,t);
+    }
+    need(46);
+    if (keyword("push")) {
+        pushElement(name, t);
+        currentType = 0;
+        return 0;
+    }
+    if (keyword("size")) {
+        need(40);
+        need(41);
+        int32 id = fresh();
+        result(id);
+        emitText("call i32 @dir.size(ptr ");
+        managedAddress(site);
+        emitText(")\n");
+        currentType = scalar;
+        return id;
+    }
+    if (keyword("applyOrder")) {
+        // Reordering may destroy exact positional facts. Only an owning local
+        // can publish it, so no unseen caller keeps an old slot association.
+        int32 local=findLocal(name);
+        if (local<0) { return error("managed reordering requires a local owner"); }
+        if (localType[local]!=t) { return error("managed reordering requires a local owner"); }
+        if (localStorage[local]!=site) { return error("managed reordering requires a local owner"); }
+        requireMembersLive(site);
+        openDirectory(site);
+        return applySlotOrder(site,8);
+    }
+    if (keyword("clear")) {
+        int32 invalidator=cursor-1;
+        if (fixedDirectory(t)) { return error("fixed array length cannot change"); }
+        int32 formal=clearElementsFormal(activeFunction);
+        bool retain=checkedObservedDirectory(site) && visitorElement(element(t));
+        if (!retain && (formal<0 || !sameName(name,paramName[formal])) && !delegatedVectorClear(name)) {
+            int32 local=findLocal(name);
+            int32 owner= -1;
+            if (local>=0) { owner=exactLocalOwner(local,t,site); }
+            if (owner>=0 && owner<scopeBegin && (protectedPopulation(site,t) || localClearPopulation(owner,t,site))) { retain=true; }
+            if (!retain && owner>=0 && owner<scopeBegin && owner==local && boundedLocalRecord(element(t))) {
+                bool handled=tracingThrows && blockDepth==catchDepth+1 && breakTarget==0 && !imprecise(site);
+                retain=memberCount(site)>0 && (handled || isolatedLoanDirectory(site));
+                int32 o=0; while (retain && o<origins) {
+                    if (originSite[o]==site) {
+                        retain=false;
+                    }
+                    o=o+1;
+                }
+            }
+            if (owner<scopeBegin && !retain) {
+                if (local>=0 && isBorrow(localType[local]) && !visitorElement(element(t))) {
+                    cursor=invalidator;
+                    return error("clearing through a borrowed vector requires verified cleanup effects for its elements");
+                }
+                if (local<scopeBegin) { return error("directory mutation crosses a control-flow scope"); }
+                return error("expected directory owner");
+            }
+        }
+        need(40);
+        need(41);
+        destroyMembers(site,t);
+        invalidateDirectoryMembers(site,t,invalidator,retain);
+        emitText("  call void @d_clear(ptr ");
+        managedAddress(site);
+        emitText(")\n");
+        currentType = 0;
+        return 0;
+    }
+    return error("unknown directory operation");
+}
+
+int32 directoryDefinitions() {
+    emitText("declare ptr @malloc(i64)\ndeclare void @free(ptr)\n");
+    emitText("declare void @llvm.memmove.p0.p0.i64(ptr,ptr,i64,i1 immarg)\n");
+    // Directory and primitive vector descriptors have the same storage ABI.
+    // Native cleanup can see empty buffers and dead resets after inlining.
+    emitText("define internal void @storage.drop(ptr %v) {\n  %data = load ptr,ptr %v\n");
+    emitText("  %empty = icmp eq ptr %data,null\n  br i1 %empty,label %clear,label %release\nrelease:\n");
+    emitText("  call void @free(ptr %data)\n  br label %clear\nclear:\n");
+    emitText("  store {ptr,i32,i32} zeroinitializer,ptr %v\n  ret void\n}\n");
+    emitText("define internal i32 @dense.take(ptr %vec, i32 %i) {\n %v = call i32 @v_get(ptr %vec, i32 %i)\n %e = call i32 @clyth_failed()\n %ok = icmp eq i32 %e, 0\n br i1 %ok, label %commit, label %exit\ncommit:\n %data = load ptr, ptr %vec\n %len = getelementptr {ptr,i32,i32}, ptr %vec, i32 0, i32 1\n %n = load i32, ptr %len\n %last = sub i32 %n, 1\n %tail = sub i32 %last, %i\n %wide = zext i32 %tail to i64\n %bytes = shl i64 %wide, 2\n %dst = getelementptr i32, ptr %data, i32 %i\n %src = getelementptr i32, ptr %dst, i32 1\n call void @llvm.memmove.p0.p0.i64(ptr %dst, ptr %src, i64 %bytes, i1 false)\n store i32 %last, ptr %len\n br label %exit\nexit:\n ret i32 %v\n}\n");
+    emitText("define internal i32 @dir.size(ptr %d) {\n %p = getelementptr {ptr,i32,i32}, ptr %d, i32 0, i32 1\n %n = load i32, ptr %p, !tbaa !10\n ret i32 %n\n}\n");
+    // A spare slot cannot allocate. The slow path uses the same capacity
+    // policy and diagnostic as the native adapter. Its only commit is size++.
+    emitText("define internal i1 @dir.append(ptr %d,ptr %item) {\n  %len = getelementptr {ptr,i32,i32},ptr %d,i32 0,i32 1\n  %cap = getelementptr {ptr,i32,i32},ptr %d,i32 0,i32 2\n");
+    emitText("  %n = load i32,ptr %len\n  %capacity = load i32,ptr %cap\n  %full = icmp eq i32 %n,%capacity\n  br i1 %full,label %grow,label %insert\ngrow:\n");
+    emitText("  call void @d_push(ptr %d,ptr %item)\n  %after = load i32,ptr %len\n  %committed = icmp ne i32 %after,%n\n  ret i1 %committed\ninsert:\n");
+    emitText("  %data = load ptr,ptr %d\n  %slot = getelementptr ptr,ptr %data,i32 %n\n  store ptr %item,ptr %slot\n  %next = add i32 %n,1\n  store i32 %next,ptr %len\n  ret i1 true\n}\n");
+    return emitText("@directory.bounds = private constant [29 x i8] c\"directory index out of range\\00\"\n");
+}
+
+int32 directoryDestructors() {
+    int32 i = 0;
+    while (i < directoryElements.size()) {
+        if (owns(directoryElements[i])) {
+            emitText("define internal void @dir.cleanup.");
+            emitNumber(102 + 4 * i);
+            emitText("(ptr %d) {\nentry:\n %n = call i32 @dir.size(ptr %d)\n %data = load ptr, ptr %d\n br label %test\ntest:\n %j = phi i32 [%n,%entry], [%k,%drop]\n %ok = icmp ne i32 %j, 0\n br i1 %ok, label %drop, label %exit\ndrop:\n %k = sub i32 %j, 1\n %slot = getelementptr ptr, ptr %data, i32 %k\n %item = load ptr, ptr %slot\n call void @");
+            if (denseVector(directoryElements[i])) { denseDropSymbol(directoryElements[i]); }
+            else {
+                emitText("drop.");
+                nativeName(directoryElements[i]);
+            }
+            emitText("(ptr %item)\n call void @free(ptr %item)\n br label %test\nexit:\n ret void\n}\n");
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+int32 freeDescriptor(int32 site) {
+    if (arenaPathSite(site)) { return 0; }
+    if (site==localBatchItem && localBatchItem!=0) {
+        int32 base=fresh();
+        result(base);
+        emitText("load ptr,ptr %local.batch\n");
+        int32 individual=fresh();
+        result(individual);
+        emitText("icmp eq ptr ");
+        reg(base);
+        emitText(",null\n");
+        int32 release=fresh();
+        int32 next=fresh();
+        conditional(individual,release,next);
+        label(release);
+        emitText("  call void @free(ptr ");
+        managedAddress(site);
+        emitText(")\n");
+        branch(next);
+        return label(next);
+    }
+    emitText("  call void @free(ptr ");
+    managedAddress(site);
+    return emitText(")\n");
+}
+vector<int32> openSites = new vector<int32>();
+// An erase-only call loses positions but cannot introduce a previously
+// unknown element. Other ways of opening a directory lose that guarantee.
+vector<int32> removalOnly=new vector<int32>();
+int32 openCount = 0;
+bool localVisitorPopulation(int32 site,int32 t) {
+    return site>=0 && site<kinds.size() && named(site,"new") && memberCount(site)>0 &&
+    visitorElement(element(t)) && boundedMembership(site);
+}
+
+bool protectedPopulation(int32 site,int32 t) {
+    return breakTarget==0 && iterLoan<0 && (blockDepth==handlerBindingDepth ||
+        (tracingThrows && blockDepth==catchDepth+1)) && localVisitorPopulation(site,t);
+}
+
+bool boundedMembership(int32 site) {
+    int32 i=0;
+    while (i<origins) {
+        if (originSite[i]==site) {
+            return false;
+        }
+        i=i+1;
+    }
+    i=0; while (i<openCount) {
+        if (hasOrigin(site,openSites[i]) && (site!=openSites[i] || removalOnly[i]==0)) { return false; }
+        i=i+1;
+    }
+    return true;
+}
+
+bool imprecise(int32 site) {
+    int32 i = 0;
+    while (i < openCount) {
+        if (hasOrigin(site, openSites[i])) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+int32 openDirectory(int32 site) { return markDirectoryOpen(site,false); }
+int32 markDirectoryOpen(int32 site,bool removal) {
+    if (!removal) {
+        int32 i=0; while (i<openCount) {
+            if (hasOrigin(site,openSites[i])) { removalOnly[i]=0; }
+            i=i+1;
+        }
+    }
+    if (!imprecise(site)) {
+        int32 flag=0;
+        if (removal) {
+            flag=1;
+        }
+        planPut(removalOnly,openCount,flag);
+        if (openCount == openSites.size()) {
+            openSites.push(site);
+        } else {
+            openSites[openCount] = site;
+        }
+        openCount = openCount + 1;
+    }
+    return 0;
+}
+
+vector<int32> directoryCopyType = new vector<int32>();
+vector<int32> directoryCopyMode = new vector<int32>();
+vector<int32> directoryCopyMethod = new vector<int32>();
+int32 directoryCopyHelper(int32 t, int32 mode) {
+    int32 e = element(t);
+    int32 method = -1;
+    if (owns(e)) {
+        if (!denseVector(e)) {
+            if (!ordinary(e)) { return error("directory element does not implement Copyable"); }
+            method = copyStrategy(e, mode == 2);
+            if (mode == 0) { if (method < 0) { method = copyStrategy(e, true); } }
+            if (method < 0) { return error("directory element lacks requested Copyable method"); }
+            recordCall(method, 0);
+        }
+    }
+    int32 i = 0;
+    while (i < directoryCopyType.size()) {
+        if (directoryCopyType[i] == t) {
+            if (directoryCopyMode[i] == mode) { return i; }
+        }
+        i = i + 1;
+    }
+    directoryCopyType.push(t);
+    directoryCopyMode.push(mode);
+    directoryCopyMethod.push(method);
+    return i;
+}
+
+int32 copyDirectory(int32 dst, int32 src, int32 t, int32 mode) {
+    int32 helper = directoryCopyHelper(t, mode);
+    requireMembersLive(src);
+    newStorage(dst, t);
+    int32 copied=fresh();
+    result(copied);
+    emitText("call i1 @dir.copy.");
+    emitNumber(helper);
+    emitText("(ptr ");
+    managedAddress(dst);
+    emitText(", ptr ");
+    managedAddress(src);
+    emitText(")\n");
+    constructionResult(copied,dst);
+    int32 e = element(t);
+    int32 count = memberCount(src);
+    bool unknown = imprecise(src);
+    if (count == 0) {
+        // An incoming borrow or call result can contain any number of values.
+        unknown = true;
+    }
+    if (unknown) {
+        openDirectory(dst);
+        int32 representative = symbolicSite();
+        if (isBorrow(e)) { includeMembers(representative, src); }
+        else {
+            if (carriesViews(e)) {
+                int32 possible = symbolicSite();
+                includeMembers(possible, src);
+                checkCaptures(possible,e,false);
+                composeCapturedCopy(representative,e,possible);
+            }
+        }
+        addMember(dst, representative, e);
+    } else {
+        int32 i = 0;
+        while (i < count) {
+            int32 member = symbolicSite();
+            int32 original = childSite[memberIndex(src,i)];
+            if (isBorrow(e)) { includeOrigins(member, original); }
+            else {
+                checkCaptures(original,e,false);
+                composeCapturedCopy(member,e,original);
+            }
+            addMember(dst, member, e);
+            i = i + 1;
+        }
+    }
+    return dst;
+}
+
+int32 copyElementDrop(int32 e) {
+    if (denseVector(e)) { return denseDropSymbol(e); }
+    emitText("drop.");
+    return nativeName(e);
+}
+
+int32 emitDirectoryCopies() {
+    int32 i = 0;
+    while (i < directoryCopyType.size()) {
+        int32 t = directoryCopyType[i];
+        int32 e = element(t);
+        emitText("define internal i1 @dir.copy.");
+        emitNumber(i);
+        emitText("(ptr %dst,ptr %src) {\nentry:\n  %n = call i32 @dir.size(ptr %src)\n");
+        emitText("  %length = getelementptr {ptr,i32,i32},ptr %dst,i32 0,i32 1\n");
+        emitText("  %data = load ptr,ptr %src\n  %empty = icmp eq i32 %n,0\n");
+        if (!owns(e)) {
+            // Copying a directory of views copies only the ordered addresses;
+            // the caller has verified that every backing outlives its views.
+            emitText("  br i1 %empty,label %done,label %reserve\nreserve:\n");
+            emitText("  %space = call i1 @dense.reserve(ptr %dst,i32 %n,i64 8)\n  br i1 %space,label %copy,label %fail\n");
+            emitText("copy:\n  %out = load ptr,ptr %dst\n  %count = zext i32 %n to i64\n  %bytes = shl i64 %count,3\n");
+            emitText("  call void @llvm.memcpy.p0.p0.i64(ptr %out,ptr %data,i64 %bytes,i1 false)\n");
+            emitText("  store i32 %n,ptr %length\n  br label %done\nfail:\n  ret i1 false\ndone:\n  ret i1 true\n}\n");
+        } else {
+            emitText("  br i1 %empty,label %exit,label %copy\ncopy:\n  %ix = phi i32 [0,%entry],[%next,%commit]\n");
+            emitText("  %slot = getelementptr ptr,ptr %data,i32 %ix\n  %original = load ptr,ptr %slot\n");
+            emitText("  %new = call ptr @malloc(i64 ptrtoint (ptr getelementptr (");
+            storageType(e);
+            emitText(",ptr null,i32 1) to i64))\n  %null = icmp eq ptr %new,null\n  br i1 %null,label %oom,label %init\n");
+            emitText("oom:\n  call void @clyth_acquire_failed()\n  br label %rollback\ninit:\n");
+            if (denseVector(e)) {
+                emitText("  store {ptr,i32,i32} zeroinitializer,ptr %new\n  call void @");
+                denseSymbol(e,"v_copy","copy");
+                emitText("(ptr %new,ptr %original)\n  %err = call i32 @clyth_failed()\n  %ok = icmp eq i32 %err,0\n");
+            } else {
+                emitText("  %result = call ptr @f.");
+                methodSymbol(directoryCopyMethod[i]);
+                emitText("(ptr %new,ptr %original)\n  %ok = icmp ne ptr %result,null\n");
+            }
+            emitText("  br i1 %ok,label %append,label %discard\ndiscard:\n  call void @free(ptr %new)\n  br label %rollback\n");
+            // Preserve the first copy hook before attempting to allocate the
+            // destination directory. No user code observes the unpublished
+            // count. On failure ix is exactly the committed prefix to destroy.
+            emitText("append:\n  %first = icmp eq i32 %ix,0\n  br i1 %first,label %reserve,label %commit\n");
+            emitText("reserve:\n  %space = call i1 @dense.reserve(ptr %dst,i32 %n,i64 8)\n  br i1 %space,label %commit,label %reject\n");
+            emitText("reject:\n  call void @");
+            copyElementDrop(e);
+            emitText("(ptr %new)\n  call void @free(ptr %new)\n  br label %rollback\n");
+            emitText("commit:\n  %out = load ptr,ptr %dst\n  %pos = getelementptr ptr,ptr %out,i32 %ix\n");
+            emitText("  store ptr %new,ptr %pos\n  %next = add i32 %ix,1\n  %full = icmp eq i32 %next,%n\n");
+            emitText("  br i1 %full,label %publish,label %copy\npublish:\n  store i32 %n,ptr %length\n  br label %exit\n");
+            emitText("rollback:\n  store i32 %ix,ptr %length\n  call void @dir.cleanup.");
+            emitNumber(t);
+            emitText("(ptr %dst)\n  call void @storage.drop(ptr %dst)\n  ret i1 false\nexit:\n  ret i1 true\n}\n");
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// Directory returns move the native descriptor through the regular output
+// operand. Members were placed independently when inserted and preserve
+// their addresses. A wholly owned result needs no caller backing contract.
+int32 verifyDirectoryResults() {
+    int32 f=0;
+    while (f<declType.size()) {
+        int32 t=declType[f];
+        if (declKind[f]==1) { if (directory(t)) {
+                int32 item=element(t);
+                cursor=declName[f];
+                if (isBorrow(item)) { return error("returned directory needs an element backing contract"); }
+                if (carriesViews(item)) { return error("returned directory needs a captured element contract"); }
+            } }
+        f=f+1;
+    }
+    return 0;
+}

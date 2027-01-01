@@ -1,0 +1,41 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-kubernetes
+
+string argument(view<ProcessControl> process,int32 n) {
+    Vector<uint8> out=new Vector<uint8>(); int32 i=0; int32 c=process.argumentByte(n,i);
+    while (c>=0) { out.push(cast<uint8>(c)); i=i+1; c=process.argumentByte(n,i); }
+    return string_from_bytes(out);
+}
+int32 portNumber(string text) {
+    if (text.length<1 || text.length>5) { raise KubeError.Configuration("expected TCP port"); }
+    int32 n=0; int32 i=0;
+    while (i<cast<int32>(text.length)) {
+        int32 digit=cast<int32>(text[i])-48;
+        if (digit<0 || digit>9) { raise KubeError.Configuration("expected decimal port"); }
+        n=n*10+digit; i=i+1;
+    }
+    return n;
+}
+int32 main() {
+    try {
+        ProcessControl process=new ProcessControl(); string dns=argument(process,1);
+        int32 port=portNumber(argument(process,2)); string ca=argument(process,3); string ns=argument(process,4);
+        uint32 address=kubeIPv4(argument(process,5));
+        Vector<uint8> root=new Vector<uint8>(); readBytes(ca,root);
+        KubeClientCertificateEndpoint endpoint=new KubeClientCertificateEndpoint(address,dns,port,root.transfer(),argument(process,6),argument(process,7));
+        endpoint.setClientIntermediate(argument(process,8));
+        Set<string> visited=new Set<string>(); string next=""; string firstVersion=""; int32 pages=0;
+        while (pages<100) {
+            KubePodPage page=endpoint.listPods(ns,50,next);
+            if (pages==0) { firstVersion=page.resourceVersion; }
+            else { if (page.resourceVersion!=firstVersion) { raise KubeError.Pagination("list resourceVersion changed"); } }
+            int32 i=0; while (i<page.names.size()) { emitText(page.names[i]); emitByte(10); i=i+1; }
+            pages=pages+1; next=page.next;
+            if (next=="") { return 0; }
+            if (visited.contains(next)) { raise KubeError.Pagination("repeated continuation token"); }
+            visited.add(next);
+        }
+        raise KubeError.Pagination("page limit exceeded");
+    } catch (Exception fault) { emitText(fault.identity+": "+fault.message); emitByte(10); return 1; }
+}

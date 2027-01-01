@@ -1,0 +1,49 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Portable session state references a trace by content, not by a filename to open or execute.
+struct CdbSession {
+    int32 cursor; string source; int32 line;
+    void save(view<CdbTrace> trace,string path) {
+        if (this.cursor<0 || this.cursor>=trace.count() || this.line<1 ||
+            this.source.length<1 || this.source.length>4096) { raise CdbError.Format("invalid session cursor or breakpoint"); }
+        Vector<uint8> out=[67,68,66,83,1];
+        uint64 hash=trace.fingerprint(); int32 i=0;
+        while (i<8) { out.push(cast<uint8>(hash)); hash=hash/256; i=i+1; }
+        cdbPutWord(out,this.cursor); cdbPutWord(out,this.line); cdbPutText(out,this.source);
+        FileStream file=new FileStream(path,"wb");
+        if (file.write(out,0,out.size())!=out.size()) { raise CdbError.IO("short session write"); }
+        file.close();
+    }
+}
+CdbSession cdbLoadSession(view<CdbTrace> trace,string path) {
+    FileStream file=new FileStream(path,"rb");
+    Vector<uint8> raw=new Vector<uint8>(); int32 i=0;
+    while (i<4122) { raw.push(0); i=i+1; }
+    int32 size=file.read(raw,0,4122); file.close();
+    if (size<26 || size>4121 || raw[0]!=67 || raw[1]!=68 || raw[2]!=66 || raw[3]!=83 || raw[4]!=1) {
+        raise CdbError.Format("invalid CDBS v1 session");
+    }
+    uint64 hash=0; i=12;
+    while (i>=5) { hash=hash*256+cast<uint64>(raw[i]); i=i-1; }
+    if (hash!=trace.fingerprint()) { raise CdbError.Format("session belongs to another trace"); }
+    CdbSession s=new CdbSession(); s.cursor=cdbWord(raw,13); s.line=cdbWord(raw,17);
+    int32 len=cdbWord(raw,21);
+    if (s.cursor>=trace.count() || s.line<1 || len!=size-25) { raise CdbError.Format("invalid session payload"); }
+    s.source=cdbReadText(raw,21); return s;
+}
+void cdbVerifyBranch(view<CdbTrace> original,view<CdbTrace> altered,int32 step,string value) {
+    if (step<0 || step>=original.count() || step>=altered.count()) { raise CdbError.Replay("missing branch input"); }
+    if (original.scopesClosed() && !altered.scopesClosed()) {
+        raise CdbError.Replay("branch of a complete recording still has unfinished frames");
+    }
+    int32 i=0;
+    while (i<=step) {
+        CdbEvent a=original.event(i); CdbEvent b=altered.event(i);
+        if (i==step) {
+            if (a.kind!=8 || b.value!=value) { raise CdbError.Replay("branch input mismatch"); }
+            a.value=value;
+        }
+        if (!cdbSame(a,b)) { raise CdbError.Replay("branch prefix mismatch"); }
+        i=i+1;
+    }
+}

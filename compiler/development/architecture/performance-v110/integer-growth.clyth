@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Check integer growth against an independent model of the live keys.
+// The fourth distribution uses multiples of a Fibonacci number. With the
+// default multiplicative hash these initially spill into adjacent groups.
+int32 sampleKey(int32 i,int32 pattern) {
+    if (pattern==0) { return i-10000; }
+    if (pattern==1) { return cast<int32>(cast<uint64>(i)*2654435761); }
+    if (pattern==2) { return i*65536; }
+    if (pattern==3) { return i*75025; }
+    uint64 x=cast<uint64>(i)*2654435761;
+    return cast<int32>(bit_xor(cast<uint32>(x),cast<uint32>(bit_and(x,4294967295)/65536)));
+}
+
+bool checkTable(int32 pattern) {
+    Map<int32,int32> m=new Map<int32,int32>();
+    Set<int32> s=new Set<int32>();
+    int32 i=0;
+    while (i<20000) {
+        int32 key=sampleKey(i,pattern);
+        if (!m.insert(key,i+1) || !s.add(key)) { return false; }
+        if (m.insert(key,0) || s.add(key)) { return false; }
+        if (m.get(key)!=i+1 || !s.contains(key)) { return false; }
+        if (bit_and(i,7)==5) {
+            int32 gone=sampleKey(i-3,pattern);
+            if (!s.remove(gone) || !m.remove(gone)) { return false; }
+        }
+        if (i==100) {
+            m.reserve(600);
+            s.reserve(600);
+        }
+        i=i+1;
+    }
+    if (m.size()!=17500 || s.size()!=17500) { return false; }
+    i=0;
+    while (i<20000) {
+        int32 k=sampleKey(i,pattern);
+        if (bit_and(i,7)==2) {
+            if (m.contains_key(k) || m.get(k)!=0 || s.contains(k)) { return false; }
+            if (!s.add(k)) { return false; }
+        } else {
+            if (m.get(k)!=i+1 || !s.contains(k)) { return false; }
+        }
+        m.put(k,20000-i);
+        i=i+1;
+    }
+    Map<int32,int32> saved=m.deepCopy();
+    Set<int32> members=s.deepCopy();
+    m.clear();
+    s.clear();
+    if (!m.empty() || !s.empty()) { return false; }
+    i=0;
+    while (i<20000) {
+        int32 k=sampleKey(i,pattern);
+        if (!members.contains(k) || saved.get(k)!=20000-i) { return false; }
+        i=i+1;
+    }
+    // Compare the complete iteration order against the original provider.
+    Vector<int32> keys=saved.snapshotKeys();
+    Vector<int32> items=members.values();
+    if (keys.size()!=20000 || items.size()!=20000) { return false; }
+    i=0; while(i<20000) {
+        emitNumber(keys[i]);
+        emitByte(32);
+        emitNumber(items[i]);
+        emitByte(10);
+        i=i+1;
+    }
+    return true;
+}
+
+int32 sharedIndex=0;
+int32 advanceIndex() {
+    sharedIndex=sharedIndex+1;
+    return sharedIndex+1;
+}
+
+int32 main() {
+    int32 i=0;
+    while (i<5) {
+        if (!checkTable(i)) {
+            return 1;
+        }
+        i=i+1;
+    }
+    // A callee can update a global before the right operand is read.
+    while (sharedIndex<10) { if (advanceIndex()!=sharedIndex+1) { return 2; } }
+    Map<int32,string> labels=new Map<int32,string>();
+    Map<uint64,int64> wide=new Map<uint64,int64>();
+    i=0; while(i<1000) {
+        labels.put(i,"saved");
+        wide.put(cast<uint64>(i)*4294967296,cast<int64>(i)+1);
+        i=i+1;
+    }
+    i=0; while(i<1000) {
+        if (labels.get(i)!="saved" || wide.get(cast<uint64>(i)*4294967296)!=cast<int64>(i)+1) { return 3; }
+        i=i+1;
+    }
+    return 0;
+}

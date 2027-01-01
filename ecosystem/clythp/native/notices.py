@@ -12,8 +12,8 @@ import tarfile
 ROOT=Path(__file__).resolve().parents[3]
 
 
-def notices(output):
-    record=next(r for r in json.loads((ROOT/'ExternalLicenses.json').read_bytes())['components']
+def notices(output, record=None):
+    record=record or next(r for r in json.loads((ROOT/'ExternalLicenses.json').read_bytes())['components']
                 if r['id']=='openssl')
     pin=record['vendoredFiles'][0]
     source=ROOT/pin['path']

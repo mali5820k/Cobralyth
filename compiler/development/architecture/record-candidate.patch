@@ -1,0 +1,98 @@
+--- a/stdlib/collections/buckets.clyth
++++ b/stdlib/collections/buckets.clyth
+@@ -178,27 +178,41 @@
+         intrinsic_InlineBody();
+         intrinsic_for_plain(K) { return this.groupedIndex(key,hash); }
+         intrinsic_for_owned(K) {
+-        if(this.count==0) { return -1; }
++            return cast<int32>(this.recordCandidate(key,hash,true))-1;
++        }
++    }
++    intrinsic_for_owned(K) {
++    // Boost group15 candidate iteration. Clyth callers select either the
++    // control slot or the matching row at specialization time.
++    private uint64 recordCandidate(Q key,uint64 hash,bool slotResult) {
++        intrinsic_InlineBody();
++        if(this.count==0) { return 0; }
+         int32 groups=this.cap/16; int32 group=this.groupStart(hash,groups);
+         uint32 tag=this.matchWord(hash); int32 step=0;
+         while(step<groups) {
+-            int32 base=group*16; uint64 ctrl=this.controls(this.tags,cast<uint64>(group));
++            uint64 ctrl=this.controls(this.tags,cast<uint64>(group));
+             uint32 matched=bit_and(intrinsic_MatchAlignedPattern16(ctrl,tag),32767);
+-            if (matched!=0) { intrinsic_PrefetchRead(this.payloadGroup(this.origin(this.data,this.tags),cast<uint64>(group))); }
+-            while(matched!=0) {
+-                int32 i=base+intrinsic_LowestLane(matched);
+-                if(this.matches(this.address(this.data,this.tags,i),key,hash)) { return i; }
+-                matched=bit_and(matched,matched-1);
+-            }
+-            if(bit_and(intrinsic_SpanLoad(ctrl+15,uint8),this.overflowMask(hash))==0) { return -1; }
++            if (matched!=0) {
++                intrinsic_PrefetchRead(this.payloadGroup(this.origin(this.data,this.tags),cast<uint64>(group)));
++                while(matched!=0) {
++                    int32 lane=intrinsic_LowestLane(matched);
++                    uint64 base=this.payloadGroup(this.origin(this.data,this.tags),cast<uint64>(group));
++                    uint64 row=intrinsic_SpanOffset(base,cast<uint64>(lane),this.width());
++                    if (this.matches(row,key,hash)) {
++                        if (slotResult) { return cast<uint64>(group*16+lane+1); }
++                        // Reload only when equality has observable table effects.
++                        uint64 current=this.payloadGroup(this.origin(this.data,this.tags),cast<uint64>(group));
++                        return intrinsic_SpanOffset(current,cast<uint64>(lane),this.width());
++                    }
++                    matched=bit_and(matched,matched-1);
++                }
++            }
++            if(bit_and(intrinsic_SpanLoad(ctrl+15,uint8),this.overflowMask(hash))==0) { return 0; }
+             step=step+1; group=bit_and(group+step,groups-1);
+         }
+-        return -1;
+-        }
+-    }
+-    // Payload-address projection for a lookup with primitive equality. The
+-    // tested row is also the returned row. Keep rare further candidates and
+-    // overflow groups out of the first-group hit path.
++        return 0;
++    }
++    }
+     private uint64 matchedRow(int32 group,int32 lane,Q key,uint64 hash) {
+         uint64 row=intrinsic_SpanOffset(this.payloadGroup(this.origin(this.data,this.tags),cast<uint64>(group)),cast<uint64>(lane),this.width());
+         if (this.matches(row,key,hash)) { return row; }
+@@ -258,8 +272,27 @@
+         intrinsic_InlineBody();
+         intrinsic_for_plain(K) { return this.firstCandidate(key,hash,false); }
+         intrinsic_for_owned(K) {
+-            int32 i=this.find(key,hash); if (i<0) { return 0; }
+-            return this.address(this.data,this.tags,i);
++            // Keep the row already validated by equality. In a collision
++            // chain compute its group address once for all candidate lanes.
++            if (this.count==0) { return 0; }
++            int32 groups=this.cap/16; int32 group=this.groupStart(hash,groups);
++            uint32 tag=this.matchWord(hash); int32 step=0;
++            while (step<groups) {
++                uint64 ctrl=this.controls(this.tags,cast<uint64>(group));
++                uint32 matched=bit_and(intrinsic_MatchAlignedPattern16(ctrl,tag),32767);
++                if (matched!=0) {
++                    uint64 base=this.payloadGroup(this.origin(this.data,this.tags),cast<uint64>(group));
++                    intrinsic_PrefetchRead(base);
++                    while (matched!=0) {
++                        uint64 row=intrinsic_SpanOffset(base,cast<uint64>(intrinsic_LowestLane(matched)),this.width());
++                        if (this.matches(row,key,hash)) { return row; }
++                        matched=bit_and(matched,matched-1);
++                    }
++                }
++                if (bit_and(intrinsic_SpanLoad(ctrl+15,uint8),this.overflowMask(hash))==0) { return 0; }
++                step=step+1; group=bit_and(group+step,groups-1);
++            }
++            return 0;
+         }
+     }
+     private int32 groupedIndex(Q key,uint64 hash) {
+@@ -685,7 +718,7 @@
+         private bool insertMissing(Q key,intrinsic_for_plain(V) { V } intrinsic_for_owned(V) { view<V> } value,uint64 hash) {
+             intrinsic_for_integer(K) { intrinsic_for_plain(V) { intrinsic_InlineBody(); } }
+             intrinsic_for_owned(V) { intrinsic_OutlineBody(); }
+-            intrinsic_for_noninteger(K) { intrinsic_for_plain(V) { intrinsic_OutlineBody(); } }
++            intrinsic_for_noninteger(K) { intrinsic_for_plain(V) { intrinsic_for_owned(K) { intrinsic_InlineBody(); } intrinsic_for_plain(K) { intrinsic_OutlineBody(); } } }
+             K k=key; V v=value; this.room(hash); int32 slot=this.claim(hash);
+             uint64 dst=this.address(this.data,this.tags,slot); uint64 addr=dst+this.keyOffset();
+             intrinsic_for_plain(K) { intrinsic_SpanPlace(addr,k); }

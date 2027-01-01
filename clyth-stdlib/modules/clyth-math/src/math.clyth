@@ -1,0 +1,238 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-FileCopyrightText: 2011-2021 Flatmush, Petteri Aimonen & libfixmath AUTHORS
+// SPDX-License-Identifier: MIT
+// Arithmetic, root, trig, exp and log adapt libfixmath eb9220c57e477e822357e28f86c909f381a5e751.
+// See licenses/libfixmath.txt and UPSTREAM_PROVENANCE.md for the exact port boundary.
+module-semantics: share-by-default
+exception MathError { Range, Domain, Empty, Shape, Singular }
+
+int32 mathOne() { return 65536; }
+int32 mathPi() { return 205887; }
+int32 mathChecked(int64 value) {
+    if (value>2147483647 || value< -2147483647) { raise MathError.Range("Q16.16 result outside supported range"); }
+    return cast<int32>(value);
+}
+int32 mathRounded(int64 n,int64 d) {
+    if (d==0) { raise MathError.Domain("Division by zero"); }
+    if (d< -9223372036854775807 || n< -9223372036854775807) { raise MathError.Range("Minimum int64 outside rounding domain"); }
+    if (d<0) { d=0-d; n=0-n; }
+    int64 whole=n/d;
+    int64 rem=n%d;
+    int64 half=d/2+d%2;
+    if (rem>=half && d>1) { whole=whole+1; }
+    if (rem<=0-half && d>1) { whole=whole-1; }
+    return mathChecked(whole);
+}
+int32 mathInt(int32 n) { return mathChecked(cast<int64>(n)*65536); }
+int32 mathRatio(int32 n,int32 d) { return mathRounded(cast<int64>(n)*65536,cast<int64>(d)); }
+int32 mathAdd(int32 a,int32 b) { return mathChecked(cast<int64>(a)+cast<int64>(b)); }
+int32 mathSub(int32 a,int32 b) { return mathChecked(cast<int64>(a)-cast<int64>(b)); }
+int32 mathMul(int32 a,int32 b) { return mathRounded(cast<int64>(a)*cast<int64>(b),65536); }
+int32 mathDiv(int32 a,int32 b) { return mathRatio(a,b); }
+
+int32 mathSqrt(int32 x) {
+    if (x<0) { raise MathError.Domain("Square root requires a nonnegative value"); }
+    // Same restoring square root with a widened remainder in one pass.
+    int64 n=cast<int64>(x)*65536;
+    int64 root=0; int64 bit=cast<int64>(1073741824)*65536;
+    while (bit>n) { bit=bit/4; }
+    while (bit>0) {
+        if (n>=root+bit) { n=n-root-bit; root=root/2+bit; }
+        else { root=root/2; }
+        bit=bit/4;
+    }
+    if (n>root) { root=root+1; }
+    return mathChecked(root);
+}
+
+int32 mathReduce(int32 x) {
+    int32 angle=x%411775*256+(x/411775)*10991/256;
+    if (angle>52707179) { return angle-105414357; }
+    if (angle< -52707179) { return angle+105414357; }
+    return angle;
+}
+int32 mathFoldSin(int32 angle) {
+    if (angle>26353589) { angle=52707179-angle; }
+    else { if (angle< -26353589) { angle= -52707179-angle; } }
+    int32 term=mathRounded(cast<int64>(angle),256);
+    int32 square=mathMul(term,term);
+    int32 y=term;
+    term=mathMul(term,square); y=y-term/6;
+    term=mathMul(term,square); y=y+term/120;
+    term=mathMul(term,square); y=y-term/5040;
+    term=mathMul(term,square); y=y+term/362880;
+    term=mathMul(term,square); y=y-term/39916800;
+    if (y>65536) { return 65536; }
+    if (y< -65536) { return -65536; }
+    return y;
+}
+int32 mathSin(int32 x) { return mathFoldSin(mathReduce(x)); }
+int32 mathCos(int32 x) {
+    int32 angle=mathReduce(x);
+    if (angle<0) { angle=0-angle; }
+    return mathFoldSin(26353589-angle);
+}
+int32 mathTan(int32 x) { return mathDiv(mathSin(x),mathCos(x)); }
+int32 mathExp(int32 x) {
+    if (x==0) { return 65536; }
+    if (x==65536) { return 178145; }
+    if (x>=681391) { raise MathError.Range("Exponential exceeds Q16.16"); }
+    if (x<= -772243) { return 0; }
+    if (x< -655360) {
+        int32 half=mathExp(x/2);
+        return mathMul(half,half);
+    }
+    bool negative=x<0;
+    if (negative) { x=0-x; }
+    int64 rem=cast<int64>(x)*4096;
+    int64 scale=16384;
+    while (rem>=186065279) { rem=rem-186065279; scale=scale/2; }
+    int32 r=cast<int32>(rem);
+    int32 term=r;
+    int64 sum=268435456+rem;
+    int32 i=2;
+    while (term!=0) {
+        term=mathMul(term/4096,r)+mathMul(term%4096,r)/4096;
+        term=(term+i/2)/i;
+        sum=sum+cast<int64>(term);
+        i=i+1;
+    }
+    int32 result=mathRounded(sum*4,scale);
+    if (negative) { return mathDiv(65536,result); }
+    return result;
+}
+int32 mathLog(int32 x) {
+    if (x<=0) { raise MathError.Domain("Logarithm requires a positive value"); }
+    int32 guess=131072; int32 scaling=0;
+    while (x>6553600) { x=mathDiv(x,3578144); scaling=scaling+262144; }
+    while (x<65536) { x=x*2; scaling=scaling-45426; }
+    int32 count=0;
+    while (count<11) {
+        int32 e=mathExp(guess);
+        int32 delta=mathDiv(x-e,e);
+        if (delta>196608) { delta=196608; }
+        guess=guess+delta;
+        if (delta>= -1 && delta<=1) { break; }
+        count=count+1;
+    }
+    return guess+scaling;
+}
+
+// Decimal conversion, vector operations and numerical methods are Clyth code.
+string mathText(int32 value,int32 digits) {
+    if (digits<0 || digits>6) { raise MathError.Domain("Choose 0 to 6 decimal places"); }
+    int64 scale=1; int32 i=0;
+    while (i<digits) { scale=scale*10; i=i+1; }
+    int64 n=cast<int64>(value);
+    if (n<0) { n=0-n; }
+    n=(n*scale+32768)/65536;
+    Vector<uint8> bytes=new Vector<uint8>();
+    if (value<0 && n!=0) { bytes.push(45); }
+    int64 divisor=scale;
+    while (n/divisor>=10) { divisor=divisor*10; }
+    while (divisor>0) {
+        bytes.push(cast<uint8>(48+n/divisor%10));
+        if (divisor==scale && digits>0) { bytes.push(46); }
+        divisor=divisor/10;
+    }
+    return string_from_bytes(bytes);
+}
+int32 mathMean(view<Vector<int32>> xs) {
+    if (xs.size()==0) { raise MathError.Empty("Mean needs at least one observation"); }
+    int64 total=0; int32 i=0;
+    while (i<xs.size()) { total=total+cast<int64>(xs[i]); i=i+1; }
+    return mathRounded(total,cast<int64>(xs.size()));
+}
+int32 mathVariance(view<Vector<int32>> xs,bool sample) {
+    int32 m=mathMean(xs); int32 n=xs.size();
+    if (sample) { n=n-1; }
+    if (n<1) { raise MathError.Empty("Sample variance needs two observations"); }
+    int64 total=0; int32 i=0;
+    while (i<xs.size()) {
+        int64 delta=cast<int64>(xs[i])-cast<int64>(m);
+        if (delta>2147483647 || delta< -2147483647) { raise MathError.Range("Deviation too large"); }
+        total=total+(delta*delta+32768)/65536;
+        if (total>cast<int64>(n)*2147483647) { raise MathError.Range("Variance too large"); }
+        i=i+1;
+    }
+    return mathRounded(total,cast<int64>(n));
+}
+int32 mathDot(view<Vector<int32>> a,view<Vector<int32>> b) {
+    if (a.size()!=b.size()) { raise MathError.Shape("Dot product requires equal lengths"); }
+    int32 i=0; int64 total=0;
+    while (i<a.size()) {
+        total=total+cast<int64>(mathMul(a[i],b[i]));
+        i=i+1;
+    }
+    return mathChecked(total);
+}
+// Row-major square matrix. Partial pivoting and back substitution on copies.
+Vector<int32> mathSolve(view<Vector<int32>> matrix,view<Vector<int32>> rhs) {
+    int32 n=rhs.size();
+    if (n<1 || n>46340 || matrix.size()!=n*n) { raise MathError.Shape("Expected a nonempty square system"); }
+    Vector<int32> a=matrix.deepCopy();
+    Vector<int32> y=rhs.deepCopy();
+    int32 k=0;
+    while (k<n) {
+        int32 pivot=k; int64 size=0;
+        int32 i=k;
+        while (i<n) {
+            int64 mag=cast<int64>(a[i*n+k]); if (mag<0) { mag=0-mag; }
+            if (mag>size) { size=mag; pivot=i; }
+            i=i+1;
+        }
+        if (size==0) { raise MathError.Singular("Zero pivot at working precision"); }
+        int32 j=k;
+        if (pivot!=k) {
+            while (j<n) {
+                int32 tmp=a[pivot*n+j]; a[pivot*n+j]=a[k*n+j]; a[k*n+j]=tmp; j=j+1;
+            }
+            int32 value=y[pivot]; y[pivot]=y[k]; y[k]=value;
+        }
+        i=k+1;
+        while (i<n) {
+            int32 factor=mathDiv(a[i*n+k],a[k*n+k]);
+            j=k+1;
+            while (j<n) {
+                a[i*n+j]=mathSub(a[i*n+j],mathMul(factor,a[k*n+j])); j=j+1;
+            }
+            y[i]=mathSub(y[i],mathMul(factor,y[k]));
+            i=i+1;
+        }
+        k=k+1;
+    }
+    while (k>0) {
+        k=k-1; int32 j=k+1;
+        while (j<n) { y[k]=mathSub(y[k],mathMul(a[k*n+j],y[j])); j=j+1; }
+        y[k]=mathDiv(y[k],a[k*n+k]);
+    }
+    return y;
+}
+int32 mathDerivative(int32(int32) f,int32 x,int32 h) {
+    if (h<=0) { raise MathError.Domain("Positive derivative step required"); }
+    int32 right=f(mathAdd(x,h)); int32 left=f(mathSub(x,h));
+    return mathRounded((cast<int64>(right)-cast<int64>(left))*65536,cast<int64>(h)*2);
+}
+int32 mathIntegral(int32(int32) f,int32 a,int32 b,int32 steps) {
+    if (steps<2 || steps>8192 || steps%2!=0) { raise MathError.Domain("Simpson integration requires 2 to 8192 even steps"); }
+    int64 width=cast<int64>(b)-cast<int64>(a);
+    int64 total=0; int32 i=0;
+    while (i<=steps) {
+        int32 x=mathRounded(cast<int64>(a)*cast<int64>(steps)+width*cast<int64>(i),cast<int64>(steps));
+        int32 weight=1;
+        if (i>0 && i<steps) { weight=2; if (i%2==1) { weight=4; } }
+        total=total+cast<int64>(weight)*cast<int64>(f(x));
+        i=i+1;
+    }
+    int32 average=mathRounded(total,cast<int64>(steps)*3);
+    return mathRounded(cast<int64>(average)*width,65536);
+}
+int32 mathRk4Step(int32(int32,int32) slope,int32 x,int32 y,int32 h) {
+    int32 mid=mathAdd(x,h/2);
+    int32 a=mathMul(h,slope(x,y));
+    int32 b=mathMul(h,slope(mid,mathAdd(y,a/2)));
+    int32 c=mathMul(h,slope(mid,mathAdd(y,b/2)));
+    int32 d=mathMul(h,slope(mathAdd(x,h),mathAdd(y,c)));
+    int64 sum=cast<int64>(a)+cast<int64>(b)*2+cast<int64>(c)*2+cast<int64>(d);
+    return mathAdd(y,mathRounded(sum,6));
+}
