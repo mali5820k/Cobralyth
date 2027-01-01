@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+import clyth-math
+import clyth-gui
+import clyth-plot
+
+void tile(Vector<uint8> frame,int32 x,int32 y,int32 w,int32 h,string heading) {
+    plotCheck(guiWidget(frame,"panel",0,x,y,w,h,"",0));
+    plotCheck(guiWidget(frame,"heading",0,x+14,y+10,w-28,32,heading,0));
+}
+int32 main() {
+    FileStream input=new FileStream("/dev/stdin","rb");
+    FileStream display=new FileStream("/dev/stdout","wb");
+    GuiInput event=new GuiInput();
+    Vector<uint8> frame=new Vector<uint8>(); frame.reserve(64000);
+    PlotChart graph=new PlotChart(); PlotChart phase=new PlotChart(); PlotChart counts=new PlotChart();
+    PlotSeries signal=new PlotSeries(); PlotSeries envelope=new PlotSeries(); PlotSeries pairs=new PlotSeries();
+    int32 setting=2; bool light=false;
+    while (true) {
+        int32 width=event.width; int32 height=event.height;
+        guiStudio(frame,light);
+        if (width<700 || height<580 || width>32000 || height>32000) {
+            plotCheck(guiWidget(frame,"label",0,16,16,460,32,"Resize the window to at least 700 by 580.",0));
+        } else {
+            signal.clear(); envelope.clear(); pairs.clear();
+            int32 damping=mathRatio(setting*setting+1,32);
+            int32 i=0;
+            while (i<=384) {
+                int32 x=mathRatio(i,32);
+                int32 level=mathExp(0-mathMul(damping,x));
+                int32 angle=mathMul(mathPi(),x);
+                int32 y=mathMul(level,mathCos(angle));
+                signal.add(x,y);
+                if (i%4==0) { envelope.add(x,level); }
+                if (i%2==0) { pairs.add(y,mathMul(level,mathSin(angle))); }
+                i=i+1;
+            }
+            Vector<int32> bins=plotHistogram(signal.ys,-65536,65536,24);
+            int32 maxCount=0; i=0;
+            while (i<bins.size()) { if (bins[i]>maxCount) { maxCount=bins[i]; } i=i+1; }
+            maxCount=(maxCount/8+1)*8;
+            plotCheck(guiWidget(frame,"eyebrow",0,18,11,260,20,"CLYTH   /   PLOT",0));
+            plotCheck(guiWidget(frame,"title",0,18,31,315,38,"Damped oscillation",0));
+            int32 controls=width-360;
+            plotCheck(guiWidget(frame,"muted",0,controls,13,160,22,"Damping",0));
+            i=1;
+            while (i<=3) {
+                string caption="Low"; if (i==2) { caption="Medium"; } if (i==3) { caption="High"; }
+                string role="button"; if (i==setting) { role="primary"; }
+                plotCheck(guiWidget(frame,role,i,controls+8+(i-1)*82,39,76,30,caption,0));
+                i=i+1;
+            }
+            string theme="Light"; if (light) { theme="Dark"; }
+            plotCheck(guiWidget(frame,"button",4,width-99,39,75,30,theme,0));
+            int32 topHeight=(height-146)*55/100;
+            int32 lower=topHeight+100;
+            int32 box=(width-64)/2;
+            int32 bottom=height-lower-44;
+            tile(frame,24,84,width-48,topHeight,"Amplitude over time");
+            plotCheck(guiSwatch(frame,width-288,109,16,3,0));
+            plotCheck(guiWidget(frame,"muted",0,width-273,98,100,24,"Signal",0));
+            plotCheck(guiSwatch(frame,width-174,109,16,3,2));
+            plotCheck(guiWidget(frame,"muted",0,width-157,98,126,24,"Envelope",0));
+            graph.bounds(36,130,width-72,topHeight-54);
+            graph.range(0,mathInt(12),-65536,65536);
+            graph.axes(frame,6,4,1);
+            graph.series(frame,envelope,2,false); graph.series(frame,signal,0,false);
+            tile(frame,24,lower,box,bottom,"Phase portrait");
+            phase.bounds(32,lower+44,box-16,bottom-50);
+            phase.range(-65536,65536,-65536,65536); phase.axes(frame,4,4,1);
+            phase.series(frame,pairs,1,true);
+            tile(frame,40+box,lower,box,bottom,"Amplitude distribution");
+            counts.bounds(48+box,lower+44,box-16,bottom-50);
+            counts.range(-65536,65536,0,mathInt(maxCount)); counts.axes(frame,4,4,1);
+            counts.bars(frame,bins,3);
+            plotCheck(guiWidget(frame,"muted",0,18,height-38,width-36,30,
+                "385 samples    /    32 Hz    /    12 seconds    /    decay rate "+mathText(damping,3)+" per second",0));
+        }
+        if (!guiShow(frame,input,display,event)) { return 2; }
+        if (event.kind==0) { return 0; }
+        if (event.kind==1 && event.id>=1 && event.id<=3) { setting=event.id; }
+        if (event.kind==1 && event.id==4) { light=!light; }
+    }
+    return 0;
+}

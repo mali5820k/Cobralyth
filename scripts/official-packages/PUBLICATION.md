@@ -1,8 +1,8 @@
 # Publish the official Clyth package registry
 
-This handoff contains the canonical clyth-repo-store.json index and the exact, previously qualified source and notice assets. The registry metadata points to each package’s own GitHub release. The package source, compatibility requirements, dependencies, original licenses and checksums are independently reviewable.
+The package directory contains the canonical clyth-repo-store.json index and the exact, previously qualified source and notice assets. The registry metadata points to each package’s own GitHub release. The package source, compatibility requirements, dependencies, original licenses and checksums are independently reviewable.
 
-Start with RELEASE-COMMANDS.md and publication-plan.json in the handoff root. The commands select the owner and repository already named in that handoff. The SDK's clythp.config.example.json is a configuration example. Review and merge its source entry with any existing user configuration.
+Start with RELEASE-COMMANDS.md and publication-plan.json in the output directory. The commands select the owner and repository already named in that handoff. The SDK's clythp.config.example.json is a configuration example. Review and merge its source entry with any existing user configuration.
 
 1. Check SHA256SUMS before preparing repositories. Each source package can rebuild its ZIP and notice companion under the installed SDK using its own build-release.py.
 2. Review the complete release source and independently verify its assets. The prepared source for each tag can live under source/ in the independent repository, preserving existing project README and license files. Source for historical native TLS tags is kept separate.

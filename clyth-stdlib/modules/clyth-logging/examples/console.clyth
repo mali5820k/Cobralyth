@@ -1,0 +1,7 @@
+import clyth-logging
+int32 main() {
+    stdout.println("Hello, world!");
+    Vector<string> files=["settings.json"];
+    stderr.printf("Could not load %s\n",files);
+    return 0;
+}

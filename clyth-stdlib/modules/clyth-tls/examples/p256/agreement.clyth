@@ -1,0 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+int32 main() {
+    SecretBytes alice = p256Generate();
+    SecretBytes bob = p256Generate();
+    Vector<uint8> alicePublic = p256Public(alice);
+    Vector<uint8> bobPublic = p256Public(bob);
+    SecretBytes left = p256Shared(alice, bobPublic);
+    SecretBytes right = p256Shared(bob, alicePublic);
+    if (left.size() != 32 || right.size() != 32) { return 1; }
+    int32 i = 0;
+    while (i < 32) {
+        if (left.get(i) != right.get(i)) { return 2; }
+        i = i + 1;
+    }
+    return 0;
+}

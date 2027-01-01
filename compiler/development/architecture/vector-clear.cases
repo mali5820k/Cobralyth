@@ -1,0 +1,560 @@
+
+[normal] plain | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[stop] plain | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+    break;
+}
+return trace * 10 + rows.size();
+
+[early] plain | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+    return trace * 10 + rows.size();
+}
+return trace * 10 + rows.size();
+
+[skip] plain | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+    continue;
+}
+return trace * 10 + rows.size();
+
+[repeat] plain | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[conditional] plain | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    if (i == 1) {
+        rows.clear();
+    }
+}
+return trace * 10 + rows.size();
+
+[nested] plain | 1 21 1 21 1 21
+BIND Row saved = rows[0];
+int32 value = saved.id;
+while (i<n) {
+    i = i + 1;
+    int32 j = 0;
+    while (j<n) {
+        j = j + 1;
+        rows.clear();
+    }
+}
+return value;
+
+[before] plain | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    if (i == 1) {
+        BIND Row old = rows[0];
+        if (old.id != 1) {
+            return 88;
+        }
+        rows.clear();
+    }
+}
+return trace * 10 + rows.size();
+
+[alias] plain | 1 21 1 21 1 21
+BIND Row saved = rows[0];
+int32 value = saved.id;
+while (i<n) {
+    i = i + 1;
+    BIND Vector<Row> group = rows;
+    group.clear();
+}
+return value;
+
+[if] plain | 2 21 210 21 210 21
+if (n>0) {
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[branch-return] plain | 1 21 21 21 21 21
+BIND Row saved = rows[0];
+if (n>0) {
+    rows.clear();
+    return trace;
+}
+return saved.id;
+
+[else] plain | 1 21 21 21 21 21
+BIND Row saved = rows[0];
+if (n>0) {
+    rows.clear();
+}
+else{
+    return saved.id;
+}
+return trace;
+
+[arm-stale] plain | CLY2101
+BIND Row saved = rows[0];
+if (n>0) {
+    rows.clear();
+}
+return saved.id;
+
+[stale] plain | CLY2101
+while (i<n) {
+    i = i + 1;
+    BIND Row old = rows[0];
+    rows.clear();
+    return old.id;
+}
+return trace * 10 + rows.size();
+
+[backedge] plain | CLY1000
+BIND Row old = rows[0];
+while (i<n) {
+    i = i + 1;
+    if (old.id != 1) {
+        return 9;
+    }
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[throw] plain | 2 21 99 21 99 21
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+    raise Stop.Done("exit");
+}
+return trace * 10 + rows.size();
+
+[before-throw] plain | 2 21 99 21 99 21
+while (i<n) {
+    i = i + 1;
+    if (i == 1) {
+        raise Stop.Done("exit");
+    }
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[refill] plain | 3 321 211 213 211 213
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+}
+Row third = new Row();
+third.id = 3;
+rows.push(third);
+return trace * 10 + rows.size();
+
+[empty] empty | 0 0 0 0 0 0
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[buffers] dense | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[buffer-stale] dense | CLY2101
+while (i<n) {
+    i = i + 1;
+    BIND Row old = rows[0];
+    BIND Vector<int32> data = old.data;
+    rows.clear();
+    return data[0];
+}
+return trace * 10 + rows.size();
+
+[loop-saved] plain | 1 21 21 21 21 21
+BIND Row saved = rows[0];
+while (i<n) {
+    rows.clear();
+    return trace;
+}
+return saved.id;
+
+[cleared-return] plain | CLY2101
+BIND Row saved = rows[0];
+while (i<n) {
+    rows.clear();
+    return saved.id;
+}
+return 0;
+
+[earlier-read] plain | 1 21 1 21 1 21
+BIND Row saved = rows[0];
+while (i<n) {
+    i = saved.id;
+    rows.clear();
+    return i;
+}
+return saved.id;
+
+[conditional-both] plain | CLY2101
+BIND Row saved = rows[0];
+if (n>0) {
+    rows.clear();
+}
+else{
+    rows.clear();
+}
+return saved.id;
+
+[different] plain | 3 321 3 213 3 213
+Vector<Row> other = new Vector<Row>();
+Row target = new Row();
+target.id = 3;
+other.push(target);
+BIND Row live = other[0];
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+}
+return live.id;
+
+[fresh] plain | 3 321 3 213 3 213
+if (n>0) {
+    rows.clear();
+}
+Row third = new Row();
+third.id = 3;
+rows.push(third);
+BIND Row latest = rows[rows.size()-1];
+return latest.id;
+
+[empty-refill] plain | 2 21 211 213 21331 21333
+while (i<n) {
+    rows.clear();
+    Row third = new Row();
+    third.id = 3;
+    rows.push(third);
+    i = i + 1;
+}
+return trace * 10 + rows.size();
+
+[borrowed-entry] plain | CLY1000
+BIND Row saved = rows[0];
+while (i<n) {
+    rows.clear();
+    i = i + 1;
+}
+return saved.id;
+
+[wrapped] holder | CLY2101
+BIND Row saved = rows[0];
+Holder box = new Holder();
+box.row = saved;
+if (n>0) {
+    rows.clear();
+}
+return box.row.id;
+
+[exceptional] plain | CLY2101
+BIND Row saved = rows[0];
+try{
+    rows.clear();
+    raise Stop.Done("exit");
+}
+catch (Stop.Done e) {
+    return saved.id;
+}
+return 0;
+
+[stale-on-alias] plain | CLY2101
+BIND Row saved = rows[0];
+BIND Vector<Row> dst = rows;
+if (n>0) {
+    dst.clear();
+}
+return saved.id;
+
+[after-break] plain | 1 21 21 21 21 21
+while (i<n) {
+    rows.clear();
+    break;
+}
+if (rows.size() == 0) {
+    return trace;
+}
+BIND Row fresh = rows[0];
+return fresh.id;
+
+[last] plain | 1 21 1 21 1 21
+BIND Row saved = rows[0];
+int32 value = saved.id;
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+}
+return value;
+
+[continued] plain | 1 21 1 21 1 21
+BIND Row saved = rows[0];
+int32 value = saved.id;
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+    continue;
+}
+return value;
+
+[again] plain | CLY1000
+BIND Row saved = rows[0];
+int32 value = saved.id;
+while (i<n) {
+    i = i + 1;
+    value = saved.id;
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[alias-live] plain | CLY1000
+BIND Row saved = rows[0];
+int32 value = saved.id;
+BIND Row still = saved;
+while (i<n) {
+    i = i + 1;
+    value = still.id;
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[condition] plain | CLY1000
+BIND Row saved = rows[0];
+int32 value = saved.id;
+while (i<n && saved.id>0) {
+    i = i + 1;
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[outer] plain | CLY1000
+BIND Row saved = rows[0];
+int32 value = saved.id;
+while (i<n) {
+    i = i + 1;
+    value = saved.id;
+    int32 j = 0;
+    while (j<n) {
+        j = j + 1;
+        rows.clear();
+    }
+}
+return trace * 10 + rows.size();
+
+[after] plain | CLY1000
+BIND Row saved = rows[0];
+int32 value = saved.id;
+while (i<n) {
+    i = i + 1;
+    rows.clear();
+}
+return saved.id;
+
+[captured] holder | CLY1000
+BIND Row saved = rows[0];
+int32 value = saved.id;
+Holder box = new Holder();
+box.row = saved;
+while (i<n) {
+    i = i + 1;
+    value = box.row.id;
+    rows.clear();
+}
+return trace * 10 + rows.size();
+
+[per-iteration-nested] plain | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    int32 j = 0;
+    while (j<2) {
+        j = j + 1;
+        rows.clear();
+    }
+}
+return trace * 10 + rows.size();
+
+[per-iteration-alias] plain | 2 21 210 21 210 21
+while (i<n) {
+    i = i + 1;
+    BIND Vector<Row> dst = rows;
+    dst.clear();
+}
+return trace * 10 + rows.size();
+
+[last-on-break] plain | 1 21 1 21 1 21
+BIND Row saved = rows[0];
+int32 value = saved.id;
+while (i < n) {
+    value = saved.id;
+    rows.clear();
+    break;
+}
+return value;
+
+[expired-on-break] plain | CLY2101
+BIND Row saved = rows[0];
+while (i < n) {
+    i = saved.id;
+    rows.clear();
+    break;
+}
+return saved.id;
+
+[inner-break] plain | CLY1000
+BIND Row saved = rows[0];
+while (i < n) {
+    i = i + 1;
+    while (i < n) {
+        int32 value = saved.id;
+        rows.clear();
+        break;
+    }
+}
+return trace;
+
+[replace-after-loop] plain | 3 321 3 213 3 213
+BIND Row saved = rows[0];
+Row other = new Row();
+other.id = 3;
+while (i < n) {
+    i = i + 1;
+    rows.clear();
+}
+REBIND saved = other;
+return saved.id;
+
+[work-before-rebind] plain | 3 321 3 213 3 213
+BIND Row saved = rows[0];
+Row other = new Row();
+other.id = 3;
+while (i < n) {
+    i = i + 1;
+    rows.clear();
+}
+i = i + 1;
+REBIND saved = other;
+return saved.id;
+
+[possible-rebind] plain | CLY1000
+BIND Row saved = rows[0];
+Row other = new Row();
+while (i < n) {
+    i = i + 1;
+    rows.clear();
+}
+if (n == 1) { REBIND saved = other; }
+return saved.id;
+
+[read-before-rebind] plain | CLY1000
+BIND Row saved = rows[0];
+Row other = new Row();
+while (i < n) {
+    i = i + 1;
+    rows.clear();
+}
+i = saved.id;
+REBIND saved = other;
+return i;
+
+[local-return] plain | 1 21 2 21 2 21
+BIND Row saved = rows[0];
+if (n > 0) {
+    int32 answer = 2;
+    rows.clear();
+    return answer;
+}
+return saved.id;
+
+[local-fallthrough] plain | CLY2101
+BIND Row saved = rows[0];
+if (n > 0) {
+    int32 answer = 2;
+    rows.clear();
+}
+return saved.id;
+
+[throw-away] plain | 1 21 8 21 8 21
+BIND Row saved = rows[0];
+try {
+    if (n > 0) {
+        rows.clear();
+        raise Stop.Done("done");
+    }
+    return saved.id;
+} catch (Stop.Done e) {
+    return 8;
+}
+
+[throw-stale] plain | CLY2101
+BIND Row saved = rows[0];
+try {
+    if (n > 0) {
+        rows.clear();
+        raise Stop.Done("done");
+    }
+    return 1;
+} catch (Stop.Done e) {
+    return saved.id;
+}
+
+[throw-join] plain | CLY2101
+BIND Row saved = rows[0];
+try {
+    if (n > 0) {
+        rows.clear();
+        raise Stop.Done("done");
+    }
+} catch (Stop.Done e) {
+    i = 1;
+}
+return saved.id;
+
+[throw-separate] plain | 1 21 1 21 8 21
+BIND Row saved = rows[0];
+try {
+    if (n == 1) { raise Stop.Early("first"); }
+    if (n > 1) {
+        rows.clear();
+        raise Stop.Done("done");
+    }
+} catch (Stop.Early e) {
+    return saved.id;
+} catch (Stop.Done e) {
+    return 8;
+}
+return saved.id;
+
+[throw-either] plain | CLY2101
+BIND Row saved = rows[0];
+try {
+    if (n == 1) { raise Stop.Done("first"); }
+    if (n > 1) {
+        rows.clear();
+        raise Stop.Done("done");
+    }
+} catch (Stop.Done e) {
+    return saved.id;
+}
+return 1;

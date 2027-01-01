@@ -1,0 +1,14 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-math
+struct Square { uint64 value(uint64 x) { return f64Mul(x,x); } }
+int32 main() {
+    Square square=new Square();
+    uint64 root=f64Sqrt(f64FromInt(2));
+    uint64 slope=f64Derivative<Square>(square,f64FromInt(3),f64Ratio(1,1024));
+    uint64 area=f64Integral<Square>(square,f64FromInt(0),f64FromInt(1),64);
+    emitText(f64Text(root,15)+"\n");
+    emitText(f64Text(slope,2)+"\n");
+    emitText(f64Text(area,15)+"\n");
+    return 0;
+}

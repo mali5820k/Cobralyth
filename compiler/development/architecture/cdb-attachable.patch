@@ -1,0 +1,24 @@
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -582,6 +582,7 @@
+             shutil.copy2(d/'reference',d/'debug')
+         else:
+             run(zig,'cc','-target','x86_64-linux-musl','-static','-O0','-g','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-Wno-override-module',
++                *(['-DCLYTH_CDB_ATTACHABLE=1'] if args.attachable else []),
+                 'debug.ll',here.parent.parent/'lib/clyth/cdb/channel.c',*inputs,'-pthread','-o','debug',env=env)
+         if not args.symbols:
+             for pos,fields in watches.items():
+@@ -635,10 +636,13 @@
+     p.add_argument('--symbols',action='store_true',help='keep the production executable and separate optimized line information')
+     p.add_argument('--watch',action='append',default=[],metavar='LINE:NAME',help='describe a local integer at a selected site (availability depends on optimization)')
+     p.add_argument('-o','--output',type=Path,required=True);p.add_argument('--module',action='append',default=[])
++    p.add_argument('--attachable',action='store_true',help='allow same-user CDB attachment when launching this debug companion directly')
+     p.add_argument('--debug-module', action='append', default=[], metavar='NAME[=SOURCE]')
+     p.add_argument('--compiler' ,type=Path,default=Path(os.environ.get('CLYTHC') or default_compiler))
+     sys.path.insert(0,str(here.parent.parent/'lib/clyth/cdb'))
+     args=p.parse_args()
++    if args.attachable and (args.symbols or args.no_source):
++        p.error('--attachable requires a debug build with embedded source')
+     try:
+         try:build(args)
+         except ValueError as error:

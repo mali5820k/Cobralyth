@@ -2,7 +2,13 @@
 // plaintext handler; HPACK, streams, the scheduler and flow control live in h2wire.
 import h2wire
 struct Peer {
-    TcpSocket socket; H2Session http; uint64 token; uint64 timer; int32 interest; int32 nextFree;
+    TcpSocket socket;
+    H2Session http;
+    uint64 token;
+    uint64 timer;
+    uint64 deadline;
+    int32 interest;
+    int32 nextFree;
 }
 int32 serveRequest(view<Peer> peer,int32 at) {
     peer.http.respond(at,200,"text/plain","Hello, World!","h2o/2.3.0-DEV@8c95f06");
@@ -44,7 +50,10 @@ struct PlaintextLoop {
             this.vacant=p.nextFree; p.nextFree=0; p.interest=1; this.sequence=this.sequence+1;
             if (this.sequence<=1) { return 1; }
             p.token=this.sequence; if (this.poll.watch(p.socket,p.token,1)!=0) { return 1; }
-            this.live.put(p.token,at); p.timer=timers.create(p.token); timers.arm(p.timer,now+10000);
+            this.live.put(p.token,at);
+            p.timer=timers.create(p.token);
+            p.deadline=now+10000;
+            timers.arm(p.timer,p.deadline);
         }
         return 0;
     }
@@ -69,8 +78,17 @@ struct PlaintextLoop {
                 int32 at=this.live.get(token); if (at==0) { continue; }
                 view<Peer> p=this.peers[at]; int32 interest=pump(p,events);
                 if (interest<0) { this.closePeer(at,timers); continue; }
-                timers.cancel(p.timer); uint64 timeout=10000; if (interest==4) { timeout=60000; }
-                timers.arm(p.timer,now+timeout);
+                // Match the SDK listener. Activity in the same millisecond
+                // often leaves the deadline unchanged. Switching between
+                // reading and a blocked write still changes the timeout.
+                uint64 timeout=10000;
+                if (interest==4) { timeout=60000; }
+                uint64 deadline=now+timeout;
+                if (p.deadline!=deadline) {
+                    timers.cancel(p.timer);
+                    p.deadline=deadline;
+                    timers.arm(p.timer,deadline);
+                }
                 if (interest!=p.interest) {
                     if (this.poll.modify(p.socket,token,interest)!=0) { this.closePeer(at,timers); }
                     else { p.interest=interest; }

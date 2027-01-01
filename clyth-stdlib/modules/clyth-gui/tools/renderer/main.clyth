@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Preserves the Clyth frame exchange and input meanings from graphics@0.1.0
+// sources/adapter/graphics.c, Copyright (c) 2022 Muhammad H. Ali (MIT).
+// The native Clyth event dispatcher and vertex-stream interface are new.
+
+
+import clyth-gui
+
+bool gpuRead(view<FileStream> file,view<Vector<uint8>> bytes,int32 length) {
+    bytes.resize(length); int32 at=0;
+    while (at<length) {
+        int32 n=file.read(bytes,at,length-at);
+        if (n<=0) {
+            if (at==0 && n==0) { return false; }
+            raise GraphicsError("Truncated renderer input");
+        }
+        at=at+cast<int32>(n);
+    }
+    return true;
+}
+void gpuWrite(view<FileStream> file,view<Vector<uint8>> bytes) {
+    int32 at=0;
+    while (at<bytes.size()) {
+        int32 n=file.write(bytes,at,bytes.size()-at);
+        if (n<=0) { raise GraphicsError("Renderer output closed"); }
+        at=at+cast<int32>(n);
+    }
+    file.flush();
+}
+bool gpuReadScene(view<FileStream> app,view<GpuScene> scene,view<Vector<uint8>> data,view<Vector<uint8>> word) {
+    if (!gpuRead(app,word,4)) { return false; }
+    int32 length=guiSignedWord(word,0);
+    if (length<4 || length>1048576 || !gpuRead(app,data,length)) { raise GraphicsError("Invalid scene length"); }
+    scene.decode(data); return true;
+}
+int32 main() {
+    FileStream system=new FileStream("/dev/stdin","rb");
+    FileStream gpu=new FileStream("/dev/stdout","wb");
+    FileStream app=new FileStream("/dev/fd/3","rb");
+    FileStream events=new FileStream("/dev/fd/4","wb");
+    GpuScene scene=new GpuScene();
+    Vector<uint8> data=new Vector<uint8>(); Vector<uint8> word=new Vector<uint8>();
+    Vector<uint8> packet=new Vector<uint8>(); Vector<uint8> outgoing=new Vector<uint8>();
+    if (!gpuReadScene(app,scene,data,word)) { return 0; }
+    bool first=true;
+    ProcessControl process=new ProcessControl();
+    GpuControl caption=new GpuControl(); Vector<uint8> label=new Vector<uint8>();
+    int32 at=0; int32 ch=process.argumentByte(1,0);
+    while (ch>=0 && at<512) { label.push(cast<uint8>(ch)); at=at+1; ch=process.argumentByte(1,at); }
+    caption.text=string_from_bytes(label);
+    int32 bar=0; int32 hot=0; bool maximized=false;
+    while (gpuRead(system,packet,28)) {
+        int32 raw=guiSignedWord(packet,0); int32 code=guiSignedWord(packet,4); int32 value=guiSignedWord(packet,8);
+        int32 x=guiSignedWord(packet,12); int32 y=guiSignedWord(packet,16);
+        int32 w=guiSignedWord(packet,20); int32 h=guiSignedWord(packet,24);
+        if (w<1 || h<1 || w>32767 || h>32767) { raise GraphicsError("Platform window dimensions are out of range"); }
+        int32 kind=-1; int32 target=0; bool dirty=first; first=false;
+        if (raw==1) {
+            bar=0; if ((code==1 || code==2) && h>32) { bar=32; }
+            maximized=code==2;
+        }
+        h=h-bar; y=y-bar;
+        if (bar>0 && raw>=2 && raw<=5) {
+            int32 targetButton=0;
+            if (y<0 && y>= -32 && x>=w-132 && x<w) { targetButton=(w-1-x)/44+1; }
+            if (targetButton!=hot) { hot=targetButton; dirty=true; }
+        }
+        if (raw==9 && scene.animated) { kind=2; value=1; }
+        if (raw==0) { kind=0; }
+        if (raw!=0 && (raw==1 || w!=scene.width || h!=scene.height)) {
+            kind=2; scene.width=w; scene.height=h; dirty=true;
+        }
+        if (raw>=2 && raw<=5) {
+            int32 hit=scene.hit(x,y);
+            if (hit!=scene.hover) { scene.hover=hit; dirty=true; }
+        }
+        if (raw==2 && scene.down>0) {
+            int32 held=scene.indexOf(scene.down);
+            if (held>=0 && scene.controls[held].role==24) { kind=1; target=scene.down; }
+        }
+        if (raw==3) { scene.down=scene.hover; scene.focused=scene.hover; dirty=true; }
+        if (raw==4) {
+            if (scene.down>0 && scene.down==scene.hover) { kind=1; target=scene.hover; }
+            scene.down=0; dirty=true;
+        }
+        if (raw==5) { kind=3; target=scene.hover; }
+        if (raw==6) {
+            if (code==100) { scene.tab(value!=0); dirty=true; }
+            else {
+                int32 current=scene.indexOf(scene.focused);
+                if (current>=0) {
+                    target=scene.focused;
+                    if ((code==0 || code==2) && scene.controls[current].role!=17) { kind=1; value=0; }
+                    else { kind=5; value=code; }
+                }
+            }
+        }
+        if (raw==7) {
+            int32 current=scene.indexOf(scene.focused);
+            if (current>=0 && scene.controls[current].role==17) { kind=4; target=scene.focused; }
+        }
+        if (kind>=0 && (scene.studio || kind==0 || kind==1)) {
+            outgoing.clear();
+            if (scene.studio) {
+                guiWord(outgoing,kind); guiWord(outgoing,target); guiWord(outgoing,value);
+                guiWord(outgoing,x); guiWord(outgoing,y); guiWord(outgoing,w); guiWord(outgoing,h);
+            } else { guiWord(outgoing,target); }
+            gpuWrite(events,outgoing);
+            if (kind==0 || !gpuReadScene(app,scene,data,word)) { return 0; }
+            dirty=true;
+        }
+        word.clear();
+        if (dirty) {
+            scene.mesh.offsetY=bar; scene.draw();
+            if (bar>0) { scene.titleBar(caption,hot,maximized); }
+            int32 size=scene.mesh.bytes.size();
+            int32 hitIndex=scene.indexOf(scene.hover);
+            if (hitIndex>=0 && scene.controls[hitIndex].role==17) { size=size+536870912; }
+            if (scene.animated) { size=size+1073741824; }
+            guiWord(word,size); gpuWrite(gpu,word); gpuWrite(gpu,scene.mesh.bytes);
+        } else { guiWord(word,0); gpuWrite(gpu,word); }
+    }
+    return 0;
+}

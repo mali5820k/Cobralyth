@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-gui
+
+int32 main() {
+    GuiStyleSheet sheet=new GuiStyleSheet("examples/gui/dashboard.style");
+    GuiWindow window=new GuiWindow();
+    int32 root=window.root();
+    window.stack(root,false,16,8);
+    window.center(root,true);
+    int32 title=window.label(root,"Ready to save");
+    int32 save=window.button(root,"Save");
+    window.size(title,240,32);
+    window.size(save,240,36);
+    sheet.applyTheme(window);
+    sheet.apply(window,root,"workspace");
+    sheet.apply(window,title,"heading");
+    sheet.apply(window,save,"confirm");
+    FileStream events=new FileStream("/dev/stdin","rb");
+    FileStream display=new FileStream("/dev/stdout","wb");
+    GuiInput event=new GuiInput();
+    while (true) {
+        int32 action=window.drive(events,display,event);
+        if (action<0 || action==save) { return 0; }
+    }
+    return 0;
+}

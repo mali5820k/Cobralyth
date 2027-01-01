@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-kubernetes
+
+string argument(view<ProcessControl> process,int32 n) {
+    Vector<uint8> out=new Vector<uint8>(); int32 i=0; int32 c=process.argumentByte(n,i);
+    while (c>=0) { out.push(cast<uint8>(c)); i=i+1; c=process.argumentByte(n,i); }
+    return string_from_bytes(out);
+}
+int32 portNumber(string text) {
+    if (text.length<1 || text.length>5) { raise KubeError.Configuration("expected TCP port"); }
+    int32 n=0; int32 i=0;
+    while (i<cast<int32>(text.length)) {
+        int32 digit=cast<int32>(text[i])-48;
+        if (digit<0 || digit>9) { raise KubeError.Configuration("expected decimal port"); }
+        n=n*10+digit; i=i+1;
+    }
+    return n;
+}
+// Read a single bearer credential from standard input. It never appears in argv or logs.
+SecretBytes inputToken() {
+    SecretBytes scratch=new SecretBytes(8193); int32 n=scratch.readFile("/dev/stdin");
+    if (n>0 && scratch.get(n-1)==10) { n=n-1; }
+    if (n==0 || n>8192) { raise KubeError.Configuration("expected one credential of at most 8192 bytes"); }
+    SecretBytes out=new SecretBytes(n); int32 i=0;
+    while (i<n) { out.set(i,scratch.get(i)); i=i+1; }
+    return out.transfer();
+}
+int32 main() {
+    try {
+        ProcessControl process=new ProcessControl(); string dns=argument(process,1);
+        int32 port=portNumber(argument(process,2)); string ca=argument(process,3); string ns=argument(process,4);
+        uint32 address=kubeIPv4(argument(process,5));
+        Vector<uint8> root=new Vector<uint8>(); readBytes(ca,root);
+        SecretBytes credential=inputToken();
+        KubeEndpoint endpoint=new KubeEndpoint(address,dns,port,root.transfer(),credential.transfer());
+        string since=argument(process,6);
+        if (since!="") {
+            KubePodWatch watch=endpoint.watchPods(ns,since,5); KubeWatchEvent event=watch.next();
+            emitText(event.type+" "+event.name+" "+event.resourceVersion); emitByte(10); watch.cancel();
+            try { KubeWatchEvent more=watch.next(); return 4; } catch (KubeError.Pagination closed) {}
+            return 0;
+        }
+        Set<string> visited=new Set<string>(); string next=""; string firstVersion=""; int32 pages=0;
+        while (pages<100) {
+            KubePodPage page=endpoint.listPods(ns,50,next);
+            if (pages==0) { firstVersion=page.resourceVersion; }
+            else { if (page.resourceVersion!=firstVersion) { raise KubeError.Pagination("list resourceVersion changed"); } }
+            int32 i=0; while (i<page.names.size()) { emitText(page.names[i]); emitByte(10); i=i+1; }
+            pages=pages+1; next=page.next;
+            if (next=="") { return 0; }
+            if (visited.contains(next)) { raise KubeError.Pagination("repeated continuation token"); }
+            visited.add(next);
+        }
+        raise KubeError.Pagination("page limit exceeded");
+    } catch (Exception fault) { emitText(fault.identity+": "+fault.message); emitByte(10); return 1; }
+}

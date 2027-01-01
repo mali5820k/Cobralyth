@@ -1,0 +1,360 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cdb
+import clyth-cli
+
+void consoleHelp() {
+    emitText("files    show FILE[:LINE[-END]]    show FUNCTION    search TEXT\n");
+    emitText("breakpoint add [name] FILE:LINE [if (condition)]    breakpoint rm ID|NAME|FILE:LINE\nbreakpoints\n");
+    emitText("variable add [name] EXPRESSION    variable rm NAME|EXPRESSION\n");
+    emitText("variable --cond_stop add [name] if (condition)    variables\n");
+    emitText("inspect PATH    expand a live object, private field or vector element\n");
+    emitText("show EXPRESSION    locals    stack    threads    thread switch ID|main|current\n");
+    emitText("start    resume    step [into|over|out|forward|backward]    stop    exit\n");
+    emitText("timeline    goto NUMBER    live    Ctrl+C pauses at the next prepared statement\n");
+}
+void displayLocals(view<Snapshot> snap) {
+    int32 i=0;
+    while (i<snap.names.size()) {
+        emitText("    "); cdbPrint(snap.names[i]); emitText("   "); cdbPrint(snap.types[i]);
+        emitText("   "); emitText(snap.displayed(i)); emitByte(10); i=i+1;
+    }
+    if (i==0) { emitText("No available locals here.\n"); }
+}
+struct History {
+    Vector<string> rows;
+    Vector<string> stacks;
+    Vector<int32> line;
+    Vector<int32> worker;
+    int32 cursor;
+    // First stop at which this thread no longer has an instrumented frame.
+    // Keep the earlier intervals available when moving back in a recording.
+    Vector<int32> until;
+    Vector<int32> latest;
+    Vector<string> lastRow;
+    Vector<string> lastStack;
+    int32 mainId;
+    void observe(string row,view<Snapshot> snap,bool closed,bool store) {
+        int32 t=snap.thread;
+        while (this.latest.size()<=t) {
+            this.latest.push(-1); this.lastRow.push(""); this.lastStack.push("");
+        }
+        if (closed) {
+            if (this.latest[t]>=0) { this.until[this.latest[t]]=this.rows.size(); }
+            this.lastRow[t]=""; this.lastStack[t]=""; this.latest[t]= -1;
+        }
+        if (snap.line==0) { return; }
+        if (shortFn(firstCmd(snap.frames))=="main") { this.mainId=t; }
+        if (store) {
+            this.append(row,snap); this.until.push(262144); this.latest[t]=this.cursor;
+        } else {
+            this.lastRow[t]=row; this.lastStack[t]=snap.frames;
+        }
+    }
+    // Restore the last observed locals without moving the timeline cursor.
+    void selectAt(view<SourceMap> map,int32 t,view<Snapshot> snap) {
+        if (t<=0 || t>=this.latest.size()) { raise CdbError.Format("no observation for that thread"); }
+        string row=this.lastRow[t]; string frames=this.lastStack[t];
+        if (this.rows.size()>0) {
+            int32 j=this.cursor;
+            while (j>=0) {
+                if (this.worker[j]==t) {
+                    if (this.until[j]>this.cursor) { row=this.rows[j]; frames=this.stacks[j]; }
+                    break;
+                }
+                j=j-1;
+            }
+        }
+        if (row=="") { raise CdbError.Format("no observation for that thread at this stop"); }
+        CallPaths temporary=new CallPaths();
+        temporary.frames.resize(t+1); temporary.depth.resize(t+1); temporary.frames[t]=frames;
+        while (frames!="") { temporary.depth[t]=temporary.depth[t]+1; frames=tailCmd(frames); }
+        temporary.decode(map,row,snap);
+    }
+    void threads(view<SourceMap> map,int32 selected,int32 stopped,bool playback) {
+        Vector<int32> heads=new Vector<int32>(); heads.resize(this.latest.size());
+        if (this.rows.size()>0) {
+            int32 j=0;
+            while (j<=this.cursor) {
+                if (this.until[j]>this.cursor) { heads[this.worker[j]]=j+1; }
+                else { heads[this.worker[j]]=0; }
+                j=j+1;
+            }
+        }
+        int32 t=1; bool any=false;
+        while (t<this.latest.size()) {
+            string row=this.lastRow[t]; string stack=this.lastStack[t];
+            if (heads[t]>0) { row=this.rows[heads[t]-1]; stack=this.stacks[heads[t]-1]; }
+            if (row!="") {
+                if (t==selected) { emitText(" -> "); } else { emitText("    "); }
+                emitText("Thread "); emitNumber(t);
+                if (t==this.mainId) { emitText(" (main)"); }
+                if (t!=stopped) { emitText("  last observed"); }
+                else { if (playback) { emitText("  recorded"); } else { emitText("  paused"); } }
+                emitText("  "); cdbPrint(shortFn(firstCmd(stack))); emitText("  ");
+                cdbPrint(map.target(cdbNumber(firstCmd(tailCmd(tailCmd(row)))))); emitByte(10);
+                any=true;
+            }
+            t=t+1;
+        }
+        if (!any) { emitText("No thread observations yet. Type start.\n"); }
+    }
+    void append(string row,view<Snapshot> snap) {
+        if (this.rows.size()>=262144) { raise CdbError.Limit("recording exceeds 262144 stops"); }
+        this.rows.push(row); this.stacks.push(snap.frames); this.line.push(snap.line); this.worker.push(snap.thread);
+        this.cursor=this.rows.size()-1;
+    }
+    Snapshot read(view<SourceMap> map,int32 n) {
+        if (this.rows.size()==0) { return new Snapshot(); }
+        if (n<0 || n>=this.rows.size()) { raise CdbError.Format("outside recorded history"); }
+        CallPaths paths=new CallPaths(); Snapshot snap=new Snapshot();
+        int32 t=this.worker[n]; paths.frames.resize(t+1); paths.depth.resize(t+1);
+        paths.frames[t]=this.stacks[n]; paths.decode(map,this.rows[n],snap);
+        this.cursor=n; return snap;
+    }
+    void list(view<SourceMap> map) {
+        int32 i=0;
+        while (i<this.rows.size()) {
+            if (i==this.cursor) { emitText(" -> "); } else { emitText("    "); }
+            emitNumber(i+1); emitText("  Thread "); emitNumber(this.worker[i]);
+            emitText("  "); cdbPrint(map.target(this.line[i])); emitByte(10); i=i+1;
+        }
+    }
+}
+struct Console {
+    SourceMap map;
+    Rules rules;
+    ConsoleInput editor;
+    History history;
+    CallPaths paths;
+    int32 mode;
+    int32 thread;
+    int32 depth;
+    bool attached;
+    bool record;
+    bool replay;
+    bool verify;
+    bool dump;
+    bool tui;
+    void location(string why,view<Snapshot> snap,bool live,view<FileStream> stream,view<FileStream> commands) {
+        cdbPrint(why); emitText("  "); cdbPrint(this.map.target(snap.line));
+        emitText("  "); cdbPrint(shortFn(firstCmd(snap.frames))); emitText("  Thread "); emitNumber(snap.thread); emitByte(10);
+        this.map.listing(snap.line,true);
+        this.rules.showVars(snap,true,live,stream,commands);
+    }
+    void inspect(string cmd,string args,view<Snapshot> snap) {
+        if (cmd=="help") { consoleHelp(); return; }
+        if (cmd=="files") { this.map.printFiles(); return; }
+        if (cmd=="search") { this.map.search(args); return; }
+        if (cmd=="show") {
+            if (args=="") { if (snap.line>0) { this.map.listing(snap.line,true); } else { this.map.show(this.map.file,0); } return; }
+            if (this.map.indexOf(args)>=0 || locateText(args,":")>0 || this.map.resolve(args)>0) { this.map.show(args,snap.line); return; }
+            bool found=false; int32 i=0;
+            while (i<snap.names.size()) {
+                if (beginsCmd(snap.names[i],args+".") || beginsCmd(snap.names[i],args+"[")) {
+                    cdbPrint(snap.names[i]); emitText(" = "); emitText(snap.displayed(i)); emitByte(10); found=true;
+                }
+                i=i+1;
+            }
+            if (found) { return; }
+            ReadExpression v=new ReadExpression(); v.evaluate(args,snap);
+            cdbPrint(args); emitText(" = "); emitText(v.display()); emitByte(10); return;
+        }
+        if (cmd=="breakpoints" && args=="") { this.rules.printPoints(this.map); return; }
+        if (cmd=="breakpoint" || cmd=="variable") { this.rules.change(cmd=="breakpoint",args,this.map,snap); return; }
+        if (cmd=="locals") { displayLocals(snap); return; }
+        if (cmd=="stack") {
+            string rest=snap.frames;
+            while (rest!="") { emitText("    "); cdbPrint(shortFn(firstCmd(rest))); emitByte(10); rest=tailCmd(rest); }
+            return;
+        }
+        if (cmd=="timeline") { this.history.list(this.map); return; }
+        raise CdbError.Format("unknown command. Type help");
+    }
+    int32 prompt(view<FileStream> keys,view<Snapshot> current,view<FileStream> stream,view<FileStream> commands) {
+        int32 selected=0; bool requested=false;
+        while (true) {
+            try {
+                int32 stopped=current.thread;
+                if (this.history.rows.size()>0) { stopped=this.history.worker[this.history.cursor]; }
+                if (selected==0) { selected=stopped; }
+                Snapshot shown=new Snapshot();
+                if (selected>0) { this.history.selectAt(this.map,selected,shown); }
+                string text=this.editor.ask(keys,this.map,this.rules,shown);
+                if (text=="") { continue; }
+                string cmd=firstCmd(text); string args=tailCmd(text);
+                if (text=="detach") {
+                    if (!this.attached) { raise CdbError.Format("detach requires cdb attach PID"); }
+                    emitText("Detached. The program continues.\n"); return -1;
+                }
+                if (text=="exit" || text=="quit" || text=="stop") { return -1; }
+                bool playback=this.replay || this.history.cursor+1<this.history.rows.size();
+                if (text=="threads") { this.history.threads(this.map,selected,stopped,playback); continue; }
+                if (cmd=="thread") {
+                    string choice=tailCmd(args);
+                    if (firstCmd(args)!="switch" || choice=="") { raise CdbError.Format("thread switch ID|main|current"); }
+                    int32 t=0;
+                    if (choice=="main") { t=this.history.mainId; }
+                    else { if (choice=="current") { t=stopped; } else { t=cdbNumber(choice); } }
+                    Snapshot target=new Snapshot(); this.history.selectAt(this.map,t,target);
+                    selected=t; requested=true;
+                    string label="Last observed";
+                    if (t==stopped) { label="Paused"; if (playback) { label="Recorded"; } }
+                    this.location(label,target,!playback && t==current.thread,stream,commands); continue;
+                }
+                if (text=="start") {
+                    if (current.line!=0) { raise CdbError.Format("already started. Use resume"); }
+                    if (this.replay || this.tui) { return 1; }
+                    return 0;
+                }
+                if (text=="step backward" || text=="back" || text=="live" || cmd=="goto" ||
+                    ((text=="step forward" || text=="step") && this.history.cursor+1<this.history.rows.size())) {
+                    if (this.history.rows.size()==0) { raise CdbError.Format("no history. Start with --record FILE"); }
+                    int32 n=this.history.cursor-1;
+                    if (text=="live") { n=this.history.rows.size()-1; }
+                    if (cmd=="goto") { n=cdbNumber(args)-1; }
+                    if (text=="step forward" || text=="step") { n=this.history.cursor+1; }
+                    Snapshot prior=this.history.read(this.map,n); selected=prior.thread; requested=false; this.location("Recorded",prior,!this.replay && n==this.history.rows.size()-1 && prior.thread==current.thread,stream,commands); continue;
+                }
+                if (cmd=="step" || text=="resume" || text=="continue") {
+                    if (current.line==0) { raise CdbError.Format("type start first"); }
+                    if (this.history.cursor+1<this.history.rows.size()) { raise CdbError.Format("use live to return to the latest stop"); }
+                    if (cmd!="step") { return 0; }
+                    this.thread=selected; this.depth=shown.depth;
+                    if (args=="" || args=="into" || args=="forward") {
+                        if (requested) { return 4; }
+                        return 1;
+                    }
+                    if (args=="over") { return 2; }
+                    if (args=="out") { return 3; }
+                    raise CdbError.Format("step into, over, out, forward or backward");
+                }
+                bool live=!playback && selected==current.thread && current.line>0;
+                if (cmd=="variables" && args=="") {
+                    this.rules.showVars(shown,false,live,stream,commands);
+                    continue;
+                }
+                if (cmd=="inspect" || (cmd=="show" && args!="" && live)) {
+                    if (!live) {
+                        raise CdbError.Format("inspect needs the live reporting thread. Use show for recorded values");
+                    }
+                    if (this.map.indexOf(args)<0 && (cmd=="inspect" || shown.find(args)<0 || shown.types[shown.find(args)]=="string")) {
+                        if (livePathCmd(args,"",stream,commands)) { continue; }
+                    }
+                    if (cmd=="inspect") { raise CdbError.Format("unavailable live path. Check the name, lifetime and index"); }
+                }
+                this.inspect(cmd,args,shown);
+            } catch (Exception err) { emitText("cdb: "); cdbPrint(err.message); emitByte(10); }
+        }
+        return -1;
+    }
+    int32 runSession(string events,string requests) {
+        FileStream stream=new FileStream(events,"rb");
+        FileStream commands=new FileStream(requests,"wb");
+        FileStream keys=new FileStream("/dev/stdin","rb");
+
+        this.map.load(stream);
+        emitText("CDB  /  "); cdbPrint(this.map.file); emitText("  "); emitNumber(this.map.positions.size()); emitText(" executable lines\n");
+        if (this.attached) {
+            emitText("Connecting at the next statement. Type detach to leave the program running.\n");
+            this.mode=1;
+        } else { if (!this.verify) { emitText("Ready. Type start or help.\n");
+        Snapshot empty=new Snapshot();
+        this.mode=this.prompt(keys,empty,stream,commands); } }
+        CdbTrace trace=new CdbTrace();
+        Vector<int32> parents=[0]; Vector<int32> tops=[0];
+        while (this.mode>=0) {
+            if (!this.replay) { commands.writeText("c"); commands.flush(); }
+            string row=lineCmd(stream);
+            if (this.attached && row=="Z detached") { emitText("Program disconnected. Exit status unavailable.\n"); return 0; }
+            if (this.attached && row=="Z unavailable") { return 2; }
+            if (row=="Z stop") {
+                Vector<uint8> more=[0];
+                if (!this.replay || stream.read(more,0,1)!=0) { raise CdbError.Format("invalid end of recording"); }
+                if (this.dump) { this.history.list(this.map); }
+                emitText("Recording ended at a user stop.\n"); return 0;
+            }
+            if (beginsCmd(row,"X ")) {
+                int32 j=1;
+                while (j<this.paths.depth.size()) {
+                    if (this.paths.depth[j]!=0) { raise CdbError.Format("unclosed frame at program exit"); }
+                    j=j+1;
+                }
+                if (this.replay) {
+                    Vector<uint8> extra=[0];
+                    if (stream.read(extra,0,1)!=0) { raise CdbError.Format("trailing recording data"); }
+                }
+                if (this.verify) {
+                    if (this.dump) { this.history.list(this.map); }
+                    emitText("CDBR2: "); emitNumber(this.history.rows.size()); emitText(" valid stops\n"); return 0;
+                }
+                int32 status=cdbNumber(tailCmd(row));
+                emitText("Program exit status "); emitNumber(status); emitByte(10);
+                if (this.replay && this.history.rows.size()>0) {
+                    Snapshot last=this.history.read(this.map,this.history.rows.size()-1);
+                    emitText("End of recording. Use step backward, goto or exit.\n");
+                    while (this.prompt(keys,last,stream,commands)>=0) { emitText("End of recording.\n"); }
+                }
+                return 0;
+            }
+            if (!beginsCmd(row,"R ") && !beginsCmd(row,"P ")) { raise CdbError.Format("invalid native event"); }
+            Snapshot snap=new Snapshot(); this.paths.decode(this.map,row,snap);
+            if (this.tui) {
+                int32 worker=cdbNumber(firstCmd(tailCmd(row)));
+                while (tops.size()<=worker) { tops.push(0); }
+                if (snap.line==0) {
+                    string token=firstCmd(tailCmd(tailCmd(row)));
+                    string ctl=this.map.controls[cdbNumber(token.slice(1,token.length-1))-1];
+                    if (ctl[0]==43) {
+                        parents.push(tops[worker]); tops[worker]=parents.size()-1;
+                        CdbEvent enter=cdbEvent("enter",worker,tops[worker],this.map.file,1,1);
+                        enter.name=shortFn(ctl.slice(1,ctl.length-1)); trace.record(enter);
+                    } else {
+                        CdbEvent leave=cdbEvent("leave",worker,tops[worker],this.map.file,1,1);
+                        trace.record(leave); tops[worker]=parents[tops[worker]];
+                    }
+                } else {
+                    int32 k=0;
+                    while (k<snap.names.size()) {
+                        CdbEvent local=cdbEvent("local",worker,tops[worker],this.map.filename(snap.line),this.map.localLine(snap.line),1);
+                        local.name=snap.names[k]; local.value=snap.displayed(k); trace.record(local); k=k+1;
+                    }
+                    CdbEvent step=cdbEvent("line",worker,tops[worker],this.map.filename(snap.line),this.map.localLine(snap.line),1);
+                    if (this.map.source.size()>0) { step.name=trimCmd(this.map.source[snap.line-1]); }
+                    trace.record(step);
+                }
+            }
+            bool closed=this.paths.depth[snap.thread]==0;
+            this.history.observe(row,snap,closed,this.record || this.replay);
+            if (snap.line==0) {
+                if (closed && this.mode>=2 && snap.thread==this.thread) {
+                    emitText("Thread "); emitNumber(this.thread); emitText(" left its last instrumented frame. Stepping to the next stop.\n");
+                    this.mode=1;
+                }
+                continue;
+            }
+            if (this.verify) { continue; }
+            string reason=this.rules.stopAt(snap);
+            if (row[0]==80) { reason="Paused"; }
+            if (reason=="" && (this.mode==1 || (snap.thread==this.thread &&
+                (this.mode==4 || (this.mode==2 && snap.depth<=this.depth) || (this.mode==3 && snap.depth<this.depth))))) { reason="Stopped"; }
+            if (reason!="") {
+                if (!this.replay) {
+                    commands.writeText("p"); commands.flush();
+                    if (lineCmd(stream)!="S") { raise CdbError.Format("failed to pause child threads"); }
+                }
+                this.thread=snap.thread; this.depth=snap.depth;
+                if (this.tui) {
+                    int32 action=cdbTerminal(trace,trace.count()-1,true,true,this.replay);
+                    this.mode=action-80;
+                    if (action==84) { this.mode=0; }
+                    if (action>100) { this.thread=action-100; this.mode=4; }
+                } else {
+                    this.location(reason,snap,!this.replay,stream,commands);
+                    this.mode=this.prompt(keys,snap,stream,commands);
+                }
+            }
+        }
+        return 0;
+    }
+}

@@ -18,6 +18,20 @@ type stdSymbol struct {
 var standardModules = []string{"json"}
 
 var standardSymbols = []stdSymbol{
+	{Name: "TcpSocket", Kind: 7, Signature: "TcpSocket"},
+	{Name: "PosixPoller", Kind: 7, Signature: "PosixPoller"},
+	{Name: "ChildProcess", Kind: 7, Signature: "ChildProcess"},
+	{Name: "reserve", Kind: 2, Receiver: "Vector", Signature: "Vector<T>.reserve(int32 count)", Doc: "Reserve storage without changing the length."},
+	{Name: "resize", Kind: 2, Receiver: "Vector", Signature: "Vector<T>.resize(int32 count)"},
+	{Name: "transfer", Kind: 2, Receiver: "Vector", Signature: "Vector<T>.transfer(int32 index)", Doc: "Remove and transfer ownership of an element."},
+
+	{Name: "readTextFile", Kind: 3, Signature: "string readTextFile(string path)", Doc: "Read a text file."},
+	{Name: "writeTextFile", Kind: 3, Signature: "void writeTextFile(string path, string text)", Doc: "Write text directly to a file."},
+	{Name: "emitText", Kind: 3, Signature: "void emitText(string text)", Doc: "Write to standard output."},
+	{Name: "writeLine", Kind: 2, Receiver: "FileStream", Signature: "FileStream.writeLine(string text)", Doc: "Write a line of text."},
+	{Name: "size", Kind: 2, Receiver: "Vector", Signature: "Vector<T>.size()", Doc: "Number of live elements."},
+	{Name: "push", Kind: 2, Receiver: "Vector", Signature: "Vector<T>.push(T item)", Doc: "Append an element. Growth can invalidate an element view."},
+	{Name: "clear", Kind: 2, Receiver: "Vector", Signature: "Vector<T>.clear()", Doc: "Remove all elements. Existing element views expire."},
 	{Name: "Vector", Kind: 7, Signature: "Vector<T>", Doc: "Growable sequence with checked element access."},
 	{Name: "List", Kind: 7, Signature: "List<T>", Doc: "Doubly linked sequence."},
 	{Name: "Map", Kind: 7, Signature: "Map<K,V>", Doc: "Associative collection with independent copy and value ownership."},

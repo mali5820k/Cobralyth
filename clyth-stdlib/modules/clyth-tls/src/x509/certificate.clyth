@@ -1,0 +1,370 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-FileCopyrightText: The Mbed TLS Contributors
+// Provenance (mbedtls-x509-profile): DER tag and definite-length traversal adapted from asn1parse.c. The certificate admission, ASN.1 extension policy, name matching and typed key API are original Clyth.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Adapted from Mbed TLS 3.6.7 library/asn1parse.c (mbedtls_asn1_get_len/get_tag).
+struct X509Field { int32 start; int32 tag; int32 body; int32 end; }
+struct X509Reader {
+    int32 position; int32 end;
+    constructor(int32 first,int32 last) { this.position=first; this.end=last; }
+    X509Field field(view<Vector<uint8>> bytes,int32 tag) {
+        int32 p=this.position;
+        if (p<0 || this.end>bytes.size() || p>this.end-2) { raise X509Error.DER("truncated DER field"); }
+        X509Field f=new X509Field(); f.start=p; f.tag=cast<int32>(bytes[p]);
+        if ((tag>=0 && f.tag!=tag) || f.tag%32==31 || f.tag==0) { raise X509Error.DER("unexpected DER tag"); }
+        int32 n=cast<int32>(bytes[p+1]); p=p+2;
+        if (n>=128) {
+            int32 digits=n-128;
+            if (digits<1 || digits>3 || digits>this.end-p || bytes[p]==0) { raise X509Error.DER("invalid definite length"); }
+            n=0; while (digits>0) { n=n*256+cast<int32>(bytes[p]); p=p+1; digits=digits-1; }
+            if (n<128) { raise X509Error.DER("nonminimal DER length"); }
+        }
+        if (n>this.end-p) { raise X509Error.DER("DER field exceeds enclosing value"); }
+        f.body=p; f.end=p+n; this.position=f.end; return f;
+    }
+    void done() { if (this.position!=this.end) { raise X509Error.DER("trailing DER data"); } }
+}
+struct X509PublicCert {
+    int32 policiesStart; int32 policiesEnd; int32 mappingsStart; int32 mappingsEnd; int32 mappingAfter; int32 anyAfter; bool policyRestricted;
+    int32 serialStart; int32 serialSize; bool crlSign; int32 crlPointsStart; int32 crlPointsEnd;
+    int32 signedStart; int32 signedSize; int32 signature; int32 signatureSize;
+    int32 issuerStart; int32 issuerSize; int32 subjectStart; int32 subjectSize;
+    int32 dnsStart; int32 dnsEnd; int32 constraintsStart; int32 constraintsEnd; int32 signatureKind; int32 keyScheme; bool trustAnchor; bool emptySubject;
+    int32 modulusStart; int32 modulusSize; int32 ski; int32 aki; int32 skiSize; int32 akiSize; int32 pathLimit;
+}
+void x509Require(bool condition,string reason) { if (!condition) { raise X509Error.Profile(reason); } }
+int64 x509Time(string utc) {
+    x509Require(utc.length==15,"expected YYYYMMDDhhmmssZ UTC");
+    int64 value=0; int32 i=0;
+    while (i<14) { int32 b=cast<int32>(utc[i]); x509Require(b>=48 && b<=57,"invalid UTC digit"); value=value*10+cast<int64>(b)-48; i=i+1; }
+    int64 year=value/10000000000; int64 month=value/100000000%100; int64 day=value/1000000%100;
+    int64 days=31; if (month==4 || month==6 || month==9 || month==11) { days=30; }
+    if (month==2) { days=28; if (year%4==0 && (year%100!=0 || year%400==0)) { days=29; } }
+    x509Require(year>=1950 && month>=1 && month<=12 && day>=1 && day<=days && value/10000%100<24 &&
+        value/100%100<60 && value%100<60 && utc[14]=='Z',"invalid UTC date or time");
+    return value;
+}
+int64 x509Date(view<Vector<uint8>> raw,view<X509Field> f) {
+    bool shortYear=f.tag==23;
+    x509Require((shortYear && f.end-f.body==13) || (f.tag==24 && f.end-f.body==15),"unsupported certificate validity encoding");
+    Vector<uint8> text=new Vector<uint8>();
+    if (shortYear) {
+        if (raw[f.body]>=53) { text.push(49); text.push(57); } else { text.push(50); text.push(48); }
+    }
+    int32 i=f.body; while (i<f.end) { text.push(raw[i]); i=i+1; }
+    int64 result=x509Time(string_from_bytes(text));
+    x509Require(shortYear || result>=20500101000000,"noncanonical GeneralizedTime"); return result;
+}
+bool x509Dns(string name) {
+    if (name.length<1 || name.length>253) { return false; }
+    int64 i=0; int32 label=0; int32 last=0; bool lastLabelAlphabetic=false;
+    while (i<name.length) {
+        int32 c=cast<int32>(name[i]);
+        if (c==46) { if (label==0 || last==45) { return false; } label=0; }
+        else {
+            bool alpha=(c>=65 && c<=90) || (c>=97 && c<=122);
+            if (!alpha && (c<48 || c>57) && c!=45) { return false; }
+            if (label==0) { lastLabelAlphabetic=alpha; }
+            if (label==0 && c==45) { return false; } label=label+1; if (label>63) { return false; }
+        }
+        last=c; i=i+1;
+    }
+    return lastLabelAlphabetic && label>0 && last!=45;
+}
+bool x509SameDns(string a,string b) {
+    if (a.length!=b.length) { return false; } int64 i=0;
+    while (i<a.length) { int32 x=cast<int32>(a[i]); int32 y=cast<int32>(b[i]);
+        if (x>=65 && x<=90) { x=x+32; } if (y>=65 && y<=90) { y=y+32; }
+        if (x!=y) { return false; } i=i+1; }
+    return true;
+}
+void x509Algorithm(view<Vector<uint8>> raw,view<X509Field> algorithm,string expected) {
+    X509Reader fields=new X509Reader(algorithm.body,algorithm.end);
+    X509Field oid=fields.field(raw,6); x509Require(oid.end-oid.body==9 && x509Hex(raw,oid.body,9)==expected,"unsupported algorithm OID");
+    X509Field empty=fields.field(raw,5); x509Require(empty.body==empty.end,"invalid NULL algorithm parameter"); fields.done();
+}
+
+bool x509Printable(int32 ch) {
+    return (ch>=65 && ch<=90) || (ch>=97 && ch<=122) || (ch>=48 && ch<=57) ||
+        ch==32 || ch==39 || ch==40 || ch==41 || ch==43 || ch==44 || ch==45 ||
+        ch==46 || ch==47 || ch==58 || ch==61 || ch==63;
+}
+bool x509Utf8(view<Vector<uint8>> raw,int32 start,int32 end) {
+    int32 i=start;
+    while (i<end) {
+        int32 lead=cast<int32>(raw[i]); i=i+1;
+        if (lead<128) { if (lead<32 || lead==127) { return false; } continue; }
+        int32 tails=1; int32 low=128; int32 high=191;
+        if (lead<194 || lead>244) { return false; }
+        if (lead>=224) { tails=2; if (lead==224) { low=160; } if (lead==237) { high=159; } }
+        if (lead>=240) { tails=3; if (lead==240) { low=144; } if (lead==244) { high=143; } }
+        if (tails>end-i) { return false; }
+        while (tails>0) {
+            int32 ch=cast<int32>(raw[i]); if (ch<low || ch>high) { return false; }
+            low=128; high=191; i=i+1; tails=tails-1;
+        }
+    }
+    return true;
+}
+bool x509Ordered(view<Vector<uint8>> raw,int32 left,int32 len,int32 right,int32 size) {
+    int32 k=0; while (k<len && k<size) {
+        if (raw[left+k]!=raw[right+k]) { return raw[left+k]<raw[right+k]; } k=k+1;
+    }
+    return len<=size;
+}
+string x509Attribute(view<Vector<uint8>> raw,view<X509Field> attr) {
+    X509Reader pair=new X509Reader(attr.body,attr.end); X509Field oid=pair.field(raw,6); string id=x509Oid(raw,oid);
+    X509Field val=pair.field(raw,-1); pair.done(); int32 start=val.body; int32 size=val.end-start;
+    x509Require((val.tag==12 || val.tag==19 || val.tag==22) && size>0 && size<=256,"unsupported distinguished name value");
+    bool ascii=true; int32 i=start;
+    while (i<val.end) {
+        int32 ch=cast<int32>(raw[i]); if (ch>=128) { ascii=false; }
+        if (val.tag==19) { x509Require(x509Printable(ch),"invalid PrintableString"); }
+        if (val.tag==22) { x509Require(ch>=32 && ch<127,"invalid IA5String"); }
+        i=i+1;
+    }
+    if (val.tag==12) { x509Require(x509Utf8(raw,start,val.end),"invalid UTF8String"); }
+    // Normalize only the supported X.520 caseIgnoreMatch ASCII subset.
+    bool ignoreCase=id=="550403" || id=="550406" || id=="550407" || id=="550408" || id=="55040a" || id=="55040b";
+    if (ascii && ignoreCase && val.tag!=22) {
+        Vector<uint8> normalized=new Vector<uint8>(); i=start; bool space=false;
+        while (i<val.end) {
+            int32 ch=cast<int32>(raw[i]); i=i+1;
+            if (ch==32) { space=true; continue; }
+            if (space && normalized.size()>0) { normalized.push(32); } space=false;
+            if (ch>=65 && ch<=90) { ch=ch+32; } normalized.push(cast<uint8>(ch));
+        }
+        return id+":"+string_from_bytes(normalized);
+    }
+    return id+"!"+x509Hex(raw,val.start,val.end-val.start);
+}
+void x509Name(view<Vector<uint8>> raw,view<X509Field> name) {
+    X509Reader rdns=new X509Reader(name.body,name.end); int32 count=0;
+    while (rdns.position<rdns.end) {
+        X509Field rdn=rdns.field(raw,49); X509Reader set=new X509Reader(rdn.body,rdn.end);
+        x509Require(set.position<set.end,"empty relative distinguished name");
+        Set<string> keys=new Set<string>(); int32 previous=0; int32 previousSize=0;
+        while (set.position<set.end) {
+            X509Field attr=set.field(raw,48);
+            x509Require(previous==0 || x509Ordered(raw,previous,previousSize,attr.start,attr.end-attr.start),"unsorted RDN attributes");
+            x509Require(keys.add(x509Attribute(raw,attr)),"duplicate RDN attribute"); previous=attr.start; previousSize=attr.end-attr.start;
+            count=count+1; x509Require(count<=64,"excessive distinguished name size");
+        }
+    }
+}
+bool x509SameName(view<Vector<uint8>> a,int32 start,int32 len,view<Vector<uint8>> b,int32 offset,int32 size) {
+    if (len==size && x509EqualRange(a,start,b,offset,len)) { return true; }
+    X509Reader x=new X509Reader(start,start+len); X509Reader y=new X509Reader(offset,offset+size);
+    X509Field nx=x.field(a,48); X509Field ny=y.field(b,48);
+    X509Reader left=new X509Reader(nx.body,nx.end); X509Reader right=new X509Reader(ny.body,ny.end);
+    while (left.position<left.end && right.position<right.end) {
+        X509Field lx=left.field(a,49); X509Field ry=right.field(b,49);
+        X509Reader xs=new X509Reader(lx.body,lx.end); X509Reader ys=new X509Reader(ry.body,ry.end);
+        Set<string> attrs=new Set<string>(); int32 count=0;
+        while (xs.position<xs.end) { X509Field av=xs.field(a,48); attrs.add(x509Attribute(a,av)); count=count+1; }
+        while (ys.position<ys.end) {
+            X509Field av=ys.field(b,48); if (!attrs.contains(x509Attribute(b,av))) { return false; } count=count-1;
+        }
+        if (count!=0) { return false; }
+    }
+    return left.position==left.end && right.position==right.end;
+}
+void x509Key(view<Vector<uint8>> raw,view<X509Field> spki,view<X509PublicCert> cert) {
+    X509Reader fields=new X509Reader(spki.body,spki.end);
+    X509Field alg=fields.field(raw,48); X509Reader params=new X509Reader(alg.body,alg.end);
+    X509Field algorithm=params.field(raw,6); string id=x509Oid(raw,algorithm);
+    X509Field bits=fields.field(raw,3); fields.done(); x509Require(bits.end>bits.body && raw[bits.body]==0,"invalid public key bit string");
+    if (id=="2a8648ce3d0201") {
+        X509Field curve=params.field(raw,6); params.done(); string curveId=x509Oid(raw,curve);
+        if (curveId=="2a8648ce3d030107") { cert.keyScheme=1027; }
+        else { x509Require(curveId=="2b81040022","unsupported named EC curve"); cert.keyScheme=1283; }
+        cert.modulusStart=bits.body+1; cert.modulusSize=bits.end-cert.modulusStart;
+        int32 size=65; if (cert.keyScheme==1283) { size=97; }
+        x509Require(cert.modulusSize==size && raw[cert.modulusStart]==4,"invalid EC public point encoding"); return;
+    }
+    cert.keyScheme=2052; x509Algorithm(raw,alg,"2a864886f70d010101");
+    X509Reader encoded=new X509Reader(bits.body+1,bits.end); X509Field key=encoded.field(raw,48); encoded.done();
+    X509Reader numbers=new X509Reader(key.body,key.end); X509Field n=numbers.field(raw,2); X509Field e=numbers.field(raw,2); numbers.done();
+    int32 size=n.end-n.body-1; x509Require(size==256 || size==384 || size==512,"RSA modulus must be exactly 2048, 3072 or 4096 bits");
+    x509Require(raw[n.body]==0 && raw[n.body+1]>=128 && raw[n.end-1]%2==1,"invalid RSA modulus encoding");
+    x509Require(e.end-e.body==3 && raw[e.body]==1 && raw[e.body+1]==0 && raw[e.body+2]==1,"RSA exponent must be 65537");
+    cert.modulusStart=n.body+1; cert.modulusSize=size;
+}
+void x509ExtensionsForPurpose(view<Vector<uint8>> raw,view<X509Field> field,bool authority,string dns,view<X509PublicCert> cert,bool clientIdentity) {
+    X509Reader outer=new X509Reader(field.body,field.end); X509Field seq=outer.field(raw,48); outer.done();
+    X509Reader fields=new X509Reader(seq.body,seq.end); Set<string> seen=new Set<string>(); bool matched=false; int32 count=0;
+    while (fields.position<fields.end) {
+        count=count+1; x509Require(count<=32,"too many certificate extensions");
+        X509Field part=fields.field(raw,48); X509Reader ext=new X509Reader(part.body,part.end);
+        X509Field oid=ext.field(raw,6); x509Require(oid.end-oid.body<=16,"unsupported extension OID");
+        string id=x509Oid(raw,oid); x509Require(seen.add(id),"duplicate certificate extension");
+        bool critical=false;
+        if (ext.position<ext.end && raw[ext.position]==1) {
+            X509Field flag=ext.field(raw,1); x509Require(flag.end==flag.body+1 && raw[flag.body]==255,"noncanonical critical flag"); critical=true;
+        }
+        X509Field value=ext.field(raw,4); ext.done(); X509Reader inside=new X509Reader(value.body,value.end);
+        if (id=="551d13") {
+            X509Field constraints=inside.field(raw,48); X509Reader limits=new X509Reader(constraints.body,constraints.end);
+            if (authority) {
+                X509Field ca=limits.field(raw,1); x509Require(critical && ca.end==ca.body+1 && raw[ca.body]==255,"issuer must declare critical CA basicConstraints");
+                if (limits.position<limits.end) {
+                    X509Field path=limits.field(raw,2); x509Require(path.end==path.body+1 && raw[path.body]<128,"unsupported path length");
+                    cert.pathLimit=cast<int32>(raw[path.body]);
+                }
+            }
+            limits.done();
+        } else { if (id=="551d0f") {
+            X509Field bits=inside.field(raw,3);
+            bool nineBits=bits.end==bits.body+3;
+            x509Require((nineBits && raw[bits.body]==7 && raw[bits.body+2]==128) ||
+                        (bits.end==bits.body+2 && raw[bits.body]<8),"invalid keyUsage encoding");
+            int32 mask=cast<int32>(raw[bits.body+1]); int32 factor=1; int32 j=0;
+            while (j<cast<int32>(raw[bits.body])) { factor=factor*2; j=j+1; }
+            x509Require(nineBits || (mask%factor==0 && mask/factor%2==1),"noncanonical keyUsage padding");
+            if (nineBits || mask%2==1) { x509Require(mask/8%2==1,"encipherOnly or decipherOnly requires keyAgreement"); }
+            if (authority) { x509Require(mask/4%2==1,"issuer lacks keyCertSign"); cert.crlSign=mask/2%2==1; }
+            else { x509Require(mask>=128 && mask/4%2==0 && mask/2%2==0,"server key lacks permitted digitalSignature usage"); }
+        } else { if (id=="551d25") {
+            X509Field uses=inside.field(raw,48); X509Reader use=new X509Reader(uses.body,uses.end);
+            bool serverAuth=false; bool clientAuth=false; Set<string> purposes=new Set<string>();
+            while (use.position<use.end) {
+                X509Field usage=use.field(raw,6); string purpose=x509Oid(raw,usage);
+                x509Require(purposes.add(purpose),"duplicate extended key purpose");
+                if (purpose=="2b06010505070301") { serverAuth=true; }
+                if (purpose=="2b06010505070302") { clientAuth=true; }
+            }
+            if(clientIdentity){x509Require(clientAuth,"certificate does not authorize TLS client use");}
+            else {x509Require(serverAuth,"certificate does not authorize TLS server use");}
+        } else { if (id=="551d11") {
+            x509Require(!cert.emptySubject || critical,"empty leaf subject requires a critical SAN");
+            X509Field names=inside.field(raw,48); cert.dnsStart=names.body; cert.dnsEnd=names.end;
+            X509Reader entries=new X509Reader(names.body,names.end); int32 seenNames=0;
+            while (entries.position<entries.end) {
+                seenNames=seenNames+1; x509Require(seenNames<=128,"too many SAN entries");
+                X509Field host=entries.field(raw,-1);
+                if (host.tag==130) {
+                    string name=x509DnsField(raw,host); x509Require(x509ValidPattern(name),"invalid DNS SAN");
+                    if (!authority && x509MatchesHost(name,dns)) { matched=true; }
+                } else {
+                    x509Require(host.tag==135 && (host.end-host.body==4 || host.end-host.body==16),"unsupported SAN type");
+                    if (!authority && dns=="#"+x509Hex(raw,host.body,host.end-host.body)) { matched=true; }
+                }
+            }
+            x509Require(seenNames>0,"empty subjectAltName");
+        } else { if (id=="551d1e") {
+            x509Require(authority && critical,"nameConstraints must be a critical CA extension");
+            X509Field subtrees=inside.field(raw,48); x509CheckConstraints(raw,subtrees);
+            cert.constraintsStart=subtrees.body; cert.constraintsEnd=subtrees.end;
+        } else { if (id=="551d0e") {
+            X509Field key=inside.field(raw,4); x509Require(!critical && key.end>key.body && key.end-key.body<=64,"invalid subject key identifier"); cert.ski=key.body; cert.skiSize=key.end-key.body;
+        } else { if (id=="551d23") {
+            X509Field info=inside.field(raw,48); X509Reader keyId=new X509Reader(info.body,info.end);
+            X509Field key=keyId.field(raw,128); keyId.done();
+            x509Require(!critical && key.end>key.body && key.end-key.body<=64,"invalid authority key identifier"); cert.aki=key.body; cert.akiSize=key.end-key.body;
+        } else { if (id=="551d1f") {
+            X509Field points=inside.field(raw,48);
+            x509Require(points.body<points.end && !critical,"unsupported or empty CRL distribution points");
+            cert.crlPointsStart=points.body; cert.crlPointsEnd=points.end;
+        } else { if (id=="551d20") {
+            X509Field policies=inside.field(raw,48); pkixReadPolicies(raw,policies,critical,cert);
+        } else { if (id=="551d24" || id=="551d36") {
+            x509Require(authority && critical,"policy restriction must be a critical CA extension");
+            cert.policyRestricted=true;
+            if (id=="551d24") { X509Field controls=inside.field(raw,48); pkixPolicyConstraints(raw,controls,cert); }
+            else { X509Field skip=inside.field(raw,2); cert.anyAfter=pkixSkipCount(raw,skip); }
+        } else { if (id=="551d21") {
+            x509Require(authority,"policyMappings requires an issuing CA"); cert.policyRestricted=true;
+            X509Field mappings=inside.field(raw,48); pkixReadMappings(raw,mappings,cert);
+        } else {
+            x509Require(!critical,"unsupported critical extension");
+            inside.position=inside.end;
+        } } } } } } } } } } }
+        inside.done();
+    }
+    if (authority) { x509Require(seen.contains("551d13") && seen.contains("551d0f"),"CA basicConstraints and keyUsage required"); }
+    if (clientIdentity) { x509Require(seen.contains("551d25") && seen.contains("551d0f"),"client credential requires digitalSignature and clientAuth extensions"); }
+    if (!authority && !clientIdentity && (!seen.contains("551d11") || !matched)) {
+        raise X509Error.Identity("service identity lacks a matching subjectAltName");
+    }
+}
+void x509Extensions(view<Vector<uint8>> raw,view<X509Field> field,bool authority,string dns,view<X509PublicCert> cert) {
+    x509ExtensionsForPurpose(raw,field,authority,dns,cert,false);
+}
+X509PublicCert x509ReadCertAtPurpose(view<Vector<uint8>> raw,int32 first,int32 last,bool authority,string dns,int64 now,bool clientIdentity) {
+    x509Require(!authority || !clientIdentity,"cannot use a CA as a client identity");
+    x509Require(first>=0 && first<last && last<=raw.size() && last-first<=65536,"certificate exceeds profile limit");
+    X509Reader top=new X509Reader(first,last); X509Field envelope=top.field(raw,48); top.done();
+    X509Reader outer=new X509Reader(envelope.body,envelope.end); X509Field body=outer.field(raw,48);
+    X509Field algorithm=outer.field(raw,48); int32 signatureKind=x509SignatureAlgorithm(raw,algorithm);
+    X509Field signature=outer.field(raw,3); outer.done();
+    x509Require(signature.end>signature.body && raw[signature.body]==0,"invalid certificate signature");
+    X509Reader bodyFields=new X509Reader(body.body,body.end);
+    X509Field version=bodyFields.field(raw,160); X509Reader v=new X509Reader(version.body,version.end);
+    X509Field ver=v.field(raw,2); v.done(); x509Require(ver.end==ver.body+1 && raw[ver.body]==2,"only X.509 v3 supported");
+    X509Field serial=bodyFields.field(raw,2); int32 width=serial.end-serial.body;
+    x509Require(width>=1 && width<=20 && raw[serial.body]<128,"invalid positive serial");
+    if (raw[serial.body]==0) { x509Require(width>1 && raw[serial.body+1]>=128,"zero or nonminimal serial"); }
+    X509Field inner=bodyFields.field(raw,48); x509Require(inner.end-inner.start==algorithm.end-algorithm.start && x509EqualRange(raw,inner.start,raw,algorithm.start,inner.end-inner.start),"inconsistent signature algorithm identifiers");
+    X509Field issuer=bodyFields.field(raw,48); x509Require(issuer.body<issuer.end,"empty issuer name"); x509Name(raw,issuer); X509Field validity=bodyFields.field(raw,48);
+    X509Reader bounds=new X509Reader(validity.body,validity.end); X509Field start=bounds.field(raw,-1);
+    X509Field stop=bounds.field(raw,-1); bounds.done();
+    if (now<x509Date(raw,start) || now>x509Date(raw,stop)) { raise X509Error.Time("certificate outside validity interval"); }
+    X509Field subject=bodyFields.field(raw,48); x509Name(raw,subject);
+    X509PublicCert cert=new X509PublicCert(); cert.pathLimit=-1; cert.mappingAfter=10; cert.anyAfter=10; cert.signatureKind=signatureKind; cert.emptySubject=subject.body==subject.end; x509Require(!authority || !cert.emptySubject,"empty CA name");
+    X509Field key=bodyFields.field(raw,48); x509Key(raw,key,cert); X509Field extensions=bodyFields.field(raw,163); bodyFields.done();
+    x509ExtensionsForPurpose(raw,extensions,authority,dns,cert,clientIdentity);
+    cert.serialStart=serial.body; cert.serialSize=width;
+    cert.signedStart=body.start; cert.signedSize=body.end-body.start; cert.signature=signature.body+1; cert.signatureSize=signature.end-cert.signature;
+    cert.issuerStart=issuer.start; cert.issuerSize=issuer.end-issuer.start; cert.subjectStart=subject.start; cert.subjectSize=subject.end-subject.start;
+    return cert;
+}
+bool x509EqualRange(view<Vector<uint8>> a,int32 start,view<Vector<uint8>> b,int32 other,int32 count) {
+    int32 i=0; while (i<count) { if (a[start+i]!=b[other+i]) { return false; } i=i+1; } return true;
+}
+X509PublicCert x509ReadCert(view<Vector<uint8>> raw,bool authority,string dns,int64 now) {
+    return x509ReadCertAt(raw,0,raw.size(),authority,dns,now);
+}
+bool x509IssuerMatches(view<Vector<uint8>> childBytes,view<X509PublicCert> child,
+                       view<Vector<uint8>> issuerBytes,view<X509PublicCert> issuer) {
+    if (!x509SameName(childBytes,child.issuerStart,child.issuerSize,issuerBytes,issuer.subjectStart,issuer.subjectSize)) { return false; }
+    return child.aki==0 || issuer.ski==0 || (child.akiSize==issuer.skiSize && x509EqualRange(childBytes,child.aki,issuerBytes,issuer.ski,child.akiSize));
+}
+void x509IssuedSignature(view<Vector<uint8>> childBytes,view<X509PublicCert> child,
+                         view<Vector<uint8>> issuerBytes,view<X509PublicCert> issuer) {
+    Vector<uint8> key=x509RangeBytes(issuerBytes,issuer.modulusStart,issuer.modulusSize);
+    Vector<uint8> sig=x509RangeBytes(childBytes,child.signature,child.signatureSize);
+    Vector<uint8> body=x509RangeBytes(childBytes,child.signedStart,child.signedSize);
+    if (child.signatureKind>=5 && child.signatureKind<=7) {
+        x509Require(issuer.keyScheme==1027 || issuer.keyScheme==1283,"ECDSA signature requires an EC issuer");
+        int32 width=32; if (issuer.keyScheme==1283) { width=48; }
+        int32 hashSize=32; if (child.signatureKind==6) { hashSize=48; } if (child.signatureKind==7) { hashSize=64; }
+        Vector<uint8> h=pkixHash(body,hashSize);
+        pkixVerifyEcdsa(key,width,h,sig); return;
+    }
+    x509Require(issuer.keyScheme==2052 && child.signatureSize==issuer.modulusSize,"RSA signature requires matching RSA issuer");
+    int32 size=32;
+    if (child.signatureKind==3 || child.signatureKind==8) { size=48; }
+    if (child.signatureKind==4 || child.signatureKind==9) { size=64; }
+    Vector<uint8> digest=pkixHash(body,size);
+    if (child.signatureKind==2 || child.signatureKind>=8) { x509VerifyPssDigest(key,digest,sig); }
+    else { pkixVerifyV15Digest(key,digest,sig); }
+}
+void x509VerifyAnchor(view<Vector<uint8>> trustedRoot,view<X509PublicCert> anchor) {
+    x509Require(x509IssuerMatches(trustedRoot,anchor,trustedRoot,anchor),"expected self-issued trust anchor with matching key identifiers");
+    x509IssuedSignature(trustedRoot,anchor,trustedRoot,anchor);
+}
+Vector<uint8> x509ServerKey(view<Vector<uint8>> leaf,view<X509PublicCert> peer) {
+    Vector<uint8> publicKey=new Vector<uint8>(); publicKey.reserve(peer.modulusSize);
+    int32 i=0; while (i<peer.modulusSize) { publicKey.push(leaf[peer.modulusStart+i]); i=i+1; }
+    return publicKey;
+}
+
+// Inspect this endpoint's configured client identity. Peer trust validation
+// is a separate operation. Client credentials use clientAuth and need no DNS SAN.
+X509PublicCert x509ReadOwnClientCert(view<Vector<uint8>> der,string now) {
+    return x509ReadCertAtPurpose(der,0,der.size(),false,"",x509Time(now),true);
+}
+X509PublicCert x509ReadCertAt(view<Vector<uint8>> raw,int32 first,int32 last,bool authority,string dns,int64 now) {
+    return x509ReadCertAtPurpose(raw,first,last,authority,dns,now,false);
+}

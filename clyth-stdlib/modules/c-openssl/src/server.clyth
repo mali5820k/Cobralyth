@@ -1,0 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+OpenSslClientEpochs openSslAccept(view<OpenSslTransport> transport,view<OpenSslContext> context,string protocol) {
+    Vector<uint8> empty=new Vector<uint8>();
+    transport.establish(context,empty,"","",protocol,"","","");
+    return new OpenSslClientEpochs();
+}

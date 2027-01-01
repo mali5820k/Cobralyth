@@ -1,0 +1,55 @@
+// SPDX-FileCopyrightText: 2016 Thomas Pornin <pornin@bolet.org>
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Fixed P-256 forms of BearSSL 0.6 src/ec/ec_prime_i31.c.
+// See LICENSE.BearSSL for the original copyright and license.
+void p256Double(view<SecretBytes> arena,int32 p) {
+    p256Mul(arena,30,p+2,p+2);
+    p256Copy(arena,31,p);
+    p256Sub(arena,31,31,30);
+    p256Add(arena,30,30,p);
+    p256Mul(arena,32,30,31);
+    p256Copy(arena,30,32);
+    p256Add(arena,30,30,32);
+    p256Add(arena,30,30,32);
+    p256Mul(arena,32,p+1,p+1);
+    p256Add(arena,32,32,32);
+    p256Mul(arena,31,p,32);
+    p256Add(arena,31,31,31);
+    p256Mul(arena,p,30,30);
+    p256Sub(arena,p,p,31);
+    p256Sub(arena,p,p,31);
+    p256Mul(arena,33,p+1,p+2);
+    p256Copy(arena,p+2,33);
+    p256Add(arena,p+2,p+2,33);
+    p256Sub(arena,31,31,p);
+    p256Mul(arena,p+1,30,31);
+    p256Mul(arena,33,32,32);
+    p256Sub(arena,p+1,p+1,33);
+    p256Sub(arena,p+1,p+1,33);
+}
+void p256PointAdd(view<SecretBytes> arena,int32 p,int32 q) {
+    p256Mul(arena,32,q+2,q+2);
+    p256Mul(arena,30,p,32);
+    p256Mul(arena,33,q+2,32);
+    p256Mul(arena,32,p+1,33);
+    p256Mul(arena,33,p+2,p+2);
+    p256Mul(arena,31,q,33);
+    p256Mul(arena,34,p+2,33);
+    p256Mul(arena,33,q+1,34);
+    p256Sub(arena,31,31,30);
+    p256Sub(arena,33,33,32);
+    p256Mul(arena,36,31,31);
+    p256Mul(arena,35,30,36);
+    p256Mul(arena,34,36,31);
+    p256Mul(arena,p,33,33);
+    p256Sub(arena,p,p,34);
+    p256Sub(arena,p,p,35);
+    p256Sub(arena,p,p,35);
+    p256Sub(arena,35,35,p);
+    p256Mul(arena,p+1,33,35);
+    p256Mul(arena,30,34,32);
+    p256Sub(arena,p+1,p+1,30);
+    p256Mul(arena,30,p+2,q+2);
+    p256Mul(arena,p+2,30,31);
+}

@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+int32 main() {
+    Vector<int32> entries = new Vector<int32>();
+    entries.push(21);
+    entries.push(34);
+    Map<int32,int32> counts = new Map<int32,int32>();
+    counts.insert(7,entries[0]+entries[1]);
+    Set<int32> seen = new Set<int32>();
+    seen.add(7);
+    if (!seen.contains(7)) { return 1; }
+    if (counts.get(7)!=55) { return 2; }
+    emitText("sum = ");
+    emitNumber(counts.get(7));
+    emitByte(10);
+    return 0;
+}

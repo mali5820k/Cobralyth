@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// RFC 8446 sections 5.2 and 5.3, TLS_CHACHA20_POLY1305_SHA256.
+// Each owner represents one key epoch in one transmission direction.
+struct Tls13Records {
+    private SecretBytes key;
+    private SecretBytes iv;
+    private uint64 sequence;
+    private bool ended;
+    private uint8 inboundFailure;
+    // Fatal alert description for the last rejected input. Only authenticated
+    // plaintext can select a description based on its inner type or contents.
+    uint8 rejectedAlert() { return this.inboundFailure; }
+    constructor(SecretBytes key, SecretBytes iv) {
+        this.key=key.transfer();
+        this.iv=iv.transfer();
+        if (this.key.size()!=32 || this.iv.size()!=12) { raise RecordError.InvalidKey("ChaCha20-Poly1305 needs 32 key bytes and 12 IV bytes"); }
+    }
+    // A failed or closed direction must not retain usable traffic key bytes
+    // while an application keeps its channel object in scope.
+    void close() {
+        this.ended=true;
+        this.key.erase();
+        this.iv.erase();
+    }
+    private SecretBytes nextNonce() {
+        if (this.ended) { raise RecordError.Exhausted("record direction closed"); }
+        SecretBytes nonce=new SecretBytes(12);
+        uint64 n=this.sequence;
+        int32 i=0; while (i<12) { nonce.set(i,this.iv.get(i)); i=i+1; }
+        i=12; while (i>4) {
+            i=i-1;
+            nonce.set(i,cast<uint8>(bit_xor(cast<uint32>(nonce.get(i)),cast<uint32>(n%256))));
+            n=n/256;
+        }
+        // Fail closed after reserving the nonce until the operation commits.
+        this.ended=true;
+        return nonce.transfer();
+    }
+    private void commit() {
+        if (this.sequence==cast<uint64>(18446744073709551615)) {
+            this.close();
+        } else {
+            this.sequence=this.sequence+1;
+            this.ended=false;
+        }
+    }
+    Vector<uint8> seal(view<SecretBytes> plaintext, uint8 kind, int32 padding) {
+        try {
+            return this.protect(plaintext,kind,padding);
+        } catch (Exception.RuntimeException.NativeFailure failure) {
+            this.close();
+            raise Exception.RuntimeException.NativeFailure(failure.message);
+        }
+    }
+    private Vector<uint8> protect(view<SecretBytes> plaintext, uint8 kind, int32 padding) {
+        if (kind!=21 && kind!=22 && kind!=23) { raise RecordError.InvalidRecord("invalid inner content type"); }
+        int32 n=plaintext.size();
+        if (kind==21 && n!=2) { raise RecordError.InvalidRecord("one TLS alert requires exactly two bytes"); }
+        if (kind==22 && n==0) { raise RecordError.InvalidRecord("empty TLS handshake fragment"); }
+        if (n>16384 || padding<0 || padding>16384-n) { raise RecordError.InvalidRecord("invalid TLS inner plaintext length"); }
+        SecretBytes nonce=this.nextNonce(); SecretBytes block=new SecretBytes(64);
+        int32 body=n+1+padding; int32 wireLength=body+16;
+        Vector<uint8> wire=new Vector<uint8>(); wire.reserve(5+wireLength);
+        wire.push(23); wire.push(3); wire.push(3); wire.push(cast<uint8>(wireLength/256)); wire.push(cast<uint8>(wireLength%256));
+        int32 i=0;
+        while (i<body) {
+            if (i%64==0) { chachaBlock(this.key,nonce,cast<uint32>(i/64+1),block); }
+            uint8 value=0;
+            if (i<n) { value=plaintext.get(i); } else { if (i==n) { value=kind; } }
+            wire.push(cast<uint8>(bit_xor(cast<uint32>(value),cast<uint32>(block.get(i%64)))));
+            i=i+1;
+        }
+        chachaBlock(this.key,nonce,0,block);
+        SecretBytes tag=recordTag(block,wire,body);
+        i=0; while (i<16) { wire.push(tag.get(i)); i=i+1; }
+        this.commit(); return wire.transfer();
+    }
+    // Return authenticated TLSInnerPlaintext, including its validated type and
+    // padding. Parsing/truncation by callers therefore never precedes tag verification.
+    SecretBytes open(view<Vector<uint8>> wire) {
+        try {
+            return this.authenticate(wire);
+        } catch (Exception.RuntimeException.NativeFailure failure) {
+            this.close();
+            raise Exception.RuntimeException.NativeFailure(failure.message);
+        }
+    }
+    private SecretBytes authenticate(view<Vector<uint8>> wire) {
+        if (this.ended) { raise RecordError.Exhausted("record direction closed"); }
+        if (wire.size()<22 || wire.size()>16406) {
+            this.inboundFailure=20;
+            if (wire.size()>16406) { this.inboundFailure=22; }
+            this.close(); raise RecordError.InvalidRecord("invalid record length");
+        }
+        int32 length=cast<int32>(wire[3])*256+cast<int32>(wire[4]);
+        if (wire[0]!=23 || wire[1]!=3 || wire[2]!=3 || length!=wire.size()-5) {
+            this.inboundFailure=50;
+            if (wire[0]!=23) { this.inboundFailure=10; }
+            this.close(); raise RecordError.InvalidRecord("invalid TLS 1.3 outer header");
+        }
+        int32 body=length-16;
+        SecretBytes nonce=this.nextNonce(); SecretBytes block=new SecretBytes(64);
+        chachaBlock(this.key,nonce,0,block);
+        SecretBytes tag=recordTag(block,wire,body);
+        uint32 difference=0; int32 i=0;
+        while (i<16) {
+            difference=bit_or(difference,bit_xor(cast<uint32>(tag.get(i)),cast<uint32>(wire[5+body+i])));
+            i=i+1;
+        }
+        if (difference!=0) { this.inboundFailure=20; this.close(); raise RecordError.Authentication("record authentication failed"); }
+        SecretBytes result=new SecretBytes(body);
+        i=0;
+        while (i<body) {
+            if (i%64==0) { chachaBlock(this.key,nonce,cast<uint32>(i/64+1),block); }
+            result.set(i,cast<uint8>(bit_xor(cast<uint32>(wire[5+i]),cast<uint32>(block.get(i%64)))));
+            i=i+1;
+        }
+        i=body-1;
+        while (i>0 && result.get(i)==0) { i=i-1; }
+        uint8 kind=result.get(i);
+        if (kind!=21 && kind!=22 && kind!=23) { this.inboundFailure=10; this.close(); raise RecordError.InvalidRecord("invalid authenticated inner content type"); }
+        if (kind==21 && i!=2) { this.inboundFailure=50; this.close(); raise RecordError.InvalidRecord("one TLS alert requires exactly two bytes"); }
+        if (kind==22 && i==0) { this.inboundFailure=10; this.close(); raise RecordError.InvalidRecord("empty TLS handshake fragment"); }
+        this.commit(); return result.transfer();
+    }
+}

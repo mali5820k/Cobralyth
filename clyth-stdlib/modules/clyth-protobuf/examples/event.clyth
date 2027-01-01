@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-protobuf
+
+int32 main() {
+    ProtoWriter event=new ProtoWriter();
+    event.putUInt(1,150);
+    event.putText(2,"ready");
+    ProtoReader reader=new ProtoReader(event.finish());
+    while (reader.next()) {
+        if (reader.field()==1) { emitUnsigned(reader.readUInt()); emitByte(32); }
+        if (reader.field()==2) { emitText(reader.readText()); }
+    }
+    emitByte(10);
+    return 0;
+}

@@ -1,0 +1,40 @@
+--- a/bin/cdb-build-debug
++++ b/bin/cdb-build-debug
+@@ -170,7 +170,18 @@
+         def run(*cmd,**kw):return subprocess.run(cmd,cwd=d,check=True,**kw)
+         # The qualification and third-party notice are derived from the public
+         # compiler accepting the real source and all the exact module archives.
+-        run(cli,'build',source,'--emit-llvm','original.ll','-o','reference',*bindings)
++        # Select exactly the target used by the ordinary build, including its
++        # project-level pin. The scratch instrumented source lives elsewhere.
++        manifest=Path(run(sys.executable,'-I','-B',sdk/'libexec/target-library.py',
++            '--package-target',sdk,source,capture_output=True,text=True).stdout.strip())
++        selection=['--target-library',str(manifest)]
++        run(cli,'build',source,*selection,'--emit-llvm','original.ll','-o','reference',*bindings)
++        target=json.loads((d/'reference.target.json').read_bytes())
++        (d/'project.json').write_text(json.dumps({'Build':{'ModuleSemantics':target['moduleSemantics']}}))
++        native=(manifest.parent/'native').read_bytes()
++        if hashlib.sha256(native).hexdigest()!=target['native']:
++            raise ValueError('target standard library changed during debug build')
++        (d/'selected-native.o').write_bytes(native)
+         original=(d/'original.ll').read_text()
+         numbers={};value=1900000000
+         occupied=set(re.findall(r'\b\d{10}\b',original))
+@@ -186,7 +197,7 @@
+             probe='; '.join([str(marker), *names, str(end)])+';' if names else f'{marker};'
+             lines[n-1]=(probe+'\n').encode()+lines[n-1]
+         modified=d/'instrumented.clyth';modified.write_bytes(b''.join(lines))
+-        run(cli,'emit-llvm',modified,'-o','marked.ll',*bindings)
++        run(cli,'emit-llvm',modified,*selection,'-o','marked.ll',*bindings)
+         annotated,proof,controls,site_functions=decorate((d/'marked.ll').read_text(),original,numbers,source)
+         (d/'debug.ll').write_text(annotated)
+         run('llvm-as','debug.ll','-o','verified.bc')
+@@ -198,7 +209,7 @@
+         zig=run(sdk/'libexec/resolve-zig.sh',capture_output=True,text=True).stdout.strip()
+         env=dict(os.environ,ZIG_GLOBAL_CACHE_DIR=str(d/'zig-global'),ZIG_LOCAL_CACHE_DIR=str(d/'zig-local'))
+         run(zig,'cc','-target','x86_64-linux-musl','-static','-O0','-g','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-Wno-override-module',
+-            'debug.ll',sdk/'lib/platform.o',sdk/'lib/standard.o',*objects,sdk/'lib/allocator.o','-o','debug',env=env)
++            'debug.ll',sdk/'lib/platform.o',d/'selected-native.o',*objects,sdk/'lib/allocator.o','-o','debug',env=env)
+         run(sdk/'libexec/audit_no_gnu_abi.sh',d/'debug',stdout=subprocess.DEVNULL)
+         decoded=run('readelf','--debug-dump=decodedline','--wide',d/'debug',capture_output=True,text=True).stdout
+         mapped={int(n) for n in re.findall(r'^'+re.escape(source.name)+r'\s+(\d+)\s+0x[0-9a-f]+',decoded,re.M)}

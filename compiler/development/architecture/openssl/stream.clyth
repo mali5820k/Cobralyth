@@ -1,0 +1,108 @@
+
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// These owners are the only path from a Clyth socket or stream pair into
+// libssl. The provider releases SSL before either descriptor can be reused.
+exception OpenSslError { Configuration, Closed, Range }
+struct OpenSslContext {
+    int32 version() { return intrinsic_OpenSslVersion(); }
+    private uint64 handle;
+    private bool server;
+    private bool sealed;
+    constructor(bool server) {
+        int32 role=0; if (server) { role=1; }
+        this.handle=intrinsic_OpenSslContext(role);
+        if (this.handle==0) { raise OpenSslError.Configuration("could not create TLS 1.3 context"); }
+        this.server=server;
+    }
+    void identity(view<Vector<uint8>> leaf,view<Vector<uint8>> chain,view<SecretBytes> key,int32 size,string host) {
+        if (this.sealed || !this.server || size<=0 || size>key.length) { raise OpenSslError.Configuration("invalid server credentials"); }
+        Vector<uint8> name=string_to_bytes(host);
+        if (intrinsic_OpenSslIdentity(this.handle,leaf,chain,name,key.backing,size)!=0) {
+            raise OpenSslError.Configuration("TLS certificate does not match name, issuer chain or private key");
+        }
+    }
+    void on_free() { if (this.handle!=0) { intrinsic_OpenSslReleaseContext(this.handle); } }
+}
+
+struct OpenSslStream {
+    private uint64 handle;
+    private bool ended;
+    private bool ready;
+    int32 handshake(view<TcpSocket> socket,view<Vector<FileStream>> files,view<OpenSslContext> context,view<Vector<uint8>> trust,string host,string utc,string protocol,
+                    string client,string issuers,string key,uint64 deadline) {
+        if (this.ended || this.handle!=0) { raise OpenSslError.Closed("TLS connection already used"); }
+        uint64 reader=0; uint64 writer=0;
+        if (!socket.open() && files.size()==2) {
+            view<Vector<FileStream>> pair=files;
+            view<FileStream> input=pair[0]; view<FileStream> output=pair[1];
+            reader=input.handle; writer=output.handle;
+        } else {
+            if (!socket.open() || files.size()!=0) { raise OpenSslError.Configuration("expected one live socket or two streams"); }
+        }
+        Vector<uint8> name=string_to_bytes(host); Vector<uint8> time=string_to_bytes(utc);
+        Vector<uint8> alpn=string_to_bytes(protocol); Vector<uint8> cert=string_to_bytes(client);
+        Vector<uint8> bundle=string_to_bytes(issuers); Vector<uint8> path=string_to_bytes(key);
+        context.sealed=true;
+        this.handle=intrinsic_OpenSslSession(context.handle,socket.descriptor-1,reader,writer);
+        if (this.handle==0) { this.close(); return -1; }
+        int32 result=intrinsic_OpenSslHandshake(this.handle,trust,name,time,alpn,cert,bundle,path,deadline);
+        if (result<=0) { this.close(); } else { this.ready=true; }
+        return result;
+    }
+    private void span(view<SecretBytes> data,int32 at,int32 count) {
+        if (!this.ready) { raise OpenSslError.Closed("TLS connection is not active"); }
+        if (at<0 || count<0 || at>data.length-count) { raise OpenSslError.Range("TLS buffer extent"); }
+    }
+    int32 readInto(view<SecretBytes> data,int32 at,int32 count,uint64 deadline) {
+        this.span(data,at,count);
+        if (count==0) { return 0; }
+        int32 code=intrinsic_OpenSslRead(this.handle,data.backing,at,count,deadline);
+        if (code<0) { this.close(); }
+        return code;
+    }
+    SecretBytes readBlock(uint64 deadline) {
+        SecretBytes data=new SecretBytes(16384);
+        int32 n=this.readInto(data,0,16384,deadline);
+        if (n<0) { raise OpenSslError.Closed("TLS read failed or peer closed without close_notify"); }
+        // The unread tail was zero-initialized. Clear it again before reducing
+        // the visible extent, including after a clean close.
+        if (n<16384) { intrinsic_SpanErase(intrinsic_SpanOffset(data.backing,cast<uint64>(n),1),cast<uint64>(16384-n)); }
+        data.length=n; return data.transfer();
+    }
+    int32 write(view<SecretBytes> data,int32 at,int32 count,uint64 deadline) {
+        this.span(data,at,count);
+        if (count==0) { return 0; }
+        int32 code=intrinsic_OpenSslWrite(this.handle,data.backing,at,count,deadline);
+        if (code<0) { this.close(); }
+        return code;
+    }
+    int32 shutdown(uint64 deadline) {
+        if (!this.ready) { return -1; }
+        int32 code=intrinsic_OpenSslShutdown(this.handle,deadline);
+        if (code<0) { this.close(); }
+        return code;
+    }
+    void close() {
+        if (this.ended) { return; }
+        this.ready=false; this.ended=true;
+        if (this.handle!=0) { intrinsic_OpenSslRelease(this.handle); this.handle=0; }
+    }
+    void on_free() { if (this.handle!=0) { intrinsic_OpenSslRelease(this.handle); } }
+}
+
+// Only the SDK adapter modules use this type. Each call owns its result.
+// Input buffers stay borrowed until the synchronous provider returns.
+struct SdkCryptoCall {
+    SecretBytes invoke(int32 op,int32 option,view<SecretBytes> a,view<SecretBytes> b,
+                       view<SecretBytes> c,view<SecretBytes> d,int32 length) {
+        SecretBytes output=new SecretBytes(length);
+        int32 result=intrinsic_OpenSslCrypto(op,option,a.backing,a.length,b.backing,b.length,
+                                            c.backing,c.length,d.backing,d.length,output.backing,output.length);
+        if (result!=0) {
+            output.erase();
+            raise Exception.RuntimeException.NativeFailure("cryptographic operation failed");
+        }
+        return output.transfer();
+    }
+}

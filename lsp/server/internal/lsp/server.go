@@ -65,10 +65,10 @@ type server struct {
 	identifierSegmentationSeparator string
 }
 
-var declRE = regexp.MustCompile(`(?m)^[ \t]*(?:extern[ \t]+C[ \t]+)?(?:(intrinsic_struct|struct|protocol|enum|module|exception|clythroutine)[ \t]+([A-Za-z_]\w*)|(?:[A-Za-z_]\w*(?:[ \t]*\[[ \t]*\])*(?:[ \t]*\*)?[ \t]+)+([A-Za-z_]\w*)(?:[ \t]*<[A-Za-z_\w, \t]+>)?[ \t]*\([^;{}\n]*\)[ \t]*(?:\{|$))`)
+var declRE = regexp.MustCompile(`(?m)^[ \t]*(?:extern[ \t]+C[ \t]+)?(?:(intrinsic_struct|struct|protocol|enum|module|exception|clythroutine)[ \t]+([A-Za-z_]\w*)|(?:[A-Za-z_]\w*(?:<[A-Za-z_0-9,< >]+>)?(?:[ \t]*\[[ \t]*\])*(?:[ \t]*\*)?[ \t]+)+([A-Za-z_]\w*)(?:[ \t]*<[A-Za-z_\w, \t]+>)?[ \t]*\([^;{}\n]*\)[ \t]*(?:\{|$))`)
 var localRE = regexp.MustCompile(`(?m)^\s*(?:const\s+)?[A-Za-z_]\w*(?:\s*<[^>]+>)?(?:[ \t]*\[[ \t]*\])*(?:\s*\*)?\s+([A-Za-z_]\w*)\s*(?:=|$)`)
 
-var keywords = []string{"clythroutine", "run", "view", "intrinsic_struct", "auto", "break", "case", "cast", "const", "continue", "default", "else", "enum", "extern", "false", "for", "in", "if", "import", "module", "new", "private", "protocol", "public", "return", "exception", "try", "catch", "raise", "struct", "switch", "this", "true", "while", "C"}
+var keywords = []string{"clythroutine", "run", "view", "auto", "break", "case", "cast", "const", "continue", "default", "else", "enum", "extern", "false", "for", "in", "if", "import", "module", "new", "private", "protocol", "public", "return", "exception", "try", "catch", "raise", "struct", "switch", "this", "true", "while", "C"}
 var types = []string{"Routine", "bool", "char", "float32", "float64", "int8", "int16", "int32", "int64", "string", "uint8", "uint16", "uint32", "uint64", "void"}
 var docs = map[string]string{
 	"exception":    "Declares a nominal exception family. A catch on a parent category also accepts its descendants.",
@@ -183,7 +183,7 @@ func (s *server) handle(q request) error {
 		for _, folder := range p.WorkspaceFolders {
 			s.indexWorkspace(fileURIToPath(folder.URI))
 		}
-		return s.reply(q.ID, map[string]any{"capabilities": map[string]any{"textDocumentSync": 1, "hoverProvider": true, "definitionProvider": true, "codeActionProvider": true, "referencesProvider": true, "documentSymbolProvider": true, "workspaceSymbolProvider": true, "signatureHelpProvider": map[string]any{"triggerCharacters": []string{"(", ","}}, "completionProvider": map[string]any{"triggerCharacters": []string{".", ":"}}, "renameProvider": true, "inlayHintProvider": true, "semanticTokensProvider": map[string]any{"legend": map[string]any{"tokenTypes": semanticTokenTypes, "tokenModifiers": semanticTokenModifiers}, "full": true}}, "serverInfo": map[string]any{"name": "clyth-lsp", "version": "0.2.1"}})
+		return s.reply(q.ID, map[string]any{"capabilities": map[string]any{"textDocumentSync": 1, "hoverProvider": true, "definitionProvider": true, "codeActionProvider": true, "referencesProvider": true, "documentSymbolProvider": true, "workspaceSymbolProvider": true, "signatureHelpProvider": map[string]any{"triggerCharacters": []string{"(", ","}}, "completionProvider": map[string]any{"triggerCharacters": []string{".", ":", "-"}}, "renameProvider": true, "inlayHintProvider": true, "semanticTokensProvider": map[string]any{"legend": map[string]any{"tokenTypes": semanticTokenTypes, "tokenModifiers": semanticTokenModifiers}, "full": true}}, "serverInfo": map[string]any{"name": "clyth-lsp", "version": "1.1.0"}})
 	case "initialized":
 		return nil
 	case "workspace/didChangeConfiguration":
@@ -422,6 +422,9 @@ func (s *server) hover(q request) error {
 	if w == "" {
 		return s.reply(q.ID, nil)
 	}
+	if w == "view" || w == "deepCopy" {
+		return s.reply(q.ID, map[string]any{"contents": modeHint(d), "range": r})
+	}
 	if txt, ok := docs[w]; ok {
 		return s.reply(q.ID, map[string]any{"contents": map[string]any{"kind": "markdown", "value": "**`" + w + "`** — " + txt}, "range": r})
 	}
@@ -522,44 +525,239 @@ func (s *server) references(q request) error {
 	}
 	return s.reply(q.ID, out)
 }
+
+var importPrefix = regexp.MustCompile("^[ \t]*import[ \t]+([A-Za-z_0-9-]*)$")
+var receiverSuffix = regexp.MustCompile(`([A-Za-z_]\w*)((?:\s*\[[^\[\];\n]*\])*)\.\w*$`)
+var ignoredCode = regexp.MustCompile("(?s)/\\*.*?\\*/|//[^\\n]*|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'")
+var publicDecl = regexp.MustCompile(`^(?:public\s+)?([A-Za-z_]\w*)(?:\s*<[^;{}()]+?>)?(?:\s*\[\])*\s+([A-Za-z_]\w*)\s*(?:<[^;{}()]+?>)?\s*([(:{=;])`)
+var guardedMethods = regexp.MustCompile(`^intrinsic_for_(plain|owned|integer)\s*\(\w+\)\s*\{$`)
+
+// Preserve byte offsets used for cursor positions.
+func maskCompletionText(source string) string {
+	return ignoredCode.ReplaceAllStringFunc(source, func(t string) string {
+		b := []byte(t)
+		for i := range b {
+			if b[i] != '\n' {
+				b[i] = ' '
+			}
+		}
+		return string(b)
+	})
+}
+
+// Read declaration boundaries, including several declarations on one line.
+// Only approved prelude sources use conditional member groups.
+func indexMembers(source, receiver string, prelude bool, add func(string, int, string)) {
+	clean := maskCompletionText(source)
+	owner := ""
+	level, guards, start := 0, 0, 0
+	for i, c := range clean {
+		if c != '{' && c != '}' && c != ';' {
+			continue
+		}
+		head := strings.TrimSpace(clean[start : i+1])
+		start = i + 1
+		if c == '}' {
+			if level == guards+1 && guards > 0 {
+				guards--
+			}
+			if level > 0 {
+				level--
+			}
+			if level == 0 {
+				owner = ""
+				guards = 0
+			}
+			continue
+		}
+		outer := level
+		if c == '{' {
+			level++
+		}
+		if outer == 0 {
+			// Module and import directives have no trailing semicolon.
+			for strings.HasPrefix(head, "import ") || strings.HasPrefix(head, "module-semantics:") || strings.HasPrefix(head, "module ") {
+				_, tail, ok := strings.Cut(head, "\n")
+				if !ok {
+					break
+				}
+				head = strings.TrimSpace(tail)
+			}
+		} else if outer != guards+1 || owner == "" {
+			continue
+		}
+		if prelude && outer > 0 && guardedMethods.MatchString(head) {
+			guards++
+			continue
+		}
+		m := publicDecl.FindStringSubmatch(head)
+		if m == nil {
+			continue
+		}
+		typ, name, punct := m[1], m[2], m[3]
+		if typ == "private" || strings.HasPrefix(name, "intrinsic_") {
+			continue
+		}
+		if outer == 0 && (typ == "struct" || typ == "enum" || typ == "protocol" || typ == "exception") {
+			owner = name
+			if receiver == "" {
+				add(name, 7, typ+" "+name)
+			}
+			continue
+		}
+		if (receiver == "" && outer != 0) || (receiver != "" && (outer == 0 || owner != receiver)) {
+			continue
+		}
+		k := 6
+		if punct == "(" {
+			k = 3
+			if receiver != "" {
+				k = 2
+			}
+		}
+		add(name, k, strings.Join(strings.Fields(strings.TrimRight(head, "{;")), " "))
+	}
+}
+
+func publicMembers(source, receiver string, add func(string, int, string)) {
+	indexMembers(source, receiver, false, add)
+}
+
+// Ignore declarations in completed blocks. Keep parameters of the current
+// function but never borrow a similarly named local from an imported body.
+func completionType(before, name string, indices int) string {
+	clean := []byte(maskCompletionText(before))
+	depth := 0
+	for i := len(clean) - 1; i >= 0; i-- {
+		c := clean[i]
+		if c == '}' {
+			depth++
+		}
+		if depth > 0 {
+			clean[i] = ' '
+			if c == '{' {
+				depth--
+				if depth == 0 {
+					for i > 0 && !strings.ContainsRune(";{}", rune(clean[i-1])) {
+						i--
+						clean[i] = ' '
+					}
+				}
+			}
+		}
+	}
+	decl := regexp.MustCompile(`\b([a-zA-Z_]\w*(?:\s*<[^;{}()=]+?>)?(?:\s*\[\])*)\s+` + regexp.QuoteMeta(name) + `\s*[,;=)]`)
+	all := decl.FindAllStringSubmatch(string(clean), -1)
+	if len(all) == 0 {
+		return ""
+	}
+	t := strings.ReplaceAll(all[len(all)-1][1], " ", "")
+	for {
+		if strings.HasPrefix(t, "view<") && strings.HasSuffix(t, ">") {
+			t = t[5 : len(t)-1]
+			continue
+		}
+		if indices == 0 {
+			break
+		}
+		if strings.HasSuffix(t, "[]") {
+			t = t[:len(t)-2]
+		} else if (strings.HasPrefix(t, "Vector<") || strings.HasPrefix(t, "array<")) && strings.HasSuffix(t, ">") {
+			t = t[strings.IndexByte(t, '<')+1 : len(t)-1]
+		} else {
+			return ""
+		}
+		indices--
+	}
+	t, _, _ = strings.Cut(t, "<")
+	return t
+}
+
 func (s *server) completion(q request) error {
-	uri, _ := docPos(q.Params)
+	uri, pos := docPos(q.Params)
 	d, _ := s.get(uri)
+	before := d.Text[:offsetAt(d.Text, pos)]
+	prefix := importPrefix.FindStringSubmatch(before[strings.LastIndexByte(before, '\n')+1:])
 	seen := map[string]bool{}
 	items := []map[string]any{}
 	add := func(v string, k int, detail string) {
-		if !seen[v] {
-			seen[v] = true
-			items = append(items, map[string]any{"label": v, "kind": k, "detail": detail})
+		if seen[v] {
+			return
 		}
-	}
-	for _, k := range keywords {
-		add(k, 14, "Clyth keyword")
-	}
-	for _, t := range types {
-		add(t, 7, "Clyth type")
-	}
-	s.mu.RLock()
-	for _, dd := range s.visibleDocuments(d) {
-		for _, x := range scanSymbols(dd) {
-			detail := x.Detail
-			if dd.URI != d.URI {
-				detail += " (imported)"
+		item := map[string]any{"label": v, "kind": k, "detail": detail}
+		if prefix != nil {
+			if !strings.HasPrefix(v, prefix[1]) {
+				return
 			}
-			add(x.Name, x.Kind, detail)
+			item["textEdit"] = map[string]any{"range": rng{posAt(d.Text, len(before)-len(prefix[1])), pos}, "newText": v}
 		}
+		seen[v] = true
+		items = append(items, item)
 	}
-	s.mu.RUnlock()
-	for _, sym := range standardCompletionSymbols(d.Text) {
-		add(sym.Name, sym.Kind, sym.Detail+" ("+sym.Module+")")
-	}
-	// Module names are useful both after `import` and while exploring the standard library.
-	for _, module := range standardModules {
-		add(module, 9, "Clyth standard module")
+	if prefix != nil {
+		for _, name := range standardModules {
+			add(name, 9, "Standard library")
+		}
+		for name, m := range s.catalog(fileURIToPath(uri)) {
+			add(name, 9, m.detail)
+		}
+		for _, name := range s.workspaceModules() {
+			add(name, 9, "Workspace module")
+		}
+	} else {
+		visible := s.visibleDocuments(d)
+		receiver := ""
+		member := receiverSuffix.FindStringSubmatch(before)
+		if member != nil {
+			receiver = completionType(before, member[1], strings.Count(member[2], "["))
+			if receiver == "" {
+				for _, doc := range visible {
+					publicMembers(doc.Text, "", func(n string, k int, detail string) {
+						if n == member[1] && k == 6 {
+							receiver = strings.Fields(detail)[0]
+						}
+					})
+					if receiver != "" {
+						break
+					}
+				}
+			}
+			if receiver == "" {
+				return s.reply(q.ID, map[string]any{"isIncomplete": false, "items": items})
+			}
+		}
+		if receiver == "" {
+			add("view", 14, modeHint(d))
+			for _, k := range keywords {
+				add(k, 14, "Clyth keyword")
+			}
+			for _, t := range types {
+				add(t, 7, "Clyth type")
+			}
+			for _, x := range scanSymbols(d) {
+				add(x.Name, x.Kind, x.Detail)
+			}
+		} else if receiver == "Vector" || receiver == "List" || receiver == "Map" || receiver == "Set" {
+			add("deepCopy", 2, "Take an independent snapshot")
+		}
+		for _, doc := range visible {
+			if doc.URI != uri || receiver != "" {
+				publicMembers(doc.Text, receiver, add)
+			}
+		}
+		if receiver != "" {
+			s.preludeMembers(receiver, add)
+		}
+		for _, sym := range standardCompletionSymbols(d.Text) {
+			if receiver == sym.Receiver {
+				add(sym.Name, sym.Kind, sym.Signature)
+			}
+		}
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i]["label"].(string) < items[j]["label"].(string) })
 	return s.reply(q.ID, map[string]any{"isIncomplete": false, "items": items})
 }
+
 func (s *server) rename(q request) error {
 	var p struct {
 		TextDocument struct {
@@ -583,7 +781,7 @@ func (s *server) rename(q request) error {
 		// Do not rename standard-library/foreign/unknown symbols textually.
 		return s.reply(q.ID, nil)
 	}
-	if isInstalledModuleDocument(defDoc.URI) {
+	if s.managedDocument(fileURIToPath(d.URI), defDoc.URI) {
 		return s.reply(q.ID, nil)
 	}
 	var candidates []document

@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+int32 main() {
+    PbEvent e=new PbEvent();
+    e.p_id=150;
+    e.p_label="ready";
+    e.p_active=true;
+    e.p_readings.push(-65);
+    e.p_readings.push(7);
+    e.p_tags.push("blue");
+    e.p_tags.push("");
+    string raw=e.encode();
+    PbEvent copy=decodePbEvent(raw);
+    if (copy.p_id!=150 || copy.p_label!="ready" || !copy.p_active) { return 1; }
+    if (copy.p_readings.size()!=2 || copy.p_readings[0]!=-65 || copy.p_readings[1]!=7) { return 2; }
+    if (copy.p_tags.size()!=2 || copy.p_tags[0]!="blue" || copy.p_tags[1]!="") { return 3; }
+    if (writeFile("event.bin",raw)<0) { return 4; }
+    emitText(pbPath_Events_Echo()); emitByte(10);
+    return 0;
+}

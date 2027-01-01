@@ -102,7 +102,7 @@ static int configure(int argc,char **argv,struct session *s) {
     if (i<argc && argv[i][0]!='-') i+=2;
     while (i<argc) {
         const char *key=argv[i++];
-        if (!strcmp(key,"--native-capture")) continue;
+        if (!strcmp(key,"--native-capture") || !strcmp(key,"--light")) continue;
         if (i>=argc) return 0;
         const char *val=argv[i++];
         if (!strcmp(key,"--recorder")) {
@@ -113,7 +113,7 @@ static int configure(int argc,char **argv,struct session *s) {
         } else if (!strcmp(key,"--source-map")) {
             if (i>=argc) return 0;
             ++i;
-        } else if (strcmp(key,"--source")) return 0;
+        } else if (strcmp(key,"--source") && strcmp(key,"--at")) return 0;
     }
     return s->recorder[0] && access(s->verifier,X_OK)==0;
 }

@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// RFC 8446 section 4.4.2 CertificateEntry encoding. DER and signature
+// algorithm readers are supplied by the separately attributed x509 module.
+struct TlsServerIdentity {
+    private Vector<uint8> messageBody;
+    private Vector<int32> certificateSchemes;
+    bool peerAccepts(view<Set<int32>> offered) {
+        int32 i=0; while (i<this.certificateSchemes.size()) {
+            if (!offered.contains(this.certificateSchemes[i])) { return false; } i=i+1;
+        }
+        return true;
+    }
+    private int32 wireScheme(int32 kind) {
+        if (kind==1) { return 1025; } if (kind==2) { return 2052; }
+        if (kind==3) { return 1281; } if (kind==4) { return 1537; }
+        if (kind==5) { return 1027; } if (kind==6) { return 1283; }
+        if (kind==8) { return 2053; } if (kind==9) { return 2054; }
+        tlsExpect(false,"unsupported certificate signature scheme"); return 0;
+    }
+
+    constructor(view<Vector<uint8>> leaf,view<Vector<uint8>> intermediates) {
+        tlsExpect(leaf.size()>0 && leaf.size()<=65536,"invalid TLS server leaf size");
+        tlsExpect(intermediates.size()<=131072-leaf.size(),"server certificate chain exceeds the handshake limit");
+        Vector<uint8> entries=new Vector<uint8>();
+        Vector<uint8> issuer=new Vector<uint8>();
+        Set<string> subjects=new Set<string>();
+        this.addEntry(entries,issuer,subjects,leaf,0,leaf.size());
+        X509Reader pool=new X509Reader(0,intermediates.size());
+        int32 count=0;
+        while (pool.position<pool.end) {
+            tlsExpect(count<4,"at most four intermediate certificates may be presented");
+            X509Field entry=pool.field(intermediates,48);
+            this.addEntry(entries,issuer,subjects,intermediates,entry.start,entry.end);
+            count=count+1;
+        }
+        this.messageBody.push(0);
+        tlsWidth(this.messageBody,entries.size(),3);
+        tlsAppend(this.messageBody,entries,0,entries.size());
+    }
+    private void addEntry(view<Vector<uint8>> entries,view<Vector<uint8>> expected,view<Set<string>> subjects,
+                          view<Vector<uint8>> raw,int32 start,int32 end) {
+        int32 size=end-start;
+        tlsExpect(size>0 && size<=65536 && entries.size()<=131063-size,"certificate list exceeds the profile limit");
+        X509Reader der=new X509Reader(start,end);
+        X509Field cert=der.field(raw,48); der.done();
+        X509Reader outer=new X509Reader(cert.body,cert.end);
+        X509Field signedPart=outer.field(raw,48); X509Field algorithm=outer.field(raw,48);
+        int32 kind=x509SignatureAlgorithm(raw,algorithm);
+        X509Field signature=outer.field(raw,3); outer.done();
+        X509Reader fields=new X509Reader(signedPart.body,signedPart.end);
+        X509Field version=fields.field(raw,160); X509Field serial=fields.field(raw,2);
+        X509Field signedAlgorithm=fields.field(raw,48);
+        tlsExpect(algorithm.end-algorithm.start==signedAlgorithm.end-signedAlgorithm.start &&
+                  x509EqualRange(raw,algorithm.start,raw,signedAlgorithm.start,algorithm.end-algorithm.start),
+                  "certificate signature algorithm identifiers differ");
+        this.certificateSchemes.push(this.wireScheme(kind));
+        X509Field issuer=fields.field(raw,48); X509Field validity=fields.field(raw,48);
+        X509Field subject=fields.field(raw,48);
+        if (expected.size()>0) {
+            tlsExpect(expected.size()==subject.end-subject.start &&
+                      x509EqualRange(expected,0,raw,subject.start,expected.size()),"issuer does not follow its child");
+        }
+        Vector<uint8> name=new Vector<uint8>(); tlsAppend(name,raw,subject.start,subject.end-subject.start);
+        string key=string_from_bytes(name);
+        tlsExpect(!subjects.contains(key),"repeated certificate subject in presented chain");
+        subjects.add(key);
+        expected.clear(); tlsAppend(expected,raw,issuer.start,issuer.end-issuer.start);
+        tlsWidth(entries,size,3); tlsAppend(entries,raw,start,size); tlsWidth(entries,0,2);
+    }
+    void writeCertificate(view<TlsTransport> stream,view<Tls13SuiteRecords> writer,view<Vector<uint8>> transcript) {
+        serverWriteHandshake(stream,writer,transcript,11,this.messageBody);
+    }
+}

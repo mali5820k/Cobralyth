@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-math
+int32 quadratic(int32 x) { return mathMul(x,x); }
+int32 rate(int32 x,int32 y) { return y; }
+int32 main() {
+    int32 one=mathOne();
+    if (mathSqrt(mathInt(9))!=mathInt(3) || mathSin(0)!=0 || mathCos(0)!=one) { return 1; }
+    if (mathText(mathRatio(-1,8),3)!="-0.125" || mathText(mathRatio(1999,1000),2)!="2.00") { return 2; }
+    if (mathText(mathLog(mathExp(one)),3)!="1.000") { return 3; }
+    Vector<int32> a=[0,65536,65536,131072];
+    Vector<int32> b=[131072,458752];
+    Vector<int32> result=mathSolve(a,b);
+    if (result[0]!=196608 || result[1]!=131072 || a[0]!=0 || b[0]!=131072) { return 4; }
+    Vector<int32> xs=[65536,131072,196608];
+    if (mathMean(xs)!=131072 || mathVariance(xs,true)!=one || mathDot(xs,xs)!=mathInt(14)) { return 5; }
+    if (mathDerivative(quadratic,mathInt(3),4096)!=mathInt(6)) { return 6; }
+    if (mathText(mathIntegral(quadratic,0,one,64),4)!="0.3333") { return 7; }
+    if (mathText(mathIntegral(quadratic,one,0,64),4)!="-0.3333") { return 8; }
+    int32 y=one; int32 i=0;
+    while (i<16) { y=mathRk4Step(rate,i*4096,y,4096); i=i+1; }
+    if (mathText(y,3)!="2.718") { return 9; }
+    int32 failures=0;
+    try { mathDiv(1,0); } catch (MathError.Domain e) { failures=failures+1; }
+    try { mathSqrt(-1); } catch (MathError.Domain e) { failures=failures+1; }
+    try { mathInt(32768); } catch (MathError.Range e) { failures=failures+1; }
+    try { mathIntegral(quadratic,0,one,3); } catch (MathError.Domain e) { failures=failures+1; }
+    try { mathDot(a,b); } catch (MathError.Shape e) { failures=failures+1; }
+    Vector<int32> singular=[65536,65536,65536,65536];
+    try { Vector<int32> invalid=mathSolve(singular,b); } catch (MathError.Singular e) { failures=failures+1; }
+    if (failures!=6) { return 10; }
+    emitText("Math checks passed\n");
+    return 0;
+}

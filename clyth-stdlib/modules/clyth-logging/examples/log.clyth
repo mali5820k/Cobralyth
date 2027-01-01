@@ -1,0 +1,7 @@
+import clyth-logging
+int32 main() {
+    FileLogger log=new FileLogger("service.log",readTextFile("examples/log.json"));
+    log.info("Listening on localhost");
+    log.close();
+    return 0;
+}

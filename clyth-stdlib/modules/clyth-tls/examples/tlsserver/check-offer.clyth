@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-tls
+
+bool certificateOffer(string signatures,string certificate,bool expected,view<TlsServerIdentity> identity) {
+    ServerOffer offer=new ServerOffer();
+    Vector<uint8> sig=string_to_bytes(signatures); ServerCursor algorithms=new ServerCursor(sig,0,sig.size());
+    offer.extension(13,algorithms,"api.example.test","h2");
+    if (certificate.length>0) {
+        Vector<uint8> cert=string_to_bytes(certificate); ServerCursor selected=new ServerCursor(cert,0,cert.size());
+        offer.extension(50,selected,"api.example.test","h2");
+    }
+    return offer.signature && offer.acceptsCertificate(identity)==expected;
+}
+int32 main() {
+    Vector<uint8> leaf=new Vector<uint8>(); readBytes("leaf.der",leaf);
+    Vector<uint8> intermediates=new Vector<uint8>();
+    TlsServerIdentity identity=new TlsServerIdentity(leaf,intermediates);
+    string both="\0\x04\x08\x04\x04\x01"; string pss="\0\x02\x08\x04"; string pkcs="\0\x02\x04\x01";
+    if (!certificateOffer(both,"",true,identity) || !certificateOffer(pss,"",false,identity)) { return 1; }
+    if (!certificateOffer(pss,pkcs,true,identity) || !certificateOffer(both,pss,false,identity)) { return 2; }
+    SecretBytes proof=new SecretBytes(32); proof.randomize();
+    Vector<uint8> message=new Vector<uint8>(); message.resize(36); int32 i=0;
+    while (i<32) { message[4+i]=proof.get(i); i=i+1; }
+    if (!serverFinishedEqual(proof,message)) { return 3; }
+    i=0; while (i<32) {
+        uint8 value=message[4+i]; message[4+i]=cast<uint8>(bit_xor(cast<uint32>(value),1));
+        if (serverFinishedEqual(proof,message)) { return 4; }
+        message[4+i]=value; i=i+1;
+    }
+    return 0;
+}

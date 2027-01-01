@@ -1,0 +1,201 @@
+{
+  "indexVersion": 1,
+  "modules": [
+    {
+      "module": "core",
+      "metadata": "core/ExternalLicenses.json",
+      "notices": "core/ExternalLicenses.md",
+      "sha256": "7dd687446193ad9dfb287b5c4fb5929ab55b068c9f4b2d3c7a9bc3fe13871663",
+      "components": [
+        "cc",
+        "rapidhash",
+        "tables-unordered-dense",
+        "tables-wyhash-lineage",
+        "tables-boost-unordered"
+      ]
+    },
+    {
+      "module": "c-crypto",
+      "metadata": "modules/c-crypto/ExternalLicenses.json",
+      "notices": "modules/c-crypto/ExternalLicenses.md",
+      "sha256": "1376e37f2c70fc8c63c290521f7a4a5039898c95b88dac46b4381af58847d0c9",
+      "components": [
+        "monocypher-blake2b",
+        "mbedtls-sha256"
+      ]
+    },
+    {
+      "module": "c-openssl",
+      "metadata": "modules/c-openssl/ExternalLicenses.json",
+      "notices": "modules/c-openssl/ExternalLicenses.md",
+      "sha256": "8b2978af71b7963c108c0c8af34818d1b6a778d3d66ca4c914c71a04b94f794c",
+      "components": [
+        "openssl-4.1.1"
+      ]
+    },
+    {
+      "module": "clyth-cdb",
+      "metadata": "modules/clyth-cdb/ExternalLicenses.json",
+      "notices": "modules/clyth-cdb/ExternalLicenses.md",
+      "sha256": "bc067d9c7b9eece6ef10ca3b22366016c6ff8f24ffb692f34be149682ac4db4c",
+      "components": [
+        "mbedtls-sha256"
+      ]
+    },
+    {
+      "module": "clyth-cli",
+      "metadata": "modules/clyth-cli/ExternalLicenses.json",
+      "notices": "modules/clyth-cli/ExternalLicenses.md",
+      "sha256": "e9b2427920e640ab3633a93359ea985096b8942fa23cb067005c78b94d67ce3f",
+      "components": []
+    },
+    {
+      "module": "clyth-grpc",
+      "metadata": "modules/clyth-grpc/ExternalLicenses.json",
+      "notices": "modules/clyth-grpc/ExternalLicenses.md",
+      "sha256": "0276ae5c3206d14f7421952cc9333c8b2725bbf4ca32be79305de9f6cc44817c",
+      "components": []
+    },
+    {
+      "module": "clyth-gui",
+      "metadata": "modules/clyth-gui/ExternalLicenses.json",
+      "notices": "modules/clyth-gui/ExternalLicenses.md",
+      "sha256": "9aa0c36cc3c421bcaecfed6b969ab3ee847555e1358e7f6d847b9ffc0f3f44b8",
+      "components": [
+        "gui-inter-fonts",
+        "gui-liberation-mono",
+        "gui@0.3.0",
+        "raygui",
+        "raylib"
+      ]
+    },
+    {
+      "module": "clyth-http",
+      "metadata": "modules/clyth-http/ExternalLicenses.json",
+      "notices": "modules/clyth-http/ExternalLicenses.md",
+      "sha256": "8c182b9cd69f0ebc9dc72ea36705aece758d55cf67c18671069c73dda195f83a",
+      "components": [
+        "bearssl-ct-aes-sbox",
+        "bearssl-i31-p256-ecdh",
+        "cifra-gf128",
+        "h2o",
+        "mbedtls-hkdf",
+        "mbedtls-pkix-public-sha2-ec",
+        "mbedtls-rsa-private-profile",
+        "mbedtls-sha256",
+        "mbedtls-x509-profile",
+        "monocypher-ietf-aead",
+        "monocypher-x25519"
+      ]
+    },
+    {
+      "module": "clyth-kafka",
+      "metadata": "modules/clyth-kafka/ExternalLicenses.json",
+      "notices": "modules/clyth-kafka/ExternalLicenses.md",
+      "sha256": "1883bc3581a68e6a1ea5a219e1b82996bb8bc0091f500d733fa341231cb1b8ce",
+      "components": [
+        "kafka@3.9.0"
+      ]
+    },
+    {
+      "module": "clyth-kubernetes",
+      "metadata": "modules/clyth-kubernetes/ExternalLicenses.json",
+      "notices": "modules/clyth-kubernetes/ExternalLicenses.md",
+      "sha256": "f2a62f2ddcda1b79d7c96c56b32c4f47b3060e7ea0d434599116d6207eedad45",
+      "components": [
+        "bearssl-ct-aes-sbox",
+        "bearssl-i31-p256-ecdh",
+        "cifra-gf128",
+        "mbedtls-hkdf",
+        "mbedtls-pkix-public-sha2-ec",
+        "mbedtls-rsa-private-profile",
+        "mbedtls-sha256",
+        "mbedtls-x509-profile",
+        "monocypher-ietf-aead",
+        "monocypher-x25519"
+      ]
+    },
+    {
+      "module": "clyth-logging",
+      "metadata": "modules/clyth-logging/ExternalLicenses.json",
+      "notices": "modules/clyth-logging/ExternalLicenses.md",
+      "sha256": "f6b25ba4442d23da56bb2ec430238ee9a4a4af568ed36e98e75907884b0355e6",
+      "components": []
+    },
+    {
+      "module": "clyth-math",
+      "metadata": "modules/clyth-math/ExternalLicenses.json",
+      "notices": "modules/clyth-math/ExternalLicenses.md",
+      "sha256": "5c1ca691225e66e4ade159964ce7d7327b68810b0fe90f7848128a84208c2e0c",
+      "components": [
+        "libfixmath",
+        "zig",
+        "llvm"
+      ]
+    },
+    {
+      "module": "clyth-parsers",
+      "metadata": "modules/clyth-parsers/ExternalLicenses.json",
+      "notices": "modules/clyth-parsers/ExternalLicenses.md",
+      "sha256": "8505567fe6bb3108489465993894c7be0b6c24fc2ad08ca1d3b27b0090f04b18",
+      "components": [
+        "pyyaml@6.0.3",
+        "go@go1.24.0",
+        "tomli@2.2.1"
+      ]
+    },
+    {
+      "module": "clyth-plot",
+      "metadata": "modules/clyth-plot/ExternalLicenses.json",
+      "notices": "modules/clyth-plot/ExternalLicenses.md",
+      "sha256": "dbe207a08decfa75697f722a7e90d5c2cb69dabf94bdcb24f3e57f00890a393a",
+      "components": []
+    },
+    {
+      "module": "clyth-protobuf",
+      "metadata": "modules/clyth-protobuf/ExternalLicenses.json",
+      "notices": "modules/clyth-protobuf/ExternalLicenses.md",
+      "sha256": "f6527f3817a82f159b49386d468adbdacf21515eeed0e1a876bd4462468f619e",
+      "components": [
+        "protobuf@v21.12"
+      ]
+    },
+    {
+      "module": "clyth-serial",
+      "metadata": "modules/clyth-serial/ExternalLicenses.json",
+      "notices": "modules/clyth-serial/ExternalLicenses.md",
+      "sha256": "3795f9a63125cdce4debc601cc57f8b95572c7b857394b66c0d3c47f47bbccc5",
+      "components": []
+    },
+    {
+      "module": "clyth-sql",
+      "metadata": "modules/clyth-sql/ExternalLicenses.json",
+      "notices": "modules/clyth-sql/ExternalLicenses.md",
+      "sha256": "e18c38ac07fdddb11eb6017a370b8dc835fa6759806b67b9b1075d15675bb6e1",
+      "components": [
+        "pgx@5.11.0",
+        "sqlittle@4edd2560b8519f0afe0a702c690a5dc2452af2d5"
+      ]
+    },
+    {
+      "module": "clyth-tls",
+      "metadata": "modules/clyth-tls/ExternalLicenses.json",
+      "notices": "modules/clyth-tls/ExternalLicenses.md",
+      "sha256": "8124fc91501c6eaa579f124e6ced4d0c0516c56be07693cb945962429eb6fcc7",
+      "components": [
+        "bearssl-ct-aes-sbox",
+        "bearssl-i31-p256-ecdh",
+        "cifra-gf128",
+        "mbedtls-hkdf",
+        "mbedtls-pkix-public-sha2-ec",
+        "mbedtls-rsa-private-profile",
+        "mbedtls-sha256",
+        "mbedtls-x509-profile",
+        "monocypher-blake2b",
+        "monocypher-ietf-aead",
+        "monocypher-x25519",
+        "pgx@5.11.0"
+      ]
+    }
+  ]
+}

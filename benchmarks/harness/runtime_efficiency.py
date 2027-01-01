@@ -53,7 +53,7 @@ def gc_trace(lane,path,start_ms,stop_ms,launch_ms):
     # Java unified logging has GC-attributed CPU per completed pause. It excludes concurrent work.
     log=path/'jvm-0.log'
     if log.exists():
-        logs=log.read_text().splitlines()
+        logs=log.open(errors='replace')
         events=[]
         for line in logs:
             m=re.search(r'^\[(\d+)ms\].*GC\((\d+)\) Pause .* ([0-9.]+)ms$',line)
@@ -62,6 +62,7 @@ def gc_trace(lane,path,start_ms,stop_ms,launch_ms):
             if m and start_ms<=launch_ms+int(m[1])<=stop_ms:events.append(dict(uptime_ms=int(m[1]),gc_id=int(m[2]),reported_cpu_s=float(m[3])+float(m[4])))
         metrics['pause_ns']=sum(e.get('pause_ms',0)*1e6 for e in events)
         metrics['gc_event_cpu_ns']=sum(e.get('reported_cpu_s',0)*1e9 for e in events)
+        logs.close()
         java=dict(events=events,scope='GC events inside measurement, process launch approximates JVM uptime origin; user + system CPU resolution 10 ms per event, excludes unreported concurrent work.')
     else:java=None
     # Recent V8 exposes allocated bytes between collections in its NVP diagnostics.
@@ -70,7 +71,7 @@ def gc_trace(lane,path,start_ms,stop_ms,launch_ms):
         for name in ('server-0.log','runtime.log'):
             p=path/name
             if not p.exists():continue
-            for line in p.read_text(errors='replace').splitlines():
+            for line in p.open(errors='replace'):
                 if 'pause=' not in line or 'gc=' not in line:continue
                 d=dict(re.findall(r'\b(pause|allocated|total_size_before|total_size_after|gc)=([^ ]+)',line))
                 m=re.search(r'\]\s*(\d+) ms:',line)
@@ -99,8 +100,9 @@ def assemble(seconds,measurements,sub,work_unit):
     return dict(operations=n,work_unit=work_unit,elapsed_ns=dt,operations_per_second=rate,
                 throughput_per_mib=rate/(rss/1024),**quantiles(hist,sub))
 
-def collections_case(lane,rec,duration,cpu,env,path):
+def collections_case(lane,rec,duration,cpu,env,path,collection='vector'):
     e=native_and_managed_env(lane,env,path);args=rec['run']+[str(duration+3)]
+    if collection!='vector':args.append({'map':'2','set':'3'}[collection])
     if lane=='javascript':
         # V8 NVP messages are on stdout, parsed separately below.
         args.insert(1,'--trace-gc-nvp')
@@ -147,7 +149,7 @@ def collections_case(lane,rec,duration,cpu,env,path):
     before=warm[-1]['usage'];tick=1e9/os.sysconf('SC_CLK_TCK')
     rss=[r['usage']['rss_kib'] for r in series if 'usage' in r]
     measured=dict(elapsed_ns=series[-1]['uptime_ns']-warm[-1]['uptime_ns'],rss_median_kib=statistics.median(rss))
-    result=assemble(series,measured,8,'one complete 16,384-element vector lifecycle')
+    result=assemble(series,measured,8,f'one complete 16,384-element {collection} lifecycle')
     # Whole-process and warm-subtracted CPU have explicit endpoints; include natural shutdown.
     total_cpu_ns=(usage.ru_utime+usage.ru_stime)*1e9
     result.update(server_cpu_ns_per_request=(total_cpu_ns-before['cpu_ticks']*tick)/result['operations'],
@@ -176,6 +178,7 @@ def main():
     from common import active
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--track',choices=('collection','http'),required=True)
     ap.add_argument('--protocol',choices=('auto','http1','h2'),default='auto')
+    ap.add_argument('--collection',choices=('vector','map','set'),default='vector')
     ap.add_argument('--lanes');ap.add_argument('--durations',type=cpu_list,default=[30,60,300]);ap.add_argument('--cpu',type=int,default=0)
     ap.add_argument('--client-cpus',type=cpu_list,default=[8,10,12,13]);ap.add_argument('--name',required=True)
     ap.add_argument('--preflight',action='store_true');args=ap.parse_args()
@@ -205,7 +208,7 @@ def main():
         try:
             if saved.exists():row=json.loads(saved.read_text())
             else:
-                if args.track=='collection':r=collections_case(k,lanes[k],d,args.cpu,env,path)
+                if args.track=='collection':r=collections_case(k,lanes[k],d,args.cpu,env,path,args.collection)
                 else:r=http_case(k,lanes[k],d,args.cpu,args.client_cpus,args.protocol if args.protocol!='auto' else ('h2' if k in ('c-h2o','clyth-h2o') else 'http1'),env,path)
                 if d>=3 and k in ('go','java','javascript','csharp','csharp-aot','go-net-http','go-fiber','java-netty','java-spring','node-http','kestrel','kestrel-native-aot'):
                     if not r['gc']['counter_interval']:

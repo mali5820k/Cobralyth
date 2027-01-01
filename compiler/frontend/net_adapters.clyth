@@ -1,0 +1,296 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// The trusted C ABI borrows each buffer only for the duration of one
+// syscall. Linux retains integer readiness tokens, never a Clyth address.
+// These operations return either a result or negative errno.
+int32 netOperation(int32 name) {
+    if (named(name,"intrinsic_OpenSslCrypto")) { return 70; }
+    if (named(name,"intrinsic_OpenSslVersion")) { return 69; }
+    if (named(name,"intrinsic_OpenSslShutdown")) { return 68; }
+    if (named(name,"intrinsic_OpenSslWrite")) { return 67; }
+    if (named(name,"intrinsic_OpenSslRead")) { return 66; }
+    if (named(name,"intrinsic_OpenSslHandshake")) { return 65; }
+    if (named(name,"intrinsic_OpenSslIdentity")) { return 64; }
+    if (named(name,"intrinsic_OpenSslRelease")) { return 63; }
+    if (named(name,"intrinsic_OpenSslReleaseContext")) { return 62; }
+    if (named(name,"intrinsic_OpenSslSession")) { return 61; }
+    if (named(name,"intrinsic_OpenSslContext")) { return 60; }
+    if (named(name,"intrinsic_NetListen")) { return 1; }
+    if (named(name,"intrinsic_NetConnect")) { return 2; }
+    if (named(name,"intrinsic_NetPort")) { return 3; }
+    if (named(name,"intrinsic_NetAccept")) { return 4; }
+    if (named(name,"intrinsic_NetClose")) { return 5; }
+    if (named(name,"intrinsic_NetRead")) { return 6; }
+    if (named(name,"intrinsic_NetWrite")) { return 7; }
+    if (named(name,"intrinsic_NetWritev")) { return 8; }
+    if (named(name,"intrinsic_NetWriteOwned")) { return 12; }
+    if (named(name,"intrinsic_NetPollOpen")) { return 9; }
+    if (named(name,"intrinsic_NetPollChange")) { return 10; }
+    if (named(name,"intrinsic_NetPollWait")) { return 11; }
+    if (named(name,"intrinsic_NetWatchTermination")) { return 13; }
+    if (named(name,"intrinsic_NetTerminationRequested")) { return 14; }
+    if (named(name,"intrinsic_NetArgByte")) { return 15; }
+    if (named(name,"intrinsic_NetListenIPv4")) { return 16; }
+    if (named(name,"intrinsic_NetRequestStop")) { return 17; }
+    if (named(name,"intrinsic_NetResolveIPv4")) { return 19; }
+    if (named(name,"intrinsic_NetConnectIPv4")) { return 18; }
+    if (named(name,"intrinsic_ProcessSpawn")) { return 32; }
+    if (named(name,"intrinsic_ProcessPoll")) { return 33; }
+    if (named(name,"intrinsic_ProcessSignal")) { return 34; }
+    if (named(name,"intrinsic_ProcessDispose")) { return 35; }
+    if (named(name,"intrinsic_ProcessPause")) { return 36; }
+    if (named(name,"intrinsic_ProcessWatch")) { return 37; }
+    if (named(name,"intrinsic_TtyStateSize")) { return 48; }
+    if (named(name,"intrinsic_TtyOpen")) { return 49; }
+    if (named(name,"intrinsic_TtyRestore")) { return 50; }
+    if (named(name,"intrinsic_TtyWait")) { return 51; }
+    if (named(name,"intrinsic_TtyRead")) { return 52; }
+    if (named(name,"intrinsic_TtyWrite")) { return 53; }
+    if (named(name,"intrinsic_TtyDevices")) { return 54; }
+    if (named(name,"intrinsic_ChannelOpen")) { return 55; }
+    if (named(name,"intrinsic_ChannelTransfer")) { return 56; }
+    if (named(name,"intrinsic_ChannelClose")) { return 57; }
+    if (named(name,"intrinsic_ChannelForwardStop")) { return 58; }
+    return 0;
+}
+
+string netSymbol(int32 op) {
+    if (op==70) { return "crypto"; }
+    if (op==69) { return "version"; }
+    if (op==68) { return "shutdown"; }
+    if (op==67) { return "write"; }
+    if (op==66) { return "read"; }
+    if (op==65) { return "handshake"; }
+    if (op==64) { return "identity"; }
+    if (op==63) { return "release"; }
+    if (op==62) { return "release_context"; }
+    if (op==61) { return "session"; }
+    if (op==60) { return "context"; }
+    if (op==1) { return "listen"; }
+    if (op==2) { return "connect"; }
+    if (op==3) { return "port"; }
+    if (op==4) { return "accept"; }
+    if (op==5) { return "close"; }
+    if (op==6) { return "read"; }
+    if (op==7) { return "write"; }
+    if (op==8) {
+        return "writev";
+    }
+    if (op==12) {
+        return "writev";
+    }
+    if (op==9) { return "poll_open"; }
+    if (op==10) { return "poll_change"; }
+    if (op==11) { return "poll_wait"; }
+    if (op==13) { return "watch_termination"; }
+    if (op==14) { return "termination_requested"; }
+    if (op==15) { return "arg_byte"; }
+    if (op==16) { return "listen_ipv4"; }
+    if (op==17) { return "request_stop"; }
+    if (op==18) { return "connect_ipv4"; }
+    if (op==19) { return "resolve_ipv4"; }
+    if (op==32) { return "spawn"; }
+    if (op==33) { return "poll"; }
+    if (op==34) { return "signal"; }
+    if (op==35) { return "dispose"; }
+    if (op==36) { return "pause"; }
+    if (op==37) { return "watch"; }
+    if (op==48) { return "state_size"; }
+    if (op==49) { return "open"; }
+    if (op==50) { return "restore"; }
+    if (op==51) { return "wait"; }
+    if (op==52) { return "read"; }
+    if (op==53) { return "write"; }
+    if (op==54) { return "devices"; }
+    if (op==55) { return "open"; }
+    if (op==56) { return "transfer"; }
+    if (op==57) { return "close"; }
+    if (op==58) { return "forward_stop"; }
+    return "";
+}
+
+string netSignature(int32 op) {
+    if (op==70) { return "iiuiuiuiuiui"; }
+    if (op==69) { return ""; }
+    if (op==68) { return "uu"; }
+    if (op==67) { return "uuiiu"; }
+    if (op==66) { return "uuiiu"; }
+    if (op==65) { return "ubbbbbbbu"; }
+    if (op==64) { return "ubbbui"; }
+    if (op==63) { return "u"; }
+    if (op==62) { return "u"; }
+    if (op==61) { return "uiuu"; }
+    if (op==60) { return "i"; }
+    if (op==55) { return "bv"; }
+    if (op==56) { return "vibii"; }
+    if (op==57) { return "vi"; }
+    if (op==58) { return "i"; }
+    if (op==49) { return "bvb"; }
+    if (op==50) { return "ib"; }
+    if (op==51) { return "iii"; }
+    if (op==52) { return "ibii"; }
+    if (op==53) { return "ibii"; }
+    if (op==54) { return "b"; }
+    if (op==18) { return "iii"; }
+    if (op==19) { return "bv"; }
+    if (op==15) {
+        return "ii";
+    }
+    if (op==16) {
+        return "ii";
+    }
+    if (op==1) { return "i"; }
+    if (op==2) { return "i"; }
+    if (op==3) { return "i"; }
+    if (op==4) { return "i"; }
+    if (op==5) { return "i"; }
+    if (op==6) { return "ibii"; }
+    if (op==7) { return "ibii"; }
+    if (op==8) {
+        return "idvvii";
+    }
+    if (op==12) {
+        return "iDvvii";
+    }
+    if (op==9) { return ""; }
+    if (op==10) { return "iiiui"; }
+    if (op==11) { return "iwvi"; }
+    if (op==32) { return "b"; }
+    if (op==34) { return "ii"; }
+    if (op==33 || op==35 || op==36) { return "i"; }
+    return "";
+}
+
+int32 netKind(int32 code) {
+    if (code==105) {
+        return scalar;
+    }
+    if (code==117) {
+        return wide;
+    }
+    if (code==98) {
+        return byteVector+1;
+    }
+    if (code==118) {
+        return vectorType+1;
+    }
+    if (code==119) { return denseKind(wide,false)+1; }
+    if (code==68) { return internDirectory(byteVector,false)+1; }
+    return internDirectory(byteVector+1,false)+1;
+}
+
+int32 platformSymbol(int32 op) {
+    if (op>=60) {
+        emitText("@clyth_ssl_");
+        return emitText(netSymbol(op));
+    }
+    if (op>=55) {
+        emitText("@clyth_channel_");
+        return emitText(netSymbol(op));
+    }
+    if (op>=48) {
+        emitText("@clyth_tty_");
+        return emitText(netSymbol(op));
+    }
+    if (op>=32) {
+        emitText("@clyth_process_");
+    } else {
+        emitText("@clyth_net_");
+    }
+    return emitText(netSymbol(op));
+}
+
+int32 netDeclarations() {
+    platformDeclarations(1,19);
+    platformDeclarations(32,37);
+    platformDeclarations(48,58);
+    return platformDeclarations(60,70);
+}
+
+int32 platformDeclarations(int32 first,int32 last) {
+    int32 op=first; while (op<=last) {
+        if (op==12) { op=op+1; }
+        string sig=netSignature(op);
+        if (op==60 || op==61) {
+            emitText("declare i64 ");
+        } else {
+            emitText("declare i32 ");
+        }
+        platformSymbol(op);
+        emitText("(");
+        int32 i=0; while (textByte(sig,i)>=0) {
+            if (i!=0) {
+                emitText(",");
+            }
+            int32 code=textByte(sig,i);
+            if (code==105) {
+                emitText("i32");
+            } else {
+                if (code==117) {
+                    emitText("i64");
+                } else {
+                    emitText("ptr");
+                }
+            }
+            i=i+1;
+        }
+        emitText(")\n");
+        op=op+1;
+    } return 0;
+}
+
+int32 emitNetCall(int32 op) {
+    string sig=netSignature(op);
+    int32 base=argDepth;
+    int32 i=0;
+    while (textByte(sig,i)>=0) {
+        if (i!=0) {
+            need(44);
+        }
+        int32 t=netKind(textByte(sig,i));
+        int32 value=0;
+        if (isBorrow(t)) {
+            value=ownedInit(t);
+            if (directory(backingType(t))) {
+                requireMembersLive(value);
+            }
+        } else {
+            value=expression(1);
+            value=contextual(value,currentType,t);
+        }
+        planPut(argValues,argDepth,value);
+        argDepth=argDepth+1;
+        i=i+1;
+    }
+    need(41);
+    int32 id=fresh();
+    result(id);
+    if (op==60 || op==61) {
+        emitText("call i64 ");
+    } else {
+        emitText("call i32 ");
+    }
+    platformSymbol(op);
+    emitText("(");
+    i=0; while (textByte(sig,i)>=0) {
+        if (i!=0) {
+            emitText(",");
+        }
+        int32 t=netKind(textByte(sig,i));
+        llvmType(t);
+        emitText(" ");
+        if (isBorrow(t)) {
+            managedAddress(argValues[base+i]);
+        } else {
+            reg(argValues[base+i]);
+        }
+        i=i+1;
+    }
+    emitText(")\n");
+    argDepth=base;
+    currentType=scalar;
+    if (op==60 || op==61) {
+        currentType=wide;
+    }
+    return id;
+}

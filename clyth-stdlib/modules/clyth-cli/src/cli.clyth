@@ -1,0 +1,210 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+
+exception CliError { Usage, Definition, Input }
+
+// ProcessControl.argumentByte returns the same sentinel for a missing and an
+// empty argument. Read the Linux argument vector once, including every NUL.
+Vector<string> cliArguments(int32 start) {
+    if (start<0) { raise CliError.Input("negative argument offset"); }
+    FileStream source=new FileStream("/proc/self/cmdline","rb");
+    Vector<string> args=new Vector<string>();
+    Vector<uint8> part=new Vector<uint8>();
+    Vector<uint8> chunk=new Vector<uint8>();
+    int32 i=0;
+    while (i<4096) { chunk.push(0); i=i+1; }
+    int32 n=source.read(chunk,0,4096);
+    while (n>0) {
+        i=0;
+        while (i<n) {
+            if (chunk[i]==0) {
+                if (start==0) { args.push(string_from_bytes(part)); }
+                else { start=start-1; }
+                part.clear();
+            } else { part.push(chunk[i]); }
+            i=i+1;
+        }
+        n=source.read(chunk,0,4096);
+    }
+    source.close();
+    if (n<0 || part.size()!=0) { raise CliError.Input("incomplete process arguments"); }
+    return args;
+}
+
+bool cliValidName(string name) {
+    int64 i=0;
+    while (i<name.length) {
+        int32 c=cast<int32>(name[i]);
+        if (!((c>=65 && c<=90) || (c>=97 && c<=122) || (i>0 && (c==45 || (c>=48 && c<=57))))) { return false; }
+        i=i+1;
+    }
+    return i>0;
+}
+
+struct CliParser {
+    private Vector<string> names;
+    private Vector<string> shorts;
+    private Vector<string> descriptions;
+    private Vector<int32> kinds;
+    private Vector<int32> seen;
+    private Vector<string> values;
+    Vector<string> positionals;
+
+    int32 find(string key,bool abbreviated) {
+        int32 i=0;
+        while (i<this.names.size()) {
+            if (abbreviated && key.length>0 && this.shorts[i]==key) { return i; }
+            if (!abbreviated && this.names[i]==key) { return i; }
+            i=i+1;
+        }
+        return -1;
+    }
+    void define(string key,string letter,string description,int32 kind) {
+        if (!cliValidName(key) || letter.length>1 || (letter.length==1 && !cliValidName(letter))) {
+            raise CliError.Definition("invalid option name");
+        }
+        if (this.find(key,false)>=0 || this.find(letter,true)>=0) { raise CliError.Definition("duplicate option name"); }
+        this.names.push(key); this.shorts.push(letter); this.descriptions.push(description);
+        this.kinds.push(kind); this.seen.push(0); this.values.push("");
+    }
+    void flag(string key,string letter,string description) { this.define(key,letter,description,0); }
+    void option(string key,string letter,string description) { this.define(key,letter,description,1); }
+    string help(string usage) {
+        string text="Usage: "+usage+"\n";
+        int32 i=0;
+        while (i<this.names.size()) {
+            string shortName="    ";
+            if (this.shorts[i]!="") { shortName="-"+this.shorts[i]+", "; }
+            text=text+"  "+shortName+"--"+this.names[i];
+            if (this.kinds[i]==1) { text=text+" VALUE"; }
+            text=text+"  "+this.descriptions[i]+"\n";
+            i=i+1;
+        }
+        return text;
+    }
+    void parse(view<Vector<string>> args) {
+        this.positionals.clear();
+        int32 i=0;
+        while (i<this.names.size()) { this.seen[i]=0; this.values[i]=""; i=i+1; }
+        bool options=true;
+        i=0;
+        while (i<args.size()) {
+            string word=args[i]; i=i+1;
+            if (!options || word.length<2 || word[0]!=45) { this.positionals.push(word); continue; }
+            if (word=="--") { options=false; continue; }
+            bool abbreviated=word[1]!=45;
+            int64 start=2;
+            if (abbreviated) { start=1; }
+            int64 end=start;
+            while (end<word.length && word[end]!=61) { end=end+1; }
+            string key=string_slice(word,start,end-start);
+            int32 index=this.find(key,abbreviated);
+            if (index<0) { raise CliError.Usage("unknown option "+word); }
+            if (this.seen[index]!=0) { raise CliError.Usage("duplicate --"+this.names[index]); }
+            if (this.kinds[index]==0) {
+                if (end<word.length) { raise CliError.Usage("flag takes no value --"+key); }
+            } else {
+                if (end<word.length) { this.values[index]=string_slice(word,end+1,word.length-end-1); }
+                else {
+                    if (i==args.size() || (args[i].length>1 && args[i][0]==45)) {
+                        raise CliError.Usage("missing value for --"+this.names[index]);
+                    }
+                    this.values[index]=args[i]; i=i+1;
+                }
+            }
+            this.seen[index]=1;
+        }
+    }
+    void read(int32 start) { Vector<string> args=cliArguments(start); this.parse(args); }
+    bool has(string key) {
+        int32 index=this.find(key,false);
+        if (index<0) { raise CliError.Definition("undefined --"+key); }
+        return this.seen[index]!=0;
+    }
+    string value(string key,string fallback) {
+        if (!this.has(key)) { return fallback; }
+        return this.values[this.find(key,false)];
+    }
+    int32 number(string key,int32 fallback) {
+        if (!this.has(key)) { return fallback; }
+        string word=this.value(key,"");
+        int32 n=0; int64 i=0;
+        if (word.length==0) { raise CliError.Usage("empty number for --"+key); }
+        while (i<word.length) {
+            int32 digit=cast<int32>(word[i])-48;
+            if (digit<0 || digit>9 || n>(2147483647-digit)/10) { raise CliError.Usage("expected nonnegative int32 for --"+key); }
+            n=n*10+digit; i=i+1;
+        }
+        return n;
+    }
+}
+
+// Keep untrusted row text separate from terminal control sequences.
+string terminalText(string text) {
+    Vector<uint8> bytes=string_to_bytes(text); int32 i=0;
+    while (i<bytes.size()) {
+        if (bytes[i]<32 || bytes[i]==127) { bytes[i]=63; }
+        i=i+1;
+    }
+    return string_from_bytes(bytes);
+}
+
+struct TerminalList {
+    string title;
+    Vector<string> rows;
+    private int32 selected;
+    private int32 height;
+    constructor(string title,int32 height) {
+        if (height<1 || height>1000) { raise CliError.Definition("list height outside 1..1000"); }
+        this.title=title; this.height=height; this.selected=0;
+    }
+    int32 index() {
+        if (this.rows.size()==0) { return -1; }
+        if (this.selected>=this.rows.size()) { return this.rows.size()-1; }
+        return this.selected;
+    }
+    void select(int32 index) {
+        if (index<0 || index>=this.rows.size()) { raise CliError.Usage("selection outside list"); }
+        this.selected=index;
+    }
+    bool handle(string command) {
+        if (command=="q") { return false; }
+        int32 i=this.index();
+        if (i<0) { return true; }
+        if (command=="n" && i<this.rows.size()-1) { i=i+1; }
+        if (command=="p" && i>0) { i=i-1; }
+        if (command=="g") { i=0; }
+        if (command=="G") { i=this.rows.size()-1; }
+        this.selected=i; return true;
+    }
+    string render(bool ansi) {
+        string text="";
+        if (ansi) { Vector<uint8> esc=[27]; string escape=string_from_bytes(esc); text=escape+"[2J"+escape+"[H"; }
+        text=text+terminalText(this.title)+"\n";
+        int32 cursor=this.index();
+        int32 top=cursor-this.height/2;
+        if (top>this.rows.size()-this.height) { top=this.rows.size()-this.height; }
+        if (top<0) { top=0; }
+        int32 i=top;
+        while (i<this.rows.size() && i<top+this.height) {
+            string marker="  ";
+            if (i==cursor) { marker="> "; }
+            text=text+marker+terminalText(this.rows[i])+"\n"; i=i+1;
+        }
+        return text;
+    }
+    void run(bool ansi) {
+        FileStream input=new FileStream("/dev/stdin","rb");
+        while (true) {
+            FileStream output=new FileStream("/dev/stdout","ab");
+            output.writeText(this.render(ansi)+"n next   p previous   g first   G last   q quit   (Enter to send)\n");
+            output.close();
+            string key=input.readText(1);
+            if (key=="" || !this.handle(key)) { break; }
+            while (key!="" && key!="\n") { key=input.readText(1); }
+            if (key=="") { break; }
+        }
+        input.close();
+    }
+}

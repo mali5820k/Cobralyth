@@ -1,0 +1,136 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+struct OpenSslClientEpochs {
+    private bool readClosed;
+    private bool writeClosed;
+    void abort(view<OpenSslTransport> stream) {
+        this.readClosed=true; this.writeClosed=true; stream.abort();
+    }
+    void write(view<OpenSslTransport> stream,view<SecretBytes> data) {
+        stream.beginOperation(); this.writeWithinDeadline(stream,data);
+    }
+    void writeWithinDeadline(view<OpenSslTransport> stream,view<SecretBytes> data) {
+        if (this.writeClosed) { raise OpenSslClientError.Closed("TLS write side closed"); }
+        stream.sendSpan(data,0,data.size());
+    }
+    void closeWrite(view<OpenSslTransport> stream) {
+        if (!this.writeClosed) { this.writeClosed=true; stream.closeWrite(); }
+    }
+    bool peerClosed() { return this.readClosed; }
+    SecretBytes read(view<OpenSslTransport> stream) {
+        stream.beginOperation(); return this.readWithinDeadline(stream);
+    }
+    SecretBytes readWithinDeadline(view<OpenSslTransport> stream) {
+        if (this.readClosed) { return new SecretBytes(0); }
+        SecretBytes data=stream.receive();
+        if (data.size()==0) { this.readClosed=true; }
+        return data.transfer();
+    }
+}
+OpenSslClientEpochs openSslHandshakeWithProtocol(view<OpenSslTransport> stream,view<Vector<uint8>> root,string name,string trustedUtc,string protocol) {
+    return openSslHandshakeIdentity(stream,root,name,trustedUtc,protocol,"","");
+}
+OpenSslClientEpochs openSslHandshakeIdentity(view<OpenSslTransport> stream,view<Vector<uint8>> root,string name,string trustedUtc,
+                                     string protocol,string clientLeaf,string keyFile) {
+    return openSslHandshakeChain(stream,root,name,trustedUtc,protocol,clientLeaf,"",keyFile);
+}
+OpenSslClientEpochs openSslHandshakeChain(view<OpenSslTransport> stream,view<Vector<uint8>> root,string name,string trustedUtc,
+                                  string protocol,string clientLeaf,string issuerFile,string keyFile) {
+    if ((clientLeaf=="" && issuerFile!="") || (clientLeaf=="" && keyFile!="") || (clientLeaf!="" && keyFile=="")) { raise OpenSslClientError.Transport("client certificate and key must be configured together"); }
+    openSslReferenceIPv4(name);
+    OpenSslContext ctx=new OpenSslContext(false);
+    stream.establish(ctx,root,name,trustedUtc,protocol,clientLeaf,issuerFile,keyFile);
+    return new OpenSslClientEpochs();
+}
+OpenSslClientEpochs openSslHandshake(view<OpenSslTransport> stream,view<Vector<uint8>> root,string name,string trustedUtc) {
+    return openSslHandshakeWithProtocol(stream,root,name,trustedUtc,"");
+}
+OpenSslClientEpochs openSslNegotiateProtocol(view<OpenSslTransport> stream,view<Vector<uint8>> root,string name,string trustedUtc,string protocol) {
+    if (protocol.length<1 || protocol.length>255) {
+        raise OpenSslClientError.Transport("ALPN requires a protocol identifier of 1 to 255 bytes");
+    }
+    try { return openSslHandshakeWithProtocol(stream,root,name,trustedUtc,protocol); }
+    catch (OpenSslClientError.Transport fault) { stream.abort(); raise OpenSslClientError.Transport(fault.message); }
+    catch (Exception.RuntimeException.NativeFailure fault) { stream.abort(); raise Exception.RuntimeException.NativeFailure(fault.message); }
+}
+OpenSslClientEpochs openSslNegotiate(view<OpenSslTransport> stream,view<Vector<uint8>> root,string name,string trustedUtc) {
+    try { return openSslHandshake(stream,root,name,trustedUtc); }
+    catch (OpenSslClientError.Transport fault) { stream.abort(); raise OpenSslClientError.Transport(fault.message); }
+    catch (Exception.RuntimeException.NativeFailure fault) { stream.abort(); raise Exception.RuntimeException.NativeFailure(fault.message); }
+}
+
+struct OpenSslClientChannel {
+    private OpenSslTransport transport;
+    private OpenSslClientEpochs epochs;
+    constructor(OpenSslTransport transport,OpenSslClientEpochs epochs) {
+        this.transport=transport.transfer(); this.epochs=epochs.transfer();
+    }
+    void write(view<SecretBytes> data) { this.epochs.write(this.transport,data); }
+    SecretBytes read() { return this.epochs.read(this.transport); }
+    bool peerClosed() { return this.epochs.peerClosed(); }
+    void closeWrite() { this.epochs.closeWrite(this.transport); }
+    void abort() { this.epochs.abort(this.transport); }
+}
+OpenSslClientChannel openSslConnectPipes(string input,string output,view<Vector<uint8>> root,string name,string trustedUtc) {
+    Vector<FileStream> files=new Vector<FileStream>(); files.push(new FileStream(input,"rb")); files.push(new FileStream(output,"wb"));
+    OpenSslTransport stream=new OpenSslTransport(new TcpSocket(),files.transfer()); stream.pipes();
+    OpenSslClientEpochs keys=openSslNegotiate(stream,root,name,trustedUtc);
+    return new OpenSslClientChannel(stream.transfer(),keys.transfer());
+}
+OpenSslClientChannel openSslConnectLoopback(int32 port,int32 timeoutMs,view<Vector<uint8>> root,string name,string trustedUtc) {
+    TcpSocket socket=new TcpSocket();
+    if (socket.connectLoopback(port)!=0) { raise OpenSslClientError.Transport("failed to connect to IPv4 loopback peer"); }
+    OpenSslTransport stream=new OpenSslTransport(socket.transfer(),new Vector<FileStream>()); stream.connectedSocket(timeoutMs);
+    OpenSslClientEpochs keys=openSslNegotiate(stream,root,name,trustedUtc);
+    return new OpenSslClientChannel(stream.transfer(),keys.transfer());
+}
+
+// Connect to a numeric endpoint while authenticating the independently supplied
+// DNS identity and explicit trust anchors. Use the host clock at handshake time.
+OpenSslClientChannel openSslConnectIPv4(uint32 address,int32 port,int32 timeoutMs,view<Vector<uint8>> anchors,string dns) {
+    TcpSocket socket=new TcpSocket();
+    if (socket.connectIPv4(address,port,timeoutMs)!=0) { raise OpenSslClientError.Transport("could not connect to the IPv4 TLS endpoint"); }
+    ProcessControl clock=new ProcessControl();
+    OpenSslTransport stream=new OpenSslTransport(socket.transfer(),new Vector<FileStream>());
+    stream.connectedSocket(timeoutMs);
+    OpenSslClientEpochs keys=openSslNegotiate(stream,anchors,dns,clock.utcNow());
+    return new OpenSslClientChannel(stream.transfer(),keys.transfer());
+}
+
+// Try numeric endpoints before committing to one authenticated TLS channel.
+OpenSslClientChannel openSslConnectIPv4Candidates(view<Vector<int32>> addresses,int32 count,int32 port,int32 timeoutMs,view<Vector<uint8>> anchors,string dns) {
+    if(count<1 || count>addresses.size() || count>64 || timeoutMs<1 || timeoutMs>600000){
+        raise OpenSslClientError.Transport("invalid address list or timeout");
+    }
+    TcpSocket socket=new TcpSocket();uint64 start=monotonicNanos();int32 i=0;
+    while(i<count) {
+        uint64 elapsed=(monotonicNanos()-start)/1000000;
+        if(elapsed>=cast<uint64>(timeoutMs)){break;}
+        if(socket.connectIPv4(cast<uint32>(addresses[i]),port,timeoutMs-cast<int32>(elapsed))==0){break;}
+        i=i+1;
+    }
+    if(!socket.open()){raise OpenSslClientError.Transport("could not connect to any IPv4 TLS endpoint");}
+    ProcessControl clock=new ProcessControl();
+    OpenSslTransport stream=new OpenSslTransport(socket.transfer(),new Vector<FileStream>());
+    stream.connectedSocket(timeoutMs);
+    OpenSslClientEpochs keys=openSslNegotiate(stream,anchors,dns,clock.utcNow());
+    return new OpenSslClientChannel(stream.transfer(),keys.transfer());
+}
+
+// Explicit single-origin credentials. A configured identity requires an initial
+// request; no file is opened until the peer chain, service name and Finished pass.
+OpenSslClientChannel openSslConnectIPv4ClientIdentity(uint32 address,int32 port,int32 timeoutMs,view<Vector<uint8>> anchors,
+                                             string name,string clientLeaf,string keyFile) {
+    return openSslConnectIPv4ClientChain(address,port,timeoutMs,anchors,name,clientLeaf,"",keyFile);
+}
+OpenSslClientChannel openSslConnectIPv4ClientChain(uint32 address,int32 port,int32 timeoutMs,view<Vector<uint8>> anchors,
+                                          string name,string clientLeaf,string issuerFile,string keyFile) {
+    if (clientLeaf=="" || keyFile=="") { raise OpenSslClientError.Transport("client certificate and key paths required"); }
+    TcpSocket socket=new TcpSocket();
+    if (socket.connectIPv4(address,port,timeoutMs)!=0) { raise OpenSslClientError.Transport("could not connect to client-auth TLS endpoint"); }
+    ProcessControl clock=new ProcessControl();
+    OpenSslTransport stream=new OpenSslTransport(socket.transfer(),new Vector<FileStream>()); stream.connectedSocket(timeoutMs);
+    OpenSslClientEpochs epochs=openSslHandshakeChain(stream,anchors,name,clock.utcNow(),"",clientLeaf,issuerFile,keyFile);
+    return new OpenSslClientChannel(stream.transfer(),epochs.transfer());
+}

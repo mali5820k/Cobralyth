@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+exception ArenaError { Bounds, Allocation, Probe }
+
+struct ArenaBytes {
+    private view<MemoryArena> backing;
+    private int32 start;
+    private int32 extent;
+
+    constructor(view<MemoryArena> owner,int32 start,int32 extent) {
+        this.backing=owner;
+        this.start=start;
+        this.extent=extent;
+    }
+
+    int32 read(int32 offset) {
+        int32 value=architectureArenaRead(this.backing,this.start,this.extent,offset);
+        if (value<0) {
+            if (value == -1) { raise ArenaError.Bounds("byte offset outside arena view"); }
+            raise ArenaError.Bounds("byte offset outside arena storage");
+        }
+        return value;
+    }
+}
+
+ArenaBytes allocateBytes(view<MemoryArena> owner,int32 count,int32 first) {
+    int32 start=architectureArenaReserve(owner,count,first);
+    if (start<0) { raise ArenaError.Allocation("arena allocation failed"); }
+    return new ArenaBytes(owner,start,count);
+}
+
+view<ArenaBytes> observeBytes(view<ArenaBytes> bytes) {
+    return bytes;
+}

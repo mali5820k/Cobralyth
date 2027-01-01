@@ -1,0 +1,117 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// GPU triangles use logical coordinates and atlas texels. The driver uploads
+// this native Clyth vertex buffer unchanged. An RGBA color follows each UV.
+exception GraphicsError;
+int32 gpuFontSlot(int32 cp) {
+    if (cp>=880 && cp<1024) { return cp-880+256; }
+    if (cp>=1024 && cp<1280) { return cp-1024+400; }
+    if (cp>=8192 && cp<8304) { return cp-8192+656; }
+    if (cp>=8592 && cp<8602) { return cp-8592+768; }
+    if (cp==10003) { return 778; }
+    if (cp>=256) { return 63; }
+    return cp;
+}
+// Round edges relative to one baseline. Rounding the bearing and the
+// height independently moved flat-bottom glyphs by a pixel at small sizes.
+int32 gpuGlyphEdge(int32 units,int32 size) {
+    int32 scaled=units*size;
+    if (scaled<0) { return (scaled-14)/28; }
+    return (scaled+14)/28;
+}
+int32 gpuHex(char c) { if (c>='a') { return cast<int32>(c)-87; } return cast<int32>(c)-48; }
+void gpuHalf(view<Vector<uint8>> v,int32 value) {
+    v.push(cast<uint8>(value)); v.push(cast<uint8>(cast<uint32>(value)/256));
+}
+struct GpuControl {
+    int32 role; int32 flags; int32 id; int32 x; int32 y; int32 w; int32 h; string text;
+}
+struct GpuMesh {
+    GpuFont font;
+    Vector<uint8> bytes;
+    int32 offsetY;
+    int32 clipX; int32 clipY; int32 right; int32 bottom;
+    void clip(int32 x,int32 y,int32 w,int32 h) {
+        this.clipX=x; this.clipY=y; this.right=x+w; this.bottom=y+h;
+    }
+    void vertex(int32 x,int32 y,int32 u,int32 v,uint32 rgb) {
+        gpuHalf(this.bytes,x); gpuHalf(this.bytes,y+this.offsetY); gpuHalf(this.bytes,u); gpuHalf(this.bytes,v);
+        this.bytes.push(cast<uint8>(rgb/65536)); this.bytes.push(cast<uint8>(rgb/256));
+        this.bytes.push(cast<uint8>(rgb)); this.bytes.push(255);
+    }
+    void quad(int32 x,int32 y,int32 w,int32 h,int32 u,int32 v,int32 uw,int32 vh,uint32 rgb) {
+        if (w<=0 || h<=0) { return; }
+        int32 l=x; int32 t=y; int32 r=x+w; int32 b=y+h;
+        if (l<this.clipX) { l=this.clipX; } if (t<this.clipY) { t=this.clipY; }
+        if (r>this.right) { r=this.right; } if (b>this.bottom) { b=this.bottom; }
+        if (l>=r || t>=b) { return; }
+        int32 ul=u+(l-x)*uw/w; int32 ur=u+(r-x)*uw/w;
+        int32 vt=v+(t-y)*vh/h; int32 vb=v+(b-y)*vh/h;
+        if (this.bytes.size()>8388608-72) { raise GraphicsError("Visible geometry exceeds the 8 MiB vertex budget"); }
+        this.vertex(l,t,ul,vt,rgb); this.vertex(r,t,ur,vt,rgb); this.vertex(l,b,ul,vb,rgb);
+        this.vertex(l,b,ul,vb,rgb); this.vertex(r,t,ur,vt,rgb); this.vertex(r,b,ur,vb,rgb);
+    }
+    void fill(int32 x,int32 y,int32 w,int32 h,uint32 color) {
+        this.quad(x,y,w,h,0,0,0,0,color);
+    }
+    void border(int32 x,int32 y,int32 w,int32 h,uint32 color) {
+        this.fill(x,y,w,1,color); this.fill(x,y+h-1,w,1,color);
+        this.fill(x,y,1,h,color); this.fill(x+w-1,y,1,h,color);
+    }
+    void disc(int32 x,int32 y,int32 radius,uint32 color) {
+        int32 dy=0-radius;
+        while (dy<=radius) {
+            int32 dx=radius;
+            while (dx*dx+dy*dy>radius*radius) { dx=dx-1; }
+            this.fill(x-dx,y+dy,2*dx+1,1,color); dy=dy+1;
+        }
+    }
+    // Two triangles per line, independent of the number of pixels spanned.
+    void segment(int32 x,int32 y,int32 u,int32 v,uint32 color) {
+        int32 dy=v-y; if (dy<0) { dy=0-dy; }
+        if (x==u && y==v) { this.fill(x,y,1,1,color); return; }
+        if (this.bytes.size()>8388608-72) { raise GraphicsError("Segment exceeds the vertex budget"); }
+        int32 a=0; int32 b=1;
+        if (dy>u-x) { a=1; b=0; }
+        this.vertex(x-a,y-b,0,0,color); this.vertex(u-a,v-b,0,0,color); this.vertex(x+a,y+b,0,0,color);
+        this.vertex(x+a,y+b,0,0,color); this.vertex(u-a,v-b,0,0,color); this.vertex(u+a,v+b,0,0,color);
+    }
+    void stroke(int32 x,int32 y,int32 dx,int32 dy,uint32 color) {
+        int32 count=dx; if (count<0) { count=0-count; }
+        int32 h=dy; if (h<0) { h=0-h; } if (h>count) { count=h; }
+        if (count<1) { this.fill(x,y,2,2,color); return; }
+        int32 i=0; while (i<=count) { this.fill(x+dx*i/count,y+dy*i/count,2,2,color); i=i+1; }
+    }
+    int32 glyphs(view<GpuControl> control,int32 from,int32 x,int32 baseline,int32 size,int32 face,bool fixed,bool draw,uint32 color) {
+        int32 pen=x*4;
+        int64 at=cast<int64>(from);
+        while (at<control.text.length && (!draw || pen/4<this.right)) {
+            int32 lead=cast<int32>(cast<uint8>(control.text[at])); at=at+1;
+            int32 cp=lead;
+            if (lead>=128) {
+                int32 remain=0; int32 minimum=0; cp=63;
+                if (lead>=194 && lead<224) { cp=lead-192; remain=1; minimum=128; }
+                if (lead>=224 && lead<240) { cp=lead-224; remain=2; minimum=2048; }
+                if (lead>=240 && lead<245) { cp=lead-240; remain=3; minimum=65536; }
+                while (remain>0 && at<control.text.length) {
+                    int32 tail=cast<int32>(cast<uint8>(control.text[at]));
+                    if (tail<128 || tail>=192) { break; }
+                    cp=cp*64+tail-128; at=at+1; remain=remain-1;
+                }
+                if (remain>0 || cp<minimum || (cp>=55296 && cp<=57343) || cp>1114111) { cp=63; }
+            }
+            cp=gpuFontSlot(cp);
+            if (draw) {
+            int32 left=this.font.metric(face,cp,0)-32; int32 top=this.font.metric(face,cp,1)-32;
+            int32 gw=this.font.metric(face,cp,2); int32 gh=this.font.metric(face,cp,3);
+            int32 u=this.font.metric(face,cp,5)+this.font.metric(face,cp,6)*256;
+            int32 v=this.font.metric(face,cp,7)+this.font.metric(face,cp,8)*256;
+            int32 y0=gpuGlyphEdge(top,size);
+            int32 y1=gpuGlyphEdge(top+gh,size);
+            this.quad(pen/4+left*size/28,baseline+y0,(gw*size+14)/28,y1-y0,u,v,gw,gh,color);
+            }
+            if (fixed) { pen=pen+32; } else { pen=pen+(this.font.metric(face,cp,4)*size+14)/28; }
+        }
+        return pen/4-x;
+    }
+}

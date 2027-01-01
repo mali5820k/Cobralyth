@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import samples
+import dispatch
+
+int32 nextId=0;
+int32 drops=0;
+struct Calibration {
+    int32 id; int32 gain;
+    constructor() { nextId=nextId+1; this.id=nextId; this.gain=1; }
+    void on_free() { drops=drops*10+this.id; }
+}
+
+int32 measured(view<Sample> sample) { return sample.value; }
+
+// A frame contains two unsigned 16-bit samples in little-endian order.
+int32 decode(bool recalibrate,bool discard) {
+    Vector<int32> bytes=new Vector<int32>();
+    if (readFile("frame.bin",bytes)!=4) { return -1; }
+    Vector<Sample> rows=new Vector<Sample>();
+    rows.push(new Sample()); rows.push(new Sample());
+    rows[0].value=bytes[0]+256*bytes[1];
+    rows[1].value=bytes[2]+256*bytes[3];
+    view<Sample> first=firstSample(rows);
+    view<Sample> second=rows[1];
+
+    Calibration current=new Calibration(); current.gain=2;
+    Calibration prior=current;
+    int32 gain=1;
+    if (recalibrate) { current=new Calibration(); }
+    int32 offset=1;
+    offset=offset+1;
+    retainSamples(rows);
+    if (!recalibrate) { gain=prior.gain; }
+
+    int32 total=gain*(measured(first)+measured(second))+offset;
+    finishSamples(rows,discard);
+    return total;
+}
+
+int32 main() {
+    int32 original=decode(false,false);
+    if (drops!=1) { return 1; }
+    nextId=0; drops=0;
+    int32 updated=decode(true,false);
+    if (drops!=12) { return 2; }
+    nextId=0; drops=0;
+    try { decode(true,true); return 3; }
+    catch (FrameError.Discarded e) {
+        if (drops!=12 || e.message!="frame discarded") { return 4; }
+    }
+    emitUnsigned(cast<uint64>(original));
+    emitByte(32);
+    emitUnsigned(cast<uint64>(updated));
+    emitByte(10);
+    return 0;
+}

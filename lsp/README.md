@@ -32,7 +32,9 @@ The Windows zip contains the stdio server for use with a compatible editor clien
 
 ## Architectural direction
 
-Set `CLYTH_LSP_COMPILER` to the absolute path of the selected production SDK's `bin/clythc` or put that compiler on the editor's `PATH`. The server negotiates the diagnostics schema using `--metadata`. It sends unsaved buffers to the same compiler `check` entrypoint used at the terminal, respecting the enclosing project's ordered `sources.txt`. Supply external bindings as `initializationOptions.compilerModules`, a list of `name=/absolute/path/name.cmod` strings. Structural diagnostics and the editor's symbol index are available with older SDKs. Ownership errors include related source locations. The independent-copy code action explains its effect and is offered only after recompiling the proposed edit.
+Start the v1.1.0 server with `clyth lsp` or `clyth-lsp`. The server prefers its sibling compiler and falls back to `clythc` on `PATH`. Set `CLYTH_LSP_COMPILER` to an absolute compiler path to override that choice.
+
+Complete `import clyth-` to see bundled modules. External suggestions come from the active local installation. After changing a project lock, run `clyth sync clyth.lock` to bring it up to date. Completion reads local declarations from the ordered source lists. It can suggest methods on explicitly typed variables. The compiler checks the actual types and borrow lifetimes. Hover on `view` to check the module or project assignment mode. The server negotiates the diagnostics schema using `--metadata`. It sends unsaved buffers to the same compiler `check` entrypoint used at the terminal, respecting the enclosing project's ordered `sources.txt`. Supply external bindings as `initializationOptions.compilerModules`, a list of `name=/absolute/path/name.cmod` strings. Structural diagnostics and the editor's symbol index are available with older SDKs. Ownership errors include related source locations. The independent-copy code action explains its effect and is offered only after recompiling the proposed edit.
 
 ## Licensing
 

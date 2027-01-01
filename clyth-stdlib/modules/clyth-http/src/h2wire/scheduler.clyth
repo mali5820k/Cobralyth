@@ -1,0 +1,174 @@
+// H2O lib/http2/scheduler.c, Copyright (c) 2015 DeNA Co., Ltd. MIT.
+// The connection owns the nodes. Intrusive tree and bucket links use private
+// directory positions. External references include the slot generation.
+struct H2SchedulerNode {
+    int32 parent; int32 first; int32 last; int32 previous; int32 next;
+    int32 queued; int32 before; int32 after; int32 weight; int32 deficit;
+    int32 activeCount; bool selfActive; bool relocated; bool opened;
+    uint32 generation; uint64 bits; int32 offset; Vector<int32> anchors;
+}
+struct H2Scheduler {
+    private Vector<H2SchedulerNode> nodes; private int32 vacant; private int32 visiting;
+    constructor() { this.nodes.growTo(2); view<H2SchedulerNode> root=this.nodes[1]; root.opened=true; }
+    private uint64 token(int32 slot) {
+        if (slot==0) { return 0; } view<H2SchedulerNode> n=this.nodes[slot];
+        return cast<uint64>(n.generation)*4294967296+cast<uint64>(slot);
+    }
+    private int32 resolve(uint64 handle) {
+        uint64 low=bit_and(handle,4294967295); if (low<1 || low>=cast<uint64>(this.nodes.size())) { return 0; }
+        int32 index=cast<int32>(low); view<H2SchedulerNode> n=this.nodes[index];
+        if (!n.opened || n.generation!=cast<uint32>(handle/4294967296)) { return 0; } return index;
+    }
+    private void attach(int32 parent,int32 index) {
+        view<H2SchedulerNode> p=this.nodes[parent]; view<H2SchedulerNode> n=this.nodes[index];
+        n.previous=p.last; n.next=0;
+        if (p.last==0) { p.first=index; } else { view<H2SchedulerNode> prev=this.nodes[p.last]; prev.next=index; }
+        p.last=index;
+    }
+    private void unlink(int32 index) {
+        view<H2SchedulerNode> n=this.nodes[index]; view<H2SchedulerNode> p=this.nodes[n.parent];
+        if (n.previous==0) { p.first=n.next; } else { view<H2SchedulerNode> prev=this.nodes[n.previous]; prev.next=n.next; }
+        if (n.next==0) { p.last=n.previous; } else { view<H2SchedulerNode> next=this.nodes[n.next]; next.previous=n.previous; }
+        n.previous=0; n.next=0;
+    }
+    private void prepare(int32 parent) {
+        while (parent!=0) {
+            view<H2SchedulerNode> n=this.nodes[parent]; if (n.anchors.size()==0) { n.anchors.resize(130); }
+            parent=n.parent;
+        }
+    }
+    private void enqueue(int32 parent,int32 index) {
+        view<H2SchedulerNode> p=this.nodes[parent]; view<H2SchedulerNode> n=this.nodes[index]; int32 slot=64;
+        if (n.weight<=256) {
+            int32 delay=h2ScheduleOffsets[n.weight-1]+n.deficit;
+            n.deficit=delay%65536; delay=delay/65536;
+            p.bits=bit_or(p.bits,h2PowersOfTwo[63-delay]); slot=(p.offset+delay)%64;
+        }
+        int32 head=2*slot; n.queued=slot+1; n.before=p.anchors[head+1]; n.after=0;
+        if (n.before==0) { p.anchors[head]=index; } else { view<H2SchedulerNode> old=this.nodes[n.before]; old.after=index; }
+        p.anchors[head+1]=index;
+    }
+    private void dequeue(int32 index) {
+        view<H2SchedulerNode> n=this.nodes[index]; view<H2SchedulerNode> p=this.nodes[n.parent]; int32 head=2*(n.queued-1);
+        if (n.before==0) { p.anchors[head]=n.after; } else { view<H2SchedulerNode> prev=this.nodes[n.before]; prev.after=n.after; }
+        if (n.after==0) { p.anchors[head+1]=n.before; } else { view<H2SchedulerNode> next=this.nodes[n.after]; next.before=n.before; }
+        n.queued=0; n.before=0; n.after=0;
+    }
+    private int32 pop(int32 parent) {
+        view<H2SchedulerNode> p=this.nodes[parent]; if (p.anchors.size()==0) { return 0; }
+        int32 index=p.anchors[128]; if (index!=0) { this.dequeue(index); return index; }
+        while (p.bits!=0) {
+            while (p.bits<9223372036854775808) { p.bits=p.bits*2; p.offset=(p.offset+1)%64; }
+            int32 head=2*p.offset; index=p.anchors[head];
+            if (index!=0) { this.dequeue(index); }
+            if (p.anchors[head]==0) { p.bits=bit_and(p.bits,9223372036854775807); }
+            if (index!=0) { return index; }
+        }
+        return 0;
+    }
+    private void increment(int32 at) {
+        while (at!=1) {
+            view<H2SchedulerNode> n=this.nodes[at]; n.activeCount=n.activeCount+1;
+            if (n.activeCount!=1) { return; } this.enqueue(n.parent,at); at=n.parent;
+        }
+    }
+    private void decrement(int32 at) {
+        while (at!=1) {
+            view<H2SchedulerNode> n=this.nodes[at]; n.activeCount=n.activeCount-1;
+            if (n.activeCount!=0) { return; } this.dequeue(at); at=n.parent;
+        }
+    }
+    private void moveTo(int32 at,int32 parent,bool exclusive) {
+        view<H2SchedulerNode> n=this.nodes[at]; int32 old=n.parent; this.unlink(at); this.attach(parent,at);
+        if (n.activeCount!=0) { this.dequeue(at); this.decrement(old); n.parent=parent; this.enqueue(parent,at); this.increment(parent); }
+        n.parent=parent;
+        if (exclusive) { this.adoptChildren(parent,at); }
+    }
+    private void adoptChildren(int32 parent,int32 added) {
+        view<H2SchedulerNode> p=this.nodes[parent];
+        while (p.first!=0 && p.first!=added) { this.moveTo(p.first,added,false); }
+    }
+    uint64 open(uint64 parent,int32 weight,bool exclusive) {
+        int32 p=this.resolve(parent); if (this.visiting!=0 || p==0 || weight<1 || weight>257) { return 0; }
+        int32 at=this.vacant; if (at==0) { at=this.nodes.size(); this.nodes.growTo(at+1); }
+        view<H2SchedulerNode> n=this.nodes[at];
+        if (exclusive) { this.prepare(p); n.anchors.resize(130); }
+        if (this.vacant!=0) { this.vacant=n.next; }
+        n.opened=true; n.parent=p; n.weight=weight; n.deficit=0; n.relocated=false; this.attach(p,at);
+        if (exclusive) { this.adoptChildren(p,at); } return this.token(at);
+    }
+    bool rebind(uint64 handle,uint64 parent,int32 weight,bool exclusive) {
+        int32 at=this.resolve(handle); int32 p=this.resolve(parent);
+        if (this.visiting!=0 || at<=1 || p==0 || p==at || weight<1 || weight>257) { return false; }
+        view<H2SchedulerNode> n=this.nodes[at]; if (n.parent==p && n.weight==weight && !exclusive) { return true; }
+        this.prepare(p); this.prepare(n.parent); if (exclusive) { n.anchors.resize(130); }
+        int32 ancestor=p; while (ancestor!=1) {
+            view<H2SchedulerNode> a=this.nodes[ancestor];
+            if (a.parent==at) { this.moveTo(p,n.parent,false); break; } ancestor=a.parent;
+        }
+        n.weight=weight; this.moveTo(at,p,exclusive); return true;
+    }
+    bool activate(uint64 handle) {
+        int32 at=this.resolve(handle); if (this.visiting!=0 || at<=1) { return false; } view<H2SchedulerNode> n=this.nodes[at];
+        if (!n.selfActive) { this.prepare(n.parent); n.selfActive=true; this.increment(at); } return true;
+    }
+    bool deactivate(uint64 handle) {
+        int32 at=this.resolve(handle); if (this.visiting!=0 || at<=1) { return false; } view<H2SchedulerNode> n=this.nodes[at];
+        if (n.selfActive) { n.selfActive=false; this.decrement(at); } return true;
+    }
+    uint64 relocate(uint64 handle) {
+        int32 at=this.resolve(handle); if (this.visiting!=0 || at<=1) { return 0; } view<H2SchedulerNode> n=this.nodes[at];
+        if (n.generation==4294967295) { return 0; } n.generation=n.generation+1; n.relocated=true;
+        if (n.first==0) { Vector<int32> empty=new Vector<int32>(); n.anchors.swap(empty); n.bits=0; n.offset=0; }
+        return this.token(at);
+    }
+    bool close(uint64 handle) {
+        int32 at=this.resolve(handle); if (this.visiting!=0 || at<=1) { return false; } view<H2SchedulerNode> n=this.nodes[at];
+        if (n.first!=0) {
+            int64 total=0; int32 child=n.first;
+            while (child!=0) { view<H2SchedulerNode> c=this.nodes[child]; total=total+cast<int64>(c.weight); child=c.next; }
+            int64 factor=(cast<int64>(n.weight)*65536+total/2)/total;
+            while (n.first!=0) {
+                child=n.first; view<H2SchedulerNode> c=this.nodes[child]; int64 w=(cast<int64>(c.weight)*factor/32768+1)/2;
+                if (w<1) { w=1; } if (w>256) { w=256; } c.weight=cast<int32>(w); this.moveTo(child,n.parent,false);
+            }
+        }
+        this.unlink(at); if (n.selfActive) { this.dequeue(at); this.decrement(n.parent); }
+        n.selfActive=false; n.activeCount=0; n.parent=0; n.opened=false; n.bits=0; n.offset=0;
+        Vector<int32> empty=new Vector<int32>(); n.anchors.swap(empty);
+        if (n.generation!=4294967295) { n.generation=n.generation+1; n.next=this.vacant; this.vacant=at; }
+        return true;
+    }
+    uint64 parentOf(uint64 handle) {
+        int32 at=this.resolve(handle); if (at==0) { return 0; } view<H2SchedulerNode> n=this.nodes[at]; return this.token(n.parent);
+    }
+    uint64 findParent(int32 weight) {
+        int32 at=1;
+        while (true) {
+            view<H2SchedulerNode> n=this.nodes[at]; if (n.first==0) { break; }
+            view<H2SchedulerNode> child=this.nodes[n.first]; if (!child.relocated && child.weight<weight) { break; } at=n.first;
+        }
+        return this.token(at);
+    }
+    uint64 nextStream() {
+        if (this.visiting!=0) { return 0; } int32 parent=1;
+        while (true) {
+            int32 at=this.pop(parent); if (at==0) { return 0; } view<H2SchedulerNode> n=this.nodes[at];
+            if (n.selfActive) { this.visiting=at; return this.token(at); }
+            this.enqueue(parent,at); parent=at;
+        }
+        return 0;
+    }
+    bool complete(uint64 handle,bool stillActive) {
+        int32 at=this.resolve(handle); if (at<=1 || at!=this.visiting) { return false; }
+        view<H2SchedulerNode> n=this.nodes[at]; this.visiting=0;
+        if (stillActive) { this.enqueue(n.parent,at); }
+        else {
+            n.selfActive=false; n.activeCount=n.activeCount-1;
+            if (n.activeCount!=0) { this.enqueue(n.parent,at); } else { this.decrement(n.parent); }
+        }
+        return true;
+    }
+}
+
+array<int32> h2ScheduleOffsets = [4128768,2064384,1376256,1032192,825754,688128,589824,516096,458752,412877,375343,344064,317598,294912,275251,258048,242869,229376,217304,206438,196608,187671,179512,172032,165151,158799,152917,147456,142371,137626,133186,129024,125114,121434,117965,114688,111588,108652,105866,103219,100702,98304,96018,93836,91750,89756,87846,86016,84261,82575,80956,79399,77901,76459,75069,73728,72435,71186,69979,68813,67685,66593,65536,64512,63520,62557,61623,60717,59837,58982,58152,57344,56558,55794,55050,54326,53620,52933,52263,51610,50972,50351,49744,49152,48574,48009,47457,46918,46391,45875,45371,44878,44395,43923,43461,43008,42565,42130,41705,41288,40879,40478,40085,39700,39322,38951,38587,38229,37879,37534,37196,36864,36538,36217,35902,35593,35289,34990,34696,34406,34122,33842,33567,33297,33030,32768,32510,32256,32006,31760,31517,31279,31043,30812,30583,30359,30137,29919,29703,29491,29282,29076,28873,28672,28474,28279,28087,27897,27710,27525,27343,27163,26985,26810,26637,26466,26298,26131,25967,25805,25645,25486,25330,25175,25023,24872,24723,24576,24431,24287,24145,24004,23866,23729,23593,23459,23326,23195,23066,22938,22811,22686,22562,22439,22318,22198,22079,21962,21845,21730,21617,21504,21393,21282,21173,21065,20958,20852,20748,20644,20541,20439,20339,20239,20140,20043,19946,19850,19755,19661,19568,19475,19384,19293,19204,19115,19027,18939,18853,18767,18682,18598,18515,18432,18350,18269,18188,18109,18030,17951,17873,17796,17720,17644,17569,17495,17421,17348,17275,17203,17132,17061,16991,16921,16852,16784,16716,16648,16581,16515,16449,16384,16319,16255,16191,16128,0];

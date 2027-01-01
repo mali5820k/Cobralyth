@@ -1,0 +1,30 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cli
+bool invalid(view<CliParser> parser,view<Vector<string>> words) {
+    try { parser.parse(words); parser.number("at",0); }
+    catch (CliError e) { return true; }
+    return false;
+}
+int32 main() {
+    CliParser args=new CliParser();
+    args.flag("verbose","v","Verbose");
+    args.option("at","a","Start");
+    Vector<string> words=["a","-v","--at=12","--","-v","","-"];
+    args.parse(words);
+    if (!args.has("verbose") || args.number("at",1)!=12 || args.positionals.size()!=4 || args.positionals[1]!="-v" || args.positionals[2]!="") { return 1; }
+    Vector<string> second=["-a","2147483647"]; args.parse(second);
+    if (args.has("verbose") || args.number("at",0)!=2147483647 || args.positionals.size()!=0) { return 2; }
+    Vector<string> missing=["--at","-v"]; Vector<string> unknown=["-k"]; Vector<string> bad=["--verbose=4"];
+    Vector<string> overflow=["--at=2147483648"]; Vector<string> duplicate=["--verbose","-v"];
+    if (!invalid(args,missing) || !invalid(args,unknown) || !invalid(args,bad) || !invalid(args,overflow) || !invalid(args,duplicate)) { return 3; }
+    TerminalList list=new TerminalList("Tasks",2);
+    if (list.index()!= -1) { return 4; }
+    list.rows.push("one"); list.rows.push("two"); list.rows.push("three\n");
+    list.handle("G");
+    if (list.render(false)!="Tasks\n  two\n> three?\n" || list.handle("q")) { return 5; }
+    list.handle("g"); list.handle("n");
+    if (list.index()!=1) { return 6; }
+    emitText("CLI parser and terminal list passed\n");
+    return 0;
+}

@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+// All inputs are borrowed for this call. Results have separate, zeroizing owners.
+// Seal returns ciphertext followed by a 16-byte tag. Open publishes no result on failure.
+SecretBytes mbedTlsSha256(view<SecretBytes> message) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(20,0,message, message, message, message,32);
+}
+
+SecretBytes monocypherBlake2b256(view<SecretBytes> message) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(21,0,message, message, message, message,32);
+}
+
+SecretBytes monocypherX25519(view<SecretBytes> privateKey, view<SecretBytes> peer) {
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(22,0,privateKey, peer, privateKey, privateKey,32);
+}
+
+SecretBytes monocypherChaCha20Poly1305Seal(view<SecretBytes> key, view<SecretBytes> nonce, view<SecretBytes> aad, view<SecretBytes> message) {
+    if (message.size()>2147483631) { raise Exception.RuntimeException.NativeFailure("invalid monocypherChaCha20Poly1305Seal parameters"); }
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(23,0,key, nonce, aad, message,message.size()+16);
+}
+
+SecretBytes monocypherChaCha20Poly1305Open(view<SecretBytes> key, view<SecretBytes> nonce, view<SecretBytes> aad, view<SecretBytes> sealed) {
+    if (sealed.size()<16) { raise Exception.RuntimeException.NativeFailure("invalid monocypherChaCha20Poly1305Open parameters"); }
+    SdkCryptoCall call=new SdkCryptoCall();
+    return call.invoke(24,0,key, nonce, aad, sealed,sealed.size()-16);
+}

@@ -1,0 +1,16 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+syntax = "proto3";
+package workshop;
+message Event {
+  uint64 id = 1;
+  string label = 2;
+  repeated sint32 readings = 3;
+  bool active = 4;
+  bytes payload = 5;
+  repeated string tags = 6;
+}
+service Events {
+  rpc Echo(Event) returns (Event);
+  rpc Batch(stream Event) returns (stream Event);
+}

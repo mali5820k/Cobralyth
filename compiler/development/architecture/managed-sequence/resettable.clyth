@@ -1,0 +1,17 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: copy-by-default
+struct Sample { Vector<int32> payload; int32 id; }
+struct Resettable {
+    private Vector<Sample> entries;
+    void add() { this.entries.push(new Sample()); }
+    void reset() { this.entries.clear(); }
+    view<Sample> at(int32 index) {
+        backing_from this.entries;
+        return this.entries[index];
+    }
+    view<Vector<Sample>> storage() {
+        backing_from this.entries;
+        return this.entries;
+    }
+}

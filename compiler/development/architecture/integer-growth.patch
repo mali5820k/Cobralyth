@@ -1,0 +1,120 @@
+--- a/stdlib/collections/buckets.clyth
++++ b/stdlib/collections/buckets.clyth
+@@ -300,7 +300,10 @@
+         return cast<int32>(this.firstCandidate(key,hash,true))-1;
+     }
+     private int32 claim(uint64 hash) {
+-        intrinsic_for_integer(K) { intrinsic_for_plain(V) { intrinsic_InlineBody(); } }
++        intrinsic_for_integer(K) {
++            intrinsic_for_integer(V) { intrinsic_OutlineBody(); }
++            intrinsic_for_noninteger(V) { intrinsic_for_plain(V) { intrinsic_InlineBody(); } }
++        }
+         // Clyth fast path for the existing Boost-derived grouped layout.
+         // Only the first fifteen lanes hold elements. A full group records
+         // overflow below before the next triangular step.
+@@ -627,12 +630,64 @@
+             return intrinsic_KeyEquals(addr,key);
+         }
+     }
++    // Doubling adds one low bit to the high-bit group index. For an
++    // undisplaced row the new group is one of this parent's two children.
++    // A fresh child is packed from lane zero. With at most 15 source rows,
++    // two empty children can always accept this prefix without probing.
++    // Source control masks skip holes left by erase and exclude overflow.
++    intrinsic_for_integer(K) { intrinsic_for_integer(V) {
++        private void splitGroups(uint64 oldData,uint64 oldTags,int32 oldCap) {
++            intrinsic_InlineBody();
++            int32 base=0;
++            uint64 shift=cast<uint64>(this.groupShift);
++            while (base<oldCap) {
++                uint64 ctrl=oldTags+cast<uint64>(base);
++                uint32 mask=bit_and(bit_xor(intrinsic_MatchBytes16(ctrl,cast<uint8>(0)),32767),32767);
++                uint64 srcBase=this.payloadGroup(oldData,cast<uint64>(base/16));
++                uint64 dstBase=this.payloadGroup(this.data,cast<uint64>(base/8));
++                uint64 tags=this.tags+cast<uint64>(base)*2;
++                uint64 left=0; uint64 right=0;
++                if (intrinsic_SpanLoad(tags,uint8)==0 && intrinsic_SpanLoad(tags+16,uint8)==0) {
++                    while (mask!=0) {
++                        uint64 lane=cast<uint64>(intrinsic_LowestLane(mask));
++                        uint64 src=intrinsic_SpanOffset(srcBase,lane,this.width());
++                        uint64 hash=this.hashAddress(src+this.keyOffset());
++                        uint64 home=intrinsic_ShiftRight64(hash,shift);
++                        if (home/2!=cast<uint64>(base/16)) { break; }
++                        uint64 side=bit_and(home,1);
++                        uint64 offset=left;
++                        if (side!=0) { offset=right; }
++                        intrinsic_SpanWrite(tags+side*16+offset,uint8,intrinsic_SpanLoad(ctrl+lane,uint8));
++                        intrinsic_SpanClone(intrinsic_SpanOffset(dstBase,side*15+offset,this.width()),src,this.width());
++                        left=left+1-side; right=right+side;
++                        mask=bit_and(mask,mask-1);
++                    }
++                }
++                // A prior spill may already occupy a child. At the first
++                // displaced row, or if either child was occupied on entry,
++                // claim all remaining lanes normally, in source order.
++                while (mask!=0) {
++                    uint64 src=intrinsic_SpanOffset(srcBase,cast<uint64>(intrinsic_LowestLane(mask)),this.width());
++                    int32 slot=this.claim(this.hashAddress(src+this.keyOffset()));
++                    intrinsic_SpanClone(this.address(this.data,this.tags,slot),src,this.width());
++                    mask=bit_and(mask,mask-1);
++                }
++                base=base+16;
++            }
++        }
++    } }
+     private int32 rehashTracked(int32 capacity,int32 tracked) {
+         int32 result= -1;
+         int32 oldCap=this.cap;
+         uint64 oldData=this.data; uint64 oldTags=this.tags;
+         this.allocateLayout(capacity);
+         this.cap=capacity; this.resetTopology();
++        intrinsic_for_integer(K) { intrinsic_for_integer(V) {
++            if (tracked<0 && oldCap>0 && oldCap==capacity/2) {
++                this.splitGroups(oldData,oldTags,oldCap);
++                this.freeLayout(oldData,oldTags); return result;
++            }
++        } }
+         // Relocation below uses only native storage, cached or primitive hashes, and infallible byte moves.
+         int32 i=0; while (i<oldCap) {
+             if (this.live(oldTags,i)) {
+@@ -667,11 +722,32 @@
+         }
+         intrinsic_for_plain(K) { uint64 hash=this.queryHash(key); return this.lookupRow(key,hash)!=0; }
+     }
++    // After lookup has proved the key absent, try its home group using
++    // the unchanged layout. Reuse the directory read on the common miss.
++    // Full groups and growth still use the ordinary insertion path.
++    intrinsic_for_integer(K) { intrinsic_for_integer(V) {
++        private bool tryEmpty(Q key,uint64 hash intrinsic_for_plain(S) { , V value }) {
++            intrinsic_InlineBody();
++            if (this.count>=this.limit) { return false; }
++            uint64 group=intrinsic_ShiftRight64(hash,cast<uint64>(this.groupShift));
++            uint64 ctrl=this.controls(this.tags,group);
++            uint32 available=bit_and(intrinsic_MatchBytes16(ctrl,cast<uint8>(0)),32767);
++            if (available==0) { return false; }
++            uint64 first=cast<uint64>(intrinsic_LowestLane(available));
++            uint64 row=intrinsic_SpanOffset(this.payloadGroup(this.data,group),first,this.width());
++            intrinsic_SpanWrite(row+this.keyOffset(),K,key);
++            intrinsic_for_plain(S) { intrinsic_SpanWrite(row,V,value); }
++            intrinsic_SpanWrite(ctrl+first,uint8,this.fingerprint(hash));
++            this.count=this.count+1;
++            return true;
++        }
++    } }
+     intrinsic_for_owned(S) {
+         bool add(Q key) {
+             intrinsic_for_integer(K) { intrinsic_InlineBody(); }
+             uint64 hash=this.queryHash(key);
+             if (this.lookupRow(key,hash)!=0) { return false; }
++            intrinsic_for_integer(K) { if (this.tryEmpty(key,hash)) { return true; } }
+             K fresh=key; this.room(hash); int32 slot=this.claim(hash);
+             uint64 row=this.address(this.data,this.tags,slot);
+             uint64 addr=row+this.keyOffset();
+@@ -694,6 +770,7 @@
+                 }
+                 }
+                 intrinsic_for_plain(K) { if (this.applyHit(key,hash,value,replace)) { return false; } }
++                intrinsic_for_integer(K) { intrinsic_for_integer(V) { if (this.tryEmpty(key,hash,value)) { return true; } } }
+             }
+             intrinsic_for_owned(V) {
+                 intrinsic_for_integer(K) {

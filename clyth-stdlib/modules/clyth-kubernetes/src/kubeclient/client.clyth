@@ -1,0 +1,381 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+import clyth-http
+
+exception KubeError { Configuration, ApiStatus, Document, Pagination }
+uint32 kubeIPv4(string text) {
+    if (text.length<7 || text.length>15) { raise KubeError.Configuration("expected dotted-decimal IPv4 address"); }
+    uint32 address=0; int32 octet=0; int32 digits=0; int32 components=0; int32 i=0;
+    while (i<=cast<int32>(text.length)) {
+        int32 c=46; if (i<cast<int32>(text.length)) { c=cast<int32>(text[i]); }
+        if (c==46) {
+            if (digits<1 || components>=4) { raise KubeError.Configuration("invalid IPv4 address"); }
+            address=address*256+cast<uint32>(octet); components=components+1; octet=0; digits=0;
+        } else {
+            if (c<48 || c>57 || digits>=3 || (digits>0 && octet==0)) { raise KubeError.Configuration("invalid IPv4 octet"); }
+            octet=octet*10+c-48; digits=digits+1; if (octet>255) { raise KubeError.Configuration("IPv4 octet greater than 255"); }
+        }
+        i=i+1;
+    }
+    if (components!=4) { raise KubeError.Configuration("expected four IPv4 octets"); }
+    return address;
+}
+void kubeCheckNamespace(string name) {
+    if (name.length<1 || name.length>63) { raise KubeError.Configuration("namespace must be a DNS label"); }
+    int32 i=0;
+    while (i<cast<int32>(name.length)) {
+        int32 c=cast<int32>(name[i]); bool label=(c>=97 && c<=122) || (c>=48 && c<=57);
+        if (!label && (c!=45 || i==0 || i+1==cast<int32>(name.length))) {
+            raise KubeError.Configuration("invalid namespace");
+        }
+        i=i+1;
+    }
+}
+string kubeQueryValue(string value) {
+    string hex="0123456789ABCDEF"; Vector<uint8> encoded=new Vector<uint8>(); int32 i=0;
+    if (value.length>2048) { raise KubeError.Pagination("continuation token too large"); }
+    while (i<cast<int32>(value.length)) {
+        int32 c=cast<int32>(cast<uint8>(value[i]));
+        if (httpsAlphaNum(c) || c==45 || c==46 || c==95 || c==126) { encoded.push(cast<uint8>(c)); }
+        else { encoded.push(37); encoded.push(cast<uint8>(hex[c/16])); encoded.push(cast<uint8>(hex[c%16])); }
+        i=i+1;
+    }
+    return string_from_bytes(encoded);
+}
+string kubePodsPath(string ns,int32 limit,string next) {
+    kubeCheckNamespace(ns);
+    if (limit<1 || limit>1000) { raise KubeError.Configuration("page limit must be in 1..1000"); }
+    string path="/api/v1/namespaces/"+ns+"/pods?limit="+httpsDecimal(limit);
+    if (next.length>0) { path=path+"&continue="+kubeQueryValue(next); }
+    return path;
+}
+string kubeJsonString(view<JsonDocument> object,string field) {
+    JsonDocument value=object.field(field);
+    if (value.rootKind()!=5) { raise KubeError.Document("expected string field "+field); }
+    // The V1 reader exposes decoded object keys. Reuse its string decoder
+    // for scalar values as well, including JSON escapes and UTF-8.
+    JsonDocument one=new JsonDocument();
+    if (!one.parse("{"+value.write()+":null}")) { raise KubeError.Document("invalid string field"); }
+    return one.childKey();
+}
+struct KubePodPage {
+    Vector<string> names;
+    string next;
+    string resourceVersion;
+}
+// DNS subdomain subset for resource names. Namespace labels are stricter.
+string kubeResourceName(string name) {
+    if (name.length<1 || name.length>253) { raise KubeError.Configuration("invalid resource name length"); }
+    int32 i=0; bool start=true;
+    while (i<cast<int32>(name.length)) {
+        int32 c=cast<int32>(name[i]); bool letter=(c>=97 && c<=122) || (c>=48 && c<=57);
+        if (c==46) {
+            if (start || name[i-1]==45) { raise KubeError.Configuration("invalid resource name"); }
+            start=true;
+        } else {
+            if (!letter && (c!=45 || start)) { raise KubeError.Configuration("invalid resource name"); }
+            start=false;
+        }
+        i=i+1;
+    }
+    if (start || name[i-1]==45) { raise KubeError.Configuration("invalid resource name"); }
+    return name;
+}
+string kubeObjectName(view<JsonDocument> metadata,string ns) {
+    if (metadata.rootKind()!=7 || kubeJsonString(metadata,"namespace")!=ns) {
+        raise KubeError.Document("unexpected resource namespace");
+    }
+    return kubeResourceName(kubeJsonString(metadata,"name"));
+}
+string kubePodName(view<JsonDocument> metadata,string ns) {
+    return kubeObjectName(metadata,ns);
+}
+string kubeKind(string resource) {
+    if (resource=="pods") { return "Pod"; }
+    if (resource=="configmaps") { return "ConfigMap"; }
+    if (resource=="services") { return "Service"; }
+    if (resource=="deployments") { return "Deployment"; }
+    if (resource=="statefulsets") { return "StatefulSet"; }
+    if (resource=="daemonsets") { return "DaemonSet"; }
+    if (resource=="replicasets") { return "ReplicaSet"; }
+    if (resource=="jobs") { return "Job"; }
+    if (resource=="cronjobs") { return "CronJob"; }
+    raise KubeError.Configuration("unsupported namespaced resource");
+}
+string kubeApiVersion(string resource) {
+    kubeKind(resource);
+    if (resource=="pods" || resource=="configmaps" || resource=="services") { return "v1"; }
+    if (resource=="jobs" || resource=="cronjobs") { return "batch/v1"; }
+    return "apps/v1";
+}
+string kubeCollectionPath(string ns,string resource) {
+    kubeCheckNamespace(ns);
+    string version=kubeApiVersion(resource);
+    string prefix="/apis/"+version;
+    if (version=="v1") { prefix="/api/v1"; }
+    return prefix+"/namespaces/"+ns+"/"+resource;
+}
+string kubeListPath(string ns,string resource,int32 limit,string next,string labels) {
+    if (limit<1 || limit>1000) { raise KubeError.Configuration("page limit must be in 1..1000"); }
+    string path=kubeCollectionPath(ns,resource)+"?limit="+httpsDecimal(limit);
+    if (next!="") { path=path+"&continue="+kubeQueryValue(next); }
+    if (labels!="") { path=path+"&labelSelector="+kubeQueryValue(labels); }
+    return path;
+}
+string kubeResourcePath(string ns,string resource,string name) {
+    return kubeCollectionPath(ns,resource)+"/"+kubeResourceName(name);
+}
+string kubeCheckObject(view<JsonDocument> doc,string ns,string resource,string expected) {
+    if (doc.rootKind()!=7 || kubeJsonString(doc,"kind")!=kubeKind(resource) ||
+        kubeJsonString(doc,"apiVersion")!=kubeApiVersion(resource)) {
+        raise KubeError.Document("unexpected Kubernetes object type");
+    }
+    JsonDocument metadata=doc.field("metadata");
+    string name=kubeObjectName(metadata,ns);
+    if (expected!="" && name!=expected) { raise KubeError.Document("unexpected resource name"); }
+    return name;
+}
+struct KubeResourcePage {
+    Vector<string> names;
+    Vector<string> objects;
+    string next;
+    string resourceVersion;
+}
+KubeResourcePage kubeDecodeList(string text,string ns,string resource) {
+    JsonDocument doc=new JsonDocument();
+    if (!doc.parse(text) || doc.rootKind()!=7 || kubeJsonString(doc,"kind")!=kubeKind(resource)+"List" ||
+        kubeJsonString(doc,"apiVersion")!=kubeApiVersion(resource)) {
+        raise KubeError.Document("unexpected Kubernetes list type");
+    }
+    JsonDocument meta=doc.field("metadata"); JsonDocument items=doc.field("items");
+    if (meta.rootKind()!=7 || items.rootKind()!=6) { raise KubeError.Document("expected list metadata and items array"); }
+    KubeResourcePage page=new KubeResourcePage();
+    if (meta.contains("continue")) { page.next=kubeJsonString(meta,"continue"); }
+    if (meta.contains("resourceVersion")) { page.resourceVersion=kubeJsonString(meta,"resourceVersion"); }
+    while (items.hasChild()) {
+        JsonDocument item=items.nextChild();
+        // Kubernetes may omit type metadata from individual list entries.
+        if ((item.contains("kind") && kubeJsonString(item,"kind")!=kubeKind(resource)) ||
+            (item.contains("apiVersion") && kubeJsonString(item,"apiVersion")!=kubeApiVersion(resource))) {
+            raise KubeError.Document("unexpected item type");
+        }
+        JsonDocument data=item.field("metadata");
+        page.names.push(kubeObjectName(data,ns)); page.objects.push(item.write());
+    }
+    return page.transfer();
+}
+string kubeCheckedResult(view<HttpsGetResult> result,string method,string resource) {
+    if (result.status<200 || result.status>=300) {
+        raise KubeError.ApiStatus(method+" "+resource+" returned HTTP "+httpsDecimal(result.status));
+    }
+    return result.body;
+}
+string kubeDecodeObject(string text,string ns,string resource,string name) {
+    JsonDocument doc=new JsonDocument();
+    if (!doc.parse(text)) { raise KubeError.Document("invalid Kubernetes JSON response"); }
+    kubeCheckObject(doc,ns,resource,name);
+    return text;
+}
+void kubeValidateWrite(string method,string ns,string resource,string name,string body) {
+    JsonDocument doc=new JsonDocument();
+    if (!doc.parse(body) || doc.rootKind()!=7) { raise KubeError.Document("write requires a JSON object"); }
+    if (method!="PATCH" || doc.contains("kind")) {
+        if (kubeJsonString(doc,"kind")!=kubeKind(resource)) { raise KubeError.Document("wrong kind in write"); }
+    }
+    if (method!="PATCH" || doc.contains("apiVersion")) {
+        if (kubeJsonString(doc,"apiVersion")!=kubeApiVersion(resource)) { raise KubeError.Document("wrong apiVersion in write"); }
+    }
+    if (method!="PATCH" || doc.contains("metadata")) {
+        JsonDocument meta=doc.field("metadata");
+        if (meta.rootKind()!=7) { raise KubeError.Document("expected metadata"); }
+        if (meta.contains("namespace") && kubeJsonString(meta,"namespace")!=ns) { raise KubeError.Document("wrong namespace in write"); }
+        if (method!="PATCH" || meta.contains("name")) {
+            string actual=kubeResourceName(kubeJsonString(meta,"name"));
+            if (name!="" && actual!=name) { raise KubeError.Document("wrong name in write"); }
+        }
+        if (method=="PUT" && (!meta.contains("resourceVersion") || kubeJsonString(meta,"resourceVersion")=="")) {
+            raise KubeError.Document("replace requires metadata.resourceVersion from a current read");
+        }
+    }
+}
+KubePodPage kubeDecodePods(string text,string ns) {
+    JsonDocument doc=new JsonDocument();
+    if (!doc.parse(text) || doc.rootKind()!=7) { raise KubeError.Document("expected a Kubernetes JSON object"); }
+    if (kubeJsonString(doc,"apiVersion")!="v1" || kubeJsonString(doc,"kind")!="PodList") {
+        raise KubeError.Document("expected v1 PodList");
+    }
+    JsonDocument meta=doc.field("metadata"); JsonDocument items=doc.field("items");
+    if (meta.rootKind()!=7 || items.rootKind()!=6) { raise KubeError.Document("expected list metadata and items array"); }
+    KubePodPage page=new KubePodPage();
+    if (meta.contains("continue")) { page.next=kubeJsonString(meta,"continue"); }
+    if (meta.contains("resourceVersion")) { page.resourceVersion=kubeJsonString(meta,"resourceVersion"); }
+    while (items.hasChild()) {
+        JsonDocument pod=items.nextChild(); JsonDocument data=pod.field("metadata");
+        page.names.push(kubePodName(data,ns));
+    }
+    return page.transfer();
+}
+struct KubeWatchEvent {
+    string type;
+    string name;
+    string resourceVersion;
+}
+struct KubePodWatch {
+    private HttpsGetStream stream;
+    private string ns;
+    private bool cancelled;
+    constructor(HttpsGetStream stream,string ns) {
+        this.stream=stream.transfer(); this.ns=ns;
+    }
+    void cancel() {
+        this.cancelled=true; this.stream.cancel();
+    }
+    KubeWatchEvent next() {
+        if (this.cancelled) { raise KubeError.Pagination("watch is closed"); }
+        KubeWatchEvent event=new KubeWatchEvent();
+        try {
+            string line=this.stream.nextJsonLine(262144);
+            if (line=="") { event.type="END"; this.cancel(); } else {
+                JsonDocument doc=new JsonDocument();
+                if (!doc.parse(line) || doc.rootKind()!=7) { raise KubeError.Document("expected a watch event"); }
+                event.type=kubeJsonString(doc,"type");
+                JsonDocument object=doc.field("object"); JsonDocument meta=object.field("metadata");
+                if (event.type=="ERROR") { raise KubeError.ApiStatus("watch returned a Kubernetes error event"); }
+                if (event.type!="ADDED" && event.type!="MODIFIED" && event.type!="DELETED" && event.type!="BOOKMARK") {
+                    raise KubeError.Document("unsupported watch event type");
+                }
+                if (kubeJsonString(object,"apiVersion")!="v1" || kubeJsonString(object,"kind")!="Pod") {
+                    raise KubeError.Document("watch object is not a v1 Pod");
+                }
+                event.resourceVersion=kubeJsonString(meta,"resourceVersion");
+                if (event.type!="BOOKMARK") { event.name=kubePodName(meta,this.ns); }
+            }
+        } catch (Exception problem) { this.cancel(); raise KubeError.Document(problem.identity+": "+problem.message); }
+        return event.transfer();
+    }
+}
+struct KubeEndpoint {
+    private uint32 address;
+    private string dns;
+    private int32 port;
+    private Vector<uint8> root;
+    private SecretBytes token;
+    constructor(uint32 address,string dns,int32 port,Vector<uint8> root,SecretBytes token) {
+        this.root=root.transfer(); this.token=token.transfer();
+        if (this.root.size()<1 || this.token.size()<1) { raise KubeError.Configuration("CA and bearer credential required"); }
+        httpsValidate(dns,port,"/",this.token);
+        this.address=address; this.dns=dns; this.port=port;
+    }
+    private string readResource(string path,string resource) {
+        HttpsGetResult reply=httpsGetIPv4(this.address,this.dns,this.port,this.root,path,this.token,2097152);
+        return kubeCheckedResult(reply,"GET",resource);
+    }
+    string getResource(string ns,string resource,string name) {
+        string path=kubeResourcePath(ns,resource,name);
+        string text=this.readResource(path,resource);
+        return kubeDecodeObject(text,ns,resource,name);
+    }
+    KubeResourcePage listResources(string ns,string resource,int32 limit,string next,string labels) {
+        string path=kubeListPath(ns,resource,limit,next,labels);
+        return kubeDecodeList(this.readResource(path,resource),ns,resource);
+    }
+    private string changeResource(string method,string ns,string resource,string name,string body) {
+        string path=kubeCollectionPath(ns,resource);
+        if (method!="POST") { path=kubeResourcePath(ns,resource,name); }
+        if (method!="DELETE") { kubeValidateWrite(method,ns,resource,name,body); }
+        HttpsGetResult reply=httpsJsonIPv4(this.address,this.dns,this.port,this.root,path,this.token,2097152,method,body);
+        string text=kubeCheckedResult(reply,method,resource);
+        if (method=="DELETE") { return text; }
+        return kubeDecodeObject(text,ns,resource,name);
+    }
+    string createResource(string ns,string resource,string body) {
+        return this.changeResource("POST",ns,resource,"",body);
+    }
+    string replaceResource(string ns,string resource,string name,string body) {
+        return this.changeResource("PUT",ns,resource,name,body);
+    }
+    string patchResource(string ns,string resource,string name,string patch) {
+        return this.changeResource("PATCH",ns,resource,name,patch);
+    }
+    string deleteResource(string ns,string resource,string name) {
+        return this.changeResource("DELETE",ns,resource,name,"");
+    }
+    // Namespace and resource name use the restricted DNS label subset.
+    // PATCH uses JSON Merge Patch. The server enforces resourceVersion and RBAC.
+    string configMapRequest(string method,string ns,string name,string body) {
+        kubeCheckNamespace(ns);
+        string path="/api/v1/namespaces/"+ns+"/configmaps";
+        if (method=="POST") {
+            if (name!="") { raise KubeError.Configuration("create uses metadata.name in the document"); }
+        } else {
+            kubeCheckNamespace(name); path=path+"/"+name;
+        }
+        HttpsGetResult result=httpsJsonIPv4(this.address,this.dns,this.port,this.root,path,this.token,2097152,method,body);
+        if (result.status<200 || result.status>=300) {
+            raise KubeError.ApiStatus(method+" configmap returned HTTP "+httpsDecimal(result.status));
+        }
+        return result.body;
+    }
+    KubePodPage listPods(string ns,int32 limit,string next) {
+        string target=kubePodsPath(ns,limit,next);
+        HttpsGetResult result=httpsGetIPv4(this.address,this.dns,this.port,this.root,target,this.token,2097152);
+        if (result.status!=200) { raise KubeError.ApiStatus("list pods returned HTTP "+httpsDecimal(result.status)); }
+        return kubeDecodePods(result.body,ns);
+    }
+    // A finite authenticated watch. Each caller chooses when to stop requesting
+    // records and may cancel after any event, including a bookmark.
+    KubePodWatch watchPods(string ns,string resourceVersion,int32 seconds) {
+        kubeCheckNamespace(ns);
+        if (seconds<1 || seconds>10 || resourceVersion=="") { raise KubeError.Configuration("watch requires a resource version and 1..10 second window"); }
+        string path="/api/v1/namespaces/"+ns+"/pods?watch=true&allowWatchBookmarks=true&resourceVersion="+
+                    kubeQueryValue(resourceVersion)+"&timeoutSeconds="+httpsDecimal(seconds);
+        HttpsGetStream stream=httpsOpenGetIPv4(this.address,this.dns,this.port,this.root,path,this.token,2097152);
+        int32 code=stream.status();
+        if (code!=200) { stream.cancel(); raise KubeError.ApiStatus("watch returned HTTP "+httpsDecimal(code)); }
+        return new KubePodWatch(stream.transfer(),ns);
+    }
+
+}
+
+
+// For installations that authenticate users with TLS client certificates. The
+// server certificate is checked against the explicitly configured CA and name.
+// Connections never follow redirects or send an HTTP Authorization header.
+struct KubeClientCertificateEndpoint {
+    private uint32 address;
+    private string name;
+    private int32 port;
+    private Vector<uint8> anchors;
+    private string leaf;
+    private string issuer;
+    private string key;
+    constructor(uint32 address,string name,int32 port,Vector<uint8> anchors,string leaf,string key) {
+        this.anchors=anchors.transfer();this.address=address;this.name=name;this.port=port;
+        if(this.anchors.size()<1 || leaf=="" || key==""){raise KubeError.Configuration("server CA, client certificate and key required");}
+        SecretBytes none=new SecretBytes(0);httpsValidate(name,port,"/",none);
+        this.leaf=leaf;this.issuer="";this.key=key;
+    }
+    void setClientIntermediate(string derFile) { this.issuer=derFile; }
+    private string readResource(string path,string resource) {
+        HttpsGetStream stream=httpsOpenGetIPv4Chain(this.address,this.name,this.port,this.anchors,path,this.leaf,this.issuer,this.key,2097152);
+        HttpsGetResult result=stream.readAll();
+        return kubeCheckedResult(result,"GET",resource);
+    }
+    string getResource(string ns,string resource,string name) {
+        string path=kubeResourcePath(ns,resource,name);
+        string text=this.readResource(path,resource);
+        return kubeDecodeObject(text,ns,resource,name);
+    }
+    KubeResourcePage listResources(string ns,string resource,int32 limit,string next,string labels) {
+        string path=kubeListPath(ns,resource,limit,next,labels);
+        return kubeDecodeList(this.readResource(path,resource),ns,resource);
+    }
+    KubePodPage listPods(string ns,int32 limit,string next) {
+        string target=kubePodsPath(ns,limit,next);
+        HttpsGetStream stream=httpsOpenGetIPv4Chain(this.address,this.name,this.port,this.anchors,target,this.leaf,this.issuer,this.key,2097152);
+        HttpsGetResult result=stream.readAll();
+        if(result.status!=200){raise KubeError.ApiStatus("list pods returned HTTP "+httpsDecimal(result.status));}
+        return kubeDecodePods(result.body,ns);
+    }
+}

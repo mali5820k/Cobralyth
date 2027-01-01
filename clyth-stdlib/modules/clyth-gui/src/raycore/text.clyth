@@ -1,0 +1,30 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND Zlib
+// SPDX-FileCopyrightText: Copyright (c) 2013-2024 Ramon Santamaria (@raysan5)
+// Provenance (raylib): rtext GetCodepointNext adapted to counted strings and bounds checks.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Altered translation of raylib 5.5 rtext.c GetCodepointNext. Reads counted
+// bytes, including embedded NUL. Source bounds and caller offsets are checked.
+// The full original notice is in licenses/raylib-LICENSE.
+struct RayGlyph {
+    int32 codepoint; int32 bytes;
+    constructor(string text,int64 offset) {
+        this.codepoint=63;
+        if(offset<0 || offset>=text.length){return;}
+        this.bytes=1;
+        int32 first=cast<int32>(cast<uint8>(text[offset]));
+        if(first<128){this.codepoint=first;return;}
+        int32 count=0; int32 value=0;
+        if(first/8==30){count=4;value=first%8;}
+        else{if(first/16==14){count=3;value=first%16;}
+             else{if(first/32==6){count=2;value=first%32;}}}
+        if(count==0 || cast<int64>(count)>text.length-offset){return;}
+        int32 i=1;
+        while(i<count){
+            int32 b=cast<int32>(cast<uint8>(text[offset+cast<int64>(i)]));
+            if(b/64!=2){return;}
+            value=value*64+b%64; i=i+1;
+        }
+        this.codepoint=value;this.bytes=count;
+    }
+}

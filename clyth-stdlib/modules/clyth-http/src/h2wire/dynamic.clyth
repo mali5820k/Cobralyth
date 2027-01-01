@@ -1,0 +1,176 @@
+// H2O hpack.c dynamic table and header decoding. See licenses/hpack-NOTICE.
+// A retained field owns its counted bytes independently of future eviction.
+struct H2HpackHeader {
+    Vector<uint8> name;
+    Vector<uint8> value;
+    int32 token;
+    int64 softErrors;
+    bool neverIndex;
+    // Nonzero only for the decoder's temporary descriptor. The static tables
+    // own these bytes. Stored headers retain materialized independent fields.
+    int32 staticName; int32 staticValue;
+}
+void h2StaticBytes(view<Vector<uint8>> output,string input) {
+    output.resize(cast<int32>(input.length));
+    int32 i=0;
+    while (i<output.size()) { output[i]=cast<uint8>(input[i]); i=i+1; }
+}
+int32 h2NameToken(view<Vector<uint8>> name) {
+    int32 token=0;
+    while (token<h2TokenNames.size()) {
+        string text=h2TokenNames[token];
+        if (text.length==name.length) {
+            int32 i=0;
+            while (i<name.size() && name[i]==cast<uint8>(text[i])) { i=i+1; }
+            if (i==name.size()) { return token; }
+        }
+        token=token+1;
+    }
+    return -1;
+}
+struct H2HpackTable {
+    private Vector<H2HpackHeader> entries;
+    private int32 start;
+    private int32 count;
+    private int64 used;
+    private int64 capacity;
+    private int64 maximum;
+    constructor() { this.capacity=4096; this.maximum=4096; }
+    int32 size() { return this.count; }
+    int64 byteSize() { return this.used; }
+    private int32 slot(int32 offset) {
+        return cast<int32>((cast<int64>(this.start)+cast<int64>(offset))%cast<int64>(this.entries.size()));
+    }
+    private void evict() {
+        int32 oldest=this.slot(this.count-1);
+        view<H2HpackHeader> e=this.entries[oldest];
+        this.used=this.used-e.name.length-e.value.length-32; this.count=this.count-1;
+        Vector<uint8> name=new Vector<uint8>(); Vector<uint8> value=new Vector<uint8>();
+        e.name.swap(name); e.value.swap(value);
+    }
+    bool resize(int64 bytes) {
+        if (bytes<0 || bytes>this.maximum) { return false; }
+        while (this.count>0 && this.used>bytes) { this.evict(); }
+        this.capacity=bytes; return true;
+    }
+    bool lookup(int32 offset,view<H2HpackHeader> out,bool withValue) {
+        if (offset<0 || offset>=this.count) { return false; }
+        view<H2HpackHeader> src=this.entries[this.slot(offset)];
+        out.name.resize(src.name.size()); out.name.copyRange(0,src.name,0,src.name.size());
+        out.token=src.token; out.softErrors=src.softErrors;
+        if (withValue) { out.value.resize(src.value.size()); out.value.copyRange(0,src.value,0,src.value.size()); }
+        return true;
+    }
+    int64 limit() { return this.capacity; }
+    // Positive results index a complete dynamic match. Negative results carry
+    // the first matching name (static where possible); zero means a new name.
+    int32 findText(int32 token,string value) {
+        int32 i=0; while (i<this.count) {
+            view<H2HpackHeader> c=this.entries[this.slot(i)];
+            if (c.token==token && c.value.length==value.length) {
+                int32 j=0; while (j<c.value.size() && c.value[j]==cast<uint8>(value[j])) { j=j+1; }
+                if (j==c.value.size()) { return i+62; }
+            }
+            i=i+1;
+        }
+        return 0;
+    }
+    int32 findOutput(view<H2HpackHeader> field) {
+        int32 nameIndex=0;
+        if (field.token>=0) { nameIndex=cast<int32>(h2TokenFlags[field.token*8]); }
+        int32 i=0;
+        while (i<this.count) {
+            view<H2HpackHeader> candidate=this.entries[this.slot(i)];
+            bool match=field.token==candidate.token;
+            if (field.token<0) { match=h2BytesEqual(field.name,candidate.name); }
+            if (match) {
+                if (field.token<0 && nameIndex==0) { nameIndex=i+62; }
+                if (h2BytesEqual(field.value,candidate.value)) { return i+62; }
+            }
+            i=i+1;
+        }
+        return -nameIndex;
+    }
+    bool add(view<H2HpackHeader> field) { return this.addLimited(field,2147483647); }
+    bool addLimited(view<H2HpackHeader> field,int32 maximumEntries) {
+        if (maximumEntries<1) { return false; }
+        int64 bytes=field.name.length+field.value.length+32;
+        while (this.count!=0 && bytes>this.capacity-this.used) { this.evict(); }
+        while (this.count>=maximumEntries) { this.evict(); }
+        if (bytes>this.capacity) { return false; }
+        Vector<uint8> name=field.name.deepCopy(); Vector<uint8> value=field.value.deepCopy();
+        int32 old=this.entries.size();
+        if (this.count==old) {
+            int32 next=old*2; if (next<16) { next=16; }
+            this.entries.growTo(next);
+            // Unwrap the prefix into the new half. Transfer its byte buffers
+            // without relocating or duplicating the underlying byte storage.
+            int32 i=0;
+            while (i<this.start) {
+                view<H2HpackHeader> from=this.entries[i]; view<H2HpackHeader> to=this.entries[old+i];
+                to.name.swap(from.name); to.value.swap(from.value);
+                to.token=from.token; to.softErrors=from.softErrors; i=i+1;
+            }
+        }
+        int32 at=this.start-1; if (at<0) { at=this.entries.size()-1; }
+        view<H2HpackHeader> dst=this.entries[at];
+        dst.name.swap(name); dst.value.swap(value); dst.token=field.token; dst.softErrors=field.softErrors;
+        this.used=this.used+bytes; this.start=at; this.count=this.count+1;
+        return true;
+    }
+}
+void h2MaterializeHeader(view<H2HpackHeader> field) {
+    if (field.staticName!=0) { h2StaticBytes(field.name,h2HpackStaticName(field.staticName)); field.staticName=0; }
+    if (field.staticValue!=0) { h2StaticBytes(field.value,h2HpackStaticText(field.staticValue)); field.staticValue=0; }
+}
+int32 h2HpackDecodeField(view<H2HpackTable> table,view<Vector<uint8>> bytes,int32 end,
+                          view<H2HpackCursor> cursor,view<H2HpackHeader> out,bool borrowStatic) {
+    H2HpackPrefix op=new H2HpackPrefix();
+    while (true) {
+        if (h2HpackReadPrefix(bytes,end,cursor,op)!=0) { return -9; }
+        if (!op.resize) { break; }
+        if (!table.resize(op.number)) { return -9; }
+    }
+    cursor.softErrors=0; out.token=-1; out.softErrors=0; out.neverIndex=op.neverIndex; out.staticName=0; out.staticValue=0;
+    out.name.resize(0); out.value.resize(0);
+    if (op.number>0) {
+        if (op.number<62) {
+            int32 index=cast<int32>(op.number);
+            out.token=cast<int32>(h2HpackStaticToken[index-1]);
+            out.staticName=index; if (op.indexed) { out.staticValue=index; }
+            if (!borrowStatic || op.insert) { h2MaterializeHeader(out); }
+        } else {
+            if (op.number-62>=cast<int64>(table.size())) { return -9; }
+            if (!table.lookup(cast<int32>(op.number-62),out,op.indexed)) { return -9; }
+            cursor.softErrors=out.softErrors;
+        }
+    } else {
+        if (h2HpackDecodeString(out.name,bytes,end,true,cursor)<0) {
+            if (cursor.error=="found an upper-case letter in header name") { return -1; }
+            return -9;
+        }
+        if (out.name.size()!=0) { out.token=h2NameToken(out.name); }
+    }
+    if (!op.indexed) {
+        cursor.softErrors=bit_and(cursor.softErrors,1);
+        if (h2HpackDecodeString(out.value,bytes,end,false,cursor)<0) { return -9; }
+    }
+    out.softErrors=cursor.softErrors;
+    if (op.insert) { table.add(out); }
+    if (out.softErrors!=0) {
+        if (bit_and(out.softErrors,1)!=0) { cursor.error="found an invalid character in header name"; }
+        else { cursor.error="found an invalid character in header value"; }
+        return -254;
+    }
+    return 0;
+}
+
+bool h2BytesEqual(view<Vector<uint8>> a,view<Vector<uint8>> b) {
+    if (a.size()!=b.size()) { return false; }
+    int32 i=0; while (i<a.size()) { if (a[i]!=b[i]) { return false; } i=i+1; } return true;
+}
+
+int32 h2HpackDecodeHeader(view<H2HpackTable> table,view<Vector<uint8>> bytes,int32 end,
+                          view<H2HpackCursor> cursor,view<H2HpackHeader> out) {
+    return h2HpackDecodeField(table,bytes,end,cursor,out,false);
+}

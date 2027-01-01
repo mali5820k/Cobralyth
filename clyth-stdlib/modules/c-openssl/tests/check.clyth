@@ -1,0 +1,46 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import c-openssl
+int32 main() {
+    if (openSslReferenceIPv4("example.org") != -1) { return 1; }
+    if (openSslReferenceIPv4("127.0.0.1") != 2130706433) { return 2; }
+    OpenSslContext ctx=new OpenSslContext(false);
+    if (ctx.version() != 1074790416) { return 3; }
+
+    SecretBytes message=new SecretBytes(3);
+    message.set(0,97);
+    message.set(1,98);
+    message.set(2,99);
+    SecretBytes digest0=openSslSha256(message);
+    Vector<uint8> answer0=[186, 120, 22, 191, 143, 1, 207, 234, 65, 65, 64, 222, 93, 174, 34, 35, 176, 3, 97, 163, 150, 23, 122, 156, 180, 16, 255, 97, 242, 0, 21, 173];
+    int32 i0=0;
+    while (i0<answer0.size()) {
+        if (digest0.get(i0)!=answer0[i0]) { return 4; }
+        i0=i0+1;
+    }
+    SecretBytes digest1=openSslSha384(message);
+    Vector<uint8> answer1=[203, 0, 117, 63, 69, 163, 94, 139, 181, 160, 61, 105, 154, 198, 80, 7, 39, 44, 50, 171, 14, 222, 209, 99, 26, 139, 96, 90, 67, 255, 91, 237, 128, 134, 7, 43, 161, 231, 204, 35, 88, 186, 236, 161, 52, 200, 37, 167];
+    int32 i1=0;
+    while (i1<answer1.size()) {
+        if (digest1.get(i1)!=answer1[i1]) { return 5; }
+        i1=i1+1;
+    }
+    SecretBytes digest2=openSslSha512(message);
+    Vector<uint8> answer2=[221, 175, 53, 161, 147, 97, 122, 186, 204, 65, 115, 73, 174, 32, 65, 49, 18, 230, 250, 78, 137, 169, 126, 162, 10, 158, 238, 230, 75, 85, 211, 154, 33, 146, 153, 42, 39, 79, 193, 168, 54, 186, 60, 35, 163, 254, 235, 189, 69, 77, 68, 35, 100, 60, 232, 14, 42, 154, 201, 79, 165, 76, 164, 159];
+    int32 i2=0;
+    while (i2<answer2.size()) {
+        if (digest2.get(i2)!=answer2[i2]) { return 6; }
+        i2=i2+1;
+    }
+    SecretBytes key=new SecretBytes(32);
+    SecretBytes nonce=new SecretBytes(12);
+    SecretBytes aad=new SecretBytes(0);
+    SecretBytes sealed=openSslChaCha20Poly1305Seal(key,nonce,aad,message);
+    SecretBytes result=openSslChaCha20Poly1305Open(key,nonce,aad,sealed);
+    if (result.size()!=3 || result.get(0)!=97 || result.get(1)!=98 || result.get(2)!=99) {return 7;}
+    if (sealed.get(0)==0) { sealed.set(0,1); } else { sealed.set(0,0); }
+    try {
+        SecretBytes wrong=openSslChaCha20Poly1305Open(key,nonce,aad,sealed);
+        return 8;
+    } catch (Exception.RuntimeException.NativeFailure fault) { return 0; }
+}

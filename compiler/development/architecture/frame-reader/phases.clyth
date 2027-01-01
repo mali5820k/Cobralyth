@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import samples
+exception Phase { Early, Late }
+void separate(view<Vector<Sample>> rows,bool early) {
+    if (early) { raise Phase.Early("before"); }
+    rows.clear();
+    raise Phase.Late("after");
+}
+
+void relayPhase(view<Vector<Sample>> rows,bool early) { separate(rows,early); }
+void observe(view<Vector<Sample>> rows) { rows.size(); }
+void consume(view<Vector<Sample>> rows) { rows.clear(); }
+void invoke(view<Vector<Sample>> rows,void(view<Vector<Sample>>) visitor) { visitor(rows); }
+void relayVisit(view<Vector<Sample>> rows,void(view<Vector<Sample>>) visit) {
+    invoke(rows,visit);
+}
+
+void stopVisit(view<Vector<Sample>> rows) {
+    rows.size();
+    raise Phase.Early("callback stopped");
+}
+
+// The call sits between two tests of the same unchanged boolean. Its
+// signature requires a synchronous callback that preserves the directory.
+struct Scale { int32 factor; }
+int32 selectScale(view<Vector<Sample>> rows,bool change,void(view<Vector<Sample>>) inspect) {
+    Scale current=new Scale();
+    current.factor=2;
+    Scale previous=view current;
+    if (change) { current=new Scale(); }
+    inspect(rows);
+    if (!change) { return previous.factor; }
+    return 1;
+}
+
+void earlyOrClear(view<Vector<Sample>> rows,bool early) {
+    if (early) { raise Phase.Early("before"); }
+    rows.clear();
+}
+
+int32 readValue(view<Sample> row) { return row.value; }

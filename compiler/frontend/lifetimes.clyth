@@ -1,0 +1,633 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// An address used in LLVM and the storage that keeps it alive are separate.
+// Each derived site has a finite set of possible allocation origins. Facts
+// belong to one function activation. No origin tag is emitted at runtime.
+vector<int32> originSite = new vector<int32>();
+vector<int32> originLeaf = new vector<int32>();
+int32 origins = 0;
+int32 syntheticSites = 0;
+int32 symbolicSite() {
+    syntheticSites = syntheticSites + 1;
+    return kinds.size() + syntheticSites;
+}
+
+int32 addOrigin(int32 site, int32 leaf) {
+    int32 i = origins;
+    while (i > 0) {
+        i = i - 1;
+        if (originSite[i] == site) {
+            if (originLeaf[i] == leaf) { return 0; }
+        }
+    }
+    if (origins == originSite.size()) {
+        originSite.push(site);
+        originLeaf.push(leaf);
+    } else {
+        originSite[origins] = site;
+        originLeaf[origins] = leaf;
+    }
+    origins = origins + 1;
+    return 0;
+}
+// A successful exclusive removal partitions the identities that were in the
+// directory. Signed certificates name the two disjoint sides of one commit.
+// A union of alternative origins retains only certificates common to all.
+vector<int32> partitionSite = new vector<int32>();
+vector<int32> partitionSide = new vector<int32>();
+int32 partitions = 0;
+bool onSide(int32 site, int32 side) {
+    int32 i = 0;
+    while (i < partitions) {
+        if (partitionSite[i] == site) { if (partitionSide[i] == side) { return true; } }
+        i = i + 1;
+    }
+    return false;
+}
+
+int32 markSide(int32 site, int32 side) {
+    if (onSide(site,side)) { return 0; }
+    if (partitions == partitionSite.size()) {
+        partitionSite.push(site);
+        partitionSide.push(side);
+    } else {
+        partitionSite[partitions] = site;
+        partitionSide[partitions] = side;
+    }
+    partitions = partitions + 1;
+    return 0;
+}
+
+int32 mergeSides(int32 dst, int32 src) {
+    if (partitions == 0) { return 0; }
+    bool first = true;
+    int32 i = 0;
+    while (i < origins) {
+        if (originSite[i] == dst) {
+            first = false;
+        }
+        i = i + 1;
+    }
+    i = 0;
+    int32 limit = partitions;
+    while (i < limit) {
+        if (first) {
+            if (partitionSite[i] == src) { markSide(dst,partitionSide[i]); }
+        } else {
+            if (partitionSite[i] == dst) {
+                if (!onSide(src,partitionSide[i])) { partitionSite[i] = emptySite; }
+            }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+bool separateOwners(int32 a, int32 b) {
+    int32 i = 0;
+    while (i < partitions) {
+        if (partitionSite[i] == a) {
+            if (onSide(b,0 - partitionSide[i])) { return true; }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+int32 includeOrigins(int32 dst, int32 src) {
+    if (dst == src) { return 0; }
+    mergeSides(dst,src);
+    int32 i = 0;
+    int32 limit = origins;
+    bool found = false;
+    while (i < limit) {
+        if (originSite[i] == src) {
+            addOrigin(dst, originLeaf[i]);
+            found = true;
+        }
+        i = i + 1;
+    }
+    if (!found) { addOrigin(dst, src); }
+    return 0;
+}
+
+bool hasOrigin(int32 site, int32 leaf) {
+    if (site == leaf) { return true; }
+    int32 i = 0;
+    while (i < origins) {
+        if (originSite[i] == site) {
+            if (originLeaf[i] == leaf) { return true; }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+bool mayAlias(int32 a, int32 b) {
+    if (separateOwners(a,b)) { return false; }
+    if (hasOrigin(a, b)) { return true; }
+    int32 i = 0;
+    while (i < origins) {
+        if (originSite[i] == b) {
+            if (hasOrigin(a, originLeaf[i])) { return true; }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+// These diagnostic witnesses use the same identity/alias test as admission.
+vector<int32> expiredAt=new vector<int32>();
+int32 destructionToken=0;
+int32 diagnosticSpan(int32 token, string role) {
+    // The normal driver also reports cycles. This witness is an IR comment
+    // and emits no instructions or object metadata in the linked program.
+    if (!diagnosticMode && role != "view-cycle") { return 0; }
+    if (token<0) { return 0; }
+    if (token>=starts.size()) { return 0; }
+    int32 first=starts[token]-trustedLength()-1;
+    if (first<0) { return 0; }
+    emitText("\n;!clyth-diagnostic ");
+    emitText(role);
+    emitText(" ");
+    emitNumber(first);
+    emitText(" ");
+    emitNumber(ends[token]-trustedLength()-1);
+    return emitText("\n");
+}
+
+int32 endLifetime(int32 site, int32 kind) {
+    if (storeObjects.size()>0 && kind>=100 && !ordinary(kind) && !directory(kind) &&
+        named(resourceName[(kind-100)/4],"MemoryArena")) {
+        int32 item=0;
+        while (item<storeObjects.size()) {
+            if (mayAlias(storeOwners[item],site)) { endLifetime(storeObjects[item],storeKinds[item]); }
+            item=item+1;
+        }
+    }
+    if (loanDepth>0) {
+        int32 at=cursor;
+        if (destructionToken>0) {
+            at=destructionToken;
+        }
+        killLoans(site,at);
+    }
+    checkPlaceDestruction(site);
+    if (ordinary(kind)) {
+        int32 f = fieldStart(kind);
+        int32 i = 0;
+        while (i < adopted) {
+            if (adoptedField[i] >= f) {
+                if (adoptedField[i] < f + recordFields(kind)) {
+                    if (hasOrigin(site,adoptedParent[i])) {
+                        endLifetime(adoptedSite[i],fieldType[adoptedField[i]]);
+                    }
+                }
+            }
+            i = i + 1;
+        }
+    }
+    if (directory(kind)) {
+        int32 j = 0;
+        while (j < memberships) {
+            if (hasOrigin(site,parentSite[j])) {
+                if (owns(element(kind))) { endLifetime(childSite[j], element(kind)); }
+            }
+            j = j + 1;
+        }
+    }
+    int32 c = 0;
+    while (c < captures) {
+        if (mayAlias(captureTarget[c],site)) {
+            int32 at=destructionToken;
+            if (at<=0) {
+                at=cursor;
+            }
+            if (captureValid[c]!=0) {
+                captureValid[c]=0;
+                captureEndedAt[c]=at;
+                captureClearedBy[c]=clearingCaptureRoot;
+            } else {
+                if (captureEndedAt[c]==at && captureClearedBy[c]!=clearingCaptureRoot) {
+                    captureClearedBy[c]=emptySite;
+                } }
+        }
+        c = c + 1;
+    }
+    int32 j = 0;
+    while (j < memberships) {
+        if (memberBorrowed[j] != 0) {
+            if (mayAlias(childSite[j], site)) { memberExpired[j] = 1; }
+        }
+        j = j + 1;
+    }
+    int32 i = 0;
+    while (i < liveLocals) {
+        if (isBorrow(localType[i])) {
+            if (localStorage[i]!=emptySite) { if (mayAlias(localStorage[i], site)) {
+                    while (expiredAt.size()<=i) { expiredAt.push( -1); }
+                    expiredAt[i]=destructionToken;
+                    if (expiredAt[i]<=0) { expiredAt[i]=cursor; }
+                    localStorage[i] = emptySite;
+                } }
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+bool formalOrigin(int32 site) {
+    if (site < 0) { return true; }
+    int32 j = 0;
+    while (j < formals) {
+        if (formalLeaves[j] == site) {
+            return true;
+        }
+        j = j + 1;
+    }
+    int32 i = 0;
+    while (i < paramCount[activeFunction]) {
+        int32 p = paramBase[activeFunction] + i;
+        if (isBorrow(paramType[p])) {
+            if (site == paramName[p]) { return true; }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+// Derive a union from the checked leaves at *each* successful return.
+// Never narrow a summary while compiling its body (including recursion).
+vector<int32> resultFunction=new vector<int32>();
+vector<int32> resultParameter=new vector<int32>();
+vector<int32> resultField=new vector<int32>();
+vector<int32> resultComplete=new vector<int32>();
+int32 rememberResult(int32 fn,int32 param,int32 field) {
+    int32 i=resultFunction.size();
+    while (i>0) {
+        i=i-1;
+        if (resultFunction[i]==fn && resultParameter[i]==param && resultField[i]==field) { return 0; }
+    }
+    resultFunction.push(fn);
+    resultParameter.push(param);
+    resultField.push(field);
+    return 0;
+}
+
+bool resultHasOneView(int32 fn) {
+    int32 t=declType[fn];
+    if (isBorrow(t)) { return true; }
+    if (!owns(t) || !carriesViews(t)) { return false; }
+    int32 f=fieldStart(t);
+    int32 limit=f+recordFields(t);
+    int32 n=0;
+    while (f<limit) {
+        if (isBorrow(fieldType[f])) {
+            n=n+1;
+        }
+        f=f+1;
+    }
+    return n==1;
+}
+
+int32 inferResult(int32 leaf) {
+    int32 fn=activeFunction;
+    if (!resultHasOneView(fn)) { return 0; }
+    int32 i=0;
+    while (i<paramCount[fn]) {
+        int32 p=paramBase[fn]+i;
+        if (isBorrow(paramType[p])) {
+            int32 parent=paramName[p];
+            if (leaf==parent) { return rememberResult(fn,i, -1); }
+            int32 j=0;
+            // A field can carry an independent borrow even when the
+            // receiver and the target have the same nominal type.
+            while (j<captures) {
+                if (captureOwner[j]==parent && captureTarget[j]==leaf &&
+                    backingType(fieldType[captureField[j]])==backingType(paramType[p])) {
+                    return rememberResult(fn,i,captureField[j]);
+                }
+                j=j+1;
+            }
+            j=0;
+            while (j<adopted) {
+                if (adoptedParent[j]==parent && adoptedSite[j]==leaf) {
+                    return rememberResult(fn,i,adoptedField[j]);
+                }
+                j=j+1;
+            }
+        }
+        i=i+1;
+    }
+    // A captured or deeper path needs the existing conservative type walk.
+    return rememberResult(fn, -1, -1);
+}
+
+int32 finishResult(int32 fn) {
+    if (!resultHasOneView(fn)) { return 0; }
+    while (resultComplete.size()<=fn) { resultComplete.push(0); }
+    int32 i=0;
+    bool seen=false;
+    while (i<resultFunction.size()) {
+        if (resultFunction[i]==fn) {
+            if (resultParameter[i]<0) {
+                if (impliedResults[fn]!=0 && buildingModule && !modulePrototype(fn)) {
+                    return error("cannot prove which borrowed input keeps the result alive");
+                }
+                return 0;
+            }
+            seen=true;
+        }
+        i=i+1;
+    }
+    if (!seen) { return 0; }
+    resultComplete[fn]=1;
+    if (!buildingModule || modulePrototype(fn) || unitOf(declName[fn])!=mainUnit || specialTag(declName[fn])!=0) { return 0; }
+    int32 offset=ends[bodyBegin[fn]]-trustedLength()-1;
+    if (mainUnit>1) { offset=offset-unitEnds[mainUnit-2]; }
+    int32 stop=starts[bodyEnd[fn]-1]-trustedLength()-1;
+    if (mainUnit>1) { stop=stop-unitEnds[mainUnit-2]; }
+    // Returning a view and preserving pre-existing views are independent.
+    // Only export the latter after verifying the complete body.
+    bool preserves=false;
+    if (paramCount[fn]==1) { preserves=joinCallPreserves(fn,backingType(paramType[paramBase[fn]])); }
+    emitText("; kite.return ");
+    emitNumber(offset);
+    emitText(" ");
+    emitNumber(stop);
+    if (impliedResults[fn]!=0) { emitText(" borrowed"); }
+    if (preserves) {
+        emitText(" preserves");
+    } else {
+        emitText(" unknown");
+    }
+    i=0;
+    while (i<resultFunction.size()) {
+        if (resultFunction[i]==fn) {
+            emitText(" ");
+            emitNumber(resultParameter[i]);
+            if (resultField[i]>=0) {
+                emitText(".");
+                spelling(fieldName[resultField[i]]);
+            }
+        }
+        i=i+1;
+    }
+    return emitText("\n");
+}
+
+int32 importResult(int32 fn) {
+    if (!resultHasOneView(fn)) { return 0; }
+    int32 at=bodyBegin[fn]+1;
+    if (!named(at,"__kite_returns")) { return 0; }
+    at=at+1;
+    if (named(at,"borrowed")) {
+        if (impliedResults[fn]==0) { return error("inconsistent borrowed result in module signature"); }
+        at=at+1;
+    }
+    if (named(at,"preserves")) {
+        while (joinEffects.size()<=fn) { joinEffects.push(0); }
+        joinEffects[fn]=1;
+        at=at+1;
+    }
+    while (at<bodyEnd[fn] && kinds[at]==2) {
+        int32 i=checkedNumber(at);
+        at=at+1;
+        if (i<0 || i>=paramCount[fn]) { return error("invalid borrowed result parameter in module"); }
+        int32 t=paramType[paramBase[fn]+i];
+        if (!isBorrow(t)) { return error("module result requires a borrowed input"); }
+        int32 f= -1;
+        if (kinds[at]==46) {
+            f=fieldJoinField(backingType(t),at+1);
+            if (f<0) { return error("invalid borrowed result field in module"); }
+            at=at+2;
+        }
+        rememberResult(fn,i,f);
+    }
+    if (kinds[at]!=59) { return error("invalid borrowed result summary in module"); }
+    return finishResult(fn);
+}
+// At each return, validate every possible source and contribute its
+// parameter or projection to the interface used by separately built callers.
+int32 verifyReturnView(int32 site) {
+    bool found = false;
+    int32 i = 0;
+    while (i < origins) {
+        if (originSite[i] == site) {
+            if (!formalOrigin(originLeaf[i])) { return error("returned view outlives local backing. Return a view of a borrowed input or return an owned value instead."); }
+            inferResult(originLeaf[i]);
+            found = true;
+        }
+        i = i + 1;
+    }
+    if (!found) {
+        if (!formalOrigin(site)) { return error("returned view outlives local backing. Return a view of a borrowed input or return an owned value instead."); }
+        inferResult(site);
+    }
+    return 0;
+}
+
+int32 viewAddress(int32 site, int32 id) {
+    emitText("  ");
+    managedAddress(site);
+    emitText(" = getelementptr i8, ptr ");
+    reg(id);
+    emitText(", i64 0\n");
+    return site;
+}
+
+int32 includeMembers(int32 dst, int32 dir) {
+    bool found = false;
+    int32 i = 0;
+    while (i < memberships) {
+        if (parentSite[i] != emptySite) {
+            if (hasOrigin(dir, parentSite[i])) {
+                includeOrigins(dst, childSite[i]);
+                found = true;
+            }
+        }
+        i = i + 1;
+    }
+    // An incoming directory formal carries the caller's element obligation,
+    // even if another alternative is a directory populated in this function.
+    i = 0;
+    while (i < paramCount[activeFunction]) {
+        int32 p = paramBase[activeFunction] + i;
+        if (directory(backingType(paramType[p]))) {
+            if (hasOrigin(dir, paramName[p])) {
+                includeOrigins(dst, paramName[p]);
+                found = true;
+            }
+        }
+        i = i + 1;
+    }
+    if (!found) { includeOrigins(dst, dir); }
+    return 0;
+}
+
+// A field owns the adopted descriptor itself. A pre-existing view can still
+// name it using its former owner's origin even after the field has adopted it.
+vector<int32> adoptedParent = new vector<int32>();
+vector<int32> adoptedField = new vector<int32>();
+vector<int32> adoptedSite = new vector<int32>();
+int32 adopted = 0;
+// A conditional write changes a child only on the edge that selected
+// its parent. Keep the old child as a possibility for all other reads.
+// Key by immutable symbolic site so restoring adoptedSite also restores
+// the projection proof. Do not install a choice as a physical owner.
+vector<int32> fieldMergeSite=new vector<int32>();
+vector<int32> fieldMergeChoice=new vector<int32>();
+vector<int32> fieldMergeValue=new vector<int32>();
+int32 projectChild(int32 dst,int32 base,int32 child) {
+    int32 k=fieldMergeSite.size();
+    while (k>0) {
+        k=k-1;
+        if (fieldMergeSite[k]==child && fieldMergeChoice[k]==base) {
+            return includeOrigins(dst,fieldMergeValue[k]);
+        }
+    }
+    return includeOrigins(dst,child);
+}
+
+int32 fieldLeafFor(int32 dst, int32 parent, int32 f,int32 base) {
+    if (storeObjects.size()>0) { parent=storeProjectionParent(parent); }
+    int32 i = 0;
+    while (i < adopted) {
+        if (adoptedField[i] == f) {
+            if (adoptedParent[i] == parent) {
+                projectChild(dst,base,adoptedSite[i]);
+                return 0;
+            }
+        }
+        i = i + 1;
+    }
+    int32 child = symbolicSite();
+    adoptField(parent,f,child);
+    if (formalOrigin(parent)) { allowFormalLeaf(child); }
+    return includeOrigins(dst,child);
+}
+
+int32 fieldLeaf(int32 dst,int32 parent,int32 f) {
+    return fieldLeafFor(dst,parent,f,parent);
+}
+
+int32 fieldOrigins(int32 dst, int32 base, int32 f) {
+    bool found = false;
+    int32 i = 0;
+    int32 limit = origins;
+    while (i < limit) {
+        if (originSite[i] == base) {
+            fieldLeafFor(dst,originLeaf[i],f,base);
+            found = true;
+        }
+        i = i + 1;
+    }
+    if (!found) { fieldLeaf(dst,base,f); }
+    return 0;
+}
+
+int32 adoptField(int32 base, int32 f, int32 from) {
+    // Methods may append default owners through a growable field. Retain
+    // exact existing origins and model the additional directory-owned tail.
+    if (directory(fieldType[f])) { if (!fixedDirectory(fieldType[f])) {
+            if (!imprecise(from)) { openDirectory(from); }
+            addMember(from,symbolicSite(),element(fieldType[f]));
+        } }
+    int32 i = 0;
+    while (i < origins) {
+        if (originSite[i] == base) { return error("field replacement requires exact receiver identity"); }
+        i = i + 1;
+    }
+    i = 0;
+    while (i < adopted) {
+        if (adoptedParent[i] == base) {
+            if (adoptedField[i] == f) {
+                adoptedSite[i] = from;
+                return 0;
+            }
+        }
+        i = i + 1;
+    }
+    if (adopted == adoptedSite.size()) {
+        adoptedSite.push(from);
+        adoptedParent.push(base);
+        adoptedField.push(f);
+    } else {
+        adoptedSite[adopted] = from;
+        adoptedParent[adopted] = base;
+        adoptedField[adopted] = f;
+    }
+    adopted = adopted + 1;
+    return 0;
+}
+
+// The base was loaded from an exclusive owner slot. Each origin is an
+// alternative for that one record, so all alternatives have the same child
+// after the store. Earlier projections keep their original origin set.
+int32 adoptJoinedField(int32 base,int32 f,int32 from) {
+    int32 i=0;
+    int32 limit=origins;
+    while (i<limit) {
+        if (originSite[i]==base) { adoptField(originLeaf[i],f,from); }
+        i=i+1;
+    }
+    return 0;
+}
+
+// recordFieldAddress already materialized both children. Check the
+// replacement before consuming the RHS or emitting any release. Never
+// interpret a view, a subfield or a further dynamic origin as a local slot.
+int32 selectedChildSlot(int32 parent,int32 f) {
+    int32 i=0;
+    while (i<adopted) {
+        if (adoptedParent[i]==parent && adoptedField[i]==f) { return i; }
+        i=i+1;
+    }
+    return error("selected owner field has no concrete child");
+}
+
+int32 mergeSelectedChild(int32 slot,int32 base,int32 from) {
+    int32 merged=symbolicSite();
+    includeOrigins(merged,adoptedSite[slot]);
+    includeOrigins(merged,from);
+    fieldMergeSite.push(merged);
+    fieldMergeChoice.push(base);
+    fieldMergeValue.push(from);
+    adoptedSite[slot]=merged;
+    return 0;
+}
+
+// A field store retires just the child on the selected path. Snapshot
+// direct borrowers before endLifetime empties the ordinary name slots.
+// Reuse the loan graph for subsequent reads, including additional kills.
+int32 endSelectedChild(int32 dest,int32 kind,int32 choice,int32 left,int32 right,int32 token) {
+    int32 k=predicateValue.size()-1;
+    while (k>=0 && predicateValue[k]!=choiceTest[choice]) { k=k-1; }
+    if (!loanGraph || k<0 || breakTarget!=0 || iterLoan>=0 || catchDepth!=0) {
+        return endLifetime(dest,kind);
+    }
+    int32 guard=predicateSign[k];
+    int32 first=loanNames.size();
+    int32 i=0;
+    while (i<liveLocals) {
+        int32 site=localStorage[i];
+        if (site!=emptySite && isBorrow(localType[i]) && backingType(localType[i])==kind && mayAlias(dest,site)) {
+            bool lhs=mayAlias(site,adoptedSite[left]);
+            bool rhs=mayAlias(site,adoptedSite[right]);
+            if (lhs!=rhs) { startBoundLoan(localName[i],site,site,-1); }
+        }
+        i=i+1;
+    }
+    int32 e=eventLoan.size();
+    int32 previous=destructionToken;
+    destructionToken=token;
+    endLifetime(dest,kind);
+    destructionToken=previous;
+    while (e<eventLoan.size()) {
+        int32 n=eventLoan[e];
+        if (n>=first && killedBacking[e]==dest) {
+            if (mayAlias(loanSites[n],adoptedSite[left])) { eventGuard[e]=guard; }
+            else { eventGuard[e]=0-guard; }
+        }
+        e=e+1;
+    }
+    return 0;
+}

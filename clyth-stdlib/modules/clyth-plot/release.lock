@@ -1,0 +1,4 @@
+clythp-index-v1
+clyth-gui@1.1.0	66659b06ab62db6ae7bdc6b22885d56a29c30b449e498aeffcd4f321e3cf108a	69bb4c2b99298aad96e405709fbf3f98df3b05e1a86a6ee1fa0a0d2faf387436	-
+clyth-math@1.1.0	8c08bc747af6eb2972a3aedc13df9ceec79e995ca7d19fc6ce8ddf87e49a7aaa	bacb829d9322ad93d11c5344af97b47fdc1b4b1a32ed3b3c03b3d22e391cbcf6	-
+clyth-plot@1.1.0	509be22cdb49a93bacdbde0bb0211e4117d4cba1f6f7273a52e1f68fae19793d	a18dec834be296b72b12129af7868bd4b0cb7e2f97d8897d6329eb6dd63ce2cf	clyth-gui@1.1.0,clyth-math@1.1.0

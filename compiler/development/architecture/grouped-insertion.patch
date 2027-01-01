@@ -1,0 +1,42 @@
+--- a/stdlib/collections/buckets.clyth
++++ b/stdlib/collections/buckets.clyth
+@@ -267,6 +267,20 @@
+         return cast<int32>(this.firstCandidate(key,hash,true))-1;
+     }
+     private int32 claim(uint64 hash) {
++        intrinsic_for_integer(K) { intrinsic_for_plain(V) { intrinsic_InlineBody(); } }
++        // Clyth fast path for the existing Boost-derived grouped layout.
++        // Only the first fifteen lanes hold elements. A full group records
++        // overflow below before the next triangular step.
++        intrinsic_for_integer(K) { intrinsic_for_plain(V) {
++            int32 home=this.groupStart(hash,this.cap/16);
++            uint64 laneBase=this.controls(this.tags,cast<uint64>(home));
++            uint32 available=bit_and(intrinsic_MatchBytes16(laneBase,cast<uint8>(0)),32767);
++            if(available!=0) {
++                int32 first=intrinsic_LowestLane(available);
++                intrinsic_SpanWrite(laneBase+cast<uint64>(first),uint8,this.fingerprint(hash));
++                return home*16+first;
++            }
++        } }
+         int32 groups=this.cap/16; int32 group=this.groupStart(hash,groups); int32 step=0;
+         while(step<groups) {
+             int32 base=group*16; uint64 ctrl=this.controls(this.tags,cast<uint64>(group));
+@@ -622,6 +636,7 @@
+     }
+     intrinsic_for_owned(S) {
+         bool add(Q key) {
++            intrinsic_for_integer(K) { intrinsic_InlineBody(); }
+             uint64 hash=this.queryHash(key);
+             if (this.lookupRow(key,hash)!=0) { return false; }
+             K fresh=key; this.room(hash); int32 slot=this.claim(hash);
+@@ -668,7 +683,9 @@
+             return this.insertMissing(key,value,hash);
+         }
+         private bool insertMissing(Q key,intrinsic_for_plain(V) { V } intrinsic_for_owned(V) { view<V> } value,uint64 hash) {
+-            intrinsic_OutlineBody();
++            intrinsic_for_integer(K) { intrinsic_for_plain(V) { intrinsic_InlineBody(); } }
++            intrinsic_for_owned(V) { intrinsic_OutlineBody(); }
++            intrinsic_for_noninteger(K) { intrinsic_for_plain(V) { intrinsic_OutlineBody(); } }
+             K k=key; V v=value; this.room(hash); int32 slot=this.claim(hash);
+             uint64 dst=this.address(this.data,this.tags,slot); uint64 addr=dst+this.keyOffset();
+             intrinsic_for_plain(K) { intrinsic_SpanPlace(addr,k); }

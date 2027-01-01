@@ -1,0 +1,5 @@
+SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+SPDX-License-Identifier: MIT
+SPDX-FileCopyrightText: 2014 DeNA Co., Ltd.
+Provenance (h2o): lib/common/memory.c buffer reserve/consume
+See ExternalLicenses.json for revisions, original notices and license texts.

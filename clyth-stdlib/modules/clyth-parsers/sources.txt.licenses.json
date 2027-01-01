@@ -1,0 +1,82 @@
+{
+  "components": [
+    {
+      "credits": [
+        "Muhammad H. Ali (mali5820k)"
+      ],
+      "id": "clyth-parsers@1.1.0",
+      "licenseFiles": [
+        {
+          "path": "LICENSE",
+          "sha256": "2eacfa1cf885e2c778fd17bf26c90e31f8387cbe4ba474dbddda5ac60bca3391",
+          "text": "MIT License\n\nCopyright (c) 2026 Muhammad H. Ali\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+        }
+      ],
+      "spdx": "MIT"
+    },
+    {
+      "credits": [
+        "Copyright (c) 2017-2021 Ingy d\u00f6t Net and Copyright (c) 2006-2016 Kirill Simonov"
+      ],
+      "id": "pyyaml@6.0.3",
+      "implementationSections": [
+        "The block scanner adapts unwind_indent, add_indent and the separation rules in scan_plain. Clyth stores node indices, rejects duplicates and retains scalar text without automatic type resolution. The single-line flow parser and UTF-8 escape decoder are Clyth additions."
+      ],
+      "licenseFiles": [
+        {
+          "path": "licenses/pyyaml/LICENSE",
+          "sha256": "8d3928f9dc4490fd635707cb88eb26bd764102a7282954307d3e5167a577e8a4",
+          "text": "Copyright (c) 2017-2021 Ingy d\u00f6t Net\nCopyright (c) 2006-2016 Kirill Simonov\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of\nthis software and associated documentation files (the \"Software\"), to deal in\nthe Software without restriction, including without limitation the rights to\nuse, copy, modify, merge, publish, distribute, sublicense, and/or sell copies\nof the Software, and to permit persons to whom the Software is furnished to do\nso, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/yaml/pyyaml/tree/49790e73684bebad1df05ef8d828fa12f685bffb",
+      "revision": "49790e73684bebad1df05ef8d828fa12f685bffb",
+      "sourceSha256": "60433788b652690c17710460da5d91e0c753d3318fd85f5e1e42862a71f25906",
+      "sourceUrl": "https://github.com/yaml/pyyaml/blob/49790e73684bebad1df05ef8d828fa12f685bffb/lib/yaml/scanner.py",
+      "spdx": "MIT"
+    },
+    {
+      "credits": [
+        "Copyright 2009 The Go Authors. All rights reserved."
+      ],
+      "id": "go@go1.24.0",
+      "implementationSections": [
+        "The reader adapts rawToken, attrval and text in encoding/xml. Clyth uses a stack of names and explicit event accessors. Clyth adds optional namespace expansion using scoped prefix bindings and checks for duplicate expanded names. The reader omits encodings other than UTF-8 and DTD processing."
+      ],
+      "licenseFiles": [
+        {
+          "path": "licenses/go/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+          "text": "Copyright 2009 The Go Authors.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are\nmet:\n\n   * Redistributions of source code must retain the above copyright\nnotice, this list of conditions and the following disclaimer.\n   * Redistributions in binary form must reproduce the above\ncopyright notice, this list of conditions and the following disclaimer\nin the documentation and/or other materials provided with the\ndistribution.\n   * Neither the name of Google LLC nor the names of its\ncontributors may be used to endorse or promote products derived from\nthis software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n\"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\nLIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\nA PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\nOWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\nSPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\nLIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\nDATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\nTHEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/golang/go/tree/3901409b5d0fb7c85a3e6730a59943cc93b2835c",
+      "revision": "3901409b5d0fb7c85a3e6730a59943cc93b2835c",
+      "sourceSha256": "bb5e6efabef42dbdef1e0b1e7c47cf0b885ad72d45d709de35291732c5159f26",
+      "sourceUrl": "https://github.com/golang/go/blob/3901409b5d0fb7c85a3e6730a59943cc93b2835c/src/encoding/xml/xml.go",
+      "spdx": "BSD-3-Clause"
+    },
+    {
+      "credits": [
+        "Copyright (c) 2021 Taneli Hukkinen"
+      ],
+      "id": "tomli@2.2.1",
+      "implementationSections": [
+        "The parser adapts parse_key_part, parse_array, parse_value and key_value_rule for a restricted configuration syntax. Clyth uses bounded indexed storage, explicit table states and checked decimal conversion. Clyth also handles prefixed integer bases, Unicode scalars, multiline text, inline tables and arrays of tables."
+      ],
+      "licenseFiles": [
+        {
+          "path": "licenses/tomli/LICENSE",
+          "sha256": "b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe",
+          "text": "MIT License\n\nCopyright (c) 2021 Taneli Hukkinen\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+        }
+      ],
+      "pinnedSourceUrl": "https://github.com/hukkin/tomli/tree/73c3d102eb81fe0d2b87f905df4f740f8878d8da",
+      "revision": "73c3d102eb81fe0d2b87f905df4f740f8878d8da",
+      "sourceSha256": "f70f0b1b48c1edfc26659581d2f5576de7a30c7725e00348271076b1c1270e50",
+      "sourceUrl": "https://github.com/hukkin/tomli/blob/73c3d102eb81fe0d2b87f905df4f740f8878d8da/src/tomli/_parser.py",
+      "spdx": "MIT"
+    }
+  ],
+  "schemaVersion": 1
+}

@@ -1,0 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+import clyth-tls
+int32 main() {
+    Vector<uint8> leaf=new Vector<uint8>(); readBytes("leaf.der",leaf);
+    Vector<uint8> root=new Vector<uint8>(); readBytes("root.der",root);
+    Vector<uint8> pool=new Vector<uint8>(); readBytes("issuer.der",pool);
+    Vector<uint8> lists=new Vector<uint8>(); readBytes("crls.der",lists);
+    try {
+        X509ServerKey key=x509AuthenticateServerPolicy(leaf,pool,root,"service.example.test","20270101000000Z",lists,"2a0304");
+        if (key.scheme!=2052 || key.bytes.size()!=256) { return 2; }
+    } catch (Exception.RuntimeException.NativeFailure e) { return 9; }
+      catch (Exception e) { emitText(e.message); return 8; }
+    return 0;
+}

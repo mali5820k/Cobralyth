@@ -1,0 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+int32 main(){
+    Vector<int32> addresses=new Vector<int32>();
+    addresses.resize(8);
+    int32 count=resolveIPv4("127.0.0.2",addresses);
+    if(count!=1 || addresses[0]!=2130706434){return 1;}
+    count=resolveIPv4("localhost",addresses);
+    if(count<1 || addresses[0]!=2130706433){return 2;}
+    addresses[0]=1234;
+    if(resolveIPv4("localhost\0ignored",addresses)!=-22 || addresses[0]!=1234){return 3;}
+    addresses.resize(0);
+    if(resolveIPv4("localhost",addresses)!=-22) {
+        return 4;
+    }
+    emitText("IPv4 resolver passed numeric, hosts, counted name and destination checks\n");
+    return 0;
+}

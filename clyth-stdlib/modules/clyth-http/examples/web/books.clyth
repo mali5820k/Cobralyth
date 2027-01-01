@@ -1,0 +1,98 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-http
+
+// Store serialized JSON so no borrow survives the request.
+struct Library {
+    Map<string,string> books;
+    int32 nextId;
+
+    bool before(view<HttpRequest> request, view<HttpResponse> reply) {
+        reply.addHeader("cache-control", "no-store");
+        if (request.body.length > 4096) {
+            reply.text(413, "Book too large");
+            return false;
+        }
+        return true;
+    }
+
+    void save(string id, view<HttpRequest> request, view<HttpResponse> reply) {
+        if (request.header("content-type") != "application/json") {
+            reply.text(415, "Send application/json");
+            return;
+        }
+        JSONModel document = request.json();
+        if (!document.valid()) { reply.text(400, "Invalid JSON"); return; }
+        JSONValue book = document.root();
+        if (book.size() != 1 || !("title" in book)) {
+            reply.text(400, "Expected one title");
+            return;
+        }
+        JSONValue title = book["title"];
+        if (title.kind() != 5 || title.write().length <= 2) {
+            reply.text(400, "Expected a nonempty title");
+            return;
+        }
+        int32 status = 200;
+        string key = id;
+        if (key == "") {
+            if (this.books.size() >= 1000 || this.nextId == 2147483647) {
+                reply.text(503, "Library full");
+                return;
+            }
+            this.nextId = this.nextId + 1;
+            key = http1Decimal(cast<int64>(this.nextId));
+            reply.addHeader("location", "/books/" + key);
+            status = 201;
+        }
+        this.books.put(key, document.write());
+        reply.json(status, document);
+    }
+
+    void handle(string action, view<HttpRequest> request, view<HttpResponse> reply) {
+        if (action == "health") { reply.text(200, "ok"); return; }
+        if (action == "echo") {
+            if (request.socketMessage) { reply.text(200, request.body); return; }
+            string origin = request.header("origin");
+            if (origin != "" && origin != "https://localhost:8443") {
+                reply.text(403, "Unexpected origin");
+                return;
+            }
+            reply.acceptWebSocket();
+            return;
+        }
+        if (action == "create") { this.save("", request, reply); return; }
+        string id = request.parameter("id");
+        if (!this.books.contains_key(id)) { reply.text(404, "Book not found"); return; }
+        if (action == "replace") { this.save(id, request, reply); return; }
+        if (action == "remove") {
+            this.books.remove(id);
+            reply.text(204, "");
+            return;
+        }
+        reply.content(200, "application/json", this.books.get(id));
+    }
+}
+
+int32 main() {
+    Library app = new Library();
+    HttpRouter routes = new HttpRouter();
+    routes.get("/health", "health");
+    routes.post("/books", "create");
+    routes.get("/books/:id", "read");
+    routes.put("/books/:id", "replace");
+    routes.delete("/books/:id", "remove");
+    routes.get("/echo", "echo");
+
+    ProcessControl process = new ProcessControl();
+    int32 port = httpArgumentPort(process, 1);
+    if (port < 1) { return 2; }
+    int32 protocol = httpArgumentPort(process, 2);
+    if (protocol == 2) {
+        return serveHttp2WithMiddleware<Library>(app, routes, port);
+    }
+    if (protocol == 1) {
+        return serveHttp1WithMiddleware<Library>(app, routes, port);
+    }
+    return 2;
+}

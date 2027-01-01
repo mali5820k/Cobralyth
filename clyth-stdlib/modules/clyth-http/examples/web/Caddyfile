@@ -1,0 +1,24 @@
+{
+	admin off
+	default_sni localhost
+	auto_https off
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 5s
+			read_body 15s
+			write 30s
+			idle 1m
+		}
+	}
+}
+
+https://localhost:8443 {
+	bind 127.0.0.1
+	tls localhost.crt localhost.key
+	header X-Content-Type-Options nosniff
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:8080
+}

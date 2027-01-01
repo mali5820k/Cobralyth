@@ -1,0 +1,169 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// SPDX-FileCopyrightText: The Mbed TLS Contributors
+// Provenance (mbedtls-x509-profile): Montgomery limb multiply/reduction and PKCS#1 v1.5/PSS verification including MGF1 adapted for fixed public exponents and SHA-2. Public-input workspace and fixed-width admission are original Clyth.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+// Adapted from Mbed TLS 3.6.7 library/bignum_core.c and rsa.c. Public data only.
+
+exception X509Error { DER, Profile, Time, Identity, Signature }
+
+void x509Subtract(view<Vector<uint32>> a,view<Vector<uint32>> modulus) {
+    uint64 borrow=0; int32 i=0;
+    while (i<a.size()) {
+        uint64 word=cast<uint64>(a[i]); uint64 sub=cast<uint64>(modulus[i])+borrow;
+        a[i]=cast<uint32>(word-sub); borrow=0; if (word<sub) { borrow=1; } i=i+1;
+    }
+}
+bool x509AtLeast(view<Vector<uint32>> a,view<Vector<uint32>> b) {
+    int32 i=a.size(); while (i>0) { i=i-1; if (a[i]!=b[i]) { return a[i]>b[i]; } }
+    return true;
+}
+void x509MultiplyAdd(view<Vector<uint32>> t,int32 offset,view<Vector<uint32>> b,uint32 scalar) {
+    uint64 carry=0; int32 j=0;
+    while (j<b.size()) {
+        uint64 z=cast<uint64>(b[j])*cast<uint64>(scalar)+cast<uint64>(t[offset+j])+carry;
+        t[offset+j]=cast<uint32>(z); carry=z/4294967296; j=j+1;
+    }
+    while (carry!=0) {
+        uint64 z=cast<uint64>(t[offset+j])+carry; t[offset+j]=cast<uint32>(z);
+        carry=z/4294967296; j=j+1;
+    }
+}
+// The public-input variant uses branch-based final reduction; never use it for private exponents.
+Vector<uint32> x509Mont(view<Vector<uint32>> a,view<Vector<uint32>> b,view<Vector<uint32>> modulus,uint32 inverse) {
+    int32 n=modulus.size(); Vector<uint32> t=new Vector<uint32>(); t.reserve(n*2+2);
+    int32 i=0; while (i<n*2+2) { t.push(0); i=i+1; }
+    i=0; while (i<n) {
+        uint32 digit=a[i]; uint32 cancel=(t[i]+digit*b[0])*inverse;
+        x509MultiplyAdd(t,i,b,digit); x509MultiplyAdd(t,i,modulus,cancel); i=i+1;
+    }
+    Vector<uint32> result=new Vector<uint32>(); result.reserve(n);
+    i=0; while (i<n) { result.push(t[n+i]); i=i+1; }
+    if (t[2*n]!=0 || x509AtLeast(result,modulus)) { x509Subtract(result,modulus); }
+    return result;
+}
+Vector<uint32> x509Words(view<Vector<uint8>> raw,int32 start,int32 size) {
+    Vector<uint32> result=new Vector<uint32>(); result.reserve(size/4);
+    int32 p=start+size;
+    while (p>start) {
+        p=p-4; uint32 word=0; int32 j=0;
+        while (j<4) { word=word*256+cast<uint32>(raw[p+j]); j=j+1; }
+        result.push(word);
+    }
+    return result;
+}
+string x509Hex(view<Vector<uint8>> raw,int32 start,int32 length) {
+    string chars="0123456789abcdef"; Vector<uint8> text=new Vector<uint8>();
+    int32 i=0; while (i<length) {
+        int32 b=cast<int32>(raw[start+i]); text.push(cast<uint8>(chars[b/16])); text.push(cast<uint8>(chars[b%16])); i=i+1;
+    }
+    return string_from_bytes(text);
+}
+Vector<uint8> x509RsaPublic(view<Vector<uint8>> issuer,int32 modulusStart,int32 bytes,
+                            view<Vector<uint8>> cert,int32 signature) {
+    if ((bytes!=256 && bytes!=384 && bytes!=512) || modulusStart<0 || modulusStart>issuer.size()-bytes ||
+        signature<0 || signature>cert.size()-bytes || issuer[modulusStart]<128 || issuer[modulusStart+bytes-1]%2!=1) {
+        raise X509Error.Profile("invalid RSA public operands");
+    }
+    Vector<uint32> n=x509Words(issuer,modulusStart,bytes);
+    Vector<uint32> s=x509Words(cert,signature,bytes);
+    if (x509AtLeast(s,n)) { raise X509Error.Signature("RSA representative exceeds modulus"); }
+    uint32 inv=n[0]; int32 i=0;
+    while (i<5) { inv=inv*(2-n[0]*inv); i=i+1; }
+    inv=0-inv;
+    // Map the public signature into Montgomery form by repeated modular doubling.
+    int32 bit=0; while (bit<bytes*8) {
+        uint64 carry=0; i=0;
+        while (i<s.size()) { uint64 v=cast<uint64>(s[i])*2+carry; s[i]=cast<uint32>(v); carry=v/4294967296; i=i+1; }
+        if (carry!=0 || x509AtLeast(s,n)) { x509Subtract(s,n); }
+        bit=bit+1;
+    }
+    Vector<uint32> acc=s; i=0;
+    while (i<16) {
+        Vector<uint32> square=x509Mont(acc,acc,n,inv);
+        int32 k=0; while (k<square.size()) { acc[k]=square[k]; k=k+1; }
+        i=i+1;
+    }
+    acc=x509Mont(acc,s,n,inv);
+    Vector<uint32> one=new Vector<uint32>(); one.push(1);
+    acc=x509Mont(acc,one,n,inv);
+    Vector<uint8> encoded=new Vector<uint8>(); i=bytes;
+    while (i>0) {
+        i=i-1; uint32 w=acc[i/4]; int32 j=0;
+        while (j<i%4) { w=w/256; j=j+1; }
+        encoded.push(cast<uint8>(w));
+    }
+    return encoded;
+}
+void x509VerifySignature(view<Vector<uint8>> issuer,int32 modulusStart,int32 bytes,
+                         view<Vector<uint8>> cert,int32 signature,int32 body,int32 bodyLength) {
+    Vector<uint8> encoded=x509RsaPublic(issuer,modulusStart,bytes,cert,signature);
+    // RFC 8017 EMSA-PKCS1-v1_5: validate all k bytes, including the fixed
+    // DigestInfo algorithm identifier, its NULL parameter and OCTET STRING.
+    int32 separator=bytes-52;
+    if (encoded[0]!=0 || encoded[1]!=1 || encoded[separator]!=0) { raise X509Error.Signature("RSA block mismatch"); }
+    int32 i=2; while (i<separator) { if (encoded[i]!=255) { raise X509Error.Signature("invalid RSA padding"); } i=i+1; }
+    if (x509Hex(encoded,separator+1,19)!="3031300d060960864801650304020105000420") { raise X509Error.Signature("invalid SHA-256 DigestInfo"); }
+    Sha256 hash=new Sha256(); hash.update(cert,body,bodyLength);
+    if (x509Hex(encoded,bytes-32,32)!=hash.finishHex()) { raise X509Error.Signature("certificate signature digest mismatch"); }
+}
+
+int32 x509Nibble(uint8 byte) {
+    int32 c=cast<int32>(byte);
+    if (c>=48 && c<=57) { return c-48; }
+    if (c>=97 && c<=102) { return c-87; }
+    raise X509Error.Signature("unexpected SHA-256 result encoding");
+}
+Vector<uint8> x509Digest(view<Vector<uint8>> bytes) {
+    Sha256 hash=new Sha256(); hash.update(bytes,0,bytes.size()); string text=hash.finishHex();
+    Vector<uint8> raw=new Vector<uint8>(); raw.reserve(32); int32 i=0;
+    while (i<32) { raw.push(cast<uint8>(16*x509Nibble(cast<uint8>(text[2*i]))+x509Nibble(cast<uint8>(text[2*i+1])))); i=i+1; }
+    return raw;
+}
+// Common RFC 8017 PSS decoder with matching SHA-2, MGF1 and digest-size salt.
+// Inputs are authenticated separately by their callers. All arithmetic is public.
+void x509VerifyPssDigest(view<Vector<uint8>> verifiedModulus,view<Vector<uint8>> messageHash,view<Vector<uint8>> signature) {
+    int32 size=verifiedModulus.size();
+    int32 hlen=messageHash.size();
+    if ((hlen!=32 && hlen!=48 && hlen!=64) || signature.size()!=size) { raise X509Error.Signature("invalid TLS signature inputs"); }
+    Vector<uint8> em=x509RsaPublic(verifiedModulus,0,size,signature,0);
+    if (em[size-1]!=188 || em[0]>=128) { raise X509Error.Signature("invalid PSS trailer or high bit"); }
+    int32 dbSize=size-hlen-1; Vector<uint8> seed=new Vector<uint8>(); int32 i=0;
+    while (i<hlen) { seed.push(em[dbSize+i]); i=i+1; } seed.push(0); seed.push(0); seed.push(0); seed.push(0);
+    int32 p=0; int32 counter=0;
+    while (p<dbSize) {
+        seed[hlen+3]=cast<uint8>(counter); Vector<uint8> mask=pkixHash(seed,hlen); i=0;
+        while (i<hlen && p<dbSize) { em[p]=cast<uint8>(bit_xor(cast<uint32>(em[p]),cast<uint32>(mask[i]))); i=i+1; p=p+1; }
+        counter=counter+1;
+    }
+    em[0]=cast<uint8>(cast<int32>(em[0])%128);
+    i=0; while (i<dbSize-hlen-1) { if (em[i]!=0) { raise X509Error.Signature("invalid PSS padding"); } i=i+1; }
+    if (em[dbSize-hlen-1]!=1) { raise X509Error.Signature("invalid PSS salt length"); }
+    Vector<uint8> check=new Vector<uint8>();
+    i=0; while (i<8) { check.push(0); i=i+1; }
+    i=0; while (i<hlen) { check.push(messageHash[i]); i=i+1; }
+    i=0; while (i<hlen) { check.push(em[dbSize-hlen+i]); i=i+1; }
+    Vector<uint8> expected=pkixHash(check,hlen);
+    if (!x509EqualRange(expected,0,em,dbSize,hlen)) { raise X509Error.Signature("PSS digest mismatch"); }
+}
+
+void x509VerifyTls13Server(view<Vector<uint8>> verifiedModulus,view<Vector<uint8>> transcriptHash,view<Vector<uint8>> signature) {
+    if (transcriptHash.size()!=32) { raise X509Error.Signature("invalid transcript hash"); }
+    Vector<uint8> msg=new Vector<uint8>(); int32 i=0; while (i<64) { msg.push(32); i=i+1; }
+    string context="TLS 1.3, server CertificateVerify"; i=0;
+    while (cast<int64>(i)<context.length) { msg.push(cast<uint8>(context[i])); i=i+1; }
+    msg.push(0); i=0; while (i<32) { msg.push(transcriptHash[i]); i=i+1; }
+    Vector<uint8> messageHash=x509Digest(msg);
+    x509VerifyPssDigest(verifiedModulus,messageHash,signature);
+}
+
+void pkixVerifyV15Digest(view<Vector<uint8>> key,view<Vector<uint8>> h,view<Vector<uint8>> signature) {
+    int32 n=key.size(); int32 len=h.size(); x509Require(n==signature.size(),"RSA signature width differs from key");
+    Vector<uint8> em=x509RsaPublic(key,0,n,signature,0);
+    int32 separator=n-len-20; string prefix="3031300d060960864801650304020105000420";
+    if (len==48) { prefix="3041300d060960864801650304020205000430"; }
+    else { if (len==64) { prefix="3051300d060960864801650304020305000440"; } else { x509Require(len==32,"unsupported RSA digest"); } }
+    if (em[0]!=0 || em[1]!=1 || em[separator]!=0 || x509Hex(em,separator+1,19)!=prefix ||
+        !x509EqualRange(h,0,em,n-len,len)) { raise X509Error.Signature("invalid PKCS#1 DigestInfo or digest"); }
+    int32 i=2; while (i<separator) { if (em[i]!=255) { raise X509Error.Signature("invalid RSA padding"); } i=i+1; }
+}

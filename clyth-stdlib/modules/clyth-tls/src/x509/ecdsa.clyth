@@ -1,0 +1,176 @@
+// SPDX-FileCopyrightText: The Mbed TLS Contributors
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// Provenance (mbedtls-pkix-public-sha2-ec): see PROVENANCE.json and the full license notices in sources.txt.licenses.json.
+// NIST curve parameters from Mbed TLS 3.6.7 ecp_curves.c. Port of ecp_double_jac,
+// ecp_add_mixed and the public verification sequence in mbedtls_ecdsa_verify_restartable.
+// Clyth uses public-only 32-bit Montgomery arithmetic. Never use this module for secrets.
+Vector<uint32> ecConstant(int32 bytes,int32 parameter) {
+    string hex="";
+    if (bytes==32) {
+        if (parameter==0) { hex="ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"; }
+        if (parameter==1) { hex="ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"; }
+        if (parameter==2) { hex="5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b"; }
+        if (parameter==3) { hex="6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"; }
+        if (parameter==4) { hex="4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"; }
+    }
+    if (bytes==48) {
+        if (parameter==0) { hex="fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff"; }
+        if (parameter==1) { hex="ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973"; }
+        if (parameter==2) { hex="b3312fa7e23ee7e4988e056be3f82d19181d9c6efe8141120314088f5013875ac656398d8a2ed19d2a85c8edd3ec2aef"; }
+        if (parameter==3) { hex="aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7"; }
+        if (parameter==4) { hex="3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f"; }
+    }
+    x509Require(hex.length==cast<int64>(bytes)*2,"invalid curve parameter");
+    Vector<uint8> encoded=new Vector<uint8>(); int32 i=0;
+    while (i<bytes) { encoded.push(cast<uint8>(16*x509Nibble(cast<uint8>(hex[2*i]))+x509Nibble(cast<uint8>(hex[2*i+1])))); i=i+1; }
+    return x509Words(encoded,0,bytes);
+}
+Vector<uint32> ecSmall(int32 width,uint32 value) {
+    Vector<uint32> x=new Vector<uint32>(); x.reserve(width); x.push(value);
+    while (x.size()<width) { x.push(0); } return x;
+}
+bool ecZero(view<Vector<uint32>> x) {
+    int32 i=0; while (i<x.size()) { if (x[i]!=0) { return false; } i=i+1; } return true;
+}
+bool ecEqual(view<Vector<uint32>> x,view<Vector<uint32>> y) {
+    int32 i=0; while (i<x.size()) { if (x[i]!=y[i]) { return false; } i=i+1; } return true;
+}
+uint32 ecBit(view<Vector<uint32>> x,int32 k) {
+    uint32 mask=1; int32 i=k%32; while (i>0) { mask=mask*2; i=i-1; } return x[k/32]/mask%2;
+}
+void ecCopyInto(view<Vector<uint32>> dst,view<Vector<uint32>> src) {
+    int32 i=0; while (i<dst.size()) { dst[i]=src[i]; i=i+1; }
+}
+struct EcField {
+    Vector<uint32> modulus; Vector<uint32> one; Vector<uint32> normalOne; Vector<uint32> squareR;
+    uint32 inverse;
+    constructor(Vector<uint32> modulus,Vector<uint32> one,Vector<uint32> normalOne,Vector<uint32> squareR,uint32 inv) {
+        this.modulus=modulus.transfer(); this.one=one.transfer(); this.normalOne=normalOne.transfer();
+        this.squareR=squareR.transfer(); this.inverse=inv;
+    }
+    Vector<uint32> mul(view<Vector<uint32>> a,view<Vector<uint32>> b) {
+        return x509Mont(a,b,this.modulus,this.inverse);
+    }
+    Vector<uint32> enter(view<Vector<uint32>> a) { return this.mul(a,this.squareR); }
+    Vector<uint32> leave(view<Vector<uint32>> a) { return this.mul(a,this.normalOne); }
+    Vector<uint32> add(view<Vector<uint32>> a,view<Vector<uint32>> b) {
+        Vector<uint32> r=new Vector<uint32>(); r.reserve(a.size()); uint64 carry=0; int32 i=0;
+        while (i<a.size()) { uint64 t=cast<uint64>(a[i])+cast<uint64>(b[i])+carry; r.push(cast<uint32>(t)); carry=t/4294967296; i=i+1; }
+        if (carry!=0 || x509AtLeast(r,this.modulus)) { x509Subtract(r,this.modulus); } return r;
+    }
+    Vector<uint32> sub(view<Vector<uint32>> a,view<Vector<uint32>> b) {
+        Vector<uint32> r=new Vector<uint32>(); r.reserve(a.size()); uint64 borrow=0; int32 i=0;
+        while (i<a.size()) { uint64 val=cast<uint64>(a[i]); uint64 subtrahend=cast<uint64>(b[i])+borrow;
+            r.push(cast<uint32>(val-subtrahend)); borrow=0; if (val<subtrahend) { borrow=1; } i=i+1;
+        }
+        if (borrow!=0) {
+            uint64 carry=0; i=0; while (i<a.size()) { uint64 t=cast<uint64>(r[i])+cast<uint64>(this.modulus[i])+carry;
+                r[i]=cast<uint32>(t); carry=t/4294967296; i=i+1;
+            }
+        }
+        return r;
+    }
+    Vector<uint32> reciprocal(view<Vector<uint32>> a) {
+        x509Require(!ecZero(a),"inverse requires a nonzero field element");
+        Vector<uint32> exponent=this.modulus; exponent[0]=exponent[0]-2;
+        Vector<uint32> out=this.one; int32 k=exponent.size()*32;
+        while (k>0) { k=k-1; Vector<uint32> square=this.mul(out,out); ecCopyInto(out,square); if (ecBit(exponent,k)!=0) { Vector<uint32> product=this.mul(out,a); ecCopyInto(out,product); } }
+        return out;
+    }
+}
+EcField ecField(int32 bytes,int32 parameter) {
+    Vector<uint32> p=ecConstant(bytes,parameter);
+        int32 size=p.size();
+        uint32 inv=p[0]; int32 i=0;
+        while (i<5) { inv=inv*(2-p[0]*inv); i=i+1; }
+        uint32 inverse=0-inv; Vector<uint32> normal=ecSmall(size,1); Vector<uint32> one=ecSmall(size,0);
+        Vector<uint32> r=normal; i=0;
+        while (i<size*64) {
+            uint64 carry=0; int32 j=0;
+            while (j<size) { uint64 v=cast<uint64>(r[j])*2+carry; r[j]=cast<uint32>(v); carry=v/4294967296; j=j+1; }
+            if (carry!=0 || x509AtLeast(r,p)) { x509Subtract(r,p); }
+            i=i+1; if (i==size*32) { ecCopyInto(one,r); }
+        }
+        return new EcField(p.transfer(),one.transfer(),normal.transfer(),r.transfer(),inverse);
+    }
+
+struct EcPoint {
+    Vector<uint32> x; Vector<uint32> y; Vector<uint32> z;
+    constructor(Vector<uint32> x,Vector<uint32> y,Vector<uint32> z) {
+        this.x=x.transfer(); this.y=y.transfer(); this.z=z.transfer();
+    }
+}
+void ecSetPoint(view<EcPoint> dest,view<EcPoint> src) {
+    ecCopyInto(dest.x,src.x); ecCopyInto(dest.y,src.y); ecCopyInto(dest.z,src.z);
+}
+EcPoint ecInfinity(view<EcField> f) {
+    return new EcPoint(ecSmall(f.modulus.size(),0),ecSmall(f.modulus.size(),1),ecSmall(f.modulus.size(),0));
+}
+EcPoint ecDouble(view<EcField> f,view<EcPoint> p) {
+    if (ecZero(p.z) || ecZero(p.y)) { return ecInfinity(f); }
+    Vector<uint32> zz=f.mul(p.z,p.z);
+    Vector<uint32> plus=f.add(p.x,zz); Vector<uint32> minus=f.sub(p.x,zz); Vector<uint32> m=f.mul(plus,minus); Vector<uint32> m2=f.add(m,m); Vector<uint32> slope=f.add(m2,m);
+    Vector<uint32> yy=f.mul(p.y,p.y); Vector<uint32> twiceYY=f.add(yy,yy);
+    Vector<uint32> s=f.mul(p.x,twiceYY); s=f.add(s,s);
+    Vector<uint32> u=f.mul(twiceYY,twiceYY); u=f.add(u,u);
+    Vector<uint32> msq=f.mul(slope,slope); Vector<uint32> twices=f.add(s,s); Vector<uint32> x=f.sub(msq,twices);
+    Vector<uint32> delta=f.sub(s,x); Vector<uint32> product=f.mul(slope,delta); Vector<uint32> y=f.sub(product,u); Vector<uint32> z=f.mul(p.y,p.z); z=f.add(z,z);
+    return new EcPoint(x.transfer(),y.transfer(),z.transfer());
+}
+EcPoint ecAddMixed(view<EcField> f,view<EcPoint> p,view<EcPoint> affine) {
+    if (ecZero(p.z)) {
+        Vector<uint32> x=affine.x; Vector<uint32> y=affine.y; Vector<uint32> z=affine.z;
+        return new EcPoint(x.transfer(),y.transfer(),z.transfer());
+    }
+    Vector<uint32> zz=f.mul(p.z,p.z); Vector<uint32> xx=f.mul(zz,affine.x); Vector<uint32> h=f.sub(xx,p.x);
+    Vector<uint32> cube=f.mul(zz,p.z); Vector<uint32> yy=f.mul(cube,affine.y); Vector<uint32> r=f.sub(yy,p.y);
+    if (ecZero(h)) { if (ecZero(r)) { return ecDouble(f,p); } return ecInfinity(f); }
+    Vector<uint32> z=f.mul(p.z,h); Vector<uint32> hh=f.mul(h,h); Vector<uint32> hhh=f.mul(hh,h);
+    Vector<uint32> v=f.mul(hh,p.x); Vector<uint32> rsq=f.mul(r,r); Vector<uint32> twicev=f.add(v,v); Vector<uint32> reduced=f.sub(rsq,twicev); Vector<uint32> x=f.sub(reduced,hhh);
+    Vector<uint32> delta=f.sub(v,x); Vector<uint32> product=f.mul(r,delta); Vector<uint32> term=f.mul(hhh,p.y); Vector<uint32> y=f.sub(product,term);
+    return new EcPoint(x.transfer(),y.transfer(),z.transfer());
+}
+EcPoint ecPublicPoint(view<EcField> f,view<Vector<uint8>> encoded,int32 width) {
+    x509Require(encoded.size()==1+2*width && encoded[0]==4,"expected uncompressed SEC1 point");
+    Vector<uint32> x=x509Words(encoded,1,width); Vector<uint32> y=x509Words(encoded,1+width,width);
+    x509Require(!x509AtLeast(x,f.modulus) && !x509AtLeast(y,f.modulus),"EC point coordinates outside field");
+    x=f.enter(x); y=f.enter(y); Vector<uint32> param=ecConstant(width,2); Vector<uint32> b=f.enter(param);
+    Vector<uint32> lhs=f.mul(y,y); Vector<uint32> square=f.mul(x,x); Vector<uint32> cube=f.mul(square,x); Vector<uint32> twice=f.add(x,x); Vector<uint32> triple=f.add(twice,x); Vector<uint32> reduced=f.sub(cube,triple); Vector<uint32> rhs=f.add(reduced,b);
+    x509Require(ecEqual(lhs,rhs),"public point is outside the named curve");
+    Vector<uint32> z=f.one; return new EcPoint(x.transfer(),y.transfer(),z.transfer());
+}
+Vector<uint32> ecSignatureInteger(view<X509Reader> reader,view<Vector<uint8>> sig,int32 width) {
+    X509Field value=reader.field(sig,2); int32 start=value.body; int32 length=value.end-start;
+    x509Require(length>0 && sig[start]<128,"expected positive ECDSA integer");
+    if (sig[start]==0) { x509Require(length>1 && sig[start+1]>=128,"zero or nonminimal ECDSA integer"); start=start+1; length=length-1; }
+    x509Require(length<=width,"oversized ECDSA integer"); Vector<uint8> raw=new Vector<uint8>();
+    while (raw.size()<width-length) { raw.push(0); } while (start<value.end) { raw.push(sig[start]); start=start+1; }
+    return x509Words(raw,0,width);
+}
+void pkixVerifyEcdsa(view<Vector<uint8>> key,int32 width,view<Vector<uint8>> hash,view<Vector<uint8>> signature) {
+    // Both supported short-Weierstrass curves have prime order and cofactor 1.
+    x509Require(width==32 || width==48,"unsupported EC width"); EcField field=ecField(width,0);
+    EcPoint q=ecPublicPoint(field,key,width);
+    X509Reader top=new X509Reader(0,signature.size()); X509Field seq=top.field(signature,48); top.done();
+    X509Reader parts=new X509Reader(seq.body,seq.end); Vector<uint32> r=ecSignatureInteger(parts,signature,width);
+    Vector<uint32> s=ecSignatureInteger(parts,signature,width); parts.done();
+    EcField order=ecField(width,1); x509Require(!x509AtLeast(r,order.modulus) && !x509AtLeast(s,order.modulus),"ECDSA scalar outside group order");
+    Vector<uint8> digest=new Vector<uint8>(); int32 i=0; while (digest.size()<width-hash.size()) { digest.push(0); }
+    while (i<hash.size() && digest.size()<width) { digest.push(hash[i]); i=i+1; }
+    Vector<uint32> z=x509Words(digest,0,width); if (x509AtLeast(z,order.modulus)) { x509Subtract(z,order.modulus); }
+    Vector<uint32> sMont=order.enter(s); Vector<uint32> inverse=order.reciprocal(sMont);
+    Vector<uint32> zMont=order.enter(z); Vector<uint32> u1Mont=order.mul(zMont,inverse); Vector<uint32> u1=order.leave(u1Mont);
+    Vector<uint32> rMont=order.enter(r); Vector<uint32> u2Mont=order.mul(rMont,inverse); Vector<uint32> u2=order.leave(u2Mont);
+    Vector<uint32> one=field.one;
+    Vector<uint32> gx=ecConstant(width,3); Vector<uint32> gy=ecConstant(width,4); EcPoint generator=new EcPoint(field.enter(gx),field.enter(gy),one.transfer());
+    EcPoint sum=ecInfinity(field); i=width*8;
+    while (i>0) { i=i-1; EcPoint twice=ecDouble(field,sum); ecSetPoint(sum,twice);
+        if (ecBit(u1,i)!=0) { EcPoint first=ecAddMixed(field,sum,generator); ecSetPoint(sum,first); }
+        if (ecBit(u2,i)!=0) { EcPoint second=ecAddMixed(field,sum,q); ecSetPoint(sum,second); }
+    }
+    if (ecZero(sum.z)) { raise X509Error.Signature("ECDSA sum is infinity"); }
+    Vector<uint32> invZ=field.reciprocal(sum.z); Vector<uint32> izz=field.mul(invZ,invZ); Vector<uint32> ax=field.mul(sum.x,izz); Vector<uint32> x=field.leave(ax);
+    if (x509AtLeast(x,order.modulus)) { x509Subtract(x,order.modulus); }
+    if (!ecEqual(x,r)) { raise X509Error.Signature("ECDSA signature mismatch"); }
+}

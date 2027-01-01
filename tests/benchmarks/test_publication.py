@@ -14,7 +14,11 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'benchmarks/harness'))
 from analyze import analyze,summary
 from publish import publish
-from common import RESULTS
+from common import RESULTS, BENCH
+
+BASELINE = set(json.loads((BENCH/'configs/v1.0.0-baseline.json').read_bytes())['sources'].values())
+HAS_BASELINE = any((RESULTS/'raw'/(key+'.json.gz')).exists() for key in BASELINE) or (
+    RESULTS/'releases/v1.0.0.json').exists()
 from run import steady_tail,search_data
 
 
@@ -39,7 +43,7 @@ class PublicationTests(unittest.TestCase):
 
     def test_release_integrity(self):
         catalog=json.loads((RESULTS/'latest.json').read_text())
-        schema=json.loads((RESULTS/'schema-v1.json').read_text())
+        schema=json.loads((BENCH/'results/schema-v1.json').read_text())
         self.assertTrue(set(schema['required'])<=catalog.keys())
         required=schema['properties']['records']['items']['required']
         histories={h['run']:h for h in catalog['history']}
@@ -63,6 +67,29 @@ class PublicationTests(unittest.TestCase):
         with (RESULTS/'summary.csv').open() as stream:
             self.assertEqual(sum(1 for _ in csv.DictReader(stream)),len(catalog['records']))
 
+    def test_current_campaign_receipts(self):
+        catalog=json.loads((RESULTS/'latest.json').read_bytes())
+        runs={h['run'] for h in catalog['history']}
+        for path in RESULTS.glob('campaigns/*/index.json'):
+            campaign=json.loads(path.read_bytes())
+            self.assertEqual(campaign['campaign'],path.parent.name)
+            self.assertTrue(campaign['groups'])
+            for ref in campaign['evidence'].values():
+                self.assertEqual(hashlib.sha256((RESULTS/ref).read_bytes()).hexdigest(),Path(ref).stem)
+            for name,group in campaign['groups'].items():
+                # The matched native and H2O producers write intermediate files.
+                # Their paired import jobs publish the raw measurements.
+                if group['status']=='completed':
+                    if name in ('matched','h2o'):
+                        self.assertIn(name+'-import',campaign['groups'])
+                    else:
+                        self.assertTrue(group['raw'],name)
+                self.assertTrue(set(group['raw'])<=runs,name)
+            inputs=json.loads((RESULTS/campaign['evidence']['inputs.json']).read_bytes())
+            self.assertEqual({job[0] for job in inputs['commands']},set(campaign['groups']))
+            self.assertEqual(inputs['release'],campaign['release'])
+
+    @unittest.skipUnless(HAS_BASELINE, 'historical v1.0.0 measurements are separate from a new campaign')
     def test_eight_languages_and_runtime_phase_provenance(self):
         release=json.loads((RESULTS/'releases/v1.0.0.json').read_text())
         history=lambda role:json.loads((RESULTS/release['histories'][role]).read_text())['records']
@@ -84,7 +111,10 @@ class PublicationTests(unittest.TestCase):
             dst=Path(scratch);(dst/'raw').symlink_to(RESULTS/'raw',target_is_directory=True)
             publish(dst)
             self.assertFalse((dst/'latest.json.gz').exists())
-            for f in ('latest.json','summary.csv','charts/index.json','charts/history.csv','V1.0.0.md','releases/v1.0.0.json'):
+            expected_files=['latest.json','summary.csv','charts/index.json','charts/history.csv']
+            if HAS_BASELINE:
+                expected_files.extend(['V1.0.0.md','releases/v1.0.0.json'])
+            for f in expected_files:
                 self.assertEqual((dst/f).read_bytes(),(RESULTS/f).read_bytes())
             if (RESULTS/'applications/index.json').exists():
                 expected={f.relative_to(RESULTS) for f in (RESULTS/'applications').rglob('*') if f.is_file()}

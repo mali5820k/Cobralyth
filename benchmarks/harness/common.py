@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import platform
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -97,3 +98,73 @@ def active(label):
     path = os.environ.get('CLYTH_BENCH_ACTIVE')
     if path:
         Path(path).write_text(label)
+
+
+# Keep the pinned v1.0.0 bootstrap untouched. All benchmark subprocesses inherit
+# the absolute SDK selection, including ones launched in a fresh build tree.
+def selected_sdk():
+    explicit = os.environ.get('CLYTH_BENCH_SDK')
+    if explicit:
+        path = Path(explicit)
+        if not path.is_absolute():
+            raise ValueError('CLYTH_BENCH_SDK must be an absolute SDK directory')
+        return path.resolve()
+    local = ROOT / 'dist/clyth-1.1.0'
+    if local.is_dir():
+        return local
+    found = shutil.which('clythc')
+    return Path(found).absolute().parents[1] if found else None
+
+
+SDK = selected_sdk()
+COMPILER = SDK / 'bin/clythc' if SDK else Path('clythc')
+
+
+def benchmark_release():
+    if not SDK or not COMPILER.is_file() or not (SDK/'share/clyth/stdlib/modules.json').is_file():
+        raise ValueError('Run ./build.sh, install the complete v1.1.0 SDK or set CLYTH_BENCH_SDK to its extracted directory')
+    release = COMPILER.resolve(strict=True).parents[1]
+    receipt = json.loads((release/'bootstrap-receipt.json').read_bytes())
+    if (not release.is_relative_to(SDK.resolve()/'lib/clyth/releases')
+            or receipt.get('release') != 'v1.1.0' or receipt.get('status') != 'stable'
+            or not receipt.get('converged')
+            or receipt['frontendSha256'] != digest(release/'libexec/frontend')
+            or subprocess.check_output([COMPILER, '--version'], text=True).strip() != 'Clyth v1.1.0'):
+        raise ValueError('expected a converged Clyth v1.1.0 Linux SDK with matching frontend')
+    return release
+
+
+def bundled_http_inputs():
+    lib = SDK/'share/clyth/stdlib'
+    files = [lib/'modules.json', lib/'module-order.tsv']
+    # Follow the shipped dependency graph, including transport changes.
+    installed = {row['name']: row for row in json.loads(files[0].read_bytes())}
+    pending = ['clyth-http']
+    seen = set()
+    while pending:
+        package = pending.pop()
+        if package in seen:
+            continue
+        seen.add(package)
+        if package not in installed or Path(package).name != package or package in ('.','..'):
+            raise ValueError(f'Missing SDK module {package!r}')
+        for dependency in installed[package]['dependencies']:
+            name, version = dependency.rsplit('@', 1)
+            if installed.get(name, {}).get('version') != version:
+                raise ValueError(f'Missing SDK dependency {dependency}')
+            pending.append(name)
+        folder = lib/'modules'/package
+        files.extend([lib/'compiled'/(package+'.cmod'), folder/'package.json', folder/'sources.txt'])
+        files.extend(folder/f for f in (folder/'sources.txt').read_text().splitlines() if f)
+    return {str(p.relative_to(SDK)): digest(p) for p in files}
+
+
+def adapt_http_imports(source, out):
+    """Use the same handler and event loop with the consolidated HTTP module."""
+    adapted = out/source.name
+    code = source.read_bytes()
+    imports = b'import h2wire\n' + (b'import web\n' if b'import web\n' in code else b'')
+    if code.count(imports) != 1:
+        raise ValueError('unexpected HTTP application imports')
+    adapted.write_bytes(code.replace(imports, b'import clyth-http\n'))
+    return adapted

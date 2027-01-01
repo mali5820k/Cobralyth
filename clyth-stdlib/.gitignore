@@ -1,0 +1,6 @@
+/artifacts/
+.build/
+.clythp/
+__pycache__/
+/core/objects/
+*.pyc

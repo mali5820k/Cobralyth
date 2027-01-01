@@ -1,0 +1,29 @@
+uint64 monotonicNanos() { return nativeMonotonicNanos(); }
+
+uint64 rapidHash(string bytes) {
+    return nativeRapidHash(bytes);
+}
+
+int32 writeFile(string path, string bytes) {
+    return nativeWriteFile(path, bytes);
+}
+
+int32 readFile(string path, view<vector<int32>> bytes) {
+    return nativeReadFile(path, bytes);
+}
+
+int32 parallelMap(view<vector<int32>> values, int32(int32) worker, int32 jobs) {
+    return nativeMap(values, worker, jobs);
+}
+
+int32 readBytes(string path, view<vector<uint8>> bytes) {
+    return nativeReadBytes(path, bytes);
+}
+
+int32 writeBytes(string path, view<vector<uint8>> bytes) {
+    return nativeWriteBytes(path, bytes);
+}
+
+uint64 rapidHashBytes(view<vector<uint8>> bytes, uint64 seed) {
+    return nativeHashBytes(bytes, seed);
+}

@@ -1,0 +1,77 @@
+// SPDX-FileCopyrightText: 2016 Thomas Pornin <pornin@bolet.org>
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// BearSSL 0.6 src/int/i31_montmul.c, adapted to nine limbs in wiped storage.
+// The complete upstream copyright and permission notice accompanies this file.
+exception P256Error { Scalar, Point, Entropy }
+uint32 p256Word(view<SecretBytes> arena, int32 reg, int32 limb) {
+    int32 index=(reg*9+limb)*4;
+    return cast<uint32>(arena.get(index))+cast<uint32>(arena.get(index+1))*256+
+           cast<uint32>(arena.get(index+2))*65536+cast<uint32>(arena.get(index+3))*16777216;
+}
+void p256Put(view<SecretBytes> arena, int32 reg, int32 limb, uint32 value) {
+    int32 index=(reg*9+limb)*4;
+    arena.set(index,cast<uint8>(value)); arena.set(index+1,cast<uint8>(value/256));
+    arena.set(index+2,cast<uint8>(value/65536)); arena.set(index+3,cast<uint8>(value/16777216));
+}
+void p256Copy(view<SecretBytes> arena,int32 dst,int32 src) {
+    int32 i=0; while (i<9) { p256Put(arena,dst,i,p256Word(arena,src,i)); i=i+1; }
+}
+void p256Pick(view<SecretBytes> arena,int32 dst,int32 left,int32 right,uint32 choose) {
+    uint32 mask=0-choose; int32 i=0;
+    while (i<9) {
+        uint32 a=p256Word(arena,left,i); uint32 b=p256Word(arena,right,i);
+        p256Put(arena,dst,i,bit_xor(a,bit_and(bit_xor(a,b),mask))); i=i+1;
+    }
+}
+uint32 p256SubtractWords(view<SecretBytes> arena,int32 d,int32 a,int32 b) {
+    uint64 borrow=0; int32 i=0;
+    while (i<9) {
+        uint64 z=2147483648+cast<uint64>(p256Word(arena,a,i))-cast<uint64>(p256Word(arena,b,i))-borrow;
+        p256Put(arena,d,i,bit_and(cast<uint32>(z),2147483647)); borrow=1-z/2147483648; i=i+1;
+    }
+    return cast<uint32>(borrow);
+}
+void p256Add(view<SecretBytes> arena,int32 out,int32 a,int32 b) {
+    uint64 carry=0; int32 i=0;
+    while (i<9) {
+        uint64 z=cast<uint64>(p256Word(arena,a,i))+cast<uint64>(p256Word(arena,b,i))+carry;
+        p256Put(arena,out,i,bit_and(cast<uint32>(z),2147483647)); carry=z/2147483648; i=i+1;
+    }
+    uint32 borrow=p256SubtractWords(arena,46,out,40);
+    p256Pick(arena,out,46,out,bit_xor(cast<uint32>(carry),borrow));
+}
+void p256Sub(view<SecretBytes> arena,int32 out,int32 a,int32 b) {
+    uint32 borrow=p256SubtractWords(arena,out,a,b);
+    uint32 mask=0-borrow; uint64 carry=0; int32 i=0;
+    while (i<9) {
+        uint64 z=cast<uint64>(p256Word(arena,out,i))+cast<uint64>(bit_and(p256Word(arena,40,i),mask))+carry;
+        p256Put(arena,out,i,bit_and(cast<uint32>(z),2147483647)); carry=z/2147483648; i=i+1;
+    }
+}
+// Field registers 40, 45 and 46 hold the prime, product and trial reduction.
+// The scratch product permits safe destination/source aliasing in point formulas.
+void p256Mul(view<SecretBytes> arena,int32 out,int32 a,int32 b) {
+    int32 i=0; while (i<9) { p256Put(arena,45,i,0); i=i+1; }
+    uint64 high=0; i=0;
+    while (i<9) {
+        uint32 x=p256Word(arena,a,i);
+        uint32 f=bit_and(p256Word(arena,45,0)+x*p256Word(arena,b,0),2147483647);
+        uint64 carry=0; int32 j=0;
+        while (j<9) {
+            uint64 z=cast<uint64>(p256Word(arena,45,j))+cast<uint64>(x)*cast<uint64>(p256Word(arena,b,j))+
+                     cast<uint64>(f)*cast<uint64>(p256Word(arena,40,j))+carry;
+            if (j>0) { p256Put(arena,45,j-1,bit_and(cast<uint32>(z),2147483647)); }
+            carry=z/2147483648; j=j+1;
+        }
+        uint64 top=high+carry; p256Put(arena,45,8,bit_and(cast<uint32>(top),2147483647));
+        high=top/2147483648; i=i+1;
+    }
+    uint32 borrow=p256SubtractWords(arena,46,45,40);
+    p256Pick(arena,out,46,45,bit_and(bit_xor(cast<uint32>(high),1),borrow));
+}
+bool p256Same(view<SecretBytes> arena,int32 a,int32 b) {
+    uint32 difference=0; int32 i=0;
+    while (i<9) { difference=bit_or(difference,bit_xor(p256Word(arena,a,i),p256Word(arena,b,i))); i=i+1; }
+    return difference==0;
+}

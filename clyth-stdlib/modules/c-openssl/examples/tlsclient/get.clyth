@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// GET / from a local TLS endpoint, using a caller-supplied trust anchor,
+// DNS identity and trusted UTC. The bytes printed are the complete HTTP response.
+import c-openssl
+string getArgument(view<ProcessControl> p,int32 n) {
+    Vector<uint8> bytes=new Vector<uint8>(); int32 i=0; int32 ch=p.argumentByte(n,i);
+    while (ch>=0) { bytes.push(cast<uint8>(ch)); i=i+1; ch=p.argumentByte(n,i); }
+    return string_from_bytes(bytes);
+}
+int32 main() {
+    try {
+        ProcessControl p=new ProcessControl(); string portText=getArgument(p,1);
+        int32 port=0; int32 i=0;
+        if (portText.length<1 || portText.length>5) { return 2; }
+        while (i<cast<int32>(portText.length)) {
+            int32 c=cast<int32>(portText[i]); if (c<48 || c>57) { return 2; }
+            port=port*10+c-48; i=i+1;
+        }
+        if (port==0 || port>65535) { return 2; }
+        Vector<uint8> root=new Vector<uint8>(); readBytes(getArgument(p,2),root);
+        string dns=getArgument(p,3); string trustedUtc=getArgument(p,4);
+        OpenSslClientChannel client=openSslConnectLoopback(port,3000,root,dns,trustedUtc);
+        string request="GET / HTTP/1.1\r\nHost: "+dns+"\r\nConnection: close\r\n\r\n";
+        SecretBytes bytes=new SecretBytes(cast<int32>(request.length));
+        i=0; while (i<cast<int32>(request.length)) { bytes.set(i,cast<uint8>(request[i])); i=i+1; }
+        client.write(bytes);
+        while (!client.peerClosed()) {
+            SecretBytes data=client.read();
+            i=0; while (i<data.size()) { emitByte(cast<int32>(data.get(i))); i=i+1; }
+        }
+        client.closeWrite(); return 0;
+    } catch (Exception reason) { emitText(reason.message); emitByte(10); return 1; }
+}

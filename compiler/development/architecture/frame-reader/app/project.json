@@ -1,0 +1,7 @@
+{
+  "ProjectName": "frame-reader",
+  "ProjectType": "Program",
+  "Version": "0.1.0",
+  "Entry": "main.clyth",
+  "Build": {"BuildTool": "Clyth", "ModuleSemantics": "share-by-default"}
+}

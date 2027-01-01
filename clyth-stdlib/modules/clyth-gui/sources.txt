@@ -1,0 +1,12 @@
+src/gui/gui.clyth
+src/gui/design.clyth
+src/gui/components.clyth
+src/graphics/font.clyth
+src/graphics/mesh.clyth
+src/graphics/scene.clyth
+src/raycore/geometry.clyth
+src/raycore/canvas.clyth
+src/raycore/controls.clyth
+src/raycore/text.clyth
+src/raycore/font.clyth
+src/gui/stylesheet.clyth

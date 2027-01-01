@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+struct Position {
+    int32 x;
+    int32 y;
+}
+
+int64 positionBatch(int32 count, int32 seed) {
+    Vector<Position> positions=new Vector<Position>();
+    int32 index=0;
+    while (index<count) {
+        Position p=new Position();
+        p.x=index+seed;
+        p.y=index*2-seed;
+        positions.push(p);
+        index=index+1;
+    }
+    int64 checksum=0;
+    index=0;
+    while (index<count) {
+        view<Position> p=positions[index];
+        checksum=checksum+cast<int64>(p.x)*3+cast<int64>(p.y)*5;
+        index=index+1;
+    }
+    return checksum;
+}
+
+int32 main() { return 0; }

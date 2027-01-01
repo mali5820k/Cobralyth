@@ -326,6 +326,12 @@
       "components": []
     },
     {
+      "path": "benchmarks/harness/endurance.py",
+      "header": "benchmarks/harness/endurance.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
       "path": "benchmarks/harness/h2/benchmark_h2o.py",
       "header": "benchmarks/harness/h2/benchmark_h2o.py",
       "license": "MIT",
@@ -388,6 +394,12 @@
     {
       "path": "benchmarks/harness/http/load.go",
       "header": "benchmarks/harness/http/load.go",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "benchmarks/harness/http/load_test.go",
+      "header": "benchmarks/harness/http/load_test.go",
       "license": "MIT",
       "components": []
     },
@@ -560,6 +572,12 @@
       "components": []
     },
     {
+      "path": "benchmarks/harness/website_export.py",
+      "header": "benchmarks/harness/website_export.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
       "path": "benchmarks/java/CollectionsBench.java",
       "header": "benchmarks/java/CollectionsBench.java.license",
       "license": "MIT",
@@ -656,6 +674,12 @@
       "components": []
     },
     {
+      "path": "build.sh",
+      "header": "build.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
       "path": "build_bootstrapped_binary.sh",
       "header": "build_bootstrapped_binary.sh",
       "license": "MIT",
@@ -734,6 +758,1302 @@
       "components": []
     },
     {
+      "path": "compiler/development/architecture/arena-buffer.clyth",
+      "header": "compiler/development/architecture/arena-buffer.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/arena-map-audit.c",
+      "header": "compiler/development/architecture/arena-map-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/arena-provider.c",
+      "header": "compiler/development/architecture/arena-provider.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/arm-tls-provider.sh",
+      "header": "compiler/development/architecture/arm-tls-provider.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/bootstrap-sdk.py",
+      "header": "compiler/development/architecture/bootstrap-sdk.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/bounded-buffer.clyth",
+      "header": "compiler/development/architecture/bounded-buffer.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/bounded-ownership-benchmark.py",
+      "header": "compiler/development/architecture/bounded-ownership-benchmark.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/bounded-ownership.py",
+      "header": "compiler/development/architecture/bounded-ownership.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/build-aarch64.py",
+      "header": "compiler/development/architecture/build-aarch64.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/build-clythp-core.py",
+      "header": "compiler/development/architecture/build-clythp-core.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/build-distributions.py",
+      "header": "compiler/development/architecture/build-distributions.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/build.py",
+      "header": "compiler/development/architecture/build.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/bulk-position-benchmark.py",
+      "header": "compiler/development/architecture/bulk-position-benchmark.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/canonical_tools.py",
+      "header": "compiler/development/architecture/canonical_tools.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb/cdb_native.py",
+      "header": "compiler/development/architecture/cdb/cdb_native.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb/cdb_symbols.py",
+      "header": "compiler/development/architecture/cdb/cdb_symbols.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb/channel.c",
+      "header": "compiler/development/architecture/cdb/channel.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb/debug-driver.sh",
+      "header": "compiler/development/architecture/cdb/debug-driver.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb/embedded.py",
+      "header": "compiler/development/architecture/cdb/embedded.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-attachable.patch",
+      "header": "compiler/development/architecture/cdb-attachable.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-debug-imports.patch",
+      "header": "compiler/development/architecture/cdb-debug-imports.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-inspect.patch",
+      "header": "compiler/development/architecture/cdb-inspect.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-live-ui.patch",
+      "header": "compiler/development/architecture/cdb-live-ui.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-modules.patch",
+      "header": "compiler/development/architecture/cdb-modules.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-native.patch",
+      "header": "compiler/development/architecture/cdb-native.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-process.patch",
+      "header": "compiler/development/architecture/cdb-process.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-standalone.patch",
+      "header": "compiler/development/architecture/cdb-standalone.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-target-debug.patch",
+      "header": "compiler/development/architecture/cdb-target-debug.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-target-selection.patch",
+      "header": "compiler/development/architecture/cdb-target-selection.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cdb-workbench.patch",
+      "header": "compiler/development/architecture/cdb-workbench.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/check-release-examples.py",
+      "header": "compiler/development/architecture/check-release-examples.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/child-duplex.patch",
+      "header": "compiler/development/architecture/child-duplex.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/child-process.patch",
+      "header": "compiler/development/architecture/child-process.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cli-exec.c",
+      "header": "compiler/development/architecture/cli-exec.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/clyth-cli.clyth",
+      "header": "compiler/development/architecture/clyth-cli.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/clythp-native-https.patch",
+      "header": "compiler/development/architecture/clythp-native-https.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/cross-aarch64.py",
+      "header": "compiler/development/architecture/cross-aarch64.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/demo/expired.clyth",
+      "header": "compiler/development/architecture/demo/expired.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/demo/installed.py",
+      "header": "compiler/development/architecture/demo/installed.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/demo/main.clyth",
+      "header": "compiler/development/architecture/demo/main.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/demo/packet.clyth",
+      "header": "compiler/development/architecture/demo/packet.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/demo/reader.clyth",
+      "header": "compiler/development/architecture/demo/reader.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/examples/returned-views/copy.clyth",
+      "header": "compiler/development/architecture/examples/returned-views/copy.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/examples/returned-views/share.clyth",
+      "header": "compiler/development/architecture/examples/returned-views/share.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/examples/returned-views/vectors.clyth",
+      "header": "compiler/development/architecture/examples/returned-views/vectors.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/exit-proof.py",
+      "header": "compiler/development/architecture/exit-proof.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/app/main.clyth",
+      "header": "compiler/development/architecture/frame-reader/app/main.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/borrow_probes.py",
+      "header": "compiler/development/architecture/frame-reader/borrow_probes.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/borrowed_visitor.py",
+      "header": "compiler/development/architecture/frame-reader/borrowed_visitor.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/branch-pairs.py",
+      "header": "compiler/development/architecture/frame-reader/branch-pairs.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/branch-release-audit.c",
+      "header": "compiler/development/architecture/frame-reader/branch-release-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/branch_cleanup.py",
+      "header": "compiler/development/architecture/frame-reader/branch_cleanup.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/callback_codegen.py",
+      "header": "compiler/development/architecture/frame-reader/callback_codegen.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/callback_contracts.py",
+      "header": "compiler/development/architecture/frame-reader/callback_contracts.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/callback_loop_contracts.py",
+      "header": "compiler/development/architecture/frame-reader/callback_loop_contracts.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/captured_fields.py",
+      "header": "compiler/development/architecture/frame-reader/captured_fields.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/collection_exit_contracts.py",
+      "header": "compiler/development/architecture/frame-reader/collection_exit_contracts.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/compiler_tokens.py",
+      "header": "compiler/development/architecture/frame-reader/compiler_tokens.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/composed-audit.c",
+      "header": "compiler/development/architecture/frame-reader/composed-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/composed_probes.py",
+      "header": "compiler/development/architecture/frame-reader/composed_probes.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/conditional-factory-audit.c",
+      "header": "compiler/development/architecture/frame-reader/conditional-factory-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/conditional-factory.py",
+      "header": "compiler/development/architecture/frame-reader/conditional-factory.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/dispatch.clyth",
+      "header": "compiler/development/architecture/frame-reader/dispatch.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/exception_probes.py",
+      "header": "compiler/development/architecture/frame-reader/exception_probes.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/exit_contracts.py",
+      "header": "compiler/development/architecture/frame-reader/exit_contracts.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/extracted_fields.py",
+      "header": "compiler/development/architecture/frame-reader/extracted_fields.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/free-audit.c",
+      "header": "compiler/development/architecture/frame-reader/free-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/invoice_workload.py",
+      "header": "compiler/development/architecture/frame-reader/invoice_workload.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/late-borrow.py",
+      "header": "compiler/development/architecture/frame-reader/late-borrow.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/loop_probes.py",
+      "header": "compiler/development/architecture/frame-reader/loop_probes.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/managed_exit_contracts.py",
+      "header": "compiler/development/architecture/frame-reader/managed_exit_contracts.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/managed_observers.py",
+      "header": "compiler/development/architecture/frame-reader/managed_observers.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/nested-exit-audit.c",
+      "header": "compiler/development/architecture/frame-reader/nested-exit-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/nested_exit_paths.py",
+      "header": "compiler/development/architecture/frame-reader/nested_exit_paths.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/nested_handler_cleanup.py",
+      "header": "compiler/development/architecture/frame-reader/nested_handler_cleanup.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/owned-child-audit.c",
+      "header": "compiler/development/architecture/frame-reader/owned-child-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/owned-child.clyth",
+      "header": "compiler/development/architecture/frame-reader/owned-child.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/owned-child.py",
+      "header": "compiler/development/architecture/frame-reader/owned-child.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/owned_handler_cleanup.py",
+      "header": "compiler/development/architecture/frame-reader/owned_handler_cleanup.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/parity_probes.py",
+      "header": "compiler/development/architecture/frame-reader/parity_probes.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/phases.clyth",
+      "header": "compiler/development/architecture/frame-reader/phases.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/real_programs.py",
+      "header": "compiler/development/architecture/frame-reader/real_programs.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/routine_borrows.py",
+      "header": "compiler/development/architecture/frame-reader/routine_borrows.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/samples.clyth",
+      "header": "compiler/development/architecture/frame-reader/samples.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/terminal_release.py",
+      "header": "compiler/development/architecture/frame-reader/terminal_release.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/transfer-exit-audit.c",
+      "header": "compiler/development/architecture/frame-reader/transfer-exit-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/transfer_exit_contracts.py",
+      "header": "compiler/development/architecture/frame-reader/transfer_exit_contracts.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/value-assignment.clyth",
+      "header": "compiler/development/architecture/frame-reader/value-assignment.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/frame-reader/verify.py",
+      "header": "compiler/development/architecture/frame-reader/verify.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/grouped-insertion.patch",
+      "header": "compiler/development/architecture/grouped-insertion.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/http-profile.py",
+      "header": "compiler/development/architecture/http-profile.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/http-semantics-audit.c",
+      "header": "compiler/development/architecture/http-semantics-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/http-semantics-client.clyth",
+      "header": "compiler/development/architecture/http-semantics-client.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/http-semantics.py",
+      "header": "compiler/development/architecture/http-semantics.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/integer-growth.patch",
+      "header": "compiler/development/architecture/integer-growth.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/ipv4-connect.clyth",
+      "header": "compiler/development/architecture/ipv4-connect.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/ipv4-connect.patch",
+      "header": "compiler/development/architecture/ipv4-connect.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/ipv4-resolver.clyth",
+      "header": "compiler/development/architecture/ipv4-resolver.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/ipv4-resolver.patch",
+      "header": "compiler/development/architecture/ipv4-resolver.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/linked-views.py",
+      "header": "compiler/development/architecture/linked-views.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/loop-callback.py",
+      "header": "compiler/development/architecture/loop-callback.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/loop-captures.py",
+      "header": "compiler/development/architecture/loop-captures.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/managed-sequence/build.py",
+      "header": "compiler/development/architecture/managed-sequence/build.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/managed-sequence/compare.py",
+      "header": "compiler/development/architecture/managed-sequence/compare.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/managed-sequence/read-row.clyth",
+      "header": "compiler/development/architecture/managed-sequence/read-row.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/managed-sequence/resettable.clyth",
+      "header": "compiler/development/architecture/managed-sequence/resettable.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/managed-sequence/rollback.clyth",
+      "header": "compiler/development/architecture/managed-sequence/rollback.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/managed-sequence/rows.clyth",
+      "header": "compiler/development/architecture/managed-sequence/rows.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/managed-sequence/sequence.clyth",
+      "header": "compiler/development/architecture/managed-sequence/sequence.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/managed-sequence/verify.py",
+      "header": "compiler/development/architecture/managed-sequence/verify.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/managed-sequence.patch",
+      "header": "compiler/development/architecture/managed-sequence.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/mapped-buffer.clyth",
+      "header": "compiler/development/architecture/mapped-buffer.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/mapped-provider.c",
+      "header": "compiler/development/architecture/mapped-provider.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/memcheck/check.py",
+      "header": "compiler/development/architecture/memcheck/check.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/memcheck/clyth-memcheck",
+      "header": "compiler/development/architecture/memcheck/clyth-memcheck",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/memcheck/exit-heap.c",
+      "header": "compiler/development/architecture/memcheck/exit-heap.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/null-lifetime.py",
+      "header": "compiler/development/architecture/null-lifetime.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/adapter.clyth",
+      "header": "compiler/development/architecture/openssl/adapter.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/binding-lto.py",
+      "header": "compiler/development/architecture/openssl/binding-lto.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/build.sh",
+      "header": "compiler/development/architecture/openssl/build.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/check-provider.c",
+      "header": "compiler/development/architecture/openssl/check-provider.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/compare-lto.py",
+      "header": "compiler/development/architecture/openssl/compare-lto.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/compare.py",
+      "header": "compiler/development/architecture/openssl/compare.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/crypto.c",
+      "header": "compiler/development/architecture/openssl/crypto.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/direct.c",
+      "header": "compiler/development/architecture/openssl/direct.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/provider.py",
+      "header": "compiler/development/architecture/openssl/provider.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/stream.c",
+      "header": "compiler/development/architecture/openssl/stream.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/stream.clyth",
+      "header": "compiler/development/architecture/openssl/stream.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/verify-providers.sh",
+      "header": "compiler/development/architecture/openssl/verify-providers.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl/write.clyth",
+      "header": "compiler/development/architecture/openssl/write.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/openssl-abi.patch",
+      "header": "compiler/development/architecture/openssl-abi.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/owned-position-array.clyth",
+      "header": "compiler/development/architecture/owned-position-array.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/path-benchmark.c",
+      "header": "compiler/development/architecture/path-benchmark.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/path-benchmark.py",
+      "header": "compiler/development/architecture/path-benchmark.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/allocator-capacity.c",
+      "header": "compiler/development/architecture/performance-v110/allocator-capacity.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/audit.py",
+      "header": "compiler/development/architecture/performance-v110/audit.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/compare.py",
+      "header": "compiler/development/architecture/performance-v110/compare.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/history-control.py",
+      "header": "compiler/development/architecture/performance-v110/history-control.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/integer-allocation.c",
+      "header": "compiler/development/architecture/performance-v110/integer-allocation.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/integer-growth.clyth",
+      "header": "compiler/development/architecture/performance-v110/integer-growth.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/integer-growth.py",
+      "header": "compiler/development/architecture/performance-v110/integer-growth.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/isolate.py",
+      "header": "compiler/development/architecture/performance-v110/isolate.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/list-history.py",
+      "header": "compiler/development/architecture/performance-v110/list-history.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/list-sizes.clyth",
+      "header": "compiler/development/architecture/performance-v110/list-sizes.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/list-sizes.py",
+      "header": "compiler/development/architecture/performance-v110/list-sizes.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/local.clyth",
+      "header": "compiler/development/architecture/performance-v110/local.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/paired-h2.py",
+      "header": "compiler/development/architecture/performance-v110/paired-h2.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/performance-v110/private-prefix.py",
+      "header": "compiler/development/architecture/performance-v110/private-prefix.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/position-batch.c",
+      "header": "compiler/development/architecture/position-batch.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/position-batch.clyth",
+      "header": "compiler/development/architecture/position-batch.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/position-benchmark.py",
+      "header": "compiler/development/architecture/position-benchmark.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/position-slice.clyth",
+      "header": "compiler/development/architecture/position-slice.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/publication-registry.py",
+      "header": "compiler/development/architecture/publication-registry.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/record-candidate.patch",
+      "header": "compiler/development/architecture/record-candidate.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/returned-choice.py",
+      "header": "compiler/development/architecture/returned-choice.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/returned-views.py",
+      "header": "compiler/development/architecture/returned-views.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/scope-proof.py",
+      "header": "compiler/development/architecture/scope-proof.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/scoped-arena.clyth",
+      "header": "compiler/development/architecture/scoped-arena.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/scoped-store.py",
+      "header": "compiler/development/architecture/scoped-store.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/scoped-target.py",
+      "header": "compiler/development/architecture/scoped-target.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/secret-file-utc.clyth",
+      "header": "compiler/development/architecture/secret-file-utc.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/secret-file-utc.patch",
+      "header": "compiler/development/architecture/secret-file-utc.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/share-signatures.py",
+      "header": "compiler/development/architecture/share-signatures.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/shared-branch-release.py",
+      "header": "compiler/development/architecture/shared-branch-release.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stage-aarch64.py",
+      "header": "compiler/development/architecture/stage-aarch64.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stage-registry.py",
+      "header": "compiler/development/architecture/stage-registry.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stage-sdk.py",
+      "header": "compiler/development/architecture/stage-sdk.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-client.clyth",
+      "header": "compiler/development/architecture/stdlib-client.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-imports.sh",
+      "header": "compiler/development/architecture/stdlib-imports.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/build-release.py",
+      "header": "compiler/development/architecture/stdlib-package/build-release.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/build-target.py",
+      "header": "compiler/development/architecture/stdlib-package/build-target.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/check.py",
+      "header": "compiler/development/architecture/stdlib-package/check.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/collection-codegen.py",
+      "header": "compiler/development/architecture/stdlib-package/collection-codegen.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/collections-check.py",
+      "header": "compiler/development/architecture/stdlib-package/collections-check.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/provider-abi-check.py",
+      "header": "compiler/development/architecture/stdlib-package/provider-abi-check.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/registry-check.py",
+      "header": "compiler/development/architecture/stdlib-package/registry-check.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/render-licenses.py",
+      "header": "compiler/development/architecture/stdlib-package/render-licenses.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/smoke.clyth",
+      "header": "compiler/development/architecture/stdlib-package/smoke.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/stage.py",
+      "header": "compiler/development/architecture/stdlib-package/stage.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib-package/verify-native-records.py",
+      "header": "compiler/development/architecture/stdlib-package/verify-native-records.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/stdlib_driver.py",
+      "header": "compiler/development/architecture/stdlib_driver.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/target-library.py",
+      "header": "compiler/development/architecture/target-library.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/target-prelude.c",
+      "header": "compiler/development/architecture/target-prelude.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/terminal-lease.patch",
+      "header": "compiler/development/architecture/terminal-lease.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/text-concat.py",
+      "header": "compiler/development/architecture/text-concat.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/text-streams.patch",
+      "header": "compiler/development/architecture/text-streams.patch.license",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/vector-clear.py",
+      "header": "compiler/development/architecture/vector-clear.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/worker-effects.py",
+      "header": "compiler/development/architecture/worker-effects.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/arm-sdk-guest.sh",
+      "header": "compiler/development/architecture/workloads/arm-sdk-guest.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/arm-sdk-run.sh",
+      "header": "compiler/development/architecture/workloads/arm-sdk-run.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/arm-uart.py",
+      "header": "compiler/development/architecture/workloads/arm-uart.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/canonical-borrows.py",
+      "header": "compiler/development/architecture/workloads/canonical-borrows.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/canonical-http.py",
+      "header": "compiler/development/architecture/workloads/canonical-http.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/cdb-group.py",
+      "header": "compiler/development/architecture/workloads/cdb-group.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/cdb-imports.py",
+      "header": "compiler/development/architecture/workloads/cdb-imports.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/cdb-live.py",
+      "header": "compiler/development/architecture/workloads/cdb-live.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/cdb-objects.py",
+      "header": "compiler/development/architecture/workloads/cdb-objects.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/cdb-symbols.py",
+      "header": "compiler/development/architecture/workloads/cdb-symbols.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/cdb-wide.py",
+      "header": "compiler/development/architecture/workloads/cdb-wide.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/cdb-workbench.py",
+      "header": "compiler/development/architecture/workloads/cdb-workbench.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/cli-editor.py",
+      "header": "compiler/development/architecture/workloads/cli-editor.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/compare-borrow-scanner.py",
+      "header": "compiler/development/architecture/workloads/compare-borrow-scanner.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/editor-borrows.py",
+      "header": "compiler/development/architecture/workloads/editor-borrows.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/floating.py",
+      "header": "compiler/development/architecture/workloads/floating.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/http-phases.clyth",
+      "header": "compiler/development/architecture/workloads/http-phases.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/installed-target.py",
+      "header": "compiler/development/architecture/workloads/installed-target.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/local-kube-api.py",
+      "header": "compiler/development/architecture/workloads/local-kube-api.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/package-https.py",
+      "header": "compiler/development/architecture/workloads/package-https.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/package-paths.py",
+      "header": "compiler/development/architecture/workloads/package-paths.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/package-selection.py",
+      "header": "compiler/development/architecture/workloads/package-selection.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/qualify-ranges.py",
+      "header": "compiler/development/architecture/workloads/qualify-ranges.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/range-audit.c",
+      "header": "compiler/development/architecture/workloads/range-audit.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/range-service.clyth",
+      "header": "compiler/development/architecture/workloads/range-service.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/sharing-limits.py",
+      "header": "compiler/development/architecture/workloads/sharing-limits.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/stdlib-imports.py",
+      "header": "compiler/development/architecture/workloads/stdlib-imports.py",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/development/architecture/workloads/system-package.sh",
+      "header": "compiler/development/architecture/workloads/system-package.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
       "path": "compiler/development/cli/clythc",
       "header": "compiler/development/cli/clythc",
       "license": "MIT",
@@ -778,6 +2098,296 @@
     {
       "path": "compiler/distribution/package-driver.sh",
       "header": "compiler/distribution/package-driver.sh",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/append_loops.clyth",
+      "header": "compiler/frontend/append_loops.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/byte_kernels.clyth",
+      "header": "compiler/frontend/byte_kernels.clyth",
+      "license": "MIT AND Apache-2.0",
+      "components": [
+        "stringzilla"
+      ]
+    },
+    {
+      "path": "compiler/frontend/captures.clyth",
+      "header": "compiler/frontend/captures.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/cluster_copy.clyth",
+      "header": "compiler/frontend/cluster_copy.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/compiler.clyth",
+      "header": "compiler/frontend/compiler.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/constructors.clyth",
+      "header": "compiler/frontend/constructors.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/copy_layout.clyth",
+      "header": "compiler/frontend/copy_layout.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/delegates.clyth",
+      "header": "compiler/frontend/delegates.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/directory.clyth",
+      "header": "compiler/frontend/directory.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/directory_shapes.clyth",
+      "header": "compiler/frontend/directory_shapes.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/effects.clyth",
+      "header": "compiler/frontend/effects.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/exceptions.clyth",
+      "header": "compiler/frontend/exceptions.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/floating.clyth",
+      "header": "compiler/frontend/floating.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/frame_fields.clyth",
+      "header": "compiler/frontend/frame_fields.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/integers.clyth",
+      "header": "compiler/frontend/integers.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/iteration.clyth",
+      "header": "compiler/frontend/iteration.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/key_layout.clyth",
+      "header": "compiler/frontend/key_layout.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/kite.clyth",
+      "header": "compiler/frontend/kite.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/lexer.clyth",
+      "header": "compiler/frontend/lexer.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/lexical_text.clyth",
+      "header": "compiler/frontend/lexical_text.clyth",
+      "license": "MIT",
+      "components": [
+        "stc"
+      ]
+    },
+    {
+      "path": "compiler/frontend/lifetimes.clyth",
+      "header": "compiler/frontend/lifetimes.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/llvm.clyth",
+      "header": "compiler/frontend/llvm.clyth",
+      "license": "MIT AND Apache-2.0",
+      "components": [
+        "stringzilla"
+      ]
+    },
+    {
+      "path": "compiler/frontend/loop_ranges.clyth",
+      "header": "compiler/frontend/loop_ranges.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/managed_arrays.clyth",
+      "header": "compiler/frontend/managed_arrays.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/modules.clyth",
+      "header": "compiler/frontend/modules.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/native_adapters.clyth",
+      "header": "compiler/frontend/native_adapters.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/native_nodes.clyth",
+      "header": "compiler/frontend/native_nodes.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/native_spans.clyth",
+      "header": "compiler/frontend/native_spans.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/net_adapters.clyth",
+      "header": "compiler/frontend/net_adapters.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/ordinary_layout.clyth",
+      "header": "compiler/frontend/ordinary_layout.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/owned_results.clyth",
+      "header": "compiler/frontend/owned_results.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/ownership.clyth",
+      "header": "compiler/frontend/ownership.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/packed.clyth",
+      "header": "compiler/frontend/packed.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/packed_splice.clyth",
+      "header": "compiler/frontend/packed_splice.clyth",
+      "license": "MIT",
+      "components": [
+        "cc"
+      ]
+    },
+    {
+      "path": "compiler/frontend/parser.clyth",
+      "header": "compiler/frontend/parser.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/placement.clyth",
+      "header": "compiler/frontend/placement.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/places.clyth",
+      "header": "compiler/frontend/places.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/probe.clyth",
+      "header": "compiler/frontend/probe.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/records.clyth",
+      "header": "compiler/frontend/records.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/resources.clyth",
+      "header": "compiler/frontend/resources.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/routines.clyth",
+      "header": "compiler/frontend/routines.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/specialize.clyth",
+      "header": "compiler/frontend/specialize.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/static_arrays.clyth",
+      "header": "compiler/frontend/static_arrays.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/symbols.clyth",
+      "header": "compiler/frontend/symbols.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/text_arguments.clyth",
+      "header": "compiler/frontend/text_arguments.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/text_values.clyth",
+      "header": "compiler/frontend/text_values.clyth",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "compiler/frontend/traversal.clyth",
+      "header": "compiler/frontend/traversal.clyth",
       "license": "MIT",
       "components": []
     },
@@ -1108,12 +2718,6 @@
       "components": []
     },
     {
-      "path": "ecosystem/cdb/cli/main.clyth",
-      "header": "ecosystem/cdb/cli/main.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
       "path": "ecosystem/cdb/dwarf/activation.clyth",
       "header": "ecosystem/cdb/dwarf/activation.clyth",
       "license": "MIT",
@@ -1150,36 +2754,6 @@
       "components": []
     },
     {
-      "path": "ecosystem/cdb/engine/events.clyth",
-      "header": "ecosystem/cdb/engine/events.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "ecosystem/cdb/engine/inspect.clyth",
-      "header": "ecosystem/cdb/engine/inspect.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "ecosystem/cdb/engine/session.clyth",
-      "header": "ecosystem/cdb/engine/session.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "ecosystem/cdb/engine/trace.clyth",
-      "header": "ecosystem/cdb/engine/trace.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "ecosystem/cdb/examples/fingerprint/main.clyth",
-      "header": "ecosystem/cdb/examples/fingerprint/main.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
       "path": "ecosystem/cdb/examples/ledger.clyth",
       "header": "ecosystem/cdb/examples/ledger.clyth",
       "license": "MIT",
@@ -1200,30 +2774,6 @@
     {
       "path": "ecosystem/cdb/examples/workers.clyth",
       "header": "ecosystem/cdb/examples/workers.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "ecosystem/cdb/gui/main.clyth",
-      "header": "ecosystem/cdb/gui/main.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "ecosystem/cdb/gui/panes.clyth",
-      "header": "ecosystem/cdb/gui/panes.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "ecosystem/cdb/gui/project.clyth",
-      "header": "ecosystem/cdb/gui/project.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "ecosystem/cdb/gui/state.clyth",
-      "header": "ecosystem/cdb/gui/state.clyth",
       "license": "MIT",
       "components": []
     },
@@ -2345,541 +3895,6 @@
       "components": []
     },
     {
-      "path": "experimental/native-tls/checkpoint/smoke.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/p256/build.sh",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/p256/constants.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/p256/ecdh.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": [
-        "bearssl-i31-p256-ecdh"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/p256/field.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": [
-        "bearssl-i31-p256-ecdh"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/p256/jacobian.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": [
-        "bearssl-i31-p256-ecdh"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/p256/tests/allocator.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/p256/tests/ephemeral.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/p256/tests/field.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/p256/tests/peer.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/p256/tests/qualify.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/p256/tests/safety.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/p256/tests/wycheproof.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/package.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/build.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/pki/authenticate.patch",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/pki/groups.patch",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/retry.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/suites.patch",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/tests/fatal.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/tests/peer.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/tests/service.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/tests/ticket.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/tests/update.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/tests/updates.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/ticket.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/protocol/ticket.patch",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/record/aes.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/record/gcm.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/record/ghash.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "CC0-1.0 AND MIT",
-      "components": [
-        "cifra-gf128"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/record/sbox.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": [
-        "bearssl-ct-aes-sbox"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/record/tests/oracle.go",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/record/tests/published.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/record/tests/qualify.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/record/tests/vector.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/build.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/candidate-downloads.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/dial.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/download.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/local-registry.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/path-policy-check.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/policy-check.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/policy-public.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/public-downloads.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/shipped-trust.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/registry/system-policy.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/build.sh",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/key.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/limbs.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-rsa-private-profile"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/rsa/osabi/check-contract.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/osabi/descriptor.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/osabi/launcher.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/osabi/ports.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/osabi/scalars.ll",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/service/serve.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/sign.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-rsa-private-profile"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/rsa/tests/allocator.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/tests/cleanup.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/tests/control-flow.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/tests/power.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/tests/qualify.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/tests/service-widths.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/tests/sign.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/tests/verify-signature.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/rsa/tests/wire.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/certificate.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-x509-profile",
-        "mbedtls-pkix-public-sha2-ec"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/x509/ecdsa.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-x509-profile",
-        "mbedtls-pkix-public-sha2-ec"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/x509/path.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": [
-        "mbedtls-x509-profile",
-        "mbedtls-pkix-public-sha2-ec"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/x509/policy.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/revocation.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/rsa.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-x509-profile",
-        "mbedtls-pkix-public-sha2-ec"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/x509/tests/cleanup.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/tests/cleanup.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/tests/client.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/tests/crls.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/tests/proof.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/tests/qualify.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/tests/wycheproof.py",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "experimental/native-tls/x509/upstream/ecdsa.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "Apache-2.0 OR GPL-2.0-or-later",
-      "components": [
-        "mbedtls-pkix-public-sha2-ec"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/x509/upstream/ecp.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "Apache-2.0 OR GPL-2.0-or-later",
-      "components": [
-        "mbedtls-pkix-public-sha2-ec"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/x509/upstream/ecp_curves.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "Apache-2.0 OR GPL-2.0-or-later",
-      "components": [
-        "mbedtls-pkix-public-sha2-ec"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/x509/upstream/sha512.c",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "Apache-2.0 OR GPL-2.0-or-later",
-      "components": [
-        "mbedtls-pkix-public-sha2-ec"
-      ]
-    },
-    {
-      "path": "experimental/native-tls/x509/wide_hash.clyth",
-      "header": "experimental/native-tls/ExternalLicenses.experimental.json",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-x509-profile",
-        "mbedtls-pkix-public-sha2-ec"
-      ]
-    },
-    {
       "path": "experimental/ordered-clone/admission.py",
       "header": "experimental/ordered-clone/admission.py",
       "license": "MIT",
@@ -3829,822 +4844,10 @@
       "components": []
     },
     {
-      "path": "packages/incubator/digest/digest.clyth",
-      "header": "packages/incubator/digest/digest.clyth",
-      "license": "MIT AND BSD-2-Clause",
-      "components": [
-        "monocypher-blake2b"
-      ]
-    },
-    {
-      "path": "packages/incubator/digest/tests/hash-file.clyth",
-      "header": "packages/incubator/digest/tests/hash-file.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/digest/tests/verify.py",
-      "header": "packages/incubator/digest/tests/verify.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/graphics/build-presenter.py",
-      "header": "packages/incubator/graphics/build-presenter.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/adapter/compile.sh",
-      "header": "packages/incubator/gui/adapter/compile.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/adapter/graphics-memory.h",
-      "header": "packages/incubator/gui/adapter/graphics-memory.h",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/adapter/graphics.c",
-      "header": "packages/incubator/gui/adapter/graphics.c",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/adapter/notices.py",
-      "header": "packages/incubator/gui/adapter/notices.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/adapter/studio.h",
-      "header": "packages/incubator/gui/adapter/studio.h",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/build-adapter.sh",
-      "header": "packages/incubator/gui/build-adapter.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/check-render.sh",
-      "header": "packages/incubator/gui/check-render.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/check-studio-window.py",
-      "header": "packages/incubator/gui/check-studio-window.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/check-studio-window.sh",
-      "header": "packages/incubator/gui/check-studio-window.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/check-studio.py",
-      "header": "packages/incubator/gui/check-studio.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/check.py",
-      "header": "packages/incubator/gui/check.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/design.clyth",
-      "header": "packages/incubator/gui/design.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/distribution/package.py",
-      "header": "packages/incubator/gui/distribution/package.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/distribution/rebuild.py",
-      "header": "packages/incubator/gui/distribution/rebuild.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/examples/counter.clyth",
-      "header": "packages/incubator/gui/examples/counter.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/examples/studio.clyth",
-      "header": "packages/incubator/gui/examples/studio.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/gui/gui.clyth",
-      "header": "packages/incubator/gui/gui.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/application.clyth",
-      "header": "packages/incubator/http/application.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/build-feed.sh",
-      "header": "packages/incubator/http/build-feed.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/build-workers.sh",
-      "header": "packages/incubator/http/build-workers.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/examples/feed.clyth",
-      "header": "packages/incubator/http/examples/feed.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/examples/hello.clyth",
-      "header": "packages/incubator/http/examples/hello.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/examples/service.clyth",
-      "header": "packages/incubator/http/examples/service.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/http1.clyth",
-      "header": "packages/incubator/http/http1.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/linux/workers.c",
-      "header": "packages/incubator/http/linux/workers.c",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/listener.clyth",
-      "header": "packages/incubator/http/listener.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/stage-h2wire.py",
-      "header": "packages/incubator/http/stage-h2wire.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/tests/check_feed.py",
-      "header": "packages/incubator/http/tests/check_feed.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/tests/check_http1.py",
-      "header": "packages/incubator/http/tests/check_http1.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/tests/check_packages.py",
-      "header": "packages/incubator/http/tests/check_packages.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/tests/check_wire.py",
-      "header": "packages/incubator/http/tests/check_wire.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/http/tests/check_workers.py",
-      "header": "packages/incubator/http/tests/check_workers.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/raycore/canvas.clyth",
-      "header": "packages/incubator/raycore/canvas.clyth",
-      "license": "MIT AND Zlib",
-      "components": [
-        "raylib"
-      ]
-    },
-    {
-      "path": "packages/incubator/raycore/controls.clyth",
-      "header": "packages/incubator/raycore/controls.clyth",
-      "license": "MIT AND Zlib",
-      "components": [
-        "raygui"
-      ]
-    },
-    {
-      "path": "packages/incubator/raycore/examples/specimen.clyth",
-      "header": "packages/incubator/raycore/examples/specimen.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/raycore/font.clyth",
-      "header": "packages/incubator/raycore/font.clyth",
-      "license": "MIT AND Zlib",
-      "components": [
-        "raylib"
-      ]
-    },
-    {
-      "path": "packages/incubator/raycore/geometry.clyth",
-      "header": "packages/incubator/raycore/geometry.clyth",
-      "license": "MIT AND Zlib",
-      "components": [
-        "raylib"
-      ]
-    },
-    {
-      "path": "packages/incubator/raycore/tests/driver.clyth",
-      "header": "packages/incubator/raycore/tests/driver.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/raycore/tests/glyph-data.py",
-      "header": "packages/incubator/raycore/tests/glyph-data.py",
-      "license": "MIT AND Zlib",
-      "components": [
-        "raylib"
-      ]
-    },
-    {
-      "path": "packages/incubator/raycore/tests/oracle-main.c",
-      "header": "packages/incubator/raycore/tests/oracle-main.c",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/raycore/tests/oracle-prefix.c",
-      "header": "packages/incubator/raycore/tests/oracle-prefix.c",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/raycore/tests/qualify.py",
-      "header": "packages/incubator/raycore/tests/qualify.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/raycore/text.clyth",
-      "header": "packages/incubator/raycore/text.clyth",
-      "license": "MIT AND Zlib",
-      "components": [
-        "raylib"
-      ]
-    },
-    {
-      "path": "packages/incubator/serial/build-helper.sh",
-      "header": "packages/incubator/serial/build-helper.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/serial/linux/session.c",
-      "header": "packages/incubator/serial/linux/session.c",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/serial/serial.clyth",
-      "header": "packages/incubator/serial/serial.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/serial/tests/arm_guest.c",
-      "header": "packages/incubator/serial/tests/arm_guest.c",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/serial/tests/check_arm_machine.py",
-      "header": "packages/incubator/serial/tests/check_arm_machine.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/serial/tests/check_disconnect.py",
-      "header": "packages/incubator/serial/tests/check_disconnect.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/serial/tests/check_pty.py",
-      "header": "packages/incubator/serial/tests/check_pty.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/serial/tests/client.clyth",
-      "header": "packages/incubator/serial/tests/client.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/serial/tests/cross_aarch64.py",
-      "header": "packages/incubator/serial/tests/cross_aarch64.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/serial/tests/disconnect.clyth",
-      "header": "packages/incubator/serial/tests/disconnect.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/sha256/sha256.clyth",
-      "header": "packages/incubator/sha256/sha256.clyth",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-sha256"
-      ]
-    },
-    {
-      "path": "packages/incubator/sha256/tests/hash-file.clyth",
-      "header": "packages/incubator/sha256/tests/hash-file.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/sha256/tests/oracle-config.h",
-      "header": "packages/incubator/sha256/tests/oracle-config.h",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/sha256/tests/verify.py",
-      "header": "packages/incubator/sha256/tests/verify.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/client.clyth",
-      "header": "packages/incubator/tlsclient/client.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/examples/get.clyth",
-      "header": "packages/incubator/tlsclient/examples/get.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/tests/alerts.py",
-      "header": "packages/incubator/tlsclient/tests/alerts.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/tests/https.py",
-      "header": "packages/incubator/tlsclient/tests/https.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/tests/interop.py",
-      "header": "packages/incubator/tlsclient/tests/interop.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/tests/peer.clyth",
-      "header": "packages/incubator/tlsclient/tests/peer.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/tests/protocol.clyth",
-      "header": "packages/incubator/tlsclient/tests/protocol.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/tests/retain.clyth",
-      "header": "packages/incubator/tlsclient/tests/retain.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/tests/retained.py",
-      "header": "packages/incubator/tlsclient/tests/retained.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/transport.clyth",
-      "header": "packages/incubator/tlsclient/transport.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsclient/wire.clyth",
-      "header": "packages/incubator/tlsclient/wire.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsio/stream.clyth",
-      "header": "packages/incubator/tlsio/stream.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsio/tests/attach.clyth",
-      "header": "packages/incubator/tlsio/tests/attach.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsio/tests/attach.py",
-      "header": "packages/incubator/tlsio/tests/attach.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlskeys/keys.clyth",
-      "header": "packages/incubator/tlskeys/keys.clyth",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-hkdf"
-      ]
-    },
-    {
-      "path": "packages/incubator/tlskeys/secret_sha.clyth",
-      "header": "packages/incubator/tlskeys/secret_sha.clyth",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-sha256"
-      ]
-    },
-    {
-      "path": "packages/incubator/tlskeys/tests/client.clyth",
-      "header": "packages/incubator/tlskeys/tests/client.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlskeys/tests/qualify.py",
-      "header": "packages/incubator/tlskeys/tests/qualify.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsrecords/cipher.clyth",
-      "header": "packages/incubator/tlsrecords/cipher.clyth",
-      "license": "MIT AND BSD-2-Clause",
-      "components": [
-        "monocypher-ietf-aead"
-      ]
-    },
-    {
-      "path": "packages/incubator/tlsrecords/record.clyth",
-      "header": "packages/incubator/tlsrecords/record.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsrecords/tests/boundaries.clyth",
-      "header": "packages/incubator/tlsrecords/tests/boundaries.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsrecords/tests/boundaries.py",
-      "header": "packages/incubator/tlsrecords/tests/boundaries.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsrecords/tests/failure.c",
-      "header": "packages/incubator/tlsrecords/tests/failure.c",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsrecords/tests/interop.py",
-      "header": "packages/incubator/tlsrecords/tests/interop.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsrecords/tests/wire.clyth",
-      "header": "packages/incubator/tlsrecords/tests/wire.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/build-example.sh",
-      "header": "packages/incubator/tlsserver/build-example.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/build-signer.sh",
-      "header": "packages/incubator/tlsserver/build-signer.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/examples/https.clyth",
-      "header": "packages/incubator/tlsserver/examples/https.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/handshake.clyth",
-      "header": "packages/incubator/tlsserver/handshake.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/hello.clyth",
-      "header": "packages/incubator/tlsserver/hello.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/identity.clyth",
-      "header": "packages/incubator/tlsserver/identity.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/linux/signer.c",
-      "header": "packages/incubator/tlsserver/linux/signer.c",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/run-signed.sh",
-      "header": "packages/incubator/tlsserver/run-signed.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/run-workers.sh",
-      "header": "packages/incubator/tlsserver/run-workers.sh",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/signer.clyth",
-      "header": "packages/incubator/tlsserver/signer.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/tests/chain.py",
-      "header": "packages/incubator/tlsserver/tests/chain.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/tests/https.py",
-      "header": "packages/incubator/tlsserver/tests/https.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/tests/profile.clyth",
-      "header": "packages/incubator/tlsserver/tests/profile.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/tlsserver/tests/workers.py",
-      "header": "packages/incubator/tlsserver/tests/workers.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/x25519/tests/check.clyth",
-      "header": "packages/incubator/x25519/tests/check.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/x25519/tests/check_cleanup.py",
-      "header": "packages/incubator/x25519/tests/check_cleanup.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/x25519/tests/check_machine.py",
-      "header": "packages/incubator/x25519/tests/check_machine.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/x25519/tests/lifecycle.c",
-      "header": "packages/incubator/x25519/tests/lifecycle.c",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/x25519/tests/verify.py",
-      "header": "packages/incubator/x25519/tests/verify.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/x25519/x25519.clyth",
-      "header": "packages/incubator/x25519/x25519.clyth",
-      "license": "MIT AND BSD-2-Clause",
-      "components": [
-        "monocypher-x25519"
-      ]
-    },
-    {
-      "path": "packages/incubator/x509/certificate.clyth",
-      "header": "packages/incubator/x509/certificate.clyth",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-x509-profile"
-      ]
-    },
-    {
-      "path": "packages/incubator/x509/rsa.clyth",
-      "header": "packages/incubator/x509/rsa.clyth",
-      "license": "MIT AND Apache-2.0",
-      "components": [
-        "mbedtls-x509-profile"
-      ]
-    },
-    {
-      "path": "packages/incubator/x509/tests/client.clyth",
-      "header": "packages/incubator/x509/tests/client.clyth",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/x509/tests/verify.py",
-      "header": "packages/incubator/x509/tests/verify.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/incubator/x509/tests/verify_path.py",
-      "header": "packages/incubator/x509/tests/verify_path.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
       "path": "packages/native/filesystem/paths.clyth",
       "header": "packages/native/filesystem/paths.clyth",
       "license": "MIT",
       "components": []
-    },
-    {
-      "path": "packages/native/h2o/block.clyth",
-      "header": "packages/native/h2o/block.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/buffer.clyth",
-      "header": "packages/native/h2o/buffer.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/check_tables.py",
-      "header": "packages/native/h2o/check_tables.py",
-      "license": "MIT",
-      "components": []
-    },
-    {
-      "path": "packages/native/h2o/connection.clyth",
-      "header": "packages/native/h2o/connection.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/dynamic.clyth",
-      "header": "packages/native/h2o/dynamic.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/encode.clyth",
-      "header": "packages/native/h2o/encode.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/flatten.clyth",
-      "header": "packages/native/h2o/flatten.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/frame.clyth",
-      "header": "packages/native/h2o/frame.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/hpack.clyth",
-      "header": "packages/native/h2o/hpack.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/priority.clyth",
-      "header": "packages/native/h2o/priority.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/scheduler.clyth",
-      "header": "packages/native/h2o/scheduler.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/socket.clyth",
-      "header": "packages/native/h2o/socket.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/streams.clyth",
-      "header": "packages/native/h2o/streams.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/tables.clyth",
-      "header": "packages/native/h2o/tables.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
-    },
-    {
-      "path": "packages/native/h2o/timerwheel.clyth",
-      "header": "packages/native/h2o/timerwheel.clyth.license",
-      "license": "MIT",
-      "components": [
-        "h2o"
-      ]
     },
     {
       "path": "packages/native/tests/audit.py",
@@ -4857,6 +5060,12 @@
     {
       "path": "runtime/seed-platform.c",
       "header": "runtime/seed-platform.c",
+      "license": "MIT",
+      "components": []
+    },
+    {
+      "path": "scripts/archived_license_inputs.py",
+      "header": "scripts/archived_license_inputs.py",
       "license": "MIT",
       "components": []
     },

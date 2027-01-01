@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+struct Sample { int32 value; }
+
+void clearSamples(view<Vector<Sample>> samples,bool discard) {
+    if (discard) { samples.clear(); }
+}
+
+view<Sample> firstSample(view<Vector<Sample>> samples) {
+    return samples[0];
+}

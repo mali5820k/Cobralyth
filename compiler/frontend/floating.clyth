@@ -1,0 +1,370 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Scalar IDs below the managed descriptor range. Keep integer-only proofs
+// (bit operations, index bounds, induction and hash keys) integer-only.
+int32 singleType = 6;
+int32 doubleType = 7;
+bool floating(int32 t) { return t==singleType || t==doubleType; }
+
+int32 floatSuffix(int32 p) {
+    if (moduleByte(p)!=102) { return 0; }
+    if (moduleByte(p+1)==51 && moduleByte(p+2)==50) { return singleType; }
+    if (moduleByte(p+1)==54 && moduleByte(p+2)==52) { return doubleType; }
+    return 0;
+}
+
+// Fixed decimal point at digit 320. Repeated division and multiplication by
+// two preserve every digit. Stop with a guard bit and use the remaining
+// nonzero tail to distinguish exact ties. Never round through host double.
+int32 decimalBits(int32 token,int32 t,bool negative) {
+    int32 p=starts[token];
+    int32 end=ends[token];
+    if (end-p>2048) { return error("floating literal exceeds 2048 bytes"); }
+    int32 before=0;
+    int32 zeroes=0;
+    bool dot=false;
+    bool significant=false;
+    int32 start=p;
+    while (p<end) {
+        int32 c=moduleByte(p);
+        if (c==46) { dot=true; }
+        else {
+            if (!digit(c)) { break; }
+            if (!dot) { before=before+1; }
+            if (c!=48) { significant=true; }
+            if (!significant) { zeroes=zeroes+1; }
+        }
+        p=p+1;
+    }
+    int32 stop=p;
+    int32 exponent=0;
+    if (p<end && (moduleByte(p)==101 || moduleByte(p)==69)) {
+        p=p+1;
+        bool minus=moduleByte(p)==45;
+        if (minus || moduleByte(p)==43) { p=p+1; }
+        while (p<end && digit(moduleByte(p))) {
+            if (exponent<10000) { exponent=exponent*10+moduleByte(p)-48; }
+            p=p+1;
+        }
+        if (minus) { exponent=0-exponent; }
+    }
+    int32 pos=before-zeroes+exponent;
+    if (significant && pos>309) { return error("floating literal exceeds finite range"); }
+    int32 precision=53;
+    int32 bias=1023;
+    if (t==singleType) {
+        precision=24;
+        bias=127;
+    }
+    // Collect the significand from high to low. Emit the sign, biased
+    // exponent and fraction as one exact LLVM integer bit pattern.
+    vector<int32> bits=new vector<int32>();
+    int32 j=0;
+    while (j<64) {
+        bits.push(0);
+        j=j+1;
+    }
+    int32 width=64;
+    if (t==singleType) {
+        width=32;
+    }
+    if (negative) { bits[width-1]=1; }
+    if (significant && pos>= -323) {
+        vector<int32> ds=new vector<int32>();
+        int32 lo=321-pos;
+        int32 hi=lo;
+        while (ds.size()<lo) { ds.push(0); }
+        p=start;
+        while (p<stop) {
+            int32 c=moduleByte(p);
+            p=p+1;
+            if (c!=46) {
+                if (zeroes>0) { zeroes=zeroes-1; }
+                else {
+                    ds.push(c-48);
+                    hi=hi+1;
+                }
+            }
+        }
+        while (ds.size()<=320) { ds.push(0); }
+        int32 e=0;
+        while (lo<320 || ds[320]>1) {
+            int32 carry=0;
+            j=lo;
+            while (j<hi) {
+                int32 x=carry*10+ds[j];
+                ds[j]=x/2;
+                carry=x%2;
+                j=j+1;
+            }
+            if (carry!=0) {
+                if (hi==ds.size()) {
+                    ds.push(5);
+                } else {
+                    ds[hi]=5;
+                }
+                hi=hi+1;
+            }
+            if (ds[lo]==0) { lo=lo+1; }
+            e=e+1;
+            if (e>bias) { return error("floating literal exceeds finite range"); }
+        }
+        int32 remaining=precision;
+        while (remaining>=0) {
+            if (ds[320]!=0 || e==1-bias || remaining<precision) {
+                if (remaining==0) {
+                    if (ds[320]!=0) {
+                        bool roundUp=bits[0]!=0;
+                        j=321;
+                        while (j<hi) {
+                            if (ds[j]!=0) {
+                                roundUp=true;
+                            }
+                            j=j+1;
+                        }
+                        if (roundUp) {
+                            j=0;
+                            while (bits[j]!=0) {
+                                bits[j]=0;
+                                j=j+1;
+                            }
+                            bits[j]=1;
+                        }
+                    }
+                    break;
+                }
+                remaining=remaining-1;
+                bits[remaining]=ds[320];
+                ds[320]=0;
+            } else {
+                e=e-1;
+            }
+            int32 carry=0;
+            j=hi;
+            while (j>321) {
+                j=j-1;
+                int32 x=ds[j]*2+carry;
+                ds[j]=x%10;
+                carry=x/10;
+            }
+            ds[320]=carry;
+        }
+        int32 encoded=e+bias;
+        if (bits[precision]!=0) { encoded=encoded+1; }
+        else { if (bits[precision-1]==0) { encoded=0; } }
+        if (encoded>2*bias) { return error("floating literal rounds to infinity"); }
+        j=precision-1;
+        while (j<width-1) {
+            bits[j]=encoded%2;
+            encoded=encoded/2;
+            j=j+1;
+        }
+    }
+    vector<int32> digits = new vector<int32>();
+    digits.push(0);
+    j=width;
+    while (j>0) {
+        j=j-1;
+        int32 carry=bits[j];
+        int32 k=0;
+        while (k<digits.size()) {
+            int32 x=digits[k]*2+carry;
+            digits[k]=x%10;
+            carry=x/10;
+            k=k+1;
+        }
+        if (carry!=0) { digits.push(carry); }
+    }
+    j=digits.size();
+    while (j>0) {
+        j=j-1;
+        emitByte(digits[j]+48);
+    }
+    return 0;
+}
+
+int32 floatLiteral(int32 token,int32 t,bool neg) {
+    int32 id=fresh();
+    result(id);
+    emitText("bitcast i");
+    if (t==singleType) {
+        emitText("32 ");
+    } else {
+        emitText("64 ");
+    }
+    decimalBits(token,t,neg);
+    emitText(" to ");
+    llvmType(t);
+    emitText("\n");
+    currentType=t;
+    return recordValue(id,t);
+}
+
+int32 parseFloatAtom(bool neg) {
+    int32 token=need(5);
+    int32 t=doubleType;
+    if (ends[token]-starts[token]>=4) {
+        if (floatSuffix(ends[token]-3)==singleType) { t=singleType; }
+    }
+    return floatLiteral(token,t,neg);
+}
+
+int32 floatingBinary(int32 t,int32 op,int32 left,int32 right) {
+    int32 id=fresh();
+    result(id);
+    currentType=t;
+    if (op==43) { emitText("fadd"); }
+    else { if (op==45) { emitText("fsub"); }
+        else { if (op==42) { emitText("fmul"); }
+            else { if (op==47) { emitText("fdiv"); }
+                else {
+                    currentType=truth;
+                    if (op==361) { emitText("fcmp oeq"); }
+                    else { if (op==333) { emitText("fcmp une"); }
+                        else { if (op==60) { emitText("fcmp olt"); }
+                            else { if (op==62) { emitText("fcmp ogt"); }
+                                else { if (op==360) { emitText("fcmp ole"); }
+                                    else { if (op==362) { emitText("fcmp oge"); }
+                                        else { return error("unsupported floating-point operation"); } } } } } }
+                } } } }
+    emitText(" ");
+    llvmType(t);
+    emitText(" ");
+    reg(left);
+    emitText(", ");
+    reg(right);
+    emitText("\n");
+    return recordValue(id,currentType);
+}
+
+int32 floatingCast(int32 id,int32 source,int32 dest) {
+    if (source==dest) { return id; }
+    int32 v=fresh();
+    if (floating(dest)) {
+        result(v);
+        if (floating(source)) {
+            if (source==singleType) {
+                emitText("fpext ");
+            } else {
+                emitText("fptrunc ");
+            }
+        } else {
+            if (integerBits(source)==0) { return error("expected numeric cast source"); }
+            if (signedInteger(source)) {
+                emitText("sitofp ");
+            } else {
+                emitText("uitofp ");
+            }
+        }
+    } else {
+        int32 width=integerBits(dest);
+        if (width==0) { return error("expected numeric cast destination"); }
+        // Reject NaN and out-of-range inputs before emitting a conversion.
+        int32 shift=width;
+        if (signedInteger(dest)) {
+            shift=width-1;
+        }
+        int32 power=fresh();
+        result(power);
+        emitText("shl i128 1, ");
+        emitNumber(shift);
+        emitText("\n");
+        int32 bound=fresh();
+        result(bound);
+        emitText("uitofp i128 ");
+        reg(power);
+        emitText(" to ");
+        llvmType(source);
+        emitText("\n");
+        int32 low=fresh();
+        result(low);
+        emitText("fcmp olt ");
+        llvmType(source);
+        emitText(" ");
+        reg(id);
+        emitText(", ");
+        reg(bound);
+        emitText("\n");
+        int32 limit=fresh();
+        result(limit);
+        if (signedInteger(dest)) {
+            emitText("fneg ");
+            llvmType(source);
+            emitText(" ");
+            reg(bound);
+        } else {
+            emitText("uitofp i32 0 to ");
+            llvmType(source);
+        }
+        emitText("\n");
+        int32 high=fresh();
+        result(high);
+        emitText("fcmp oge ");
+        llvmType(source);
+        emitText(" ");
+        reg(id);
+        emitText(", ");
+        reg(limit);
+        emitText("\n");
+        int32 ok=fresh();
+        result(ok);
+        emitText("and i1 ");
+        reg(low);
+        emitText(", ");
+        reg(high);
+        emitText("\n");
+        kiteRequire(ok,"@arith.overflow");
+        result(v);
+        if (signedInteger(dest)) {
+            emitText("fptosi ");
+        } else {
+            emitText("fptoui ");
+        }
+    }
+    llvmType(source);
+    emitText(" ");
+    reg(id);
+    emitText(" to ");
+    llvmType(dest);
+    emitText("\n");
+    currentType=dest;
+    return recordValue(v,dest);
+}
+
+int32 floatBitsCall(int32 action) {
+    need(40);
+    int32 value=expression(1);
+    need(41);
+    int32 source=currentType;
+    int32 id=fresh();
+    result(id);
+    if (action==2) {
+        if (!floating(source)) { return error("floatSqrt needs float32 or float64"); }
+        if (source==singleType) { emitText("call float @llvm.sqrt.f32(float "); }
+        else { emitText("call double @llvm.sqrt.f64(double "); }
+        reg(value);
+        emitText(")\n");
+    } else {
+        if (action==0) {
+            if (!floating(source)) { return error("floatBits needs float32 or float64"); }
+            currentType=wide;
+            if (source==singleType) {
+                currentType=u32Type;
+            }
+        } else {
+            if (source!=u32Type && source!=wide) { return error("floatFromBits needs uint32 or uint64"); }
+            currentType=doubleType;
+            if (source==u32Type) {
+                currentType=singleType;
+            }
+        }
+        emitText("bitcast ");
+        llvmType(source);
+        emitText(" ");
+        reg(value);
+        emitText(" to ");
+        llvmType(currentType);
+        emitText("\n");
+    }
+    return recordValue(id,currentType);
+}

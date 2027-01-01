@@ -1,0 +1,89 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Bind one connection's record state to the same owned duplex transport.
+struct TlsTransport {
+    private int32 negotiatedSuite;
+    void selectSuite(int32 suite) { this.negotiatedSuite=suite; }
+    int32 cipherSuite() { return this.negotiatedSuite; }
+    private Vector<FileStream> files;
+    private TcpSocket socket;
+    private PosixPoller poller;
+    private Vector<uint64> tokens;
+    private Vector<int32> events;
+    private int32 mode;
+    private int32 timeoutMs;
+    private uint64 deadline;
+    private uint8 rejection;
+    private uint8 signatureFailure;
+    void setSignatureAlert(uint8 description) { this.signatureFailure=description; }
+    uint8 signatureAlert() { return this.signatureFailure; }
+
+    // Record a wire description only when a protocol check actually fails.
+    // Local diagnostic text remains local and never crosses the connection.
+    void requirePeer(bool ok,uint8 description,string reason) {
+        if (!ok) { this.rejection=description; raise TlsClientError.InvalidPeer(reason); }
+    }
+    uint8 rejectionCode() { return this.rejection; }
+    bool canAlert() { return this.mode==2; }
+    void tryAlertWrite(view<Vector<uint8>> wire) {
+        // The socket is nonblocking. A full send queue, expired budget, short
+        // write or disconnected peer never delays the error or starts a retry.
+        if (this.mode==2 && monotonicNanos()/1000000<this.deadline) {
+            this.socket.write(wire,0,wire.size());
+        }
+    }
+    constructor(TcpSocket socket,Vector<FileStream> files) { this.socket=socket.transfer(); this.files=files.transfer(); }
+    void pipes() {
+        if (this.mode!=0 || this.files.size()!=2) { raise TlsClientError.Transport("TLS transport already attached"); }
+        this.mode=1;
+    }
+    void connectedSocket(int32 timeoutMs) {
+        if (this.mode!=0 || !this.socket.open() || timeoutMs<1 || timeoutMs>600000) {
+            raise TlsClientError.Transport("expected a connected socket and timeout in 1..600000 ms");
+        }
+        if (this.poller.open()!=0 || this.poller.watch(this.socket,1,1)!=0) { raise TlsClientError.Transport("cannot watch TLS socket"); }
+        this.tokens.push(0); this.events.push(0); this.timeoutMs=timeoutMs; this.mode=2;
+    }
+    void beginOperation() {
+        this.rejection=50; this.signatureFailure=42;
+        if (this.mode==2) { this.deadline=monotonicNanos()/1000000+cast<uint64>(this.timeoutMs); }
+    }
+    private int32 remainingMs() {
+        uint64 now=monotonicNanos()/1000000;
+        if (now>=this.deadline) { raise TlsClientError.Transport("TLS socket deadline exceeded"); }
+        return cast<int32>(this.deadline-now);
+    }
+    private void waitFor(int32 mask) {
+        if (this.poller.modify(this.socket,1,mask)!=0) { raise TlsClientError.Transport("cannot update TLS socket interest"); }
+        int32 n=this.poller.wait(this.tokens,this.events,this.remainingMs());
+        while (n==-4) { n=this.poller.wait(this.tokens,this.events,this.remainingMs()); }
+        if (n<=0) { raise TlsClientError.Transport("TLS socket wait failed or timed out"); }
+    }
+    int32 read(view<Vector<uint8>> data,int32 at,int32 n) {
+        if (this.mode==1) { view<Vector<FileStream>> files=this.files; view<FileStream> reader=files[0]; return reader.read(data,at,n); }
+        if (this.mode!=2) { raise TlsClientError.Closed("TLS transport closed"); }
+        this.remainingMs(); int32 result=this.socket.read(data,at,n);
+        while (result==-11 || result==-4) { this.waitFor(1); result=this.socket.read(data,at,n); }
+        return result;
+    }
+    int32 write(view<Vector<uint8>> data,int32 at,int32 n) {
+        if (this.mode==1) { view<Vector<FileStream>> files=this.files; view<FileStream> writer=files[1]; return writer.write(data,at,n); }
+        if (this.mode!=2) { raise TlsClientError.Closed("TLS transport closed"); }
+        this.remainingMs(); int32 result=this.socket.write(data,at,n);
+        while (result==-11 || result==-4) { this.waitFor(4); result=this.socket.write(data,at,n); }
+        return result;
+    }
+    void abort() {
+        int32 previous=this.mode; this.mode=0;
+        if (previous==2) { this.socket.close(); }
+        if (previous==1) {
+            // Explicit close may report buffered write errors; retain the fault
+            // that caused the abort and still close both stream owners.
+            view<Vector<FileStream>> files=this.files;
+            view<FileStream> reader=files[0]; view<FileStream> writer=files[1];
+            try { reader.close(); } catch (Exception ignoredRead) {}
+            try { writer.close(); } catch (Exception ignoredWrite) {}
+        }
+    }
+    void flush() { if (this.mode==1) { view<Vector<FileStream>> files=this.files; view<FileStream> writer=files[1]; writer.flush(); } }
+}

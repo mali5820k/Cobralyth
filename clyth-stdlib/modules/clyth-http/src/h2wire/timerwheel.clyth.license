@@ -1,0 +1,5 @@
+SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+SPDX-License-Identifier: MIT
+SPDX-FileCopyrightText: 2017 Fastly, Inc.
+Provenance (h2o): lib/common/timerwheel.c intrusive timers
+See ExternalLicenses.json for revisions, original notices and license texts.

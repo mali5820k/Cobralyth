@@ -1,0 +1,529 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Only the approved target prelude can define native contracts.
+// Each ABI pair authorizes one owned, nullable int32 allocation and its
+// nonthrowing, nonretaining release. Signatures alone never supply this fact.
+vector<int32> foreignName = new vector<int32>();
+vector<int32> foreignPair = new vector<int32>();
+vector<int32> foreignRole = new vector<int32>();
+vector<int32> resourceName = new vector<int32>();
+vector<int32> resourceBase = new vector<int32>();
+vector<int32> resourceCount = new vector<int32>();
+vector<int32> fieldKind = new vector<int32>();
+vector<int32> nativeViews = new vector<int32>();
+vector<int32> nativeField = new vector<int32>();
+// For a borrowed pointer field, index of its already acquired sibling.
+// This is a compiler table. The record itself stores a single address.
+vector<int32> nativeBacking = new vector<int32>();
+vector<int32> releaseOrder = new vector<int32>();
+vector<int32> acquireName = new vector<int32>();
+vector<int32> releaseName = new vector<int32>();
+int32 trusted() {
+    if (starts[cursor] >= trustedLength()) {
+        return error("trusted declaration outside compiler-owned library");
+    }
+    return 0;
+}
+
+bool abiName(int32 name, int32 pair, int32 role) {
+    int32 n = ends[name] - starts[name];
+    int32 i = 0;
+    while (i < n) {
+        if (moduleByte(starts[name] + i) != contractByte(pair, role, i)) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return contractByte(pair, role, n) < 0;
+}
+
+int32 foreignIndex(int32 name) {
+    return findName(foreignName, 0, name);
+}
+
+// Both spellings lower to the same ABI. The approved pairs currently
+// expose int32 pointers. Do not erase an unsupported pointee type to ptr.
+int32 nativePointerType() {
+    if (keyword("CPointer")) {
+        need(60);
+        if (!keyword("int32")) {
+            return error("this native contract requires CPointer<int32>");
+        }
+        need(62);
+    } else {
+        if (!keyword("int32")) { return error("expected CPointer<int32>"); }
+        need(42);
+    }
+    return scalar;
+}
+
+int32 foreignDeclaration() {
+    trusted();
+    cursor = cursor + 1;
+    if (!keyword("C")) {
+        return error("expected C ABI");
+    }
+    int32 role = 1;
+    if (named(cursor, "int32") || named(cursor, "CPointer")) {
+        nativePointerType();
+        role = 0;
+    } else {
+        if (!keyword("void")) {
+            return error("unsupported foreign type");
+        }
+    }
+    int32 n = need(1);
+    if (foreignIndex(n) >= 0) {
+        return error("duplicate foreign declaration");
+    }
+    need(40);
+    if (role == 1) {
+        nativePointerType();
+        need(1);
+    }
+    need(41);
+    need(59);
+    int32 i = 0;
+    while (i < contractCount()) {
+        if (abiName(n, i, role)) {
+            foreignName.push(n);
+            foreignPair.push(i);
+            foreignRole.push(role);
+            return 0;
+        }
+        i = i + 1;
+    }
+    // The approved arena prelude has one additional matched acquisition
+    // and release pair. Its handle cannot be released by a DMA adapter.
+    if ((role==0 && named(n,"clyth_store_open")) || (role==1 && named(n,"clyth_store_close"))) {
+        foreignName.push(n);
+        foreignPair.push(contractCount());
+        foreignRole.push(role);
+        return 0;
+    }
+    return error("foreign signature has no trusted effects contract");
+}
+
+int32 resourceType(int32 n) {
+    int32 found = 0;
+    int32 i = 0;
+    while (i < resourceName.size()) {
+        if (sameName(n, resourceName[i])) {
+            if (visible(n, resourceName[i])) {
+                if (reserved(n)) { if (starts[n]>=trustedLength()) { return error("compiler-private type"); } }
+                if (found != 0) { return error("ambiguous imported record"); }
+                found = 100 + 4 * i;
+            }
+        }
+        i = i + 1;
+    }
+    return found;
+}
+
+bool owns(int32 t) {
+    if (denseVector(t)) {
+        return true;
+    }
+    if (t < 100) {
+        return false;
+    }
+    return t % 2 == 0;
+}
+
+int32 backingType(int32 t) {
+    if (t >= byteVector) { if (t < 100) { return t-t%2; } }
+    if (t == viewType) {
+        return vectorType;
+    }
+    if (t >= 100) {
+        return t - t % 2;
+    }
+    return t;
+}
+
+// Constructor order can differ from field order. A view becomes valid
+// only after its owner has been acquired. Every exit must also have a
+// verified release before the compiler can emit this constructor.
+int32 nativeViewOrigin(int32 first, int32 base) {
+    int32 source = findName(nativeField, first, need(1));
+    if (source < 0) { return error("unknown native backing field"); }
+    if (fieldKind[source] != scalar) {
+        return error("native view requires an owning CPointer field");
+    }
+    int32 i = base;
+    while (i < releaseOrder.size()) {
+        if (releaseOrder[i] == source) { return source; }
+        i = i + 1;
+    }
+    return error("native view lacks live backing");
+}
+
+int32 nativeFieldType() {
+    if (keyword("view")) {
+        need(60);
+        nativePointerType();
+        need(62);
+        return viewType;
+    }
+    if (named(cursor, "int32") || named(cursor, "CPointer")) {
+        return nativePointerType();
+    }
+    require(parseType(), vectorType);
+    return vectorType;
+}
+
+// A release is valid only for the provider that returned the address.
+int32 checkedRelease(int32 acquisition, int32 release) {
+    int32 ai = foreignIndex(acquisition);
+    int32 ri = foreignIndex(release);
+    if (ai < 0) { return error("unauthorized acquisition"); }
+    if (ri < 0) { return error("unauthorized release"); }
+    if (foreignRole[ai] != 0) { return error("invalid acquire role"); }
+    if (foreignRole[ri] != 1) { return error("invalid release role"); }
+    if (foreignPair[ai] != foreignPair[ri]) {
+        return error("release does not match acquisition provenance");
+    }
+    return release;
+}
+
+// An adapter destructor is a sequence of checked calls, in reverse order
+// of acquisition. Record the calls once. A failed constructor can then
+// use just the initialized prefix without invoking the full destructor.
+int32 nativeDestructor(int32 first, int32 base) {
+    bool explicit = keyword("void");
+    if (explicit) {
+        if (!keyword("on_free")) { return error("expected native on_free method"); }
+        need(40);
+        need(41);
+        need(123);
+    }
+    int32 i = releaseOrder.size();
+    while (i > base) {
+        i = i - 1;
+        int32 field = releaseOrder[i];
+        if (fieldKind[field] != scalar) { continue; }
+        if (releaseName[i] >= 0) {
+            if (explicit) { return error("cannot mix on_free with inline native cleanup"); }
+            continue;
+        }
+        if (!explicit || kinds[cursor] == 125) {
+            return error("missing native cleanup binding");
+        }
+        int32 release = need(1);
+        need(40);
+        if (!keyword("this")) { return error("expected this.field in native release"); }
+        need(46);
+        int32 target = findName(nativeField, first, need(1));
+        if (target < 0) { return error("unknown native cleanup field"); }
+        if (fieldKind[target] == viewType) { return error("cannot release a borrowed CPointer"); }
+        if (target != field) { return error("release each pointer once in reverse acquisition order"); }
+        need(41);
+        need(59);
+        releaseName[i] = checkedRelease(acquireName[i], release);
+    }
+    if (explicit && !accept(125)) {
+        return error("unexpected operation after native releases");
+    }
+    return 0;
+}
+
+int32 nativeCleanupDeclaration() {
+    trusted();
+    cursor = cursor + 1;
+    int32 name = need(1);
+    if (resourceType(name) != 0) {
+        return error("duplicate native resource type");
+    }
+    need(123);
+    int32 first = nativeField.size();
+    int32 viewBase = nativeViews.size();
+    while (!keyword("constructor")) {
+        fieldKind.push(nativeFieldType());
+        nativeBacking.push(-1);
+        int32 n = need(1);
+        int32 i = first;
+        while (i < nativeField.size()) {
+            if (sameName(n, nativeField[i])) {
+                return error("duplicate native field");
+            }
+            i = i + 1;
+        }
+        nativeField.push(n);
+        need(59);
+    }
+    need(40);
+    need(41);
+    need(123);
+    int32 base = releaseOrder.size();
+    while (!accept(125)) {
+        if (keyword("view")) {
+            need(60);
+            nativePointerType();
+            need(62);
+            int32 alias = need(1);
+            if (findName(nativeField, first, alias) >= 0) {
+                return error("duplicate native view");
+            }
+            if (findName(nativeViews, viewBase, alias) >= 0) {
+                return error("duplicate native view");
+            }
+            need(61);
+            nativeViewOrigin(first, base);
+            need(59);
+            nativeViews.push(alias);
+        } else {
+            int32 n = need(1);
+            int32 field = findName(nativeField, first, n);
+            if (field < 0) {
+                return error("unknown native field");
+            }
+            int32 j = base;
+            while (j < releaseOrder.size()) {
+                if (releaseOrder[j] == field) {
+                    return error("duplicate initialization");
+                }
+                j = j + 1;
+            }
+            need(61);
+            if (fieldKind[field] == viewType) {
+                nativeBacking[field] = nativeViewOrigin(first, base);
+                need(59);
+                releaseOrder.push(field);
+                acquireName.push(-1);
+                releaseName.push(-1);
+                continue;
+            }
+            if (fieldKind[field] == vectorType) {
+                if (!keyword("new")) {
+                    return error("expected managed field construction");
+                }
+                require(parseType(), vectorType);
+                need(40);
+                need(41);
+                need(59);
+                releaseOrder.push(field);
+                acquireName.push( -1);
+                releaseName.push( -1);
+            } else {
+                int32 a = need(1);
+                need(40);
+                need(41);
+                need(59);
+                int32 r = -1;
+                if (keyword("intrinsic_OnFree")) {
+                    need(40);
+                    if (!sameName(need(1), n)) {
+                        return error("cleanup targets a different owner");
+                    }
+                    need(44);
+                    r = checkedRelease(a, need(1));
+                    need(41);
+                    need(59);
+                }
+                releaseOrder.push(field);
+                acquireName.push(a);
+                releaseName.push(r);
+            }
+        }
+    }
+    nativeDestructor(first, base);
+    need(125);
+    int32 size = nativeField.size() - first;
+    if (size == 0) {
+        return error("empty native cleanup contract");
+    }
+    if (size != releaseOrder.size() - base) {
+        return error("incomplete native initialization");
+    }
+    constructorFn.push( -1);
+    cleanupFn.push( -1);
+    hashMethod.push( -1);
+    equalMethod.push( -1);
+    copyDeep.push( -1);
+    copyShallow.push( -1);
+    resourceName.push(name);
+    resourceBase.push(base);
+    resourceCount.push(size);
+    return 0;
+}
+
+int32 nativeName(int32 t) {
+    int32 n = resourceName[(t - 100) / 4];
+    symbolUnit(n);
+    return spelling(n);
+}
+
+int32 nativeFieldAddress(int32 name, int32 index) {
+    int32 id = fresh();
+    result(id);
+    emitText("getelementptr %T.");
+    spelling(name);
+    emitText(", ptr %base, i32 0, i32 ");
+    emitNumber(index);
+    emitText("\n");
+    return id;
+}
+
+int32 nativeSlot(int32 name, int32 base, int32 offset) {
+    return nativeFieldAddress(name, releaseOrder[base + offset] - base);
+}
+
+int32 releasePrefix(int32 name, int32 base, int32 count) {
+    int32 i = count;
+    while (i > 0) {
+        i = i - 1;
+        // A stored view never acquires a cleanup obligation, including
+        // when a later acquisition fails partway through construction.
+        if (fieldKind[releaseOrder[base + i]] == viewType) { continue; }
+        int32 ptr = nativeSlot(name, base, i);
+        if (releaseName[base + i] < 0) {
+            emitText("  call void @storage.drop(ptr ");
+            reg(ptr);
+            emitText(")\n");
+        } else {
+            int32 val = fresh();
+            result(val);
+            emitText("load ptr, ptr ");
+            reg(ptr);
+            emitText("\n  call void @");
+            spelling(releaseName[base + i]);
+            emitText("(ptr ");
+            reg(val);
+            emitText(")\n");
+        }
+    }
+    return 0;
+}
+
+int32 resourceDefinitions() {
+    int32 i = 0;
+    while (i < foreignName.size()) {
+        if (foreignRole[i] == 0) {
+            emitText("declare ptr @");
+            spelling(foreignName[i]);
+            emitText("()\n");
+        } else {
+            emitText("declare void @");
+            spelling(foreignName[i]);
+            emitText("(ptr)\n");
+        }
+        i = i + 1;
+    }
+    i = 0;
+    while (i < resourceName.size()) {
+        int32 t = 100 + 4 * i;
+        if (ordinary(t)) {
+            recordLayout(t);
+            emitFrameLayout(t);
+        } else {
+            int32 n = resourceName[i];
+            int32 count = resourceCount[i];
+            int32 base = resourceBase[i];
+            emitText("%T.");
+            spelling(n);
+            emitText(" = type {");
+            int32 k = 0;
+            while (k < count) {
+                if (k > 0) {
+                    emitText(", ");
+                }
+                if (fieldKind[base + k] == vectorType) {
+                    emitText("{ptr,i32,i32}");
+                } else {
+                    emitText("ptr");
+                }
+                k = k + 1;
+            }
+            emitText("}\n");
+        }
+        i = i + 1;
+    }
+    emitText("declare void @clyth_acquire_failed()\n");
+    i = 0;
+    while (i < resourceName.size()) {
+        if (ordinary(100 + 4 * i)) {
+            defineRecord(100 + 4 * i,false);
+            if (frameChildren[i]>0) { defineRecord(100+4*i,true); }
+        } else {
+            int32 n = resourceName[i];
+            int32 count = resourceCount[i];
+            int32 base = resourceBase[i];
+            emitText("define internal i1 @construct.");
+            spelling(n);
+            emitText("(ptr %base) {\n");
+            int32 j = 0;
+            while (j < count) {
+                int32 dst = nativeSlot(n, base, j);
+                int32 source = nativeBacking[releaseOrder[base + j]];
+                if (source >= 0) {
+                    int32 slot = nativeFieldAddress(n, source - base);
+                    int32 address = fresh();
+                    result(address);
+                    emitText("load ptr, ptr ");
+                    reg(slot);
+                    emitText("\n  store ptr ");
+                    reg(address);
+                    emitText(", ptr ");
+                    reg(dst);
+                    emitText("\n");
+                    j = j + 1;
+                    continue;
+                }
+                if (acquireName[base + j] < 0) {
+                    emitText("  store {ptr,i32,i32} zeroinitializer, ptr ");
+                    reg(dst);
+                    emitText("\n");
+                } else {
+                    int32 val = fresh();
+                    result(val);
+                    emitText("call ptr @");
+                    spelling(acquireName[base + j]);
+                    emitText("()\n");
+                    int32 bad = fresh();
+                    result(bad);
+                    emitText("icmp eq ptr ");
+                    reg(val);
+                    emitText(", null\n");
+                    int32 fail = fresh();
+                    int32 commit = fresh();
+                    conditional(bad, fail, commit);
+                    label(fail);
+                    releasePrefix(n, base, j);
+                    emitText("  call void @clyth_acquire_failed()\n  ret i1 false\n");
+                    label(commit);
+                    emitText("  store ptr ");
+                    reg(val);
+                    emitText(", ptr ");
+                    reg(dst);
+                    emitText("\n");
+                }
+                j = j + 1;
+            }
+            emitText("  ret i1 true\n}\ndefine internal void @drop.");
+            spelling(n);
+            emitText("(ptr %base) {\n");
+            releasePrefix(n, base, count);
+            emitText("  ret void\n}\n");
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+bool isBorrow(int32 t) {
+    if (t >= byteVector) { if (t < 100) { return t%2 == 1; } }
+    if (t == viewType) {
+        return true;
+    }
+    if (t < 100) {
+        return false;
+    }
+    return t % 2 == 1;
+}
+
+bool managedType(int32 t) {
+    if (owns(t)) {
+        return true;
+    }
+    return isBorrow(t);
+}

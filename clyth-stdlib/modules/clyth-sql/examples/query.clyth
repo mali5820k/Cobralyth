@@ -1,0 +1,14 @@
+import clyth-sql
+int32 main() {
+    SecretBytes secret=new SecretBytes(32);
+    if (secret.readFile("password")!=32) { return 1; }
+    PgConnection db=new PgConnection(2130706433,5432,10000);
+    db.login("tester","postgres",secret);
+    secret.erase();
+    PgParams values=new PgParams();
+    values.add("42");
+    SqlRows result=db.query("select $1::integer + 1",values);
+    db.close();
+    emitText(result.value(0,0)+"\n");
+    return 0;
+}

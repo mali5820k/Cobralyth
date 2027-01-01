@@ -1,0 +1,2292 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Unsigned upper bounds on successful integer results. A bound belongs to an
+// SSA value in one function generation. Only a completed, nonrecursive local
+// summary is imported at a call; every reachable normal return contributes.
+vector<int32> ceilingEpoch=new vector<int32>();
+vector<int32> ceilingValue=new vector<int32>();
+vector<int32> returnedCeiling=new vector<int32>();
+int32 currentReturnedCeiling=0;
+
+// A mask may come from a private i32 global, optionally minus one literal.
+// Its actual unsigned value is checked on loop entry. Only bodies verified
+// to leave that storage alone may use the resulting predicated upper bound.
+vector<int32> maskEpoch=new vector<int32>();
+vector<int32> maskGlobal=new vector<int32>();
+vector<int32> maskSubtract=new vector<int32>();
+vector<int32> maskExact=new vector<int32>();
+vector<int32> returnedGlobal=new vector<int32>();
+vector<int32> returnedSubtract=new vector<int32>();
+vector<int32> rangeReaders=new vector<int32>();
+int32 currentGlobal=0;
+int32 currentSubtract=0;
+int32 selectedGlobal=0;
+int32 selectedSubtract=0;
+int32 maskRoot(int32 id) {
+    if (id>=maskEpoch.size()) {
+        return 0;
+    }
+    if (maskEpoch[id]!=epoch) {
+        return 0;
+    }
+    return maskGlobal[id];
+}
+
+int32 rangeMask(int32 id,int32 root,int32 sub,bool exact) {
+    while (id>=maskEpoch.size()) {
+        maskEpoch.push(0);
+        maskGlobal.push(0);
+        maskSubtract.push(0);
+        maskExact.push(0);
+    }
+    maskEpoch[id]=epoch;
+    maskGlobal[id]=root;
+    maskSubtract[id]=sub;
+    maskExact[id]=0;
+    if (exact) {
+        maskExact[id]=1;
+    }
+    return id;
+}
+
+int32 copyMask(int32 id,int32 source) {
+    int32 root=maskRoot(source);
+    if (root!=0) {
+        rangeMask(id,root,maskSubtract[source],false);
+    }
+    return id;
+}
+
+bool arithmeticReader(int32 fn) {
+    if (integerBits(declType[fn])==0) { return false; }
+    if (methodOwner[fn]!=0) {
+        return false;
+    }
+    if (emittedFailure) {
+        return false;
+    }
+    int32 lo=bodyBegin[fn]+1;
+    int32 end=bodyEnd[fn]-1;
+    if (!named(lo,"return")) { return false; }
+    int32 j=0; while (j<paramCount[fn]) {
+        if (integerBits(paramType[paramBase[fn]+j])==0) {
+            return false;
+        }
+        j=j+1;
+    }
+    int32 i=lo+1;
+    while (i<end) {
+        int32 k=kinds[i];
+        if (k==59) { return i==end-1; }
+        if (k==1) {
+            if (kinds[i+1]==40) {
+                bool bit=named(i,"bit_and");
+                if (named(i,"bit_xor")) {
+                    bit=true;
+                }
+                if (named(i,"bit_or")) {
+                    bit=true;
+                }
+                if (!bit) { return false; }
+            } else {
+                bool valid=named(i,"cast");
+                if (integerBits(simpleType(i))>0) {
+                    valid=true;
+                }
+                j=0;
+                while (j<paramCount[fn]) {
+                    if (sameName(i,paramName[paramBase[fn]+j])) {
+                        valid=true;
+                    }
+                    j=j+1;
+                }
+                if (!valid) {
+                    int32 d=top(i);
+                    if (d<0) {
+                        return false;
+                    }
+                    if (declKind[d]!=2) {
+                        return false;
+                    }
+                    if (declType[d]!=scalar) { return false; }
+                    if (buildingModule) {
+                        return false;
+                    }
+                    if (imported(declName[d])) {
+                        return false;
+                    }
+                }
+            }
+        } else {
+            bool safe=k==2;
+            if (k==40) {
+                safe=true;
+            }
+            if (k==41) {
+                safe=true;
+            }
+            if (k==60) {
+                safe=true;
+            }
+            if (k==62) {
+                safe=true;
+            }
+            if (k==44) {
+                safe=true;
+            }
+            if (k==43) {
+                safe=true;
+            }
+            if (k==45) {
+                safe=true;
+            }
+            if (k==42) {
+                safe=true;
+            }
+            if (!safe) {
+                return false;
+            }
+        }
+        i=i+1;
+    }
+    return true;
+}
+
+int32 unsignedCeiling(int32 id) {
+    if (numberKnown(id)) {
+        if (numberNegative[id]==0) {
+            if (fitsNumber(numberToken[id],scalar,false)) { return checkedNumber(numberToken[id]); }
+        }
+    }
+    if (id>=ceilingEpoch.size()) { return -1; }
+    if (ceilingEpoch[id]!=epoch) { return -1; }
+    return ceilingValue[id];
+}
+
+int32 setCeiling(int32 id,int32 bound) {
+    if (bound<0) { return id; }
+    while (id>=ceilingEpoch.size()) {
+        ceilingEpoch.push(0);
+        ceilingValue.push(0);
+    }
+    ceilingEpoch[id]=epoch;
+    ceilingValue[id]=bound;
+    return id;
+}
+
+int32 observeReturnCeiling(int32 id) {
+    int32 root=maskRoot(id);
+    if (currentGlobal>=0) {
+        if (root==0) {
+            currentGlobal= -1;
+        } else {
+            if (currentGlobal==0) {
+                currentGlobal=root;
+                currentSubtract=maskSubtract[id];
+            } else {
+                if (root!=currentGlobal) {
+                    currentGlobal= -1;
+                }
+                if (maskSubtract[id]!=currentSubtract) {
+                    currentGlobal= -1;
+                }
+            }
+        }
+    }
+    if (currentReturnedCeiling== -1) { return 0; }
+    int32 bound=unsignedCeiling(id);
+    if (bound<0) { currentReturnedCeiling= -1; }
+    else { if (bound>currentReturnedCeiling) { currentReturnedCeiling=bound; } }
+    return 0;
+}
+
+// Version only straight-line loops whose writes are to activation-local
+// integer slots. No part of the loop can replace a container, mutate a
+// captured string, publish an address, invoke user callbacks or re-enter the
+// loop. A taken first iteration may select the fast loop. An unavailable
+// projection selects the original body, preserving exception and effect order.
+int32 rangeMode=0;
+int32 rangeBody=0;
+int32 selectedRead=0;
+int32 selectedRoot=0;
+int32 selectedElement=0;
+int32 selectedWidth=0;
+int32 selectedCeiling=0;
+int32 currentRead=0;
+
+int32 scalarLoopBody(int32 start) {
+    return scalarLoopTail(start,start,0);
+}
+
+int32 scalarLoopTail(int32 start,int32 i,int32 body) {
+    while (i<bodyEnd[activeFunction]) {
+        int32 k=kinds[i];
+        if (i-start>192) {
+            return 0;
+        }
+        if (k==123) {
+            if (body!=0) {
+                return 0;
+            }
+            body=i+1;
+        }
+        if (k==125) { return body; }
+        if (k==400) {
+            return 0;
+        }
+        if (k==401) {
+            return 0;
+        }
+        if (k==61) {
+            if (body==0) {
+                return 0;
+            }
+            if (i<body+1) {
+                return 0;
+            }
+            if (i-1!=body) { if (kinds[i-2]!=59) { return 0; } }
+            int32 local=findLocal(i-1);
+            if (local<0) {
+                return 0;
+            }
+            if (integerBits(localType[local])==0) { return 0; }
+        }
+        if (k==1) {
+            if (named(i,"return")) {
+                return 0;
+            }
+            if (named(i,"break")) {
+                return 0;
+            }
+            if (named(i,"continue")) {
+                return 0;
+            }
+            if (named(i,"if")) {
+                return 0;
+            }
+            if (named(i,"while")) {
+                return 0;
+            }
+            if (named(i,"new")) {
+                return 0;
+            }
+            if (kinds[i+1]==1) { return 0; }
+            if (kinds[i+1]==40) {
+                if (kinds[i-1]==46) { return 0; }
+                if (findLocal(i)>=0) { return 0; }
+                bool pure=observingCall(i);
+                if (!pure) {
+                    int32 f=top(i);
+                    if (f>=0) {
+                        if (rangeReaders[f]!=0) {
+                            pure=true;
+                        }
+                    }
+                }
+                if (named(i,"bit_and")) {
+                    pure=true;
+                }
+                if (named(i,"bit_or")) {
+                    pure=true;
+                }
+                if (named(i,"bit_xor")) {
+                    pure=true;
+                }
+                if (!pure) {
+                    return 0;
+                }
+            }
+        }
+        i=i+1;
+    }
+    return 0;
+}
+
+bool invariantAccessRoot(int32 bracket,int32 width) {
+    // A root binding or a literal projection has the same backing on every
+    // iteration. Dynamic outer selectors and escaped or computed receivers
+    // need a different proof.
+    int32 root=bracket-1;
+    int32 elementIndex= -1;
+    if (kinds[root]==93) {
+        if (root<rangeBody+3) {
+            return false;
+        }
+        if (kinds[root-1]!=2) {
+            return false;
+        }
+        if (kinds[root-2]!=91) {
+            return false;
+        }
+        if (!fitsNumber(root-1,scalar,false)) { return false; }
+        elementIndex=checkedNumber(root-1);
+        root=root-3;
+    }
+    if (root<rangeBody) {
+        return false;
+    }
+    if (kinds[root]!=1) {
+        return false;
+    }
+    if (kinds[root-1]==46) {
+        return false;
+    }
+    int32 local=findLocal(root);
+    if (local<0) {
+        return false;
+    }
+    int32 kind=backingType(localType[local]);
+    if (elementIndex>=0) {
+        if (!denseVector(kind)) {
+            return false;
+        }
+        if (denseItem(kind)!=textType) {
+            return false;
+        }
+        if (width!=i64Type) {
+            return false;
+        }
+    } else {
+        if (width==i64Type) { if (kind!=textType) { return false; } }
+        else { if (!denseVector(kind)) { return false; } }
+    }
+    selectedRoot=root;
+    selectedElement=elementIndex;
+    return true;
+}
+
+int32 guardLoopExtent(int32 fast,int32 slow) {
+    int32 site=binding(selectedRoot);
+    int32 extent=0;
+    int32 text=0;
+    if (bindingType==textType) {
+        text=fresh();
+        result(text);
+        emitText("load ptr,ptr ");
+        address(site);
+        emitText("\n");
+    } else {
+        int32 valid=fresh();
+        result(valid);
+        emitText("icmp ne ptr ");
+        managedAddress(site);
+        emitText(",null\n");
+        int32 ready=fresh();
+        conditional(valid,ready,slow);
+        label(ready);
+        extent=fresh();
+        result(extent);
+        emitText("call i32 @dir.size(ptr ");
+        managedAddress(site);
+        emitText(")\n");
+        if (selectedElement>=0) {
+            int32 has=fresh();
+            result(has);
+            emitText("icmp ugt i32 ");
+            reg(extent);
+            emitText(",");
+            emitNumber(selectedElement);
+            emitText("\n");
+            int32 load=fresh();
+            conditional(has,load,slow);
+            label(load);
+            int32 data=fresh();
+            result(data);
+            emitText("load ptr,ptr ");
+            managedAddress(site);
+            emitText("\n");
+            int32 slot=fresh();
+            result(slot);
+            emitText("getelementptr ptr,ptr ");
+            reg(data);
+            emitText(",i32 ");
+            emitNumber(selectedElement);
+            emitText("\n");
+            text=nativeLoad(textType,slot);
+        }
+    }
+    if (selectedWidth==i64Type) {
+        int32 valid=fresh();
+        result(valid);
+        emitText("icmp ne ptr ");
+        reg(text);
+        emitText(",null\n");
+        int32 ready=fresh();
+        conditional(valid,ready,slow);
+        label(ready);
+        extent=fresh();
+        result(extent);
+        emitText("call i64 @text.length(ptr ");
+        reg(text);
+        emitText(")\n");
+    }
+    int32 mask=0;
+    int32 nonnegative=0;
+    if (selectedGlobal!=0) {
+        int32 live=fresh();
+        result(live);
+        emitText("load i32,ptr ");
+        globalSlot(selectedGlobal);
+        emitText("\n");
+        mask=fresh();
+        result(mask);
+        emitText("sub i32 ");
+        reg(live);
+        emitText(",");
+        emitNumber(selectedSubtract);
+        emitText("\n");
+        // A signed narrow index may later be sign-extended by its access.
+        // Its unsigned ceiling is valid in both widths on this arm.
+        nonnegative=fresh();
+        result(nonnegative);
+        emitText("icmp sge i32 ");
+        reg(mask);
+        emitText(",0\n");
+        if (selectedWidth==i64Type) {
+            int32 w=fresh();
+            result(w);
+            emitText("zext i32 ");
+            reg(mask);
+            emitText(" to i64\n");
+            mask=w;
+        }
+    }
+    int32 all=fresh();
+    result(all);
+    emitText("icmp ugt ");
+    llvmType(selectedWidth);
+    emitText(" ");
+    reg(extent);
+    emitText(", ");
+    if (selectedGlobal!=0) {
+        reg(mask);
+    } else {
+        emitNumber(selectedCeiling);
+    }
+    emitText("\n");
+    if (selectedGlobal!=0) {
+        int32 both=fresh();
+        result(both);
+        emitText("and i1 ");
+        reg(all);
+        emitText(",");
+        reg(nonnegative);
+        emitText("\n");
+        all=both;
+    }
+    return conditional(all,fast,slow);
+}
+
+bool guardCoversRead(int32 index,int32 width) {
+    if (currentRead<rangeBody) {
+        return false;
+    }
+    if (rangeMode==0) {
+        return false;
+    }
+    if (rangeMode==2) { return currentRead==selectedRead; }
+    if (selectedRead>=0) {
+        return false;
+    }
+    if (numberKnown(index)) {
+        return false;
+    }
+    int32 ceiling=unsignedCeiling(index);
+    int32 root=0;
+    if (ceiling<0) {
+        root=maskRoot(index);
+        if (root==0) {
+            return false;
+        }
+    }
+    if (!invariantAccessRoot(currentRead,width)) { return false; }
+    selectedGlobal=root;
+    if (root!=0) {
+        selectedSubtract=maskSubtract[index];
+    }
+    selectedRead=currentRead;
+    selectedWidth=width;
+    selectedCeiling=ceiling;
+    return false;
+}
+
+int32 emitWhileTest(int32 body,int32 end) {
+    int32 saved=scopeBegin;
+    scopeBegin=liveLocals;
+    bool parens=accept(40);
+    int32 first=cursor;
+    int32 mark=textSlots;
+    int32 enclosing=textStatementBegin;
+    textStatementBegin=mark;
+    int32 value=expression(1);
+    require(currentType,truth);
+    drainTextTemps(mark);
+    int32 last=cursor;
+    if (iterLoan>=0) { rememberLoanGuard(value,first,last); }
+    if (parens) { need(41); }
+    textStatementBegin=enclosing;
+    scopeBegin=saved;
+    conditional(value,body,end);
+    if (iterLoan>=0 && last==first+1) {
+        // An impossible edge is excluded from the proof in both predicate partitions.
+        if (named(first,"false")) { edgeGuard[edgeGuard.size()-2]=2; }
+        if (named(first,"true")) { edgeGuard[edgeGuard.size()-1]=2; }
+    }
+    return 0;
+}
+
+// A unit-stride loop beginning with a borrowed directory element may stop at
+// min(requested end,extent). Any short-directory diagnostic is raised after
+// all originally valid iterations. Other checks in the body keep their order.
+int32 directoryRead=0;
+int32 directoryRoot=0;
+int32 directoryAlias=0;
+int32 directoryLoop=0;
+int32 admittedBracket=0;
+int32 countedDirectory(int32 start) {
+    int32 header=countedHeader(start);
+    if (header==0) {
+        return 0;
+    }
+    int32 p=header+1;
+    if (!named(p,"view")) {
+        return 0;
+    }
+    if (kinds[p+1]!=60) {
+        return 0;
+    }
+    int32 depth=1;
+    p=p+2;
+    while (depth>0) {
+        if (p>=bodyEnd[activeFunction]) { return 0; }
+        int32 k=kinds[p];
+        if (k==60) {
+            depth=depth+1;
+        } else {
+            if (k==62) {
+                depth=depth-1;
+            } else { if (k!=1) { if (k!=44) { return 0; } } } }
+        p=p+1;
+    }
+    if (kinds[p]!=1) {
+        return 0;
+    }
+    if (findLocal(p)>=0) {
+        return 0;
+    }
+    if (sameName(p,appendLimit)) { return 0; }
+    if (kinds[p+1]!=61) {
+        return 0;
+    }
+    int32 root=p+2;
+    if (kinds[root]!=1) {
+        return 0;
+    }
+    int32 local=findLocal(root);
+    if (local<0) {
+        return 0;
+    }
+    int32 kind=backingType(localType[local]);
+    if (!directory(kind)) {
+        return 0;
+    }
+    if (!owns(element(kind))) { return 0; }
+    if (kinds[root+1]!=91) {
+        return 0;
+    }
+    if (!sameName(root+2,appendCounter)) {
+        return 0;
+    }
+    if (kinds[root+3]!=93) {
+        return 0;
+    }
+    if (kinds[root+4]!=59) {
+        return 0;
+    }
+    int32 rest=root+5;
+    if (scalarLoopTail(start,rest,rest)==0) { return 0; }
+    p=rest;
+    bool stepped=false;
+    while (kinds[p]!=125) {
+        if (kinds[p]==61) {
+            if (sameName(p-1,appendLimit)) { return 0; }
+            if (sameName(p-1,appendCounter)) {
+                if (!endsWithUnitStep(p-1,appendCounter)) {
+                    return 0;
+                }
+                stepped=true;
+            }
+        }
+        p=p+1;
+    }
+    if (!stepped) { return 0; }
+    directoryRoot=root;
+    directoryAlias=root-2;
+    directoryLoop=start-1;
+    directoryRead=root+1;
+    return header;
+}
+// The clipped loop's existing proof establishes the bounds and a single
+// unit step. Clone only its scalar reduction body, with no calls, additional
+// projections, or managed declarations that would add lowering state.
+bool versionLocalBatchRead(int32 header,int32 site) {
+    if (!localBatchDirect || site!=localBatchDirectory) { return false; }
+    int32 t=element(localType[findLocal(directoryRoot)]);
+    int32 p=directoryRoot+5;
+    int32 end=shapeScopeEnd(header);
+    while (p<end) {
+        int32 k=kinds[p];
+        if (k==1) {
+            if (sameName(p,directoryAlias)) {
+                if (kinds[p+1]!=46 || scalarMember(t,p+2)<0) { return false; }
+                p=p+2;
+            } else {
+                if (!named(p,"cast") && simpleType(p)==0) {
+                    int32 local=findLocal(p);
+                    if (local<0 || integerBits(localType[local])==0) { return false; }
+                } }
+        } else {
+            if (k!=2 && k!=40 && k!=41 && k!=42 && k!=43 && k!=45 &&
+                k!=59 && k!=60 && k!=61 && k!=62) { return false; }
+        }
+        p=p+1;
+    }
+    return true;
+}
+
+int32 emitClippedDirectoryBody(int32 head,int32 header,int32 upper,int32 done) {
+    label(head);
+    cursor=header;
+    admittedBracket=directoryRead;
+    block();
+    admittedBracket=0;
+    int32 next=batchScalar(appendCounter);
+    int32 more=fresh();
+    result(more);
+    emitText("icmp slt i32 ");
+    reg(next);
+    emitText(",");
+    reg(upper);
+    emitText("\n");
+    return conditional(more,head,done);
+}
+
+int32 emitClippedDirectory(int32 start,int32 header) {
+    int32 probe=fresh();
+    int32 body=fresh();
+    int32 done=fresh();
+    int32 end=fresh();
+    cursor=start;
+    emitWhileTest(probe,end);
+    label(probe);
+    int32 first=batchScalar(appendCounter);
+    int32 limit=batchScalar(appendLimit);
+    int32 site=binding(directoryRoot);
+    int32 extent=nativeLoad(scalar,denseHeaderField(site,1));
+    int32 valid=fresh();
+    result(valid);
+    emitText("icmp ult i32 ");
+    reg(first);
+    emitText(",");
+    reg(extent);
+    emitText("\n");
+    kiteRequire(valid,"@directory.bounds");
+    int32 complete=fresh();
+    result(complete);
+    emitText("icmp sle i32 ");
+    reg(limit);
+    emitText(",");
+    reg(extent);
+    emitText("\n");
+    int32 upper=fresh();
+    result(upper);
+    emitText("select i1 ");
+    reg(complete);
+    emitText(",i32 ");
+    reg(limit);
+    emitText(",i32 ");
+    reg(extent);
+    emitText("\n");
+    if (versionLocalBatchRead(header,site)) {
+        int32 direct=fresh();
+        int32 base=fresh();
+        result(base);
+        emitText("load ptr,ptr %local.batch\n");
+        int32 available=fresh();
+        result(available);
+        emitText("icmp ne ptr ");
+        reg(base);
+        emitText(",null\n");
+        conditional(available,direct,body);
+        int32 savedOrigins=origins;
+        localBatchReadMode=1;
+        localBatchReadBase=base;
+        localBatchCloneBegin=header;
+        localBatchCloneEnd=shapeScopeEnd(header);
+        emitClippedDirectoryBody(direct,header,upper,done);
+        localBatchCloneBegin=0;
+        localBatchCloneEnd=0;
+        origins=savedOrigins;
+        localBatchReadMode=2;
+        emitClippedDirectoryBody(body,header,upper,done);
+        localBatchReadMode=0;
+    } else {
+        branch(body);
+        emitClippedDirectoryBody(body,header,upper,done);
+    }
+    label(done);
+    kiteRequire(complete,"@directory.bounds");
+    branch(end);
+    label(end);
+    return 0;
+}
+
+int32 emitDeferredBatchFill() {
+    int32 start=cursor;
+    int32 base=fresh();
+    result(base);
+    emitText("load ptr,ptr %local.batch\n");
+    int32 ready=fresh();
+    result(ready);
+    emitText("icmp ne ptr ");
+    reg(base);
+    emitText(",null\n");
+    int32 fast=fresh();
+    int32 fallback=fresh();
+    int32 end=fresh();
+    conditional(ready,fast,fallback);
+
+    // Lower the same source loop twice. Use the ordinary lowering for
+    // fallback, where each allocation, append and unwind remains observable.
+    int32 savedOrigins=origins;
+    int32 savedMembers=memberships;
+    int32 savedOpen=openCount;
+    label(fast);
+    localBatchFillLoop=0;
+    localBatchFillBase=base;
+    localBatchCloneBegin=start+5;
+    localBatchCloneEnd=shapeScopeEnd(start+5);
+    emitWhile();
+    localBatchCloneBegin=0;
+    localBatchCloneEnd=0;
+    localBatchFillBase=0;
+    int32 length=denseHeaderField(localBatchDirectory,1);
+    int32 count=batchScalar(localBatchFillLimit);
+    emitText("  store i32 ");
+    reg(count);
+    emitText(",ptr ");
+    reg(length);
+    emitText("\n");
+    branch(end);
+
+    origins=savedOrigins;
+    memberships=savedMembers;
+    openCount=savedOpen;
+    label(fallback);
+    cursor=start;
+    emitWhile();
+    branch(end);
+    return label(end);
+}
+
+// This loop slice admits one conditional field join and scalar steps. No
+// loop-local borrow can escape an iteration or introduce another field slot.
+bool fieldLoopInteger(int32 at) {
+    if (kinds[at]==2) { return true; }
+    int32 local=findLocal(at);
+    if (local<0) { return false; }
+    return integerBits(localType[local])>0;
+}
+
+int32 fieldLoopConditionEnd(int32 at) {
+    if (kinds[at]!=40) { return -1; }
+    if (named(at+1,"false") || named(at+1,"true")) {
+        if (kinds[at+2]==41) { return at+3; }
+        return -1;
+    }
+    int32 flag=at+1;
+    if (kinds[flag]==33) {
+        flag=flag+1;
+    }
+    if (kinds[flag]==1 && kinds[flag+1]==41) {
+        int32 local=findLocal(flag);
+        if (local>=0 && localType[local]==truth) { return flag+2; }
+    }
+    if (!fieldLoopInteger(at+1) || !fieldLoopInteger(at+3) || kinds[at+4]!=41) { return -1; }
+    int32 op=kinds[at+2];
+    if (op!=60 && op!=62 && op!=360 && op!=362 && op!=361 && op!=333) { return -1; }
+    return at+5;
+}
+
+int32 fieldLoopSteps(int32 at) {
+    int32 next=fieldJoinScalarEnd(at);
+    while (next>=0) {
+        at=next;
+        next=fieldJoinScalarEnd(at);
+    }
+    return at;
+}
+int32 carriedViewFunction=-1;
+int32 carriedViewLocal=-1;
+int32 carriedViewPointer=-1;
+int32 carriedViewAssignment=-1;
+bool carriedView(int32 local) {
+    return carriedViewFunction==activeFunction && carriedViewLocal==localName[local];
+}
+
+int32 readCarriedView(int32 local,int32 use) {
+    int32 origin=liveSite(local);
+    int32 pointer=fresh();
+    result(pointer);
+    emitText("load ptr, ptr ");
+    reg(carriedViewPointer);
+    emitText("\n");
+    includeOrigins(use,origin);
+    return viewAddress(use,pointer);
+}
+
+int32 writeCarriedView(int32 local) {
+    int32 from=ownedInit(localType[local]);
+    emitText("  store ptr ");
+    managedAddress(from);
+    emitText(", ptr ");
+    reg(carriedViewPointer);
+    emitText("\n");
+    need(59);
+    return 0;
+}
+// Admit a fresh iteration-local alias followed by one projected read. The
+// declaration still goes through the ordinary borrow checker.
+int32 fieldLoopAliasRead(int32 start,view<vector<int32>> source) {
+    int32 at=start;
+    bool explicit=named(at,"view");
+    if (explicit) {
+        if (kinds[at+1]!=60 || kinds[at+3]!=62) { return start; }
+        at=at+2;
+    }
+    int32 kind=resourceType(at);
+    if (!owns(kind) || !ordinary(kind)) { return start; }
+    int32 alias=at+1;
+    if (explicit) {
+        alias=alias+1;
+    }
+    if (kinds[alias]!=1 || kinds[alias+1]!=61) { return start; }
+    int32 rhs=alias+2;
+    if (!explicit && named(rhs,"view")) { rhs=rhs+1; }
+    else { if (!explicit && !shareSemantics(alias)) { return start; } }
+    int32 owner=findLocal(rhs);
+    if (owner<scopeBegin || localType[owner]!=kind || kinds[rhs+1]!=59) { return start; }
+    int32 read=rhs+2;
+    if (kinds[read]!=1 || kinds[read+1]!=61 || !sameName(read+2,alias) ||
+        kinds[read+3]!=46 || kinds[read+4]!=1) { return start; }
+    int32 dest=findLocal(read);
+    if (dest<0) { return start; }
+    int32 t=localType[dest];
+    if (t!=truth && t!=textType && integerBits(t)==0) { return start; }
+    int32 field=fieldJoinField(kind,read+4);
+    if (field<0) { return start; }
+    int32 stop=read+5;
+    if (denseVector(fieldType[field])) {
+        if (kinds[stop]!=91 || kinds[stop+1]!=2 || kinds[stop+2]!=93) { return start; }
+        stop=stop+3;
+    } else {
+        t=fieldType[field];
+        if (t!=truth && t!=textType && integerBits(t)==0) { return start; }
+    }
+    if (kinds[stop]!=59) { return start; }
+    source[0]=owner;
+    source.push(alias);
+    return stop+1;
+}
+
+int32 loopOwnerGeneration(int32 backing,int32 kind,int32 write) {
+    int32 saved=destructionToken;
+    destructionToken=write;
+    endLifetime(backing,kind);
+    destructionToken=saved;
+    int32 next=symbolicSite();
+    includeOrigins(next,backing);
+    addOrigin(next,symbolicSite());
+    return next;
+}
+
+int32 emitFieldWhile() {
+    if (blockDepth!=1 || catchDepth!=0 || breakTarget!=0) { return 0; }
+    int32 start=cursor;
+    int32 bodyToken=fieldLoopConditionEnd(start);
+    if (bodyToken<0 || kinds[bodyToken]!=123) { return 0; }
+    vector<int32> aliasOwner=[-1];
+    int32 prefix=fieldLoopSteps(bodyToken+1);
+    int32 choose=fieldLoopSteps(fieldLoopAliasRead(prefix,aliasOwner));
+    if (!named(choose,"if")) { return 0; }
+    int32 arms=fieldLoopConditionEnd(choose+1);
+    if (arms<0) { return 0; }
+    vector<int32> plan=[-1,-1,-1,-1,-1,-1];
+    vector<int32> bindings=new vector<int32>();
+    int32 last=scanFieldJoinArm(arms,plan,2,true,bindings);
+    if (last<0) { return 0; }
+    int32 alternateBody= -1;
+    if (named(last+1,"else")) { alternateBody=last+2; }
+    else { alternateBody=complementaryArm(choose+2,arms,last+1); }
+    if (alternateBody>=0) {
+        // Only the type of the optional head alias exists during preflight.
+        // Its actual origin is bound afresh when the loop body is lowered.
+        int32 locals=liveLocals;
+        if (aliasOwner.size()==2) { bindLocal(aliasOwner[1],localType[aliasOwner[0]]+1); }
+        last=scanFieldJoinArm(alternateBody,plan,3,true,bindings);
+        liveLocals=locals;
+        if (last<0 || named(last+1,"else")) { return 0; }
+    }
+    int32 finish=fieldLoopSteps(last+1);
+    if (plan[0]<scopeBegin || (aliasOwner[0]>=0 && aliasOwner[0]!=plan[0])) { return 0; }
+    int32 carry=-1;
+    int32 carryField=-1;
+    int32 carryAssignment=-1;
+    if (kinds[finish]!=125) {
+        if (kinds[finish]!=1 || kinds[finish+1]!=61 || kinds[finish+2]!=1 ||
+            kinds[finish+3]!=46 || kinds[finish+4]!=1 || kinds[finish+5]!=59) { return 0; }
+        carry=findLocal(finish);
+        if (carry<scopeBegin || !isBorrow(localType[carry]) || !denseVector(backingType(localType[carry])) ||
+            findLocal(finish+2)!=plan[0]) { return 0; }
+        carryField=fieldJoinField(localType[plan[0]],finish+4);
+        if (carryField<0 || fieldType[carryField]!=backingType(localType[carry])) { return 0; }
+        if (carriedViewFunction==activeFunction) { return 0; }
+        carryAssignment=finish+2;
+        finish=fieldLoopSteps(finish+6);
+        if (kinds[finish]!=125) { return 0; }
+    }
+
+    int32 owner=plan[0];
+    int32 field=plan[1];
+    if (field<0) {
+        if (carry>=0 || !prepareJoinedOwner(owner)) { return 0; }
+    }
+    int32 slot=joinAdoptionSlot(owner,field);
+    int32 backing=joinBacking(owner,slot);
+    int32 kind=localType[owner];
+    if (field>=0) {
+        kind=fieldType[field];
+    }
+    bool fromYes=plan[2]>=0 && plan[4]!=1 && !named(choose+2,"false");
+    bool fromNo=plan[3]>=0 && plan[5]!=1 && !named(choose+2,"true");
+    bool changes=(fromYes || fromNo) && !named(start+1,"false");
+    bool changesBackedge=changes && ((fromYes && plan[4]!=3) || (fromNo && plan[5]!=3));
+    int32 witness=plan[3];
+    if (fromYes) {
+        witness=plan[2];
+    }
+    if (carry>=0) {
+        int32 initial=liveSite(carry);
+        int32 across=symbolicSite();
+        includeOrigins(across,initial);
+        if (!named(start+1,"false")) { fieldOrigins(across,liveSite(owner),carryField); }
+        if (changes && mayAlias(across,backing)) { return error("loop-carried view may refer to replaced backing"); }
+        // This slot holds the source-level reference itself. Its validity
+        // remains a compile-time proof over the possible backing origins.
+        carriedViewFunction=activeFunction;
+        carriedViewLocal=localName[carry];
+        carriedViewPointer=fresh();
+        result(carriedViewPointer);
+        emitText("alloca ptr\n");
+        emitText("  store ptr ");
+        managedAddress(initial);
+        emitText(", ptr ");
+        reg(carriedViewPointer);
+        emitText("\n");
+        localStorage[carry]=across;
+    }
+    if (changesBackedge) {
+        // The same syntax site may allocate again on each backedge.
+        backing=loopOwnerGeneration(backing,kind,witness);
+        setJoinBacking(owner,slot,backing);
+    }
+    vector<int32> exitFacts=new vector<int32>();
+    saveFieldJoinFacts(exitFacts);
+
+    int32 test=fresh();
+    int32 body=fresh();
+    int32 exit=fresh();
+    int32 savedLocals=loopLocals;
+    branch(test);
+    label(test);
+    emitWhileTest(body,exit);
+    label(body);
+    breakTarget=exit;
+    continueTarget=test;
+    loopLocals=liveLocals;
+    fieldLoopJoinToken=arms;
+    fieldLoopJoinEnd=finish;
+    carriedViewAssignment=carryAssignment;
+    if (block()==0) { branch(test); }
+    fieldLoopJoinToken=-1;
+    fieldLoopJoinEnd=-1;
+    carriedViewAssignment=-1;
+    breakTarget=0;
+    continueTarget=0;
+    loopLocals=savedLocals;
+
+    // A terminal break can change the exit without changing any backedge.
+    applyFieldJoinFacts(exitFacts,false);
+    if (changes && !changesBackedge) { backing=loopOwnerGeneration(backing,kind,witness); }
+    setJoinBacking(owner,slot,backing);
+    label(exit);
+    return 1;
+}
+
+// Qualify lexical record views. Each binding and captured field has its own reaching definitions.
+bool iterStatementStart(int32 at) {
+    return kinds[at-1]==59 || kinds[at-1]==123 || kinds[at-1]==125;
+}
+
+bool iterFreshOwner(int32 at,int32 local) {
+    if (!iterStatementStart(at) || kinds[at+1]!=61) { return false; }
+    if (!named(at+2,"new")) {
+        // The loop may execute zero or many times. Require an isolated
+        // producer on every trip, without effectful argument expressions.
+        if (!independentResult(at+2,localType[local]) || !isolatedRecordResult(top(at+2))) { return false; }
+        int32 p=at+4;
+        int32 arg=0;
+        while (arg<paramCount[top(at+2)]) {
+            if (arg>0) {
+                if (kinds[p]!=44) {
+                    return false;
+                }
+                p=p+1;
+            }
+            if (kinds[p]!=2 && !named(p,"true") && !named(p,"false")) {
+                if (kinds[p]!=1) { return false; }
+                int32 input=findLocal(p);
+                if (input<0 || !guardScalar(localType[input])) { return false; }
+            }
+            arg=arg+1;
+            p=p+1;
+        }
+        return kinds[p]==41 && kinds[p+1]==59;
+    }
+    return
+    resourceType(at+3)==localType[local] && kinds[at+4]==40 && kinds[at+5]==41 && kinds[at+6]==59;
+}
+// Enclosing owners must still denote a live object whenever the loop
+// binds them again. A handler-restored source has its own CFG loan. For a
+// direct owner, admit scalar access, selections and verified replacement;
+// transfer, unproved calls and shadowing require another source proof.
+// Recover an exact owning directory for a pre-loop element borrow. Every
+// possible element origin must be represented by the same enclosing owner.
+// Imported or ambiguous directory identities retain the ordinary rejection.
+bool iterMemberLeaf(int32 root,int32 leaf) {
+    int32 i=0; while (i<memberships) {
+        if (parentSite[i]==root && hasOrigin(childSite[i],leaf)) { return true; }
+        i=i+1;
+    }
+    return false;
+}
+
+int32 iterDirectoryRoot(int32 source) {
+    int32 site=localStorage[source];
+    if (site==emptySite) {
+        return emptySite;
+    }
+    int32 root=emptySite;
+    int32 j=0;
+    while (j<memberships) {
+        if (parentSite[j]!=emptySite && mayAlias(childSite[j],site)) {
+            if (root!=emptySite && root!=parentSite[j]) { return emptySite; }
+            root=parentSite[j];
+        }
+        j=j+1;
+    }
+    if (root==emptySite) { return emptySite; }
+    int32 local=0;
+    while (local<liveLocals) {
+        if (localStorage[local]==root && owns(localType[local]) && directory(localType[local]) &&
+            owns(element(localType[local])) && element(localType[local])==backingType(localType[source])) {
+            bool leaves=false;
+            int32 i=0;
+            while (i<origins) {
+                if (originSite[i]==site) {
+                    leaves=true;
+                    if (!iterMemberLeaf(root,originLeaf[i])) {
+                        return emptySite;
+                    }
+                }
+                i=i+1;
+            }
+            if (leaves || iterMemberLeaf(root,site)) { return root; }
+        }
+        local=local+1;
+    }
+    return emptySite;
+}
+
+int32 iterLocalPlace(view<vector<int32>> locals,int32 local) {
+    int32 i=0;
+    while (i<locals.size()) {
+        if (locals[i]==local) {
+            return i;
+        }
+        i=i+1;
+    }
+    return -1;
+}
+
+bool iterSourceSurvives(int32 source,view<vector<int32>> locals,int32 open,int32 stop) {
+    if (isBorrow(localType[source])) {
+        if (savedLoan(source)>=0) { return true; }
+        if (iterDirectoryRoot(source)==emptySite) { return false; }
+    }
+    int32 name=localName[source];
+    int32 at=open+1;
+    while (at<stop) {
+        if (sameName(at,name)) {
+            if (kinds[at+1]==46) {
+                int32 field=fieldLookup(localType[source],at+2);
+                if (field<0 || !guardScalar(fieldType[field])) { return false; }
+            } else {
+                if (!(kinds[at-1]==61 && iterLocalPlace(locals,findLocal(at-2))>=0 && kinds[at+1]==59) &&
+                    iterPlannedField(at,backingType(localType[source]))<0 && !iterFreshOwner(at,source)) { return false; } }
+        }
+        at=at+1;
+    }
+    return true;
+}
+
+int32 iterFieldCapture(int32 local,int32 field) {
+    int32 i=0;
+    while (i<captures) {
+        if (captureOwner[i]==localStorage[local] && captureField[i]==field && captureValid[i]!=0) { return i; }
+        i=i+1;
+    }
+    return -1;
+}
+
+bool exactCaptureConstructor(int32 t,int32 f) {
+    if (!owns(t) || !ordinary(t) || recordFields(t)!=1 || f!=fieldStart(t)) { return false; }
+    int32 fn=constructorOf(t);
+    if (fn<0 || paramCount[fn]!=2 || fieldArgument[f]!=1 || !isBorrow(fieldType[f])) { return false; }
+    return kinds[constructorStart[fn]]==125 && constructorStart[fn]+1==bodyEnd[fn];
+}
+
+bool iterConstructorInput(int32 at,int32 kind) {
+    if (!named(at-3,"new") || kinds[at-1]!=40 || kinds[at+1]!=41) { return false; }
+    int32 t=resourceType(at-2);
+    if (!ordinary(t) || !owns(t)) { return false; }
+    int32 f=fieldStart(t);
+    return exactCaptureConstructor(t,f) && backingType(fieldType[f])==kind;
+}
+
+int32 iterPlannedField(int32 at,int32 kind) {
+    if (kinds[at-1]!=61 || kinds[at-3]!=46 || kinds[at+1]!=59 || !iterStatementStart(at-4)) { return -1; }
+    int32 local=findLocal(at-4);
+    if (local<scopeBegin || !owns(localType[local]) || !ordinary(localType[local])) {
+        return -1;
+    }
+    int32 f=fieldLookup(localType[local],at-2);
+    if (f<0 || !exactCaptureConstructor(localType[local],f) || backingType(fieldType[f])!=kind) { return -1; }
+    return iterFieldCapture(local,f);
+}
+// Refine a local value only when its entire set of uses establishes that
+// no call can write it indirectly. Stores start an unknown new version.
+bool iterPrivateFlag(int32 name) {
+    int32 at=bodyBegin[activeFunction]+1;
+    while (at<bodyEnd[activeFunction]) {
+        if (sameName(at,name) && at!=name) {
+            int32 left=at-1;
+            if (kinds[left]==33) {
+                left=left-1;
+            }
+            bool test=kinds[left]==40 && (named(left-1,"if") || named(left-1,"while")) && kinds[at+1]==41;
+            bool store=iterStatementStart(at) && kinds[at+1]==61;
+            bool rhs=kinds[left]==61 && kinds[at+1]==59;
+            if (!test && !store && !rhs) { return false; }
+        }
+        at=at+1;
+    }
+    return true;
+}
+
+int32 iterLocalGuard(int32 open,int32 stop) {
+    int32 at=open; while (at<stop) {
+        if ((named(at,"if") || named(at,"while")) && kinds[at+1]==40) {
+            int32 name=at+2;
+            if (kinds[name]==33) {
+                name=name+1;
+            }
+            if (kinds[name]==1 && kinds[name+1]==41) {
+                int32 local=findLocal(name);
+                if (local>=0 && localType[local]==truth && localName[local]!=loanFlag && iterPrivateFlag(localName[local])) {
+                    return localName[local];
+                }
+            }
+        }
+        at=at+1;
+    }
+    return -1;
+}
+int32 iterBaseLocals=0;
+int32 prepareIterBorrow(int32 start) {
+    if (iterLoan>=0 || breakTarget!=0 || catchDepth!=0) { return 0; }
+    int32 open=fieldLoopConditionEnd(start);
+    if (open<0 || kinds[open]!=123) { return 0; }
+    indexShapeScopes();
+    int32 stop=shapeScopeEnd(open);
+    int32 at=open+1;
+    vector<int32> locals=new vector<int32>();
+    while (at<stop) {
+        if (kinds[at]==1 && iterStatementStart(at) && kinds[at+1]==61 && kinds[at+2]==1 && kinds[at+3]==59) {
+            int32 local=findLocal(at);
+            int32 from=findLocal(at+2);
+            if (local>=scopeBegin && from>=0 && isBorrow(localType[local]) && ordinary(localType[local]) &&
+                backingType(localType[local])==backingType(localType[from]) && local!=from) {
+                if (iterLocalPlace(locals,local)<0) { locals.push(local); }
+            }
+        }
+        at=at+1;
+    }
+    // A captured view can be the only loop-carried place. In that
+    // case its source is an owner, with no independently mutable alias.
+    vector<int32> fields=new vector<int32>();
+    at=open+1; while (at<stop) {
+        if (kinds[at]==1 && kinds[at-1]==61 && kinds[at-3]==46 && kinds[at+1]==59) {
+            int32 owner=findLocal(at);
+            if (owner>=scopeBegin && boundedLocalRecord(localType[owner])) {
+                int32 cap=iterPlannedField(at,localType[owner]);
+                if (cap>=0 && iterLocalPlace(fields,cap)<0) { fields.push(cap); }
+            }
+        }
+        at=at+1;
+    }
+    if (locals.size()==0 && fields.size()==0) { return 0; }
+    // Even an unchanged name can still refer to the old object after a
+    // sibling is rebound. Register that name before widening its owner's slot.
+    at=open+1; while (at<stop) {
+        if (kinds[at]==1 && iterStatementStart(at) && kinds[at+1]==61) {
+            int32 owner=findLocal(at);
+            if (owner>=scopeBegin && owns(localType[owner]) && ordinary(localType[owner]) && iterFreshOwner(at,owner)) {
+                int32 j=scopeBegin; while (j<liveLocals) {
+                    if (isBorrow(localType[j]) && backingType(localType[j])==localType[owner] &&
+                        localStorage[j]!=emptySite && mayAlias(localStorage[j],localStorage[owner]) &&
+                        iterLocalPlace(locals,j)<0) { locals.push(j); }
+                    j=j+1;
+                }
+            }
+        }
+        at=at+1;
+    }
+    int32 limit=shapeScopeEnd(shapeScope(start));
+    vector<int32> inputs=new vector<int32>();
+    vector<int32> writes=new vector<int32>();
+    at=open+1; while (at<limit) {
+        int32 dst=findLocal(at);
+        if (kinds[at]==1 && iterLocalPlace(locals,dst)>=0) {
+            int32 cap=iterPlannedField(at,backingType(localType[dst]));
+            if (cap>=0) {
+                int32 i=0;
+                while (i<fields.size() && fields[i]!=cap) {
+                    i=i+1;
+                }
+                if (i==fields.size()) { fields.push(cap); }
+            }
+        }
+        at=at+1;
+    }
+    at=open+1; while (at<limit) {
+        if (at<stop && named(at,"for")) { return 0; }
+        int32 dst=findLocal(at);
+        if (kinds[at]==1 && iterLocalPlace(locals,dst)>=0) {
+            int32 kind=backingType(localType[dst]);
+            if (at<stop && kinds[at-1]==61 && kinds[at+1]==59 && iterStatementStart(at-2) &&
+                iterLocalPlace(locals,findLocal(at-2))>=0) {
+                at=at+1;
+                continue;
+            }
+            if (kinds[at-1]==40 && kinds[at-2]==1 && kinds[at+1]==41 &&
+                findLocal(at-2)<0 && ioKind(at-2)==0 && checkedScalarVisit(top(at-2),kind)) {
+                at=at+1;
+                continue;
+            }
+            if (preservingRecordOperand(at,kind) || iterPlannedField(at,kind)>=0 || iterConstructorInput(at,kind)) {
+                at=at+1;
+                continue;
+            }
+            if (kinds[at+1]==46) {
+                int32 field=fieldLookup(localType[dst],at+2);
+                if (field<0 || !guardScalar(fieldType[field])) { return 0; }
+            } else {
+                if (at>=stop || !iterStatementStart(at) || kinds[at+1]!=61 || kinds[at+2]!=1 || kinds[at+3]!=59) { return 0; }
+                int32 from=findLocal(at+2);
+                if (from<0 || from==dst || backingType(localType[from])!=kind || (iterLocalPlace(locals,from)<0 && !iterSourceSurvives(from,locals,open,stop))) { return 0; }
+                if (isBorrow(localType[from]) && iterLocalPlace(locals,from)<0 && savedLoan(from)<0) { inputs.push(from); }
+            }
+        }
+        if (at<stop && kinds[at]==1 && kinds[at+1]==61 && iterStatementStart(at)) {
+            int32 owner=findLocal(at);
+            if (owner>=0 && owns(localType[owner]) && ordinary(localType[owner])) {
+                if (owner<scopeBegin || !boundedLocalRecord(localType[owner]) || !iterFreshOwner(at,owner) ||
+                    !iterSourceSurvives(owner,locals,open,stop) || !canPrepareJoinedOwner(owner)) { return 0; }
+                // A pre-existing plain view has no CFG interval. Do not
+                // widen its backing over a back-edge without checking it.
+                int32 j=0; while (j<liveLocals) {
+                    if (iterLocalPlace(locals,j)<0 && isBorrow(localType[j]) && localStorage[j]!=emptySite &&
+                        mayAlias(localStorage[j],localStorage[owner])) { return 0; }
+                    j=j+1;
+                }
+                int32 c=0; while (c<captures) {
+                    if (captureValid[c]!=0 && mayAlias(captureTarget[c],localStorage[owner])) {
+                        int32 p=0;
+                        while (p<fields.size() && fields[p]!=c) {
+                            p=p+1;
+                        }
+                        if (p==fields.size()) { return 0; }
+                    }
+                    c=c+1;
+                }
+                // A directory elsewhere in the frame need not own this record.
+                // Refuse an untracked element or descriptor alias of this owner.
+                int32 entry=0;
+                while (entry<memberships) {
+                    if (parentSite[entry]!=emptySite &&
+                        (mayAlias(localStorage[owner],parentSite[entry]) || mayAlias(localStorage[owner],childSite[entry]))) { return 0; }
+                    entry=entry+1;
+                }
+                writes.push(at);
+            }
+        }
+        at=at+1;
+    }
+    int32 j=0; while (j<writes.size()) {
+        int32 owner=findLocal(writes[j]);
+        prepareJoinedOwner(owner);
+        iterWrites.push(writes[j]+2);
+        j=j+1;
+    }
+    loanGraph=true;
+    loanFlag=stableLoanFlag(activeFunction);
+    iterGuardName=iterLocalGuard(open,stop);
+    j=0; while (j<inputs.size()) {
+        int32 from=inputs[j];
+        if (savedLoan(from)<0) {
+            int32 site=liveSite(from);
+            int32 dir=iterDirectoryRoot(from);
+            localStorage[from]=emptySite;
+            rememberBindingExpiry(from,localName[from]);
+            startBoundLoan(localName[from],site,dir, -1);
+        }
+        j=j+1;
+    }
+    iterBaseLocals=liveLocals;
+    iterLimit=stop;
+    iterLoan=loanNames.size();
+    if (locals.size()==0) {
+        // Slot zero anchors the event graph. No source name can resolve
+        // to the while token and no pointer is allocated in the program.
+        iterPointers.push(0);
+        startBoundLoan(start,captureTarget[fields[0]],captureTarget[fields[0]], -1);
+    }
+    j=0; while (j<locals.size()) {
+        int32 dst=locals[j];
+        int32 name=localName[dst];
+        int32 previous=savedLoan(dst);
+        int32 initial=emptySite;
+        int32 root=emptySite;
+        if (previous>=0) {
+            initial=readLoan(previous,name);
+            root=loanRoots[previous];
+        } else {
+            initial=liveSite(dst);
+            root=initial;
+        }
+        int32 slot=fresh();
+        iterPointers.push(slot);
+        result(slot);
+        emitText("alloca ptr\n");
+        localStorage[dst]=emptySite;
+        rememberBindingExpiry(dst,name);
+        startBoundLoan(name,initial,root, -1);
+        defineIterLoan(j, -1,initial,root);
+        j=j+1;
+    }
+    j=0; while (j<fields.size()) {
+        int32 c=fields[j];
+        int32 bound=captureBoundAt[c];
+        newIterCapture(captureOwner[c],captureField[c], -1,captureTarget[c]);
+        iterBoundAt[iterBoundAt.size()-1]=bound;
+        j=j+1;
+    }
+    return 1;
+}
+
+bool iterOwnerWrite(int32 at) {
+    int32 j=0;
+    while (j<iterWrites.size()) {
+        if (iterWrites[j]==at) {
+            return true;
+        }
+        j=j+1;
+    }
+    return false;
+}
+
+int32 writeIterBorrow(int32 local) {
+    int32 from=findLocal(cursor);
+    if (from<0 || from>=iterBaseLocals || from==local || kinds[cursor+1]!=59 ||
+        backingType(localType[from])!=backingType(localType[local])) { return error("loop borrow requires a live enclosing source"); }
+    int32 parent=savedLoan(from);
+    int32 site=emptySite;
+    int32 root=emptySite;
+    if (parent>=0) {
+        site=readLoan(parent,cursor);
+        root=loanRoots[parent];
+    } else {
+        site=binding(cursor);
+        root=site;
+    }
+    defineIterLoan(iterBinding(savedLoan(local)),iterBinding(parent),site,root);
+    cursor=cursor+1;
+    need(59);
+    return 0;
+}
+
+// The tail contains only distinct alias = freshLocal assignments. Each
+// iteration either publishes all of them or none. Per-owner cleanup remains
+// in construction order even if the assignments appear in another order.
+int32 loopPublish= -1;
+int32 loopPublishExit= -1;
+int32 loopPublishCount=0;
+vector<int32> publishedName=new vector<int32>();
+vector<int32> publishedSite=new vector<int32>();
+vector<int32> publishedCleanup=new vector<int32>();
+int32 commitLoopLocal(int32 dst) {
+    int32 i=0;
+    while (i<loopPublishCount && publishedName[i]!=cursor) { i=i+1; }
+    int32 source=findLocal(cursor);
+    if (i==loopPublishCount || dst!=findLocal(cursor-2) || source<loopLocals || blockDepth!=2 ||
+        localType[source]+1!=localType[dst] || liveSite(source)!=publishedSite[i] ||
+        joinedOwner(source) || cleanupByName(localName[source])>=0 ||
+        !extendStack(publishedSite[i])) { return error("loop assignment requires a fresh local owner"); }
+    cursor=cursor+1;
+    need(59);
+    localStorage[source]=emptySite;
+    loopPublish=loopPublish+4;
+    i=0;
+    while (i<loopPublishCount) {
+        if (publishedName[i]==loopPublish) { return 0; }
+        i=i+1;
+    }
+    int32 j=loopLocals;
+    while (j<liveLocals) {
+        if (localStorage[j]!=emptySite && managedType(localType[j])) {
+            return error("unpublished loop owner needs a separate cleanup plan");
+        }
+        j=j+1;
+    }
+    // All constructions succeeded. Retire the previous generation in
+    // reverse declaration order before reusing any of its slots.
+    i=loopPublishCount;
+    while (i>0) {
+        i=i-1;
+        if (publishedCleanup[i]>=0) {
+            releaseSite(publishedCleanup[i],backingType(localType[findLocal(publishedName[i]-2)]));
+            extendedStack[storageIndex(publishedSite[i])]=2;
+        }
+    }
+    continueTarget=loopPublishExit;
+    breakTarget=loopPublishExit;
+    loopPublish= -1;
+    return 0;
+}
+
+int32 loopAddress(int32 site,int32 initial,int32 entry,int32 commit,int32 back,int32 skip) {
+    emitText("  ");
+    managedAddress(site);
+    emitText(" = phi ptr [");
+    managedAddress(initial);
+    emitText(", %b");
+    emitNumber(entry);
+    emitText("], [");
+    managedAddress(commit);
+    emitText(", %b");
+    emitNumber(back);
+    emitText("], [");
+    managedAddress(site);
+    emitText(", %b");
+    emitNumber(skip);
+    return emitText("]\n");
+}
+
+int32 loopStackSlot(int32 t) {
+    int32 slot=symbolicSite();
+    emitText("  ");
+    managedAddress(slot);
+    emitText(" = alloca ");
+    storageType(t);
+    emitText("\n");
+    return slot;
+}
+
+int32 promoteLoopLocals(int32 stop,int32 write,bool exits,view<vector<int32>> names,view<vector<int32>> sites) {
+    int32 oldLocals=loopLocals;
+    int32 head=fresh();
+    int32 body=fresh();
+    int32 unchanged=fresh();
+    int32 commit=fresh();
+    int32 skip=fresh();
+    int32 active=0;
+    int32 i=0;
+    loopPublish=write+2;
+    loopPublishExit=commit;
+    loopPublishCount=names.size();
+    vector<int32> slots=new vector<int32>();
+    while (i<loopPublishCount) {
+        planPut(publishedName,i,names[i]);
+        planPut(publishedSite,i,sites[i]);
+        planPut(publishedCleanup,i,-1);
+        if (!exits) {
+            int32 t=backingType(localType[findLocal(names[i]-2)]);
+            // constructStorage emits a placement edge. Finish every such edge
+            // before recording the loop predecessor for the phi nodes.
+            slots.push(loopStackSlot(t));
+            slots.push(loopStackSlot(t));
+            int32 location=symbolicSite();
+            constructStorage(location,t);
+            extendedStack[storageIndex(location)]=2;
+            slots.push(location);
+        }
+        i=i+1;
+    }
+    int32 entry=lastLabel;
+    branch(head);
+    label(head);
+    if (!exits) {
+        // One predecessor test for the group. Each object has a selected
+        // address and a spare slot for its next, potentially throwing, ctor.
+        active=fresh();
+        emitText("  ");
+        reg(active);
+        emitText(" = phi i1 [false, %b");
+        emitNumber(entry);
+        emitText("], [true, %b");
+        emitNumber(commit);
+        emitText("], [");
+        reg(active);
+        emitText(", %b");
+        emitNumber(skip);
+        emitText("]\n");
+        i=0;
+        while (i<loopPublishCount) {
+            int32 dst=findLocal(names[i]-2);
+            int32 initial=localStorage[dst];
+            int32 t=backingType(localType[dst]);
+            int32 marker=names[i]-1;
+            int32 selected=slots[3*i+2];
+            int32 spare=symbolicSite();
+            loopAddress(selected,initial,entry,sites[i],commit,skip);
+            loopAddress(sites[i],slots[3*i],entry,spare,commit,skip);
+            loopAddress(spare,slots[3*i+1],entry,sites[i],commit,skip);
+            includeOrigins(selected,initial);
+            includeOrigins(selected,sites[i]);
+            localStorage[dst]=selected;
+            bindLocal(marker,t);
+            localStorage[liveLocals-1]=selected;
+            saveEdgeCleanup(marker,selected,active);
+            publishedCleanup[i]=ownerCleanupSite(liveLocals-1);
+            i=i+1;
+        }
+    }
+    emitWhileTest(body,unchanged);
+    label(body);
+    breakTarget=unchanged;
+    continueTarget=skip;
+    loopLocals=liveLocals;
+    int32 done=block();
+    if (loopPublish>=0 || cursor!=stop+1) { return error("loop promotion requires a final commit"); }
+    if (done==0) { branch(commit); }
+    breakTarget=0;
+    continueTarget=0;
+    loopLocals=oldLocals;
+    label(skip);
+    branch(head);
+    if (!exits) {
+        label(commit);
+        branch(head);
+        label(unchanged);
+    } else {
+        int32 end=fresh();
+        label(unchanged);
+        branch(end);
+        label(commit);
+        branch(end);
+        label(end);
+        active=fresh();
+        emitText("  ");
+        reg(active);
+        emitText(" = phi i1 [true, %b");
+        emitNumber(commit);
+        emitText("], [false, %b");
+        emitNumber(unchanged);
+        emitText("]\n");
+        i=0;
+        while (i<loopPublishCount) {
+            int32 dst=findLocal(names[i]-2);
+            int32 marker=names[i]-1;
+            int32 selected=joinReleaseSite(sites[i],localStorage[dst],commit,unchanged,active);
+            stackedChoice.push(selected);
+            localStorage[dst]=selected;
+            bindLocal(marker,backingType(localType[dst]));
+            localStorage[liveLocals-1]=sites[i];
+            saveEdgeCleanup(marker,sites[i],active);
+            i=i+1;
+        }
+    }
+    return 1;
+}
+
+int32 loopLocalTarget(int32 write) {
+    if (kinds[write]!=1 || kinds[write+1]!=61 || kinds[write+2]!=1 ||
+        kinds[write+3]!=59 || !iterStatementStart(write)) { return -1; }
+    int32 dst=findLocal(write);
+    if (dst<scopeBegin || !isBorrow(localType[dst]) || savedLoan(dst)>=0 ||
+        findLocal(write+2)>=0 || localStorage[dst]==emptySite) { return -1; }
+    int32 t=backingType(localType[dst]);
+    if (!scalarLocalRecord(t) || exactLocalOwner(dst,t,localStorage[dst])<0 ||
+        storageIndex(localStorage[dst])<0) { return -1; }
+    return dst;
+}
+
+int32 planLoopLocal(int32 start) {
+    if (blockDepth!=1 || catchDepth!=0 || breakTarget!=0 || iterLoan>=0 ||
+        loanDepth!=0 || pendingHandles.size()!=0 || !shareSemantics(start)) { return 0; }
+    int32 open=fieldLoopConditionEnd(start);
+    if (open<0 || kinds[open]!=123) { return 0; }
+    int32 stop=visitorClose(open,bodyEnd[activeFunction]-1);
+    if (stop<open+10) { return 0; }
+    int32 limit=stop;
+    bool exits=named(stop-2,"break");
+    if (exits || named(stop-2,"continue")) { limit=limit-2; }
+    int32 write=limit;
+    while (write>=open+5 && loopLocalTarget(write-4)>=0) {
+        write=write-4;
+        int32 j=write+4;
+        while (j<limit) {
+            if (sameName(write,j) || sameName(write+2,j+2)) { return 0; }
+            j=j+4;
+        }
+    }
+    if (write==limit) { return 0; }
+    vector<int32> names=new vector<int32>();
+    vector<int32> sites=new vector<int32>();
+    int32 at=open+1;
+    int32 depth=0;
+    while (at<write) {
+        if (kinds[at]==123) { depth=depth+1; }
+        if (kinds[at]==125) { depth=depth-1; }
+        if (named(at,"while") || named(at,"for") || named(at,"try") || named(at,"run") ||
+            named(at,"transfer") || (named(at,"new") && (sites.size()==0 || sites[sites.size()-1]!=at))) { return 0; }
+        if (kinds[at]==1 && kinds[at-1]!=46) {
+            int32 local=findLocal(at);
+            bool matched=false;
+            int32 j=write;
+            while (j<limit) {
+                int32 dst=findLocal(j);
+                int32 t=backingType(localType[dst]);
+                if (sameName(at,j+2)) {
+                    if (depth==0 && kinds[at+1]==61 && named(at+2,"new") &&
+                        resourceType(at-1)==t && iterStatementStart(at-1)) {
+                        if (findName(names,0,at)>=0) { return 0; }
+                        names.push(j+2);
+                        sites.push(at+2);
+                    } else {
+                        if (findName(names,0,at)<0 || kinds[at+1]!=46 || fieldJoinField(t,at+2)<0) {
+                            return 0;
+                        }
+                    }
+                }
+                if (local==dst && kinds[at+1]==46 && fieldJoinField(t,at+2)>=0) { matched=true; }
+                j=j+4;
+            }
+            if (local>=0 && managedType(localType[local]) && !matched) { return 0; }
+        }
+        at=at+1;
+    }
+    if (names.size()*4!=limit-write || depth!=0) { return 0; }
+    int32 i=0;
+    while (i<names.size()) {
+        if (!extendStack(localStorage[findLocal(names[i]-2)])) { return 0; }
+        i=i+1;
+    }
+    return promoteLoopLocals(stop,write,exits,names,sites);
+}
+// Conditional promotion. Each write owns a finite choice of addresses.
+// The seed remains owned by its original binding. A successful publication
+// transfers cleanup from the temporary to the selected slot. Keep the plan
+// until placement has emitted the last exceptional cleanup for this function.
+vector<int32> carryWrites=new vector<int32>();
+vector<int32> carryLocals=new vector<int32>();
+vector<int32> carrySites=new vector<int32>();
+vector<int32> carrySeeds=new vector<int32>();
+vector<int32> carrySlots=new vector<int32>();
+vector<int32> carryFirst=new vector<int32>();
+vector<int32> carrySecond=new vector<int32>();
+vector<int32> carrySeen=new vector<int32>();
+int32 carryBase= -1;
+int32 carryCounter= -1;
+int32 carrySpare= -1;
+int32 resetCarryPlan() {
+    carryBase= -1;
+    carryCounter= -1;
+    carrySpare= -1;
+    carryWrites.clear();
+    carryLocals.clear();
+    carrySites.clear();
+    carrySeeds.clear();
+    carrySlots.clear();
+    carryFirst.clear();
+    carrySecond.clear();
+    carrySeen.clear();
+    return 0;
+}
+
+int32 carryDestination(int32 local) {
+    int32 i=carryBase;
+    while (i>=0 && i<carryLocals.size()) {
+        if (carryLocals[i]==local) { return i; }
+        i=i+1;
+    }
+    return -1;
+}
+
+int32 carryDifference(int32 a,int32 b) {
+    int32 test=fresh();
+    result(test);
+    emitText("icmp ne ptr ");
+    managedAddress(a);
+    emitText(", ");
+    managedAddress(b);
+    emitText("\n");
+    return test;
+}
+// Only two names can outlive an iteration. Select storage distinct
+// from both, even if both currently select the very same object.
+int32 freeCarrySlot(int32 a,int32 b,int32 slot) {
+    int32 x=carryDifference(a,slot);
+    int32 y=carryDifference(b,slot);
+    int32 test=fresh();
+    result(test);
+    emitText("and i1 ");
+    reg(x);
+    emitText(", ");
+    reg(y);
+    emitText("\n");
+    return test;
+}
+
+int32 startCarryObject(int32 site,int32 t) {
+    int32 i=carryBase;
+    while (i>=0 && i<carrySites.size()) {
+        if (carrySites[i]==site) {
+            extendedStack[storageIndex(site)]=2;
+            if (carryCounter>=0) {
+                int32 index=batchScalar(carryCounter);
+                int32 offset=fresh();
+                result(offset);
+                emitText("sub i32 ");
+                reg(index);
+                emitText(", 1\n");
+                emitText("  ");
+                managedAddress(site);
+                emitText(" = getelementptr ");
+                storageType(t);
+                emitText(", ptr ");
+                managedAddress(carryFirst[i]);
+                emitText(", i32 ");
+                reg(offset);
+                return emitText("\n");
+            }
+            int32 prior=loadJoinedOwner(carrySlots[i],symbolicSite());
+            if (carrySpare>=0) {
+                int32 other=loadJoinedOwner(carrySlots[i+1],symbolicSite());
+                int32 firstFree=freeCarrySlot(prior,other,carryFirst[i]);
+                int32 secondFree=freeCarrySlot(prior,other,carrySecond[i]);
+                int32 fallback=fresh();
+                result(fallback);
+                emitText("select i1 ");
+                reg(secondFree);
+                emitText(", ptr ");
+                managedAddress(carrySecond[i]);
+                emitText(", ptr ");
+                managedAddress(carrySpare);
+                emitText("\n");
+                emitText("  ");
+                managedAddress(site);
+                emitText(" = select i1 ");
+                reg(firstFree);
+                emitText(", ptr ");
+                managedAddress(carryFirst[i]);
+                emitText(", ptr ");
+                reg(fallback);
+                return emitText("\n");
+            }
+            int32 useFirst=carryDifference(prior,carryFirst[i]);
+            emitText("  ");
+            managedAddress(site);
+            emitText(" = select i1 ");
+            reg(useFirst);
+            emitText(", ptr ");
+            managedAddress(carryFirst[i]);
+            emitText(", ptr ");
+            managedAddress(carrySecond[i]);
+            return emitText("\n");
+        }
+        i=i+1;
+    }
+    return 0;
+}
+
+int32 dropCarryUnless(int32 site,int32 keep,int32 t) {
+    if (boundedLocalRecord(t)) { return 0; }
+    int32 retire=fresh();
+    int32 done=fresh();
+    conditional(carryDifference(site,keep),retire,done);
+    label(retire);
+    dropKnownPayload(site,t);
+    branch(done);
+    label(done);
+    return 0;
+}
+
+bool carryCleanup(int32 site,int32 t) {
+    int32 i=0;
+    while (i<carrySlots.size()) {
+        if (site==carrySlots[i] || site==carrySites[i]) {
+            if (!boundedLocalRecord(t)) {
+                int32 current=loadJoinedOwner(carrySlots[i],symbolicSite());
+                if (site==carrySlots[i]) { dropCarryUnless(current,carrySeeds[i],t); }
+                else { dropCarryUnless(site,current,t); }
+            }
+            return true;
+        }
+        i=i+1;
+    }
+    return false;
+}
+
+int32 carryCommit(int32 i) {
+    int32 dst=carryLocals[i];
+    while (i<carryLocals.size() && (carryLocals[i]!=dst || cursor!=carryWrites[i]+2)) { i=i+1; }
+    if (i==carryLocals.size()) { return error("unproved publication of a loop object"); }
+    int32 source=findLocal(cursor);
+    if (cursor!=carryWrites[i]+2 || source<loopLocals || localStorage[source]!=carrySites[i] ||
+        !owns(localType[source]) || localType[source]!=backingType(localType[carryLocals[i]])) {
+        return error("loop assignment requires its live, freshly constructed owner");
+    }
+    int32 t=localType[source];
+    if (!boundedLocalRecord(t)) {
+        int32 previous=loadJoinedOwner(carrySlots[i],symbolicSite());
+        dropCarryUnless(previous,carrySeeds[i],t);
+    }
+    publishJoinedOwner(carrySlots[i],carrySites[i]);
+    carrySeen[i]=1;
+    cursor=cursor+1;
+    need(59);
+    return 0;
+}
+
+int32 emitCarryBody() {
+    int32 savedBreak=breakTarget;
+    int32 savedNext=continueTarget;
+    int32 savedLocals=loopLocals;
+    int32 head=fresh();
+    int32 body=fresh();
+    int32 end=fresh();
+    branch(head);
+    label(head);
+    emitWhileTest(body,end);
+    label(body);
+    breakTarget=end;
+    continueTarget=head;
+    loopLocals=liveLocals;
+    int32 done=block();
+    if (done==0) {
+        branch(head);
+    }
+    breakTarget=savedBreak;
+    continueTarget=savedNext;
+    loopLocals=savedLocals;
+    label(end);
+    return 0;
+}
+// A single construction may flow to several independently rebound names.
+// A counted loop gives each generation a distinct slot in a lexical region.
+// Prove the trip bound from the actual local initialization and sole update.
+// No owned children or cleanup hooks may be postponed by this choice.
+int32 carryRegionBound(int32 start,int32 open,int32 stop,view<vector<int32>> writes) {
+    if (start<6 || open!=start+5 || kinds[start+2]!=60 || kinds[start+3]!=2 ||
+        ends[start+3]-starts[start+3]>2 || !named(start-6,"int32") || kinds[start-5]!=1 ||
+        kinds[start-4]!=61 || !named(start-3,"0") || kinds[start-2]!=59) { return 0; }
+    int32 name=start+1;
+    int32 local=findLocal(name);
+    if (local<scopeBegin || localName[local]!=start-5 || localType[local]!=scalar ||
+        !sameName(open+1,name) || kinds[open+2]!=61 || !sameName(open+3,name) ||
+        kinds[open+4]!=43 || !named(open+5,"1") || kinds[open+6]!=59) { return 0; }
+    int32 count=checkedNumber(start+3);
+    if (count<1 || count>64) { return 0; }
+    int32 at=open+7;
+    while (at<stop) {
+        if (kinds[at]==1 && sameName(at,name)) {
+            bool compare=kinds[at-1]==40 && named(at-2,"if") &&
+            (kinds[at+1]==361 || kinds[at+1]==333 || kinds[at+1]==60 || kinds[at+1]==62);
+            if (!compare && !(kinds[at-1]==61 && kinds[at+1]==59)) { return 0; }
+        }
+        at=at+1;
+    }
+    int32 j=0;
+    int32 budget=512;
+    while (j<writes.size()) {
+        int32 t=backingType(localType[findLocal(writes[j])]);
+        if (!boundedLocalRecord(t)) { return 0; }
+        budget=budget-count*recordFields(t);
+        if (budget<0) {
+            return 0;
+        }
+        j=j+1;
+    }
+    return count;
+}
+
+int32 emitCarryPlan(view<vector<int32>> writes,view<vector<int32>> sites,int32 bound,int32 counter) {
+    carryBase=carrySlots.size();
+    if (bound>0) { carryCounter=counter; }
+    int32 j=0;
+    while (j<writes.size()) {
+        int32 dst=findLocal(writes[j]);
+        int32 t=backingType(localType[dst]);
+        int32 seed=localStorage[dst];
+        int32 existing=carryDestination(dst);
+        int32 slot=symbolicSite();
+        if (existing>=0) { slot=carrySlots[existing]; }
+        else {
+            constructStorage(slot,t);
+            extendedStack[storageIndex(slot)]=2;
+            emitText("  ");
+            managedAddress(slot);
+            emitText(" = alloca ptr\n");
+            publishJoinedOwner(slot,seed);
+        }
+        carrySlots.push(slot);
+        carrySites.push(sites[j]);
+        carryLocals.push(dst);
+        carrySeeds.push(seed);
+        carryWrites.push(writes[j]);
+        carrySeen.push(0);
+        if (bound<0) {
+            if (j==0) {
+                carryFirst.push(loopStackSlot(t));
+                carrySecond.push(loopStackSlot(t));
+                carrySpare=loopStackSlot(t);
+            } else {
+                carryFirst.push(carryFirst[carryBase]);
+                carrySecond.push(carrySecond[carryBase]);
+            }
+        } else {
+            if (bound>0) {
+                int32 region= -1;
+                if (j>0 && sites[j-1]==sites[j]) { region=carryFirst[carryFirst.size()-1]; }
+                else {
+                    region=symbolicSite();
+                    emitText("  ");
+                    managedAddress(region);
+                    emitText(" = alloca ");
+                    storageType(t);
+                    emitText(", i32 ");
+                    emitNumber(bound);
+                    emitText("\n");
+                }
+                carryFirst.push(region);
+                carrySecond.push(-1);
+            } else {
+                carryFirst.push(loopStackSlot(t));
+                carrySecond.push(loopStackSlot(t));
+                if (existing<0) {
+                    bindLocal(writes[j]+1,t);
+                    localStorage[liveLocals-1]=slot;
+                }
+            } }
+        j=j+1;
+    }
+    emitCarryBody();
+    int32 i=carryBase;
+    carryBase= -1;
+    carryCounter= -1;
+    carrySpare= -1;
+    while (i<carrySlots.size()) {
+        if (carrySeen[i]==0) { return error("unresolved loop ownership transition"); }
+        int32 selected=localStorage[carryLocals[i]];
+        if (selected==carrySeeds[i]) {
+            selected=loadJoinedOwner(carrySlots[i],symbolicSite());
+            constructStorage(selected,backingType(localType[carryLocals[i]]));
+            extendedStack[storageIndex(selected)]=2;
+            includeOrigins(selected,carrySeeds[i]);
+            localStorage[carryLocals[i]]=selected;
+        }
+        includeOrigins(selected,carrySites[i]);
+        i=i+1;
+    }
+    return 1;
+}
+// Two writes to one selection can share cleanup only if no path can take
+// both before the iteration ends. Prove that at an enclosing if/else.
+bool disjointCarryArms(int32 open,int32 stop,int32 a,int32 b) {
+    int32 at=open+1;
+    while (at<a && at<b) {
+        if (named(at,"if") && kinds[at+1]==40) {
+            int32 brace=at+2;
+            int32 depth=1;
+            while (brace<stop && depth>0) {
+                if (kinds[brace]==40) { depth=depth+1; }
+                if (kinds[brace]==41) { depth=depth-1; }
+                brace=brace+1;
+            }
+            if (brace>at && brace<a && brace<b && kinds[brace]==123) {
+                int32 end=visitorClose(brace,stop);
+                if (end>brace && end+2<stop && named(end+1,"else") && kinds[end+2]==123) {
+                    int32 last=visitorClose(end+2,stop);
+                    if ((a<end && b>end+2 && b<last) || (b<end && a>end+2 && a<last)) { return true; }
+                }
+            }
+        }
+        at=at+1;
+    }
+    return false;
+}
+// Prove one fresh construction per iteration and exclude any escaping
+// address other than the declared selection. Scalar fields cannot retain
+// a previous generation. Calls may throw between any two publications.
+int32 planConditionalCarry(int32 start) {
+    if (blockDepth!=1 || catchDepth!=0 || breakTarget!=0 || iterLoan>=0 ||
+        loanDepth!=0 || pendingHandles.size()!=0 || !shareSemantics(start)) { return 0; }
+    int32 open=fieldLoopConditionEnd(start);
+    if (open<0 || kinds[open]!=123) { return 0; }
+    int32 stop=visitorClose(open,bodyEnd[activeFunction]-1);
+    if (stop<open+10) { return 0; }
+    while (named(open+1,"while")) {
+        int32 inner=fieldLoopConditionEnd(open+2);
+        if (inner<0 || kinds[inner]!=123 || visitorClose(inner,stop)!=stop-1) { return 0; }
+        open=inner;
+        stop=stop-1;
+    }
+    bool overlap=false;
+    vector<int32> writes=new vector<int32>();
+    vector<int32> sites=new vector<int32>();
+    int32 at=open+1;
+    int32 depth=0;
+    while (at<stop) {
+        if (kinds[at]==123) { depth=depth+1; }
+        if (kinds[at]==125) { depth=depth-1; }
+        if (kinds[at]==1) {
+            if (named(at,"while") || named(at,"try") || named(at,"for") ||
+                named(at,"transfer") || named(at,"run")) { return 0; }
+            if (named(at,"new")) {
+                if (depth!=0 || at<open+4 || kinds[at-1]!=61 || kinds[at-2]!=1 ||
+                    kinds[at-3]!=1 || !iterStatementStart(at-3)) { return 0; }
+                int32 j=at+1;
+                int32 found= -1;
+                while (j+3<stop) {
+                    if (kinds[j+2]==1 && sameName(j+2,at-2) && loopLocalTarget(j)>=0) {
+                        if (resourceType(at-3)!=backingType(localType[findLocal(j)])) { return 0; }
+                        int32 prior=0;
+                        while (prior<writes.size()) {
+                            if (sameName(writes[prior],j) && !disjointCarryArms(open,stop,writes[prior],j)) { return 0; }
+                            prior=prior+1;
+                        }
+                        if (found>=0) { overlap=true; }
+                        found=j;
+                        sites.push(at);
+                        writes.push(j);
+                    }
+                    j=j+1;
+                }
+                if (found<0) { return 0; }
+            }
+        }
+        at=at+1;
+    }
+    if (writes.size()==0 || depth!=0) { return 0; }
+    at=open+1;
+    while (at<stop) {
+        if (kinds[at]==1 && kinds[at-1]!=46) {
+            int32 local=findLocal(at);
+            bool allowed=local<0 || !managedType(localType[local]);
+            bool isTemp=false;
+            bool allowedTemp=false;
+            int32 j=0;
+            while (j<writes.size()) {
+                int32 write=writes[j];
+                int32 dst=findLocal(write);
+                bool temp=sameName(at,sites[j]-2);
+                if (temp || local==dst) {
+                    bool field=kinds[at+1]==46 && fieldJoinField(backingType(localType[dst]),at+2)>=0 && kinds[at+3]!=40;
+                    if (temp) {
+                        isTemp=true;
+                        if (at==sites[j]-2 || at==write+2 || field) { allowedTemp=true; }
+                    }
+                    if (local==dst && (field || at==write)) { allowed=true; }
+                }
+                j=j+1;
+            }
+            if (!allowed || (isTemp && !allowedTemp)) { return 0; }
+        }
+        at=at+1;
+    }
+    int32 j=0;
+    while (j<writes.size()) {
+        if (!extendStack(localStorage[findLocal(writes[j])])) { return 0; }
+        j=j+1;
+    }
+    int32 bound=0;
+    if (overlap) {
+        // Prefer direct indexing when a small fixed trip count already
+        // fits the frame budget. Only the fallback needs slot selection.
+        bound=carryRegionBound(start,open,stop,writes);
+        // The scan above excludes a third root, capture, transfer or
+        // address escape. One site, two destinations, one scratch slot.
+        if (bound==0 && writes.size()==2 && sites[0]==sites[1] && findLocal(writes[0])!=findLocal(writes[1])) {
+            int32 record=backingType(localType[findLocal(writes[0])]);
+            if (boundedLocalRecord(record) && constructorFn[(record-100)/4]<0 &&
+                3*recordFields(record)<=512) { bound= -1; }
+        }
+        if (bound==0) { return error("overlapping loop borrows require a proved trip bound and destructor-free storage"); }
+    }
+    return emitCarryPlan(writes,sites,bound,start+1);
+}
+
+int32 emitWhile() {
+    if (carryBase>=0) { return emitCarryBody(); }
+    if (planLoopLocal(cursor)!=0) { return 0; }
+    if (planConditionalCarry(cursor)!=0) { return 0; }
+    int32 iteration=prepareIterBorrow(cursor);
+    if (iterLoan>=0 && cursor<iterLimit) { iteration=1; }
+    if (iteration==0 && emitFieldWhile()!=0) { return 0; }
+    int32 start=cursor;
+    if (localBatchFillLoop==start && localBatchFillLoop!=0) { return emitDeferredBatchFill(); }
+    bool batch=false;
+    if (iteration==0) {
+        batch=countedAppend(start);
+    }
+    int32 candidate=0;
+    if (!batch && iteration==0) {
+        int32 span=spanAppendHeader(start);
+        if (span!=0) {
+            return emitSpanAppendLoop(start,span);
+        }
+        int32 clipped=countedDirectory(start);
+        if (clipped!=0) {
+            return emitClippedDirectory(start,clipped);
+        }
+        candidate=scalarLoopBody(start);
+    }
+    int32 test=fresh();
+    int32 body=fresh();
+    int32 end=fresh();
+    int32 oldBreak=breakTarget;
+    int32 oldContinue=continueTarget;
+    int32 oldLocals=loopLocals;
+    bool split=batch;
+    if (candidate!=0) {
+        split=true;
+    }
+    int32 entry=0;
+    if (split) {
+        entry=fresh();
+        branch(entry);
+    } else {
+        branch(test);
+    }
+    label(test);
+    emitWhileTest(body,end);
+    label(body);
+    // A body with only erasures and scalar work ending in return has no
+    // back-edge or break. The exit can only be reached on zero iterations.
+    // Validate all reads on the taken edge before restoring that exit.
+    if (!split && iteration==0 && oldBreak==0 && removalBranch(cursor,true)) {
+        vector<int32> entry=new vector<int32>();
+        vector<int32> fields=new vector<int32>();
+        saveFieldJoinFacts(entry);
+        saveCaptureWitnesses(fields);
+        if (block()==0) { return error("expected a terminal vector removal path"); }
+        useCaptureWitnesses(entry,fields,false);
+        applyFieldJoinFacts(entry,false);
+        label(end);
+        return 0;
+    }
+    breakTarget=end;
+    continueTarget=test;
+    loopLocals=liveLocals;
+    int32 sites=usedSites;
+    int32 slots=textSlots;
+    int32 bodyToken=cursor;
+    if (candidate!=0) {
+        rangeBody=candidate;
+        selectedRead= -1;
+        rangeMode=1;
+    }
+    bool chunked=batch;
+    if (appendPiece!=0) {
+        chunked=false;
+    }
+    int32 restart=entry;
+    if (chunked) {
+        restart=fresh();
+    }
+    int32 done=block();
+    rangeMode=0;
+    int32 finish=cursor;
+    if (done==0) {
+        if (chunked) {
+            branch(restart);
+        } else {
+            branch(test);
+        }
+    }
+    if (batch) {
+        label(entry);
+        emitBatchLoop(start,bodyToken,body,restart,end);
+        cursor=finish;
+    }
+    if (candidate!=0) {
+        label(entry);
+        bool version=selectedRead>=0;
+        if (sites!=usedSites) {
+            version=false;
+        }
+        if (slots!=textSlots) {
+            version=false;
+        }
+        if (done!=0) { version=false; }
+        if (version) {
+            int32 probe=fresh();
+            int32 fast=fresh();
+            int32 next=fresh();
+            cursor=start;
+            emitWhileTest(probe,end);
+            label(probe);
+            guardLoopExtent(fast,body);
+            label(fast);
+            cursor=bodyToken;
+            continueTarget=next;
+            rangeMode=2;
+            block();
+            rangeMode=0;
+            branch(next);
+            label(next);
+            cursor=start;
+            emitWhileTest(fast,end);
+            cursor=finish;
+        } else {
+            branch(test);
+        }
+    }
+    breakTarget=oldBreak;
+    continueTarget=oldContinue;
+    loopLocals=oldLocals;
+    label(end);
+    return 0;
+}

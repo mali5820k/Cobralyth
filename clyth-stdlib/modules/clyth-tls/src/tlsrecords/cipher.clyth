@@ -1,0 +1,110 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND BSD-2-Clause
+// SPDX-FileCopyrightText: 2017-2020 Loup Vaillant
+// Provenance (monocypher-ietf-aead): ChaCha20 rounds, IETF block layout, Poly1305 clamping, full-block multiplication and final reduction adapted from src/monocypher.c; Clyth provides managed secret storage and checked TLS record composition.
+// See ExternalLicenses.json for revisions, original notices and license texts.
+exception RecordError { InvalidKey, InvalidRecord, Authentication, Exhausted }
+
+uint32 readLE(view<SecretBytes> input, int32 word) {
+    int32 i = 4; uint32 v = 0;
+    while (i > 0) { i = i - 1; v = v * 256 + cast<uint32>(input.get(word * 4 + i)); }
+    return v;
+}
+void writeLE(view<SecretBytes> output, int32 word, uint32 v) {
+    int32 i = 0;
+    while (i < 4) { output.set(word * 4 + i, cast<uint8>(v % 256)); v = v / 256; i = i + 1; }
+}
+void quarter(view<SecretBytes> x, int32 ai, int32 bi, int32 ci, int32 di) {
+    uint32 a = readLE(x, ai); uint32 b = readLE(x, bi);
+    uint32 c = readLE(x, ci); uint32 d = readLE(x, di);
+    a = a + b; d = bit_xor(d,a); d = bit_or(d * 65536, d / 65536);
+    c = c + d; b = bit_xor(b,c); b = bit_or(b * 4096, b / 1048576);
+    a = a + b; d = bit_xor(d,a); d = bit_or(d * 256, d / 16777216);
+    c = c + d; b = bit_xor(b,c); b = bit_or(b * 128, b / 33554432);
+    writeLE(x, ai, a); writeLE(x, bi, b); writeLE(x, ci, c); writeLE(x, di, d);
+}
+void chachaBlock(view<SecretBytes> key, view<SecretBytes> nonce, uint32 counter, view<SecretBytes> out) {
+    if (key.size() != 32 || nonce.size() != 12 || out.size() != 64) { raise RecordError.InvalidKey("incorrect ChaCha20 input dimensions"); }
+    SecretBytes initial = new SecretBytes(64);
+    writeLE(initial,0,1634760805); writeLE(initial,1,857760878);
+    writeLE(initial,2,2036477234); writeLE(initial,3,1797285236);
+    int32 i = 0;
+    while (i < 32) { initial.set(16+i,key.get(i)); i=i+1; }
+    writeLE(initial,12,counter);
+    i=0; while (i<12) { initial.set(52+i,nonce.get(i)); i=i+1; }
+    i=0; while (i<64) { out.set(i,initial.get(i)); i=i+1; }
+    i=0;
+    while (i<10) {
+        quarter(out,0,4,8,12); quarter(out,1,5,9,13); quarter(out,2,6,10,14); quarter(out,3,7,11,15);
+        quarter(out,0,5,10,15); quarter(out,1,6,11,12); quarter(out,2,7,8,13); quarter(out,3,4,9,14);
+        i=i+1;
+    }
+    i=0;
+    while (i<16) { writeLE(out,i,readLE(out,i)+readLE(initial,i)); i=i+1; }
+}
+
+// Input to RFC 8439 AEAD authentication is a multiple of 16 bytes. The
+// implicit high bit is one for every block, including the final length block.
+uint32 publicWord(view<Vector<uint8>> wire, int32 start, int32 end) {
+    uint32 value=0;
+    int32 i=4;
+    while (i>0) {
+        i=i-1;
+        value=value*256;
+        if (start+i<end) { value=value+cast<uint32>(wire[start+i]); }
+    }
+    return value;
+}
+// Read the public record, implicit zero padding and final two lengths without
+// allocating a second payload buffer. Only secret key material needs a wipe.
+uint32 recordWord(view<Vector<uint8>> wire, int32 body, int32 lengthWord, int32 index) {
+    if (index<4) {
+        if (index>1) { return 0; }
+        return publicWord(wire,index*4,5);
+    }
+    if (index>=lengthWord) {
+        if (index==lengthWord) { return 5; }
+        if (index==lengthWord+2) { return cast<uint32>(body); }
+        return 0;
+    }
+    return publicWord(wire,5+(index-4)*4,5+body);
+}
+SecretBytes recordTag(view<SecretBytes> key, view<Vector<uint8>> wire, int32 body) {
+    if (body<1 || body>16385 || wire.size()<5+body || key.size()<32) {
+        raise RecordError.InvalidKey("invalid record authentication extent");
+    }
+    int32 lengthWord=4+((body+15)/16)*4;
+    uint64 word = cast<uint64>(4294967296);
+    uint64 r0 = cast<uint64>(bit_and(readLE(key,0),cast<uint32>(268435455)));
+    uint64 r1 = cast<uint64>(bit_and(readLE(key,1),cast<uint32>(268435452)));
+    uint64 r2 = cast<uint64>(bit_and(readLE(key,2),cast<uint32>(268435452)));
+    uint64 r3 = cast<uint64>(bit_and(readLE(key,3),cast<uint32>(268435452)));
+    uint64 rr0=(r0/4)*5; uint64 rr1=(r1/4)*5; uint64 rr2=(r2/4)*5; uint64 rr3=(r3/4)*5;
+    uint64 h0=0; uint64 h1=0; uint64 h2=0; uint64 h3=0; uint64 h4=0;
+    int32 i=0;
+    while (i<lengthWord+4) {
+        uint64 s0=h0+cast<uint64>(recordWord(wire,body,lengthWord,i)); uint64 s1=h1+cast<uint64>(recordWord(wire,body,lengthWord,i+1));
+        uint64 s2=h2+cast<uint64>(recordWord(wire,body,lengthWord,i+2)); uint64 s3=h3+cast<uint64>(recordWord(wire,body,lengthWord,i+3));
+        uint64 s4=h4+1;
+        uint64 x0=s0*r0+s1*rr3+s2*rr2+s3*rr1+s4*rr0;
+        uint64 x1=s0*r1+s1*r0+s2*rr3+s3*rr2+s4*rr1;
+        uint64 x2=s0*r2+s1*r1+s2*r0+s3*rr3+s4*rr2;
+        uint64 x3=s0*r3+s1*r2+s2*r1+s3*r0+s4*rr3;
+        uint64 u5=s4*(r0%4)+x3/word;
+        uint64 u0=(u5/4)*5+x0%word;
+        uint64 u1=u0/word+x1%word+x0/word;
+        uint64 u2=u1/word+x2%word+x1/word;
+        uint64 u3=u2/word+x3%word+x2/word;
+        h0=u0%word; h1=u1%word; h2=u2%word; h3=u3%word; h4=u3/word+u5%4;
+        i=i+4;
+    }
+    uint64 carry=(h0+5)/word;
+    carry=(h1+carry)/word; carry=(h2+carry)/word; carry=(h3+carry)/word;
+    carry=((carry+h4)/4)*5;
+    SecretBytes tag = new SecretBytes(16);
+    carry=carry+h0+cast<uint64>(readLE(key,4)); writeLE(tag,0,cast<uint32>(carry%word)); carry=carry/word;
+    carry=carry+h1+cast<uint64>(readLE(key,5)); writeLE(tag,1,cast<uint32>(carry%word)); carry=carry/word;
+    carry=carry+h2+cast<uint64>(readLE(key,6)); writeLE(tag,2,cast<uint32>(carry%word)); carry=carry/word;
+    carry=carry+h3+cast<uint64>(readLE(key,7)); writeLE(tag,3,cast<uint32>(carry%word)); carry=carry/word;
+    return tag.transfer();
+}

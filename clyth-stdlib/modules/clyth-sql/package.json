@@ -1,0 +1,33 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [
+    "clyth-tls@1.1.0"
+  ],
+  "description": "PostgreSQL extended queries and SCRAM-SHA-256, plus SQLite rowid table snapshots.",
+  "license": "MIT",
+  "name": "clyth-sql",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [
+    "secret-file-read",
+    "tcp-connect-ipv4"
+  ],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/query.clyth",
+    "examples/snapshot.clyth",
+    "licenses/pgx/LICENSE",
+    "licenses/sqlittle/LICENSE",
+    "scripts/render-licenses.py",
+    "tests/postgres.clyth",
+    "tests/postgres.py",
+    "tests/sqlite.clyth",
+    "tests/sqlite.py"
+  ],
+  "version": "1.1.0"
+}

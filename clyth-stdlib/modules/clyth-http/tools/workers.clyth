@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Linux multi-process service launcher. Each worker runs an ordinary executable.
+int32 workerCount(view<ProcessControl> process) {
+    int32 n=0; int32 i=0; int32 ch=process.argumentByte(1,0);
+    while(ch>=48 && ch<=57 && n<=256) {
+        n=n*10+ch-48; i=i+1; ch=process.argumentByte(1,i);
+    }
+    if(ch!=-1 || n<1 || n>256) { return 0; }
+    return n;
+}
+void appendOrdinal(view<Vector<uint8>> argv,int32 value) {
+    if(value>=100) { argv.push(cast<uint8>(48+value/100)); }
+    if(value>=10) { argv.push(cast<uint8>(48+(value/10)%10)); }
+    argv.push(cast<uint8>(48+value%10)); argv.push(0);
+}
+bool copyArguments(view<Vector<uint8>> packed) {
+    Vector<uint8> raw=new Vector<uint8>();
+    if(readBytes("/proc/self/cmdline",raw)<=0) { return false; }
+    int32 at=0; int32 fields=0;
+    while(at<raw.size() && fields<2) {
+        if(raw[at]==0) { fields=fields+1; } at=at+1;
+    }
+    if(at>=raw.size() || raw[at]==0 || raw[raw.size()-1]!=0) { return false; }
+    while(at<raw.size()) { packed.push(raw[at]); at=at+1; }
+    return true;
+}
+void stopChildren(view<Vector<ChildProcess>> children,view<Vector<int32>> active,bool force) {
+    int32 i=0;
+    while(i<children.size()) {
+        if(active[i]!=0) {
+            if(force) { children[i].forceTermination(); }
+            else { children[i].requestTermination(); }
+        }
+        i=i+1;
+    }
+}
+int32 main() {
+    ProcessControl process=new ProcessControl(); SupervisorControl control=new SupervisorControl();
+    int32 count=workerCount(process); Vector<uint8> argv=new Vector<uint8>();
+    if(count==0 || !copyArguments(argv)) { emitText("usage: http-workers COUNT PROGRAM [ARG ...]\n"); return 2; }
+    if(control.watchTermination()!=0) { return 1; }
+    Vector<ChildProcess> children=new Vector<ChildProcess>();
+    Vector<int32> active=new Vector<int32>();
+    int32 base=argv.size(); int32 i=0; int32 alive=0; int32 status=0;
+    while(i<count && !process.stopping()) {
+        argv.resize(base); appendOrdinal(argv,i);
+        children.push(new ChildProcess()); active.push(0);
+        if(children[i].start(argv)!=0) { status=1; break; }
+        active[i]=1; alive=alive+1; i=i+1;
+    }
+    bool stopping=false; bool forced=false; uint64 until=0;
+    while(alive>0) {
+        if(!stopping && (status!=0 || process.stopping())) {
+            stopping=true; stopChildren(children,active,false);
+            until=monotonicNanos()+3000000000;
+        }
+        if(stopping && !forced && monotonicNanos()>=until) {
+            stopChildren(children,active,true); forced=true; status=1;
+        }
+        i=0;
+        while(i<children.size()) {
+            if(active[i]!=0) {
+                int32 result=children[i].pollExit();
+                if(result!=-11) {
+                    if(result!=0 || !stopping) { status=1; }
+                    children[i].close(); active[i]=0; alive=alive-1;
+                }
+            }
+            i=i+1;
+        }
+        if(alive>0) { control.pause(20); }
+    }
+    return status;
+}

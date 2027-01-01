@@ -1,0 +1,76 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// A local, explicitly selected PEM file is a positive trust list. No certificate
+// or status on a network connection can add to this list.
+int32 httpsPemDigit(uint8 b) {
+    int32 c=cast<int32>(b);
+    if(c>=65 && c<=90){return c-65;}
+    if(c>=97 && c<=122){return 26+c-97;}
+    if(c>=48 && c<=57){return 52+c-48;}
+    if(c==43){return 62;} if(c==47){return 63;} if(c==61){return 64;}
+    raise HttpsReadError.Configuration("invalid base64 in local PEM trust file");
+}
+bool httpsPemLine(view<Vector<uint8>> bytes,int32 first,int32 end,string expected){
+    if(end-first!=cast<int32>(expected.length)){return false;}
+    int32 i=first;while(i<end){if(bytes[i]!=cast<uint8>(expected[i-first])){return false;}i=i+1;}return true;
+}
+void httpsCheckDerEnvelope(view<Vector<uint8>> bytes,int32 start,int32 end){
+    if(end-start<3 || bytes[start]!=48){raise HttpsReadError.Configuration("expected one DER certificate sequence per PEM block");}
+    int32 n=cast<int32>(bytes[start+1]);int32 data=start+2;
+    if(n>=128){int32 widths=n-128;
+        if(widths<1 || widths>3 || data+widths>=end || bytes[data]==0){raise HttpsReadError.Configuration("bad DER envelope length");}
+        n=0;int32 i=0;while(i<widths){n=n*256+cast<int32>(bytes[data]);data=data+1;i=i+1;}
+        if(n<128){raise HttpsReadError.Configuration("noncanonical DER envelope length");}
+    }
+    if(n<=0 || n!=end-data){raise HttpsReadError.Configuration("bad DER envelope length");}
+}
+Vector<uint8> httpsPemAnchors(view<Vector<uint8>> pem) {
+    if(pem.size()<1 || pem.size()>12582912){raise HttpsReadError.Limit("local trust PEM must be 1..12 MiB");}
+    Vector<uint8> out=new Vector<uint8>(); Vector<int32> group=new Vector<int32>();group.resize(4);
+    int32 cursor=0;int32 start=0;int32 certificates=0;int32 used=0;bool inside=false;bool padded=false;
+    while(cursor<pem.size()){
+        int32 line=cursor;while(cursor<pem.size() && pem[cursor]!=10){cursor=cursor+1;}
+        int32 end=cursor;if(cursor<pem.size()){cursor=cursor+1;}if(end>line && pem[end-1]==13){end=end-1;}
+        if(inside){
+            if(httpsPemLine(pem,line,end,"-----END CERTIFICATE-----")){
+                if(used!=0){raise HttpsReadError.Configuration("truncated base64 group");}
+                httpsCheckDerEnvelope(out,start,out.size());inside=false;certificates=certificates+1;
+            } else {
+                int32 i=line;
+                while(i<end){
+                    if(padded){raise HttpsReadError.Configuration("base64 data follows PEM padding");}
+                    group[used]=httpsPemDigit(pem[i]);used=used+1;i=i+1;
+                    if(used==4){
+                        int32 a=group[0];int32 b=group[1];int32 c=group[2];int32 d=group[3];used=0;
+                        if(a==64 || b==64 || (c==64 && (d!=64 || b%16!=0)) || (d==64 && c!=64 && c%4!=0)){
+                            raise HttpsReadError.Configuration("invalid PEM padding");}
+                        out.push(cast<uint8>(a*4+b/16));
+                        if(c!=64){out.push(cast<uint8>((b%16)*16+c/4));}
+                        if(d!=64){out.push(cast<uint8>((c%4)*64+d));}
+                        padded=c==64 || d==64;
+                        if(out.size()-start>65536 || out.size()>8388608){raise HttpsReadError.Limit("trust file exceeds certificate bounds");}
+                    }
+                }
+            }
+        } else {
+            if(httpsPemLine(pem,line,end,"-----BEGIN CERTIFICATE-----")){
+                if(certificates>=512){raise HttpsReadError.Limit("too many trust anchors");}
+                inside=true;padded=false;start=out.size();
+            } else {
+                if(line<end && pem[line]!=35){raise HttpsReadError.Configuration("unexpected text or policy-bearing entry in trust file");}
+            }
+        }
+    }
+    if(inside || certificates==0){raise HttpsReadError.Configuration("empty or incomplete local PEM trust file");}
+    return out.transfer();
+}
+Vector<uint8> httpsReadTrust(string path){
+    FileStream input=new FileStream(path,"rb");Vector<uint8> text=new Vector<uint8>();
+    Vector<uint8> block=new Vector<uint8>();block.resize(8192);int32 n=input.read(block,0,8192);
+    while(n>0){
+        if(text.size()>12582912-n){raise HttpsReadError.Limit("local trust file exceeds 12 MiB");}
+        int32 i=0;while(i<n){text.push(block[i]);i=i+1;}n=input.read(block,0,8192);
+    }
+    if(n<0){raise HttpsReadError.Configuration("failed to read local trust file");}
+    input.close();return httpsPemAnchors(text);
+}

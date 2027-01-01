@@ -1,5 +1,21 @@
-// A batch owns one growing Vector. All 16,384 values are checked before return.
-bool batch(int32 seed) {
+// A batch owns one growing Vector, Map or Set. All 16,384 values are checked before return.
+bool batch(int32 seed, int32 kind) {
+    if(kind==2){
+        Map<int32,int32> m=new Map<int32,int32>();
+        int32 k=0;
+        while(k<16384){m.put(bit_and(k*40503+seed,16383),k+1);k=k+1;}
+        k=0;
+        while(k<16384){if(m.get(bit_and(k*40503+seed,16383))!=k+1){return false;}k=k+1;}
+        return true;
+    }
+    if(kind==3){
+        Set<int32> s=new Set<int32>();
+        int32 j=0;
+        while(j<16384){s.add(bit_and(j*40503+seed,16383));j=j+1;}
+        j=0;
+        while(j<16384){if(!s.contains(bit_and(j*40503+seed,16383))){return false;}j=j+1;}
+        return true;
+    }
     Vector<int32> values=new Vector<int32>();
     int32 i=0; while(i<16384){values.push(bit_and(i*40503+seed,16383));i=i+1;}
     i=0; while(i<16384){if(values[i]!=bit_and(i*40503+seed,16383)){return false;}i=i+1;}
@@ -9,10 +25,13 @@ int32 main(){
     ProcessControl process=new ProcessControl(); int32 seconds=0; int32 i=0; int32 ch=process.argumentByte(1,0);
     while(ch>=48 && ch<=57){seconds=10*seconds+ch-48;i=i+1;ch=process.argumentByte(1,i);}
     if(seconds<1 || seconds>600){return 2;}
+    int32 kind=process.argumentByte(2,0);
+    if(kind<0){kind=1;}else{kind=kind-48;}
+    if(kind<1 || kind>3){return 2;}
     array<int32> bins=new array<int32>(256); uint64 origin=monotonicNanos(); uint64 edge=1000000000;
     int32 seed=173;
     while(true){
-        uint64 start=monotonicNanos();if(!batch(seed)){return 3;}
+        uint64 start=monotonicNanos();if(!batch(seed, kind)){return 3;}
         uint64 end=monotonicNanos();uint64 ns=end-start;int32 shift=0;
         while(ns>=16 && shift<30){ns=ns/2;shift=shift+1;}
         int32 b=shift*8+cast<int32>(ns);if(b>255){b=255;}

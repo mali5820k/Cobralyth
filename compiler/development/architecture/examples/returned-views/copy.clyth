@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: copy-by-default
+import vectors
+
+int32 main() {
+    Vector<int32> original = new Vector<int32>();
+    view<Vector<int32>> shared = fillAndScale(original);
+    Vector<int32> saved = snapshot(original);
+    Vector<int32> computed = doubled(original);
+    if (original[0] != 20 || original[1] != 30) { return 1; }
+    if (computed[0] != 40 || computed[1] != 60) { return 2; }
+    shared[0] = 99;
+    if (original[0] != 99 || saved[0] != 20 || computed[0] != 40) { return 3; }
+    saved[1] = 7;
+    computed[1] = 8;
+    if (original[1] != 30 || shared[1] != 30) { return 4; }
+    emitText("original "); emitNumber(original[0]); emitText(" "); emitNumber(original[1]);
+    emitText("\nsnapshot "); emitNumber(saved[0]); emitText(" "); emitNumber(saved[1]);
+    emitText("\ncomputed "); emitNumber(computed[0]); emitText(" "); emitNumber(computed[1]);
+    emitText("\n");
+    return 0;
+}

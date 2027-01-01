@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import samples
+exception FrameError { Discarded }
+
+void forwardSamples(view<Vector<Sample>> rows,bool discard) {
+    clearSamples(rows,discard);
+}
+
+void retainSamples(view<Vector<Sample>> rows) {
+    forwardSamples(rows,false);
+}
+
+void finishSamples(view<Vector<Sample>> rows,bool discard) {
+    forwardSamples(rows,discard);
+    if (discard) { raise FrameError.Discarded("frame discarded"); }
+}
+
+// This exit reports the same error while keeping the caller's samples live.
+void stopSamples(view<Vector<Sample>> rows) {
+    retainSamples(rows);
+    raise FrameError.Discarded("samples retained");
+}

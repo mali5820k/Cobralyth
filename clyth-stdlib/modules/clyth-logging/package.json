@@ -1,0 +1,26 @@
+{
+  "compiler": "1.1.0",
+  "credits": [
+    "Muhammad H. Ali (mali5820k)"
+  ],
+  "dependencies": [],
+  "description": "Standard output, diagnostics and JSON-configured rotating file logs.",
+  "license": "MIT",
+  "name": "clyth-logging",
+  "repository": "https://github.com/mali5820k/Cobralyth",
+  "requiredRuntimeFeatures": [],
+  "resources": [
+    "ExternalLicenses.json",
+    "ExternalLicenses.md",
+    "README.md",
+    "UPSTREAM_PROVENANCE.md",
+    "examples/console.clyth",
+    "examples/log.clyth",
+    "examples/log.json",
+    "scripts/render-licenses.py",
+    "tests/check.clyth",
+    "tests/check.py",
+    "tests/console.clyth"
+  ],
+  "version": "1.1.0"
+}

@@ -69,12 +69,84 @@ func (ep *endpoint) get(major int) error {
 	return nil
 }
 
-type frame struct {
-	H     [1024]uint32
-	Count int
+// A worker records into one private histogram. Only the first completion in
+// a new second needs to merge the previous histogram into the shared report.
+type histogram [1024]uint64
+
+type recorder struct {
+	second int
+	bins   histogram
 }
+
+// Keep the live heap independent of the requested duration through the
+// 15-minute endurance run, including the final in-flight completions.
+// Longer custom runs add another block only when they reach it.
+const reportSeconds = 901
+
+type block [reportSeconds]histogram
+type report struct {
+	mu     sync.Mutex
+	blocks []*block
+	last   int
+}
+
+func newReport(duration time.Duration) *report {
+	return &report{blocks: []*block{new(block)}, last: int(duration / time.Second)}
+}
+
+func (r *report) merge(w *recorder) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	page := w.second / reportSeconds
+	for len(r.blocks) <= page {
+		r.blocks = append(r.blocks, new(block))
+	}
+	row := &r.blocks[page][w.second%reportSeconds]
+	for b, n := range w.bins {
+		row[b] += n
+	}
+	clear(w.bins[:])
+}
+
+func (w *recorder) record(r *report, second int, ns int64) {
+	if second > r.last {
+		second = r.last
+	}
+	if second != w.second {
+		r.merge(w)
+		w.second = second
+	}
+	b := 0
+	if ns > 0 {
+		e := bits.Len64(uint64(ns)) - 1
+		b = e*32 + int(((uint64(ns)-(uint64(1)<<e))*32)>>e)
+	}
+	w.bins[min(b, len(w.bins)-1)]++
+}
+
+// Build sparse JSON only after the timer stops and all workers are drained.
+func (r *report) rows() ([]map[string]any, uint64) {
+	rows := make([]map[string]any, r.last+1)
+	var count uint64
+	for sec := range rows {
+		h := map[int]uint64{}
+		var n uint64
+		if page := sec / reportSeconds; page < len(r.blocks) {
+			for b, x := range r.blocks[page][sec%reportSeconds] {
+				if x != 0 {
+					h[b] = x
+					n += x
+				}
+			}
+		}
+		rows[sec] = map[string]any{"second": sec, "requests": n, "latency_bins": h}
+		count += n
+	}
+	return rows, count
+}
+
 type samples struct {
-	series   []frame
+	active   *recorder
 	lat      []int64
 	windows  [4]int
 	failures int
@@ -88,13 +160,17 @@ func phase(eps []*endpoint, streams, major int, duration time.Duration, timeline
 	start := make(chan struct{})
 	var t0, timeLimit time.Time
 	sets := make([]samples, len(eps)*streams)
+	var totals *report
+	if timeline {
+		totals = newReport(duration)
+	}
 	for i := range sets {
 		go func(i int) {
 			defer finish.Done()
 			ep := eps[i/streams]
 			s := &sets[i]
 			if timeline {
-				s.series = make([]frame, int(duration.Seconds())+1)
+				s.active = new(recorder)
 			}
 			ready.Done()
 			<-start
@@ -112,17 +188,7 @@ func phase(eps []*endpoint, streams, major int, duration time.Duration, timeline
 				}
 				ns := end.Sub(t).Nanoseconds()
 				if timeline {
-					sec := int(end.Sub(t0) / time.Second)
-					if sec >= len(s.series) {
-						sec = len(s.series) - 1
-					}
-					e := bits.Len64(uint64(ns)) - 1
-					b := e*32 + int(((uint64(ns)-(uint64(1)<<e))*32)>>e)
-					if b >= 1024 {
-						b = 1023
-					}
-					s.series[sec].H[b]++
-					s.series[sec].Count++
+					s.active.record(totals, int(end.Sub(t0)/time.Second), ns)
 				} else {
 					s.lat = append(s.lat, ns)
 				}
@@ -170,23 +236,10 @@ func phase(eps []*endpoint, streams, major int, duration time.Duration, timeline
 		out["p9999_us"] = float64(lat[(len(lat)*9999+9999)/10000-1]) / 1000
 	}
 	if timeline {
-		rows := make([]map[string]any, len(sets[0].series))
-		count := 0
-		for sec := range rows {
-			h := map[int]uint64{}
-			n := 0
-			for i := range sets {
-				f := &sets[i].series[sec]
-				n += f.Count
-				for b, x := range f.H {
-					if x > 0 {
-						h[b] += uint64(x)
-					}
-				}
-			}
-			rows[sec] = map[string]any{"second": sec, "requests": n, "latency_bins": h}
-			count += n
+		for i := range sets {
+			totals.merge(sets[i].active)
 		}
+		rows, count := totals.rows()
 		out["requests"] = count
 		out["seconds"] = rows
 		for _, k := range []string{"p50_us", "p95_us", "p99_us", "p999_us", "p9999_us"} {

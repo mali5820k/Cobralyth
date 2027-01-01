@@ -1,0 +1,156 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cdb
+import clyth-gui
+
+string cdbDisplay(string text,int32 limit) {
+    Vector<uint8> bytes=new Vector<uint8>(); int64 i=0;
+    while (i<text.length && i<cast<int64>(limit)) {
+        uint8 b=cast<uint8>(text[i]);
+        if (b<32 || b==127) { if (b==9) { bytes.push(32); bytes.push(32); } else { bytes.push(46); } }
+        else { bytes.push(b); }
+        i=i+1;
+    }
+    return string_from_bytes(bytes);
+}
+int32 bounded(int32 n,int32 low,int32 high) {
+    if (n<low) { return low; } if (n>high) { return high; } return n;
+}
+string leafName(string path) {
+    int64 i=path.length;
+    while (i>0 && path[i-1]!='/') { i=i-1; }
+    return path.slice(i,path.length-i);
+}
+struct SourceFile {
+    string name;
+    Vector<string> lines;
+    constructor(string name,string path) {
+        this.name=name;
+        FileStream input=new FileStream(path,"rb");
+        Vector<uint8> chunk=new Vector<uint8>(); chunk.resize(4096);
+        Vector<uint8> line=new Vector<uint8>(); int32 total=0; bool newline=false;
+        while (true) {
+            int32 got=input.read(chunk,0,4096); if (got==0) { break; }
+            total=total+got;
+            if (total>8388608) { raise CdbError.Limit("Source file exceeds 8 MiB."); }
+            int32 i=0;
+            while (i<got) {
+                uint8 ch=chunk[i]; newline=ch==10;
+                if (newline) {
+                    if (this.lines.size()>=200000) { raise CdbError.Limit("Source file exceeds 200,000 lines."); }
+                    this.lines.push(string_from_bytes(line)); line.clear();
+                } else { if (ch!=13) { line.push(ch); } }
+                i=i+1;
+            }
+        }
+        if (!newline || this.lines.size()==0) { this.lines.push(string_from_bytes(line)); }
+    }
+}
+struct CdbProject {
+    Vector<string> sourceNames;
+    Vector<int32> starts;
+    Vector<string> sourceLines;
+    int32 lineCount(int32 file) {
+        int32 end=this.sourceLines.size();
+        if (file+1<this.starts.size()) { end=this.starts[file+1]; }
+        return end-this.starts[file];
+    }
+    string lineAt(int32 file,int32 index) { return this.sourceLines[this.starts[file]+index]; }
+    int32 initialStep;
+    bool light;
+    bool positioned;
+    string breakpointFile;
+    int32 breakpointLine;
+    string originalPath;
+    string outputPath;
+    bool hasRecorder;
+    bool hosted;
+    bool nativeCapture; bool live; bool attached;
+    int32 commandFd;
+    bool playing; bool trackedTab; bool collapsed;
+    Vector<int32> trackFrames;
+    Vector<string> trackNames;
+    Vector<int32> sites;
+    Vector<int32> enabled;
+    bool supported(int32 line) {
+        int32 i=0;
+        while (i<this.sites.size()) {
+            if (this.sites[i]==line) { return true; }
+            i=i+1;
+        }
+        return false;
+    }
+    int32 sourceIndex(string name) {
+        int32 i=0; while (i<this.sourceNames.size()) {
+            if (this.sourceNames[i]==name) { return i; } i=i+1;
+        }
+        return -1;
+    }
+    void addSource(string key,string path) {
+        if (key.length==0 || path.length==0 || this.sourceNames.size()>=64 || this.sourceIndex(key)>=0) {
+            raise CdbError.Format("Supply a unique source mapping for each recorded path (at most 64).");
+        }
+        SourceFile document=new SourceFile(key,path);
+        this.starts.push(this.sourceLines.size()); this.sourceNames.push(key);
+        int32 i=0; while (i<document.lines.size()) { this.sourceLines.push(document.lines[i]); i=i+1; }
+    }
+    constructor(view<ProcessControl> args) {
+        this.originalPath=cdbArg(args,1); if (this.originalPath.length==0) { raise CdbError.Format("Supply a recording (.cdbt)."); }
+        int32 i=2; string first=cdbArg(args,i);
+        if (first.length>0 && first[0]!='-') {
+            this.breakpointFile=first; this.breakpointLine=cdbNumber(cdbArg(args,3)); i=4;
+            if (this.breakpointLine<1) { raise CdbError.Format("Source lines begin at 1."); }
+        }
+        while (true) {
+            string option=cdbArg(args,i); if (option.length==0) { break; } i=i+1;
+            if (option=="--playing") { this.playing=true; continue; }
+            if (option=="--collapsed") { this.collapsed=true; continue; }
+            if (option=="--tracked") { this.trackedTab=true; continue; }
+            if (option=="--track") {
+                this.trackFrames.push(cdbNumber(cdbArg(args,i))); i=i+1;
+                this.trackNames.push(cdbArg(args,i)); i=i+1; continue;
+            }
+            if (option=="--control-fd") {
+                this.commandFd=cdbNumber(cdbArg(args,i)); i=i+1;
+                if (this.commandFd<3) { raise CdbError.Format("Missing control channel."); }
+                continue;
+            }
+            if (option=="--site" || option=="--enabled") {
+                int32 line=cdbNumber(cdbArg(args,i)); i=i+1;
+                this.sites.push(line);
+                if (option=="--enabled") { this.enabled.push(line); }
+                continue;
+            }
+            if (option=="--attached") { this.attached=true; continue; }
+            if (option=="--live-stop") { this.nativeCapture=true; this.live=true; continue; }
+            if (option=="--at") {
+                if (this.positioned) { raise CdbError.Format("Choose one starting step."); }
+                this.initialStep=cdbNumber(cdbArg(args,i)); i=i+1; this.positioned=true; continue;
+            }
+            if (option=="--light") { this.light=true; continue; }
+            if (option=="--source") {
+                string path=cdbArg(args,i); this.addSource(leafName(path),path); i=i+1;
+            } else { if (option=="--source-map") {
+                string key=cdbArg(args,i); string path=cdbArg(args,i+1); this.addSource(key,path); i=i+2;
+            } else { if (option=="--recorder" || option=="--output") {
+                string arg=cdbArg(args,i); if (arg.length==0) { raise CdbError.Format("Missing recorder or output path."); }
+                if (option=="--output") { this.outputPath=arg; } else { this.hasRecorder=true; }
+                i=i+1;
+            } else { if (option=="--session-channel") { this.hosted=true; }
+            else { if (option=="--native-capture") { this.nativeCapture=true; }
+            else { raise CdbError.Format("Unknown debugger option."); } } } } }
+        }
+    }
+}
+// CDB's trusted OS helper owns the explicitly supplied executable and destination.
+// This pipe carries only the requested mode, selected input index and replacement.
+int32 requestRerun(int32 mode,int32 step,string changed) {
+    FileStream requests=new FileStream("/proc/self/fd/9","wb");
+    FileStream replies=new FileStream("/proc/self/fd/8","rb");
+    Vector<uint8> packet=new Vector<uint8>(); guiWord(packet,mode); guiWord(packet,step);
+    guiWord(packet,cast<int32>(changed.length));
+    int64 i=0; while (i<changed.length) { packet.push(cast<uint8>(changed[i])); i=i+1; }
+    if (requests.write(packet,0,packet.size())!=packet.size()) { return 5; }
+    requests.flush(); Vector<uint8> result=[0]; if (replies.read(result,0,1)!=1) { return 5; }
+    return cast<int32>(result[0]);
+}

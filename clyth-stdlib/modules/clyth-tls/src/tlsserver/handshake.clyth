@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// RFC 8446 server handshake. Signer signs only a server CertificateVerify
+// transcript. App traffic keys are withheld until the client Finished verifies.
+void serverWriteHandshake(view<TlsTransport> stream,view<Tls13SuiteRecords> tx,view<Vector<uint8>> transcript,
+                          int32 kind,view<Vector<uint8>> body) {
+    Vector<uint8> message=tlsFrame(kind,body);
+    int32 offset=0;
+    while (offset<message.size()) {
+        int32 count=message.size()-offset;
+        if (count>16384) { count=16384; }
+        SecretBytes part=new SecretBytes(count);
+        int32 i=0;
+        while (i<count) { part.set(i,message[offset+i]); i=i+1; }
+        Vector<uint8> record=tx.seal(part,22,0);
+        tlsWrite(stream,record); offset=offset+count;
+    }
+    tlsAppend(transcript,message,0,message.size());
+}
+
+void serverIdentityFlight<Signer>(view<TlsTransport> stream,view<Tls13SuiteRecords> writer,view<Vector<uint8>> transcript,
+                                  view<SecretBytes> traffic,view<TlsServerIdentity> identity,view<Signer> signer,string protocol) {
+    Vector<uint8> data=new Vector<uint8>(); Vector<uint8> extensions=new Vector<uint8>();
+    tlsExtension(extensions,0,data);
+    int32 offered=cast<int32>(protocol.length); tlsWidth(data,offered+1,2); data.push(cast<uint8>(offered));
+    int32 i=0; while (i<offered) { data.push(cast<uint8>(protocol[i])); i=i+1; }
+    tlsExtension(extensions,16,data); data.clear();
+    tlsWidth(data,extensions.size(),2); tlsAppend(data,extensions,0,extensions.size());
+    serverWriteHandshake(stream,writer,transcript,8,data);
+    identity.writeCertificate(stream,writer,transcript);
+    Vector<uint8> digest=tlsTranscriptHash(transcript); Vector<uint8> signature=signer.sign(digest);
+    tlsExpect(signature.size()>=256 && signature.size()<=512,"unexpected RSA-PSS signature length");
+    data.clear(); tlsWidth(data,2052,2); tlsWidth(data,signature.size(),2); tlsAppend(data,signature,0,signature.size());
+    serverWriteHandshake(stream,writer,transcript,15,data);
+    SecretBytes finalHash=tlsDigest(transcript); SecretBytes proof=tlsFinished(traffic,finalHash); Vector<uint8> verify=tlsBytes(proof,32);
+    serverWriteHandshake(stream,writer,transcript,20,verify);
+}
+bool serverFinishedEqual(view<SecretBytes> proof,view<Vector<uint8>> finished) {
+    if (proof.size()!=32 || finished.size()!=36) { return false; }
+    uint32 difference=0; int32 i=0;
+    while (i<32) {
+        difference=bit_or(difference,bit_xor(cast<uint32>(proof.get(i)),cast<uint32>(finished[i+4]))); i=i+1;
+    }
+    return difference==0;
+}
+void serverCheckFinished(view<TlsTransport> transport,view<Tls13SuiteRecords> rx,view<SecretBytes> clientHs,view<SecretBytes> hash) {
+    TlsFlight flight=new TlsFlight();
+    Vector<uint8> finished=flight.next(20,transport,rx);
+    tlsExpect(finished.size()==36 && flight.exhausted(),"expected exactly one client Finished");
+    SecretBytes proof=tlsFinished(clientHs,hash);
+    transport.requirePeer(serverFinishedEqual(proof,finished),51,"client Finished verification failed");
+}
+
+SecretBytes serverExchange(view<ServerOffer> offer,view<Vector<uint8>> publicShare) {
+    if (offer.group==23) {
+        SecretBytes scalar=p256Generate(); Vector<uint8> publicKey=p256Public(scalar);
+        tlsAppend(publicShare,publicKey,0,publicKey.size()); return p256Shared(scalar,offer.share);
+    }
+    SecretBytes scalar=new SecretBytes(32); scalar.randomize(); Vector<uint8> publicKey=x25519Public(scalar);
+    tlsAppend(publicShare,publicKey,0,publicKey.size()); return x25519Shared(scalar,offer.share);
+}
+TlsClientEpochs serverHandshake<Signer>(view<TlsTransport> transport,view<TlsServerIdentity> identity,
+                                        string dns,string protocol,view<Signer> signer) {
+    tlsExpect((protocol=="http/1.1" || protocol=="h2") && x509Dns(dns),"invalid server identity or ALPN");
+    transport.beginOperation();
+    Vector<uint8> transcript=serverReadHello(transport);
+    ServerOffer offer=new ServerOffer();
+    offer.parse(transcript,transport,dns,protocol);
+    transport.requirePeer(offer.acceptsCertificate(identity),40,"peer cannot verify configured certificate chain");
+    Vector<uint8> publicShare=new Vector<uint8>(); SecretBytes shared=serverExchange(offer,publicShare);
+    Vector<uint8> hello=serverHello(offer,publicShare);
+    tlsAppend(transcript,hello,0,hello.size());
+    Vector<uint8> empty=new Vector<uint8>(); SecretBytes emptyHash=tlsDigest(empty);
+    SecretBytes zeros=new SecretBytes(32); SecretBytes early=hkdfExtract(zeros,zeros);
+    SecretBytes derived=tls13ExpandLabel(early,"derived",emptyHash,32); early.erase();
+    SecretBytes handshake=hkdfExtract(derived,shared); shared.erase(); derived.erase();
+    SecretBytes helloHash=tlsDigest(transcript);
+    SecretBytes serverHs=tls13ExpandLabel(handshake,"s hs traffic",helloHash,32);
+    SecretBytes clientHs=tls13ExpandLabel(handshake,"c hs traffic",helloHash,32);
+    Tls13SuiteRecords tx=tlsDirectionSuite(serverHs,offer.suite,false); Tls13SuiteRecords rx=tlsDirectionSuite(clientHs,offer.suite,false);
+    Vector<uint8> plain=tlsPlainRecord(hello); tlsWrite(transport,plain);
+    try { serverIdentityFlight<Signer>(transport,tx,transcript,serverHs,identity,signer,protocol); }
+    catch (Exception failure) { tlsAbortSealed(transport,tx,80); raise TlsClientError.Transport(failure.message); }
+    tx.close(); serverHs.erase();
+    SecretBytes verified=tlsDigest(transcript);
+    SecretBytes next=tls13ExpandLabel(handshake,"derived",emptyHash,32); handshake.erase();
+    SecretBytes master=hkdfExtract(next,zeros); next.erase();
+    SecretBytes appWrite=tls13ExpandLabel(master,"s ap traffic",verified,32);
+    SecretBytes appRead=tls13ExpandLabel(master,"c ap traffic",verified,32); master.erase();
+    Tls13SuiteRecords outbound=tlsDirectionSuite(appWrite,offer.suite,true);
+    Tls13SuiteRecords inbound=tlsDirectionSuite(appRead,offer.suite,true);
+    try { serverCheckFinished(transport,rx,clientHs,verified); }
+    catch (RecordError.Authentication e) { tlsAbortSealed(transport,outbound,20); raise TlsClientError.Transport(e.message); }
+    catch (RecordError.InvalidRecord e) { tlsAbortSealed(transport,outbound,rx.rejectedAlert()); raise TlsClientError.Transport(e.message); }
+    catch (TlsClientError.InvalidPeer e) { tlsAbortSealed(transport,outbound,transport.rejectionCode()); raise TlsClientError.Transport(e.message); }
+    rx.close(); clientHs.erase();
+    return new TlsClientEpochs(inbound.transfer(),outbound.transfer(),false);
+}
+TlsClientEpochs tlsAcceptIdentity<Signer>(view<TlsTransport> transport,view<TlsServerIdentity> identity,
+                                          string dns,string protocol,view<Signer> signer) {
+    try { return serverHandshake<Signer>(transport,identity,dns,protocol,signer); }
+    catch (TlsClientError.InvalidPeer e) {
+        tlsAbortPlain(transport,transport.rejectionCode()); raise TlsClientError.InvalidPeer(e.message);
+    } catch (P256Error.Point e) {
+        tlsAbortPlain(transport,47); raise TlsClientError.InvalidPeer(e.message);
+    } catch (X25519Error.LowOrder e) {
+        tlsAbortPlain(transport,47); raise TlsClientError.InvalidPeer(e.message);
+    } catch (Exception e) { transport.abort(); raise TlsClientError.Transport(e.message); }
+}
+
+TlsClientEpochs tlsAcceptProtocol<Signer>(view<TlsTransport> transport,view<Vector<uint8>> leaf,
+                                          string dns,string protocol,view<Signer> signer) {
+    try {
+        Vector<uint8> empty=new Vector<uint8>();
+        TlsServerIdentity identity=new TlsServerIdentity(leaf,empty);
+        return tlsAcceptIdentity<Signer>(transport,identity,dns,protocol,signer);
+    } catch (TlsClientError.InvalidPeer e) { transport.abort(); raise TlsClientError.InvalidPeer(e.message); }
+    catch (Exception e) { transport.abort(); raise TlsClientError.Transport(e.message); }
+}

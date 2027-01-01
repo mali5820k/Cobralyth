@@ -91,7 +91,14 @@ def main():
     check('imported','import support\nint32 main() { return tally(); }',0,[],['--module','support=support.cmod'])
     corpus = {}
     fixtures = Path(__file__).resolve().parents[1] / 'conformance'
-    receipt = json.loads((cli.parents[1] / 'bootstrap-receipt.json').read_bytes())
+    sdk = cli.parents[1]
+    receipt = json.loads((sdk / 'bootstrap-receipt.json').read_bytes())
+    if isinstance(receipt, dict) and receipt.get('converged') is True:
+        # Rev2 records its self-host convergence separately. The host receipt
+        # names the original V1 source cases we must still run on this compiler.
+        receipt = json.loads((sdk / 'bootstrap-host-v1.json').read_bytes())
+    if not isinstance(receipt, list):
+        raise ValueError('expected a public conformance command list')
     for step in receipt:
         label = step.get('step', '')
         positive = label.startswith('public-conformance-')
@@ -107,6 +114,7 @@ def main():
         if not positive:
             assert any(d['severity'] == 1 and d['code'] != 'CLY1000' for d in items), (name, items)
         corpus[name] = [d['code'] for d in items]
+    assert corpus, 'the SDK did not identify any public conformance cases'
     (out / 'corpus.json').write_text(json.dumps(corpus, indent=2)+'\n')
     results['frontend'] = json.loads(run(['--metadata'],0)[0])['frontendSha256']
     (out/'results.json').write_text(json.dumps(results, indent=2)+'\n')

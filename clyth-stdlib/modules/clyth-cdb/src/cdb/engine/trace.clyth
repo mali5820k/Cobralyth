@@ -1,0 +1,153 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Compact serial event log. IDs start at one and are unique within each domain.
+void cdbReserve<T>(view<Vector<T>> values,int32 need,int32 ceiling) {
+    if (need>ceiling) { raise CdbError.Limit("trace storage limit exceeded"); }
+    int32 capacity=values.capacity;
+    if (capacity<need) {
+        if (capacity<64) { capacity=64; }
+        while (capacity<need) {
+            if (capacity>ceiling/2) { capacity=ceiling; } else { capacity=capacity*2; }
+        }
+        values.reserve(capacity);
+    }
+}
+struct CdbTrace {
+    private Vector<uint8> data;
+    private Vector<int32> offsets;
+    private Vector<int32> heads;
+    private Vector<int32> parent;
+    private Vector<int32> active;
+    private Vector<int32> held;
+    private Vector<int32> owners;
+    constructor() {
+        this.data.push(67); this.data.push(68); this.data.push(66); this.data.push(84);
+        this.data.push(1); cdbPutWord(this.data,0);
+        this.heads.push(0); this.parent.push(0); this.active.push(0);
+        this.held.push(0); this.owners.push(0);
+    }
+    bool scopesClosed() {
+        int32 i=1;
+        while (i<this.heads.size()) { if (this.heads[i]!=0) { return false; } i=i+1; }
+        return true;
+    }
+    int32 count() { return this.offsets.size(); }
+    CdbEvent event(int32 step) {
+        if (step<0 || step>=this.offsets.size()) { raise CdbError.Format("step outside trace"); }
+        return cdbReadEvent(this.data,this.offsets[step]);
+    }
+    void record(view<CdbEvent> e) {
+        if (e.kind<1 || e.kind>10 || e.thread<1 || e.frame<1 || e.object<0 || e.target<0 ||
+            e.line<1 || e.column<1 || e.file.length==0) { raise CdbError.Format("invalid event metadata"); }
+        if (e.file.length>1048576 || e.name.length>1048576 || e.value.length>1048576) {
+            raise CdbError.Limit("trace field exceeds 1 MiB");
+        }
+        if (e.kind!=6 && e.target!=0) { raise CdbError.Format("unexpected transfer destination"); }
+        if ((e.kind<4 || e.kind>7) && e.object!=0) { raise CdbError.Format("unexpected object identity"); }
+        if (e.kind!=10 && e.kind!=2 && e.kind!=7 && e.name.length==0) {
+            raise CdbError.Format("event needs a name");
+        }
+        int32 bytes=37+cast<int32>(e.file.length+e.name.length+e.value.length);
+        if (this.data.size()>16777216-bytes || this.offsets.size()>=262144) {
+            raise CdbError.Limit("trace exceeds 16 MiB or 262144 events");
+        }
+        bool freshThread=e.thread==this.heads.size();
+        if (e.thread>this.heads.size() || (freshThread && e.kind!=1)) {
+            raise CdbError.Transition("unknown logical thread");
+        }
+        if (e.kind==1) {
+            if (e.frame!=this.parent.size()) { raise CdbError.Transition("frame IDs must be fresh and consecutive"); }
+        } else {
+            if (this.heads[e.thread]!=e.frame) { raise CdbError.Transition("event outside the current frame"); }
+            if (e.kind==2 && this.held[e.frame]!=0) { raise CdbError.Transition("frame still owns a recorded object"); }
+        }
+        if (e.kind==4) {
+            if (e.object!=this.owners.size()) { raise CdbError.Transition("object IDs must be fresh and consecutive"); }
+        }
+        if (e.kind>=5 && e.kind<=7) {
+            if (e.object<1 || e.object>=this.owners.size()) { raise CdbError.Transition("object was never acquired"); }
+            int32 owner=this.owners[e.object];
+            if (owner==0) { raise CdbError.Transition("object is already destroyed"); }
+            if (e.kind!=5 && owner!=e.frame) { raise CdbError.Transition("actor does not own this object"); }
+        }
+        if (e.kind==6) {
+            if (e.target<1 || e.target>=this.active.size() || this.active[e.target]==0) {
+                raise CdbError.Transition("destination frame is not live");
+            }
+        }
+        Vector<uint8> encoded=new Vector<uint8>(); encoded.reserve(bytes);
+        encoded.push(cast<uint8>(e.kind)); cdbPutWord(encoded,e.thread);
+        cdbPutWord(encoded,e.frame); cdbPutWord(encoded,e.object); cdbPutWord(encoded,e.target);
+        cdbPutWord(encoded,e.line); cdbPutWord(encoded,e.column);
+        cdbPutText(encoded,e.file); cdbPutText(encoded,e.name); cdbPutText(encoded,e.value);
+        // Reserve all potentially growing storage before publishing the event.
+        cdbReserve<uint8>(this.data,this.data.size()+bytes,16777216); cdbReserve<int32>(this.offsets,this.offsets.size()+1,262144);
+        if (freshThread) { cdbReserve<int32>(this.heads,this.heads.size()+1,262145); }
+        if (e.kind==1) {
+            int32 n=this.parent.size()+1; cdbReserve<int32>(this.parent,n,262145); cdbReserve<int32>(this.active,n,262145); cdbReserve<int32>(this.held,n,262145);
+        }
+        if (e.kind==4) { cdbReserve<int32>(this.owners,this.owners.size()+1,262145); }
+        int32 where=this.data.size();
+        int32 i=0;
+        while (i<encoded.size()) { this.data.push(encoded[i]); i=i+1; }
+        if (freshThread) { this.heads.push(0); }
+        if (e.kind==1) {
+            this.parent.push(this.heads[e.thread]); this.active.push(1); this.held.push(0); this.heads[e.thread]=e.frame;
+        }
+        if (e.kind==2) { this.active[e.frame]=0; this.heads[e.thread]=this.parent[e.frame]; }
+        if (e.kind==4) { this.owners.push(e.frame); this.held[e.frame]=this.held[e.frame]+1; }
+        if (e.kind==6) {
+            this.held[e.frame]=this.held[e.frame]-1; this.held[e.target]=this.held[e.target]+1;
+            this.owners[e.object]=e.target;
+        }
+        if (e.kind==7) { this.owners[e.object]=0; this.held[e.frame]=this.held[e.frame]-1; }
+        this.offsets.push(where);
+    }
+    private void refreshCount() {
+        int32 n=this.offsets.size(); int32 i=5;
+        while (i<9) { this.data[i]=cast<uint8>(n%256); n=n/256; i=i+1; }
+    }
+    uint64 fingerprint() {
+        this.refreshCount(); return rapidHashBytes(this.data,0);
+    }
+    void save(string path) {
+        this.refreshCount();
+        FileStream output=new FileStream(path,"wb");
+        if (output.write(this.data,0,this.data.size())!=this.data.size()) { raise CdbError.IO("short trace write"); }
+        output.close();
+    }
+    int32 find(string file,int32 line,int32 after,bool backwards) {
+        if (line<1 || after< -1 || after>this.count()) { raise CdbError.Format("invalid breakpoint or cursor"); }
+        int32 direction=1; if (backwards) { direction= -1; }
+        int32 i=after+direction;
+        while (i>=0 && i<this.count()) {
+            int32 at=this.offsets[i];
+            if (cdbWord(this.data,at+17)==line && cdbReadText(this.data,at+25)==file) { return i; }
+            i=i+direction;
+        }
+        return -1;
+    }
+}
+CdbTrace cdbLoad(string path) {
+    FileStream input=new FileStream(path,"rb"); Vector<uint8> buffer=new Vector<uint8>();
+    int32 i=0; while (i<8192) { buffer.push(0); i=i+1; }
+    Vector<uint8> raw=new Vector<uint8>();
+    int32 n=input.read(buffer,0,8192);
+    while (n>0) {
+        if (raw.size()>16777216-n) { raise CdbError.Limit("trace exceeds 16 MiB"); }
+        i=0; while (i<n) { raw.push(buffer[i]); i=i+1; }
+        n=input.read(buffer,0,8192);
+    }
+    input.close();
+    if (raw.size()<9 || raw[0]!=67 || raw[1]!=68 || raw[2]!=66 || raw[3]!=84 || raw[4]!=1) {
+        raise CdbError.Format("invalid CDBT v1 header");
+    }
+    int32 count=cdbWord(raw,5); if (count>262144 || count>(raw.size()-9)/37) { raise CdbError.Format("invalid event count"); }
+    CdbTrace trace=new CdbTrace(); i=0; int32 at=9;
+    while (i<count) {
+        int32 end=cdbEventEnd(raw,at); CdbEvent event=cdbReadEvent(raw,at);
+        trace.record(event); at=end; i=i+1;
+    }
+    if (at!=raw.size()) { raise CdbError.Format("trailing bytes beyond recorded event count"); }
+    return trace;
+}

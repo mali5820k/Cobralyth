@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-serial
+
+int32 exchange(view<SerialPort> port) {
+    Vector<uint8> data = new Vector<uint8>();
+    data.resize(6);
+    if (port.read(data, 0, 3) != 0 || port.lastStatus != 1) { return 1; }
+    int32 i = 0;
+    while (i < 2) {
+        data[1] = 65; data[2] = 0; data[3] = 255; data[4] = cast<uint8>(i);
+        if (port.write(data, 1, 4) != 4 || port.lastStatus != 0) { return 2; }
+        data[1] = 0; data[3] = 0;
+        int32 used = 0;
+        while (used < 4) {
+            int32 got = port.read(data, 1 + used, 4 - used);
+            if (got <= 0 || port.lastStatus != 0) { return 3; }
+            used = used + got;
+        }
+        if (data[1] != 65 || data[2] != 0 || data[3] != 255 || data[4] != cast<uint8>(i)) { return 4; }
+        i = i + 1;
+    }
+    bool rejected = false;
+    try { port.read(data, 5, 2); }
+    catch (SerialError.InvalidRequest error) { rejected = true; }
+    if (!rejected) { return 5; }
+    return 0;
+}
+int32 serialWork(int32 mode) {
+    SerialPort port = openSerialPort();
+    if (mode == 101) {
+        int32 code = exchange(port);
+        if (code != 0) { return code; }
+        port.close();
+        port.close();
+    }
+    if (mode == 102) { return 19; }
+    return 0;
+}
+int32 main() {
+    ProcessControl process = new ProcessControl();
+    int32 mode = process.argumentByte(1,0);
+    int32 result = serialWork(mode);
+    if (result != 0) { return result; }
+    if (mode == 115) {
+        if (writeFile("scope-exited","yes") != 3) { return 7; }
+        FileStream input = new FileStream("/proc/self/fd/0","rb");
+        Vector<uint8> bytes = new Vector<uint8>(); bytes.resize(1);
+        if (input.read(bytes,0,1) != 1) { return 8; }
+    }
+    return 0;
+}

@@ -1,0 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-serial
+int32 main() {
+    try { NativeSerialPort port=new NativeSerialPort("/dev/null",115200,"8N1","none",1000); return 1; }
+    catch (Exception expected) { emitText("non-terminal rejected\n"); return 0; }
+}

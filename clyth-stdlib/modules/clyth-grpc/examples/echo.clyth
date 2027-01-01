@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-grpc
+
+int32 main() {
+    ProcessControl args=new ProcessControl();
+    int32 port=0; int32 i=0;
+    while (args.argumentByte(1,i)>=0) {
+        int32 digit=args.argumentByte(1,i)-48;
+        if (digit<0 || digit>9 || i>=5) { return 1; }
+        port=port*10+digit; i=i+1;
+    }
+    Vector<uint8> bytes=new Vector<uint8>();
+    if (readBytes("event.bin",bytes)<0) { return 2; }
+    try {
+        string reply=grpcUnaryPlain(2130706433,port,"localhost","/workshop.Events/Echo",string_from_bytes(bytes),3000);
+        if (writeFile("reply.bin",reply)<0) { return 3; }
+    } catch (GrpcError.Status e) { emitText(e.message); return 4; }
+    catch (Exception e) { emitText(e.message); return 5; }
+    return 0;
+}

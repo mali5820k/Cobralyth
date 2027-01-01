@@ -1,0 +1,33 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-math
+import clyth-gui
+import clyth-plot
+
+int32 square(int32 x) { return mathMul(x,x); }
+struct Square64 { uint64 value(uint64 x) { return f64Mul(x,x); } }
+int32 main() {
+    Square64 law=new Square64();
+    PlotSeries pts=plotFunction64<Square64>(law,f64FromInt(-1),f64FromInt(1),4);
+    if (pts.ys[1]!=16384 || pts.xs[2]!=0 || pts.ys[4]!=65536) { return 9; }
+    PlotSeries data=plotFunction(square,-65536,65536,4);
+    if (data.xs.size()!=5 || data.xs[0]!=-65536 || data.ys[1]!=16384 || data.ys[2]!=0 || data.ys[4]!=65536) { return 1; }
+    Vector<int32> samples=[-2,-1,0,1,2];
+    Vector<int32> bins=plotHistogram(samples,-1,1,2);
+    if (bins.size()!=2 || bins[0]!=1 || bins[1]!=2) { return 2; }
+    PlotChart graph=new PlotChart();
+    graph.bounds(1,1,300,152); graph.range(-65536,65536,0,65536);
+    if (graph.pixelX(0)!=165 || graph.pixelY(0)!=113 || graph.pixelY(65536)!=13) { return 3; }
+    Vector<uint8> frame=new Vector<uint8>(); guiStudio(frame,false);
+    graph.series(frame,data,0,false);
+    if (frame.size()!=8+4*32) { return 4; }
+    data.ys[2]=-1; guiStudio(frame,true); graph.series(frame,data,0,false);
+    if (frame.size()!=8+2*32) { return 5; }
+    int32 failures=0;
+    try { graph.bounds(0,0,100,100); } catch (PlotError.Layout e) { failures=failures+1; }
+    try { Vector<int32> bad=plotHistogram(samples,1,1,0); } catch (PlotError.Range e) { failures=failures+1; }
+    data.xs.clear();
+    try { graph.series(frame,data,1,true); } catch (PlotError.Range e) { failures=failures+1; }
+    if (failures!=3) { return 6; }
+    emitText("Plot checks passed\n"); return 0;
+}

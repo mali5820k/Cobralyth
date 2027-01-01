@@ -1,0 +1,119 @@
+// SPDX-FileCopyrightText: 2016 Thomas Pornin <pornin@bolet.org>
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// BearSSL ec_prime_i31.c two-bit point_mul, with native Clyth SecretBytes,
+// canonical scalar and SEC1 input checks. Full upstream notice: LICENSE.BearSSL.
+void p256AccumulateByte(view<SecretBytes> arena,int32 reg,uint8 octet) {
+    uint64 carry=cast<uint64>(octet); int32 j=0;
+    while (j<9) {
+        uint64 z=cast<uint64>(p256Word(arena,reg,j))*256+carry;
+        p256Put(arena,reg,j,bit_and(cast<uint32>(z),2147483647)); carry=z/2147483648; j=j+1;
+    }
+}
+bool p256ScalarValid(view<SecretBytes> arena,view<SecretBytes> scalar) {
+    if (scalar.size()!=32) { return false; }
+    int32 i=0; while (i<9) { p256Put(arena,49,i,0); i=i+1; }
+    uint32 any=0; i=0;
+    while (i<32) {
+        uint8 octet=scalar.get(i); p256AccumulateByte(arena,49,octet);
+        any=bit_or(any,cast<uint32>(octet)); i=i+1;
+    }
+    uint32 nonzero=bit_or(any,0-any)/2147483648;
+    uint32 below=p256SubtractWords(arena,46,49,48);
+    return bit_and(nonzero,below)==1;
+}
+void p256Decode(view<SecretBytes> arena,view<Vector<uint8>> peer) {
+    if (peer.size()!=65 || peer[0]!=4) { raise P256Error.Point("P-256 requires a 65-byte uncompressed point"); }
+    int32 i=0;
+    while (i<32) {
+        p256AccumulateByte(arena,0,peer[1+i]); p256AccumulateByte(arena,1,peer[33+i]); i=i+1;
+    }
+    if (p256SubtractWords(arena,46,0,40)!=1 || p256SubtractWords(arena,46,1,40)!=1) {
+        raise P256Error.Point("P-256 coordinate exceeds the field");
+    }
+    p256Mul(arena,0,0,41); p256Mul(arena,1,1,41); p256Copy(arena,2,42);
+    p256Mul(arena,30,1,1); p256Mul(arena,31,0,0); p256Mul(arena,31,31,0);
+    p256Sub(arena,31,31,0); p256Sub(arena,31,31,0); p256Sub(arena,31,31,0);
+    p256Add(arena,31,31,43);
+    if (!p256Same(arena,30,31)) { raise P256Error.Point("Point is outside the P-256 group"); }
+}
+void p256PointCopy(view<SecretBytes> arena,int32 d,int32 s) {
+    p256Copy(arena,d,s); p256Copy(arena,d+1,s+1); p256Copy(arena,d+2,s+2);
+}
+void p256PointPick(view<SecretBytes> arena,int32 d,int32 s,uint32 choose) {
+    p256Pick(arena,d,d,s,choose); p256Pick(arena,d+1,d+1,s+1,choose); p256Pick(arena,d+2,d+2,s+2,choose);
+}
+void p256Ladder(view<SecretBytes> arena,view<SecretBytes> scalar) {
+    // Input P is at 0; precompute 2P and 3P at 3 and 6. Accumulator Q at 9
+    // starts at infinity in the zero-initialized arena; T and U occupy 12..17.
+    p256PointCopy(arena,3,0); p256Double(arena,3);
+    p256PointCopy(arena,6,0); p256PointAdd(arena,6,3);
+    uint32 atInfinity=1; int32 i=0;
+    while (i<32) {
+        uint32 octet=cast<uint32>(scalar.get(i)); int32 window=0;
+        while (window<4) {
+            p256Double(arena,9); p256Double(arena,9);
+            p256PointCopy(arena,12,0); p256PointCopy(arena,15,9);
+            uint32 bits=octet/64; uint32 lo=bit_and(bits,1); uint32 hi=bits/2;
+            uint32 nonzero=bit_or(lo,hi);
+            p256PointPick(arena,12,3,bit_and(hi,bit_xor(lo,1)));
+            p256PointPick(arena,12,6,bit_and(hi,lo));
+            p256PointAdd(arena,15,12);
+            p256PointPick(arena,9,12,bit_and(nonzero,atInfinity));
+            p256PointPick(arena,9,15,bit_and(nonzero,bit_xor(atInfinity,1)));
+            atInfinity=bit_and(atInfinity,bit_xor(nonzero,1));
+            octet=bit_and(octet*4,255); window=window+1;
+        }
+        i=i+1;
+    }
+}
+void p256Affine(view<SecretBytes> arena,bool full) {
+    // Invert Q.z by the public field exponent p-2. P-256 has cofactor one.
+    p256Copy(arena,20,42); int32 i=256;
+    while (i>0) {
+        i=i-1; p256Mul(arena,20,20,20);
+        if (i>=224 || i==192 || (i<96 && i!=1)) { p256Mul(arena,20,20,11); }
+    }
+    p256Mul(arena,21,20,20); p256Mul(arena,9,9,21); p256Mul(arena,9,9,44);
+    if (full) { p256Mul(arena,21,21,20); p256Mul(arena,10,10,21); p256Mul(arena,10,10,44); }
+}
+void p256Encode(view<SecretBytes> arena,int32 reg,view<SecretBytes> out,int32 offset) {
+    int32 i=32;
+    while (i>0) {
+        i=i-1; out.set(offset+i,cast<uint8>(p256Word(arena,reg,0)));
+        uint32 carry=0; int32 j=9;
+        while (j>0) {
+            j=j-1; uint32 word=p256Word(arena,reg,j);
+            p256Put(arena,reg,j,word/256+carry*8388608); carry=bit_and(word,255);
+        }
+    }
+}
+SecretBytes p256Compute(view<SecretBytes> scalar,view<Vector<uint8>> peer,bool full) {
+    SecretBytes arena=new SecretBytes(50*36); p256Constants(arena);
+    if (!p256ScalarValid(arena,scalar)) { raise P256Error.Scalar("P-256 scalar must lie between one and the subgroup order"); }
+    p256Decode(arena,peer); p256Ladder(arena,scalar); p256Affine(arena,full);
+    int32 length=32; if (full) { length=64; }
+    SecretBytes result=new SecretBytes(length); p256Encode(arena,9,result,0);
+    if (full) { p256Encode(arena,10,result,32); }
+    return result.transfer();
+}
+SecretBytes p256Generate() {
+    SecretBytes scalar=new SecretBytes(32); SecretBytes arena=new SecretBytes(50*36);
+    p256Constants(arena); int32 i=0; bool valid=false;
+    while (i<64 && !valid) {
+        scalar.randomize();
+        valid=p256ScalarValid(arena,scalar);
+        i=i+1;
+    }
+    if (!valid) { raise P256Error.Entropy("Unable to generate a valid P-256 scalar"); }
+    return scalar.transfer();
+}
+Vector<uint8> p256Public(view<SecretBytes> scalar) {
+    Vector<uint8> g=p256Generator(); SecretBytes xy=p256Compute(scalar,g,true);
+    Vector<uint8> result=new Vector<uint8>(); result.push(4); int32 i=0;
+    while (i<64) { result.push(xy.get(i)); i=i+1; }
+    return result.transfer();
+}
+SecretBytes p256Shared(view<SecretBytes> scalar,view<Vector<uint8>> peer) {
+    SecretBytes x=p256Compute(scalar,peer,false); return x.transfer();
+}

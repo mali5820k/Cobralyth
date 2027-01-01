@@ -1,0 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-http
+
+struct Greeting {
+    void handle(string action, view<HttpRequest> request, view<HttpResponse> reply) {
+        reply.text(200, "Hello " + request.parameter("name"));
+    }
+}
+int32 main() {
+    Greeting app = new Greeting();
+    HttpRouter routes = new HttpRouter();
+    routes.get("/hello/:name", "greet");
+    return serveHttp1<Greeting>(app, routes, 8080);
+}

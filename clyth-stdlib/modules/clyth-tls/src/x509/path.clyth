@@ -1,0 +1,301 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Clyth path construction and service-identity policy. ASN.1 and RSA primitives
+// called here retain their Mbed TLS implementation lineage in the module sidecar.
+Vector<uint8> x509RangeBytes(view<Vector<uint8>> raw,int32 start,int32 size) {
+    Vector<uint8> bytes=new Vector<uint8>(); bytes.reserve(size);
+    int32 i=0; while (i<size) { bytes.push(raw[start+i]); i=i+1; } return bytes;
+}
+string x509Oid(view<Vector<uint8>> raw,view<X509Field> field) {
+    x509Require(field.end>field.body && field.end-field.body<=64,"invalid OID size");
+    bool start=true; int32 i=field.body;
+    while (i<field.end) {
+        int32 octet=cast<int32>(raw[i]); x509Require(!start || octet!=128,"nonminimal OID");
+        start=octet<128; i=i+1;
+    }
+    x509Require(start,"truncated OID"); return x509Hex(raw,field.body,field.end-field.body);
+}
+int32 x509ShaId(view<Vector<uint8>> raw,view<X509Field> wrapper) {
+    X509Reader outer=new X509Reader(wrapper.body,wrapper.end);
+    X509Field sequence=outer.field(raw,48); outer.done(); X509Reader hash=new X509Reader(sequence.body,sequence.end);
+    X509Field oid=hash.field(raw,6); string id=x509Oid(raw,oid);
+    int32 size=32; if (id=="608648016503040202") { size=48; } else { if (id=="608648016503040203") { size=64; } else { x509Require(id=="608648016503040201","unsupported PSS digest"); } }
+    if (hash.position<hash.end) { X509Field param=hash.field(raw,5); x509Require(param.body==param.end,"invalid hash parameters"); }
+    hash.done(); return size;
+}
+int32 x509SignatureAlgorithm(view<Vector<uint8>> raw,view<X509Field> field) {
+    X509Reader parts=new X509Reader(field.body,field.end);
+    X509Field oid=parts.field(raw,6); string id=x509Oid(raw,oid);
+    if (id=="2a8648ce3d040302" || id=="2a8648ce3d040303" || id=="2a8648ce3d040304") {
+        parts.done(); if (id=="2a8648ce3d040302") { return 5; } if (id=="2a8648ce3d040303") { return 6; } return 7;
+    }
+    if (id=="2a864886f70d01010b" || id=="2a864886f70d01010c" || id=="2a864886f70d01010d") {
+        if (parts.position<parts.end) { X509Field param=parts.field(raw,5); x509Require(param.body==param.end,"invalid algorithm parameters"); }
+        parts.done(); if (id=="2a864886f70d01010c") { return 3; } if (id=="2a864886f70d01010d") { return 4; } return 1;
+    }
+    x509Require(id=="2a864886f70d01010a","unsupported certificate signature algorithm");
+    X509Field params=parts.field(raw,48); parts.done(); X509Reader p=new X509Reader(params.body,params.end);
+    X509Field hash=p.field(raw,160); int32 size=x509ShaId(raw,hash);
+    X509Field mask=p.field(raw,161); X509Reader wrapper=new X509Reader(mask.body,mask.end);
+    X509Field alg=wrapper.field(raw,48); wrapper.done(); X509Reader mgf=new X509Reader(alg.body,alg.end);
+    X509Field mgfId=mgf.field(raw,6); x509Require(x509Oid(raw,mgfId)=="2a864886f70d010108","unsupported PSS mask");
+    X509Field mgfHash=new X509Field(); mgfHash.body=mgf.position; mgfHash.end=mgf.end;
+    x509Require(x509ShaId(raw,mgfHash)==size,"PSS hash and MGF1 must match");
+    X509Field salt=p.field(raw,162); X509Reader integer=new X509Reader(salt.body,salt.end);
+    X509Field value=integer.field(raw,2); integer.done(); p.done();
+    x509Require(value.end==value.body+1 && cast<int32>(raw[value.body])==size,"PSS salt length must match digest");
+    if (size==48) { return 8; } if (size==64) { return 9; } return 2;
+}
+string x509DnsField(view<Vector<uint8>> raw,view<X509Field> field) {
+    x509Require(field.end>field.body && field.end-field.body<=253,"invalid DNS name size");
+    Vector<uint8> bytes=x509RangeBytes(raw,field.body,field.end-field.body); return string_from_bytes(bytes);
+}
+int64 x509FirstDot(string name) { int64 i=0; while (i<name.length) { if (name[i]==46) { return i; } i=i+1; } return -1; }
+bool x509Wildcard(string name) { return name.length>2 && name[0]=='*' && name[1]=='.'; }
+bool x509ValidPattern(string name) {
+    if (x509Wildcard(name)) {
+        string suffix=name.slice(2,name.length-2);
+        // Local policy also rejects wildcard certificates for a single DNS suffix label.
+        return x509FirstDot(suffix)>=0 && x509Dns(suffix);
+    }
+    return x509Dns(name);
+}
+bool x509MatchesHost(string pattern,string host) {
+    if (!x509Wildcard(pattern)) { return x509SameDns(host,pattern); }
+    int64 dot=x509FirstDot(host); if (dot<=0) { return false; }
+    return x509SameDns(host.slice(dot+1,host.length-dot-1),pattern.slice(2,pattern.length-2));
+}
+bool x509DnsWithin(string name,string base) {
+    if (x509SameDns(name,base)) { return true; }
+    int64 delta=name.length-base.length;
+    return delta>1 && name[delta-1]=='.' && x509SameDns(name.slice(delta,base.length),base);
+}
+bool x509SubtreeMatches(string pattern,string constraint,bool excluded) {
+    bool strict=constraint[0]=='.'; string base=constraint;
+    if (strict) { base=constraint.slice(1,constraint.length-1); }
+    if (!x509Wildcard(pattern)) {
+        return x509DnsWithin(pattern,base) && (!strict || !x509SameDns(pattern,base));
+    }
+    string suffix=pattern.slice(2,pattern.length-2);
+    if (x509DnsWithin(suffix,base)) { return true; }
+    // A wildcard denotes exactly one label. An excluded exact child intersects
+    // that set even when it differs from the connection's requested hostname.
+    return excluded && !strict && x509MatchesHost(pattern,base);
+}
+void x509CheckConstraints(view<Vector<uint8>> raw,view<X509Field> seq) {
+    X509Reader sets=new X509Reader(seq.body,seq.end); int32 previous=159; int32 count=0;
+    while (sets.position<sets.end) {
+        X509Field group=sets.field(raw,-1);
+        x509Require(group.tag>previous && group.tag<=161 && group.body<group.end,"invalid GeneralSubtrees");
+        previous=group.tag; X509Reader trees=new X509Reader(group.body,group.end);
+        while (trees.position<trees.end) {
+            X509Field tree=trees.field(raw,48); X509Reader item=new X509Reader(tree.body,tree.end);
+            X509Field name=item.field(raw,-1); item.done();
+            if (name.tag==130) {
+                string base=x509DnsField(raw,name);
+                if (base[0]=='.') { base=base.slice(1,base.length-1); }
+                x509Require(x509Dns(base),"invalid DNS subtree");
+            } else {
+                int32 size=name.end-name.body;
+                x509Require(name.tag==135 && (size==8 || size==32),"unsupported constrained name form");
+                bool ended=false; int32 i=name.body+size/2;
+                while (i<name.end) {
+                    int32 octet=cast<int32>(raw[i]); int32 bit=128;
+                    while (bit>0) {
+                        bool set=octet/bit%2==1; x509Require(!set || !ended,"noncontiguous IP constraint mask");
+                        if (!set) { ended=true; } bit=bit/2;
+                    }
+                    i=i+1;
+                }
+            }
+            count=count+1; x509Require(count<=64,"too many constrained subtrees");
+        }
+    }
+    x509Require(count>0,"empty name constraints");
+}
+bool x509IpWithin(view<Vector<uint8>> raw,view<X509Field> address,view<X509Field> constraint) {
+    int32 width=address.end-address.body; if (constraint.end-constraint.body!=2*width) { return false; }
+    int32 i=0; while (i<width) {
+        uint32 mask=cast<uint32>(raw[constraint.body+width+i]);
+        if (bit_and(cast<uint32>(raw[address.body+i]),mask)!=bit_and(cast<uint32>(raw[constraint.body+i]),mask)) { return false; }
+        i=i+1;
+    }
+    return true;
+}
+bool x509AllowedName(view<Vector<uint8>> raw,view<X509PublicCert> ca,view<X509Field> name) {
+    X509Reader sets=new X509Reader(ca.constraintsStart,ca.constraintsEnd);
+    while (sets.position<sets.end) {
+        X509Field group=sets.field(raw,-1); bool excluded=group.tag==161;
+        X509Reader trees=new X509Reader(group.body,group.end); bool applicable=false; bool inGroup=false;
+        while (trees.position<trees.end) {
+            X509Field tree=trees.field(raw,48); X509Reader item=new X509Reader(tree.body,tree.end);
+            X509Field field=item.field(raw,-1);
+            if (field.tag==name.tag) {
+                applicable=true;
+                if (field.tag==130) {
+                    if (x509SubtreeMatches(x509DnsField(raw,name),x509DnsField(raw,field),excluded)) { inGroup=true; }
+                } else {
+                    if (x509IpWithin(raw,name,field)) { inGroup=true; }
+                }
+            }
+        }
+        if (applicable && inGroup==excluded) { return false; }
+    }
+    return true;
+}
+bool x509NamesAllowed(view<Vector<uint8>> raw,view<X509PublicCert> ca,view<X509PublicCert> child) {
+    if (ca.constraintsStart==0) { return true; }
+    X509Reader entries=new X509Reader(child.dnsStart,child.dnsEnd);
+    while (entries.position<entries.end) {
+        X509Field host=entries.field(raw,-1);
+        if (!x509AllowedName(raw,ca,host)) { return false; }
+    }
+    return true;
+}
+bool x509SelfIssued(view<Vector<uint8>> raw,view<X509PublicCert> cert) {
+    return x509SameName(raw,cert.issuerStart,cert.issuerSize,raw,cert.subjectStart,cert.subjectSize);
+}
+bool x509ValidEdge(view<Vector<uint8>> raw,view<X509PublicCert> child,view<X509PublicCert> ca) {
+    if (ca.keyScheme==2052 && child.signatureSize!=ca.modulusSize) { return false; }
+    try { x509IssuedSignature(raw,child,raw,ca); return true; }
+    catch (X509Error.Signature rejected) { return false; }
+    catch (X509Error.Profile rejected) { return false; }
+    catch (X509Error.DER rejected) { return false; }
+}
+struct X509SearchBudget { int32 edges; }
+bool x509SearchPath(view<Vector<uint8>> raw,view<Vector<X509PublicCert>> nodes,
+                    view<Vector<int32>> path,int32 depth,view<X509SearchBudget> budget,
+                    view<Vector<uint8>> crlBytes,view<Vector<X509DirectCrl>> crls,string requiredPolicy) {
+    view<X509PublicCert> child=nodes[path[depth]]; int32 i=1;
+    while (i<nodes.size()) {
+        int32 candidate=i; i=i+1;
+        view<X509PublicCert> ca=nodes[candidate];
+        if (!x509IssuerMatches(raw,child,raw,ca)) { continue; }
+        bool valid=true; int32 intermediates=0; int32 j=0;
+        while (j<=depth) {
+            if (path[j]==candidate) { valid=false; }
+            view<X509PublicCert> below=nodes[path[j]];
+            if (j==0 || !x509SelfIssued(raw,below)) {
+                if (!x509NamesAllowed(raw,ca,below)) { valid=false; }
+                if (j>0) { intermediates=intermediates+1; }
+            }
+            j=j+1;
+        }
+        if (!valid || (ca.pathLimit>=0 && intermediates>ca.pathLimit) || (!ca.trustAnchor && depth>=8)) { continue; }
+        budget.edges=budget.edges+1; x509Require(budget.edges<=256,"certificate path search budget exhausted");
+        if (!x509ValidEdge(raw,child,ca)) { continue; }
+        if (crls.size()>0 && !pkixCrlPermits(raw,child,ca,crlBytes,crls)) { continue; }
+        if (ca.trustAnchor) {
+            if (pkixPoliciesPermit(raw,nodes,path,depth,ca,requiredPolicy)) { return true; }
+            continue;
+        }
+        path[depth+1]=candidate;
+        if (x509SearchPath(raw,nodes,path,depth+1,budget,crlBytes,crls,requiredPolicy)) { return true; }
+    }
+    return false;
+}
+void x509AppendBytes(view<Vector<uint8>> dest,view<Vector<uint8>> src) {
+    int32 i=0; while (i<src.size()) { dest.push(src[i]); i=i+1; }
+}
+struct X509ServerKey {
+    int32 scheme; Vector<uint8> bytes;
+    constructor(int32 scheme,Vector<uint8> bytes) { this.bytes=bytes.transfer(); this.scheme=scheme; }
+}
+X509ServerKey pkixAuthenticateIdentity(view<Vector<uint8>> leaf,view<Vector<uint8>> authorities,
+                                         view<Vector<uint8>> anchors,string host,string utc,view<Vector<uint8>> crlBytes,string requiredPolicy) {
+
+    x509Require(leaf.size()>0 && leaf.size()<=65536 && authorities.size()<=1048576 &&
+                anchors.size()>0 && anchors.size()<=8388608,"invalid certificate input size");
+    int64 now=x509Time(utc);
+    Vector<uint8> bytes=new Vector<uint8>(); bytes.reserve(leaf.size()+authorities.size()+anchors.size());
+    x509AppendBytes(bytes,leaf); x509AppendBytes(bytes,anchors); x509AppendBytes(bytes,authorities);
+    Vector<X509PublicCert> nodes=new Vector<X509PublicCert>();
+    X509PublicCert peer=x509ReadCertAt(bytes,0,leaf.size(),false,host,now);
+    nodes.push(peer.transfer());
+    int32 split=leaf.size()+anchors.size();
+    int32 count=0; X509Reader seq=new X509Reader(leaf.size(),split); bool trusted=true;
+    while (seq.position<bytes.size()) {
+        if (seq.position==split) { trusted=false; count=0; seq.end=bytes.size(); }
+        X509Field field=seq.field(bytes,48); count=count+1;
+        x509Require((trusted && count<=512) || (!trusted && count<=16),"certificate count exceeds local bounds");
+        x509Require(field.end-field.start<=65536,"certificate exceeds local bounds");
+        try {
+            X509PublicCert candidate=x509ReadCertAt(bytes,field.start,field.end,true,"",now);
+            candidate.trustAnchor=trusted; nodes.push(candidate.transfer());
+        } catch (X509Error.Profile unsupported) { }
+          catch (X509Error.DER unsupported) { }
+          catch (X509Error.Time expired) { }
+    }
+    Vector<int32> path=new Vector<int32>(); int32 i=0; while (i<=8) { path.push(0); i=i+1; }
+    x509Require(crlBytes.size()<=2097152,"local CRL snapshot exceeds 2 MiB");
+    Vector<X509DirectCrl> crls=new Vector<X509DirectCrl>();
+    X509Reader lists=new X509Reader(0,crlBytes.size());
+    while (lists.position<lists.end) {
+        x509Require(crls.size()<32,"more than 32 CRLs in local snapshot");
+        X509Field envelope=lists.field(crlBytes,48);
+        X509DirectCrl item=pkixReadDirectCrl(crlBytes,envelope,now); crls.push(item.transfer());
+    }
+    X509SearchBudget budget=new X509SearchBudget();
+    x509Require(x509SearchPath(bytes,nodes,path,0,budget,crlBytes,crls,requiredPolicy),"no valid certificate path to configured trust anchors");
+    view<X509PublicCert> authenticated=nodes[0];
+    Vector<uint8> publicKey=x509ServerKey(bytes,authenticated);
+    if (authenticated.keyScheme!=2052) {
+        int32 width=32; if (authenticated.keyScheme==1283) { width=48; }
+        EcField field=ecField(width,0); EcPoint checked=ecPublicPoint(field,publicKey,width);
+    }
+    return new X509ServerKey(authenticated.keyScheme,publicKey.transfer());
+}
+X509ServerKey x509AuthenticateServer(view<Vector<uint8>> leaf,view<Vector<uint8>> pool,view<Vector<uint8>> anchors,string host,string utc) {
+    x509Require(x509Dns(host),"expected an ASCII DNS reference identity");
+    Vector<uint8> empty=new Vector<uint8>(); return pkixAuthenticateIdentity(leaf,pool,anchors,host,utc,empty,"");
+}
+X509ServerKey x509AuthenticateAddress(view<Vector<uint8>> leaf,view<Vector<uint8>> pool,view<Vector<uint8>> anchors,view<Vector<uint8>> address,string utc) {
+    x509Require(address.size()==4 || address.size()==16,"expected a packed IPv4 or IPv6 address");
+    string reference="#"+x509Hex(address,0,address.size());
+    Vector<uint8> empty=new Vector<uint8>(); return pkixAuthenticateIdentity(leaf,pool,anchors,reference,utc,empty,"");
+}
+void x509VerifyServerProof(view<X509ServerKey> key,int32 scheme,view<Vector<uint8>> input,view<Vector<uint8>> signature) {
+    x509Require(scheme==key.scheme,"CertificateVerify signature scheme does not match server key");
+    int32 size=32; if (scheme==1283) { size=48; }
+    Vector<uint8> h=pkixHash(input,size);
+    if (scheme==2052) { x509VerifyPssDigest(key.bytes,h,signature); return; }
+    x509Require(scheme==1027 || scheme==1283,"unsupported CertificateVerify signature scheme");
+    pkixVerifyEcdsa(key.bytes,size,h,signature);
+}
+Vector<uint8> x509VerifyServerTrustStore(view<Vector<uint8>> leaf,view<Vector<uint8>> pool,view<Vector<uint8>> anchors,string host,string utc) {
+    X509ServerKey key=x509AuthenticateServer(leaf,pool,anchors,host,utc);
+    x509Require(key.scheme==2052,"server certificate must have an RSA key");
+    Vector<uint8> result=key.bytes; return result;
+}
+Vector<uint8> x509VerifyServerPath(view<Vector<uint8>> leaf,view<Vector<uint8>> pool,
+                                   view<Vector<uint8>> anchor,string host,string utc) {
+    return x509VerifyServerTrustStore(leaf,pool,anchor,host,utc);
+}
+Vector<uint8> x509VerifyDirectServer(view<Vector<uint8>> leaf,view<Vector<uint8>> anchor,string host,string utc) {
+    Vector<uint8> empty=new Vector<uint8>(); return x509VerifyServerTrustStore(leaf,empty,anchor,host,utc);
+}
+
+X509ServerKey x509AuthenticateServerWithCrls(view<Vector<uint8>> leaf,view<Vector<uint8>> pool,view<Vector<uint8>> anchors,
+                                           string host,string utc,view<Vector<uint8>> crls) {
+    x509Require(crls.size()>0,"revocation checking requires locally provisioned CRLs");
+    x509Require(x509Dns(host),"expected an ASCII DNS reference identity");
+    return pkixAuthenticateIdentity(leaf,pool,anchors,host,utc,crls,"");
+}
+X509ServerKey x509AuthenticateAddressWithCrls(view<Vector<uint8>> leaf,view<Vector<uint8>> pool,view<Vector<uint8>> anchors,
+                                            view<Vector<uint8>> address,string utc,view<Vector<uint8>> crls) {
+    x509Require(crls.size()>0,"revocation checking requires locally provisioned CRLs");
+    x509Require(address.size()==4 || address.size()==16,"expected a packed IPv4 or IPv6 address");
+    return pkixAuthenticateIdentity(leaf,pool,anchors,"#"+x509Hex(address,0,address.size()),utc,crls,"");
+}
+
+X509ServerKey x509AuthenticateServerPolicy(view<Vector<uint8>> leaf,view<Vector<uint8>> pool,view<Vector<uint8>> anchors,
+                                          string host,string utc,view<Vector<uint8>> crls,string requiredPolicy) {
+    x509Require(x509Dns(host),"expected an ASCII DNS reference identity"); pkixRequireConcretePolicy(requiredPolicy);
+    return pkixAuthenticateIdentity(leaf,pool,anchors,host,utc,crls,requiredPolicy);
+}
+X509ServerKey x509AuthenticateAddressPolicy(view<Vector<uint8>> leaf,view<Vector<uint8>> pool,view<Vector<uint8>> anchors,
+                                           view<Vector<uint8>> address,string utc,view<Vector<uint8>> crls,string requiredPolicy) {
+    x509Require(address.size()==4 || address.size()==16,"expected a packed IPv4 or IPv6 address");
+    pkixRequireConcretePolicy(requiredPolicy);
+    return pkixAuthenticateIdentity(leaf,pool,anchors,"#"+x509Hex(address,0,address.size()),utc,crls,requiredPolicy);
+}

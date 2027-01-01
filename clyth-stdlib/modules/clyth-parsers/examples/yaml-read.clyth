@@ -1,0 +1,11 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-parsers
+int32 main() {
+    YamlDocument doc=new YamlDocument("app:\n  name: demo\n  hosts:\n    - host: local\n      port: 8080\n    - host: spare\n      port: 8081\n");
+    int32 hosts=doc.child(doc.child(0,"app"),"hosts");
+    int32 first=doc.item(hosts,0);
+    emitText(doc.scalar(doc.child(first,"host"))+":"+doc.scalar(doc.child(first,"port")));
+    emitByte(10);
+    return 0;
+}

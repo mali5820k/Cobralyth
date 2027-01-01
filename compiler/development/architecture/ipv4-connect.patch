@@ -1,0 +1,92 @@
+--- a/compiler/selfhost/net_adapters.clyth
++++ b/compiler/selfhost/net_adapters.clyth
+@@ -21,6 +21,7 @@
+     if (named(name,"intrinsic_NetArgByte")) { return 15; }
+     if (named(name,"intrinsic_NetListenIPv4")) { return 16; }
+     if (named(name,"intrinsic_NetRequestStop")) { return 17; }
++    if (named(name,"intrinsic_NetConnectIPv4")) { return 18; }
+     return 0;
+ }
+ string netSymbol(int32 op) {
+@@ -40,9 +41,11 @@
+     if (op==15) { return "arg_byte"; }
+     if (op==16) { return "listen_ipv4"; }
+     if (op==17) { return "request_stop"; }
++    if (op==18) { return "connect_ipv4"; }
+     return "";
+ }
+ string netSignature(int32 op) {
++    if (op==18) { return "iii"; }
+     if (op==15) { return "ii"; } if (op==16) { return "ii"; }
+     if (op==1) { return "i"; }
+     if (op==2) { return "i"; }
+@@ -65,7 +68,7 @@
+     return internDirectory(byteVector+1,false)+1;
+ }
+ int32 netDeclarations() {
+-    int32 op=1; while (op<=17) {
++    int32 op=1; while (op<=18) {
+         if (op==12) { op=op+1; }
+         string sig=netSignature(op); emitText("declare i32 @clyth_net_"); emitText(netSymbol(op)); emitText("(");
+         int32 i=0; while (textByte(sig,i)>=0) {
+--- a/runtime/platform.c
++++ b/runtime/platform.c
+@@ -290,6 +290,7 @@
+ #include <sys/epoll.h>
+ #include <sys/socket.h>
+ #include <sys/uio.h>
++#include <sys/time.h>
+ #include <unistd.h>
+ 
+ static int close_error(int fd) {
+@@ -311,15 +312,32 @@
+ int32_t clyth_net_listen(int32_t port) {
+     return clyth_net_listen_ipv4(INADDR_LOOPBACK,port);
+ }
+-int32_t clyth_net_connect(int32_t port) {
++static int32_t net_connect_ipv4(uint32_t address,int32_t port,int32_t timeout_ms) {
+     if (port<1 || port>65535) return -EINVAL;
+     int fd=socket(AF_INET,SOCK_STREAM|SOCK_CLOEXEC,0);
+     if (fd<0) return -errno;
+-    struct sockaddr_in addr={.sin_family=AF_INET,.sin_port=htons(port),.sin_addr.s_addr=htonl(INADDR_LOOPBACK)};
++    struct sockaddr_in addr={.sin_family=AF_INET,.sin_port=htons(port),.sin_addr.s_addr=htonl(address)};
+     int one=1;
+-    if (connect(fd,(struct sockaddr *)&addr,sizeof addr) || fcntl(fd,F_SETFL,O_NONBLOCK)<0 ||
++    // Linux bounds blocking connect with SO_SNDTIMEO. Existing loopback
++    // callers retain their previous policy. All successful fds are nonblocking.
++    if (timeout_ms>0) {
++        struct timeval wait={.tv_sec=timeout_ms/1000,.tv_usec=(timeout_ms%1000)*1000};
++        if (setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&wait,sizeof wait)<0) return close_error(fd);
++    }
++    if (connect(fd,(struct sockaddr *)&addr,sizeof addr)<0) {
++        if (timeout_ms>0 && errno==EINPROGRESS) errno=ETIMEDOUT;
++        return close_error(fd);
++    }
++    if (fcntl(fd,F_SETFL,O_NONBLOCK)<0 ||
+         setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&one,sizeof one)) return close_error(fd);
+     return fd;
++}
++int32_t clyth_net_connect(int32_t port) {
++    return net_connect_ipv4(INADDR_LOOPBACK,port,0);
++}
++int32_t clyth_net_connect_ipv4(int32_t address,int32_t port,int32_t timeout_ms) {
++    if (timeout_ms<1 || timeout_ms>600000) return -EINVAL;
++    return net_connect_ipv4((uint32_t)address,port,timeout_ms);
+ }
+ int32_t clyth_net_port(int32_t fd) {
+     struct sockaddr_in addr; socklen_t n=sizeof addr;
+--- a/stdlib/net.clyth
++++ b/stdlib/net.clyth
+@@ -10,6 +10,12 @@
+         return this.acquire(intrinsic_NetListenIPv4(cast<int32>(address),port));
+     }
+     int32 connectLoopback(int32 port) { if (this.open()) { return -16; } return this.acquire(intrinsic_NetConnect(port)); }
++    // Numeric address in host order, e.g. 2130706433 for 127.0.0.1.
++    // On failure the socket remains unopened and may be tried again.
++    int32 connectIPv4(uint32 address,int32 port,int32 timeoutMs) {
++        if (this.open()) { return -16; }
++        return this.acquire(intrinsic_NetConnectIPv4(cast<int32>(address),port,timeoutMs));
++    }
+     int32 port() { return intrinsic_NetPort(this.descriptor-1); }
+     int32 acceptInto(view<TcpSocket> client) {
+         if (client.open()) { return -16; } return client.acquire(intrinsic_NetAccept(this.descriptor-1));

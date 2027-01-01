@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// UI layout and event protocol. Graphics adapters consume counted frames.
+void guiWord(view<Vector<uint8>> bytes, int32 value) {
+    uint32 v = cast<uint32>(value);
+    bytes.push(cast<uint8>(v));
+    bytes.push(cast<uint8>(v / 256));
+    bytes.push(cast<uint8>(v / 65536));
+    bytes.push(cast<uint8>(v / 16777216));
+}
+
+void guiBegin(view<Vector<uint8>> frame, int32 style) {
+    frame.reserve(4); frame.clear();
+    guiWord(frame, style);
+}
+
+int32 guiRowY(int32 top, int32 row, int32 height, int32 gap) {
+    return top + row * (height + gap);
+}
+
+bool guiControl(view<Vector<uint8>> frame, int32 id, int32 x, int32 y, int32 width, int32 height, string text) {
+    if (frame.size() < 4 || id < 0 || x < -32768 || x > 32767 || y < -32768 || y > 32767 || width <= 0 || width > 32767 || height <= 0 || height > 32767 || text.length > 65535) { return false; }
+    int32 length = cast<int32>(text.length);
+    if (frame.size() > 1048576-24-length) { return false; }
+    int32 i = 0;
+    while (i < length) { if (text[i] == '\0') { return false; } i = i + 1; }
+    frame.reserve(frame.size()+24+length);
+    guiWord(frame,id); guiWord(frame,x); guiWord(frame,y); guiWord(frame,width); guiWord(frame,height);
+    guiWord(frame,length);
+    i = 0;
+    while (i < length) { frame.push(cast<uint8>(text[i])); i = i + 1; }
+    return true;
+}
+
+bool guiLabel(view<Vector<uint8>> frame,int32 x,int32 y,int32 width,int32 height,string text) {
+    return guiControl(frame,0,x,y,width,height,text);
+}
+
+bool guiButton(view<Vector<uint8>> frame,int32 id,int32 x,int32 y,int32 width,int32 height,string text) {
+    if (id <= 0) { return false; }
+    return guiControl(frame,id,x,y,width,height,text);
+}
+
+// One positive event identifies the activated button. Zero means the window closed.
+int32 guiPresent(view<Vector<uint8>> frame, view<FileStream> events, view<FileStream> display) {
+    Vector<uint8> word = new Vector<uint8>();
+    guiWord(word,frame.size());
+    if (display.write(word,0,4)!=4 || display.write(frame,0,frame.size())!=frame.size()) { return -1; }
+    display.flush();
+    if (events.read(word,0,4)!=4) { return -1; }
+    uint32 v=cast<uint32>(word[0]) + (cast<uint32>(word[1]) * 256) + (cast<uint32>(word[2]) * 65536) + (cast<uint32>(word[3]) * 16777216);
+    if (v > 2147483647) { return -1; }
+    return cast<int32>(v);
+}
+
+// A bounded list viewport. Action IDs refer to absolute model rows while
+// the renderer receives only the current page of controls.
+struct GuiPage {
+    private int32 first;
+    private int32 rows;
+    int32 start() { return this.first; }
+    int32 capacity() { return this.rows; }
+    constructor(int32 visible) {
+        this.first=0; this.rows=visible;
+        if (visible<1 || visible>32) { this.rows=1; }
+    }
+    void fit(int32 total) {
+        if (total<=0) { this.first=0; }
+        else { if (this.first>=total) { this.first=((total-1)/this.rows)*this.rows; } }
+    }
+    void reveal(int32 index) {
+        if (index>=0) { this.first=(index/this.rows)*this.rows; }
+    }
+    void advance(int32 total) {
+        this.fit(total);
+        if (total>this.first && total-this.first>this.rows) { this.first=this.first+this.rows; }
+    }
+    void previous() { if (this.first>=this.rows) { this.first=this.first-this.rows; } }
+    int32 visible(int32 total) {
+        this.fit(total); if (total<=this.first) { return 0; }
+        int32 count=total-this.first; if (count>this.rows) { return this.rows; } return count;
+    }
+    int32 selected(int32 event,int32 base,int32 total) {
+        if (base<=0 || event<base) { return -1; }
+        int32 index=event-base;
+        if (index<this.first || index>=total || index-this.first>=this.rows) { return -1; }
+        return index;
+    }
+}
+bool guiListRow(view<Vector<uint8>> frame,view<GuiPage> page,int32 base,int32 index,
+                int32 left,int32 top,int32 width,int32 height,string caption) {
+    if (base<=0 || index<page.start() || index-page.start()>=page.capacity() || index>2147483647-base ||
+        height<=0 || height>1024 || top< -32768 || top>32767) { return false; }
+    return guiButton(frame,base+index,left,guiRowY(top,index-page.start(),height,1),width,height,caption);
+}

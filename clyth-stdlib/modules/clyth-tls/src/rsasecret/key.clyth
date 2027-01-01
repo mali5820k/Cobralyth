@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Strict two-prime PKCS#1 DER import. All private components stay in wiped
+// SecretBytes. PKCS#8, PEM decryption and arbitrary-width keys are separate.
+struct RsaKeyReader {
+    int32 pos;
+    int32 last;
+    constructor(int32 size) { this.pos=0; this.last=size; }
+    int32 next(view<SecretBytes> der,int32 tag) {
+        int32 p=this.pos;
+        if (p<0 || p>this.last-2 || cast<int32>(der.get(p))!=tag) { raise NativeRsaError.Input("invalid RSA key field"); }
+        int32 n=cast<int32>(der.get(p+1)); p=p+2;
+        if (n>=128) {
+            int32 octets=n-128; n=0;
+            if (octets<1 || octets>2 || p>this.last-octets || der.get(p)==0) { raise NativeRsaError.Input("invalid RSA DER length"); }
+            int32 i=0; while (i<octets) { n=n*256+cast<int32>(der.get(p)); p=p+1; i=i+1; }
+            if (n<128) { raise NativeRsaError.Input("nonminimal RSA DER length"); }
+        }
+        if (n<1 || n>this.last-p) { raise NativeRsaError.Input("truncated RSA key"); }
+        this.pos=p+n; return p;
+    }
+    int32 integerStart(view<SecretBytes> der) {
+        int32 p=this.next(der,2);
+        if (der.get(p)>=128) { raise NativeRsaError.Input("negative RSA component"); }
+        if (this.pos-p>1 && der.get(p)==0) {
+            if (der.get(p+1)<128) { raise NativeRsaError.Input("nonminimal RSA integer"); }
+            p=p+1;
+        }
+        return p;
+    }
+    void copyInt(view<SecretBytes> der,view<SecretBytes> out,int32 min) {
+        int32 start=this.integerStart(der); int32 size=this.pos-start;
+        if (size<min || size>out.size()) { raise NativeRsaError.Input("RSA component width outside profile"); }
+        int32 i=0; while (i<size) { out.set(i,der.get(this.pos-i-1)); i=i+1; }
+    }
+}
+// Fixed-width remainder for checking provisioned key relations. The loop
+// length, addresses and number of subtract/select operations use public sizes.
+void rsRemainder(view<SecretBytes> result,view<SecretBytes> input,int32 inputBytes,view<SecretBytes> div) {
+    int32 n=div.size()/4; SecretBytes tmp=new SecretBytes(div.size());
+    result.erase(); int32 pos=inputBytes;
+    while (pos>0) {
+        pos=pos-1; uint32 bits=cast<uint32>(input.get(pos)); int32 bit=0;
+        while (bit<8) {
+            uint32 carry=bits/128; bits=bit_and(bits*2,255);
+            int32 j=0; while (j<n) {
+                uint32 word=rsWord(result,j); rsPut(result,j,word*2+carry);
+                carry=word/2147483648; j=j+1;
+            }
+            uint32 borrow=rsSubtract(tmp,result,0,div,n);
+            rsPick(result,tmp,result,bit_xor(carry,borrow),n); bit=bit+1;
+        }
+    }
+}
+NativeTlsSigner rsImportPkcs1(view<SecretBytes> der) {
+    if (der.size()<1 || der.size()>4096) { raise NativeRsaError.Input("unexpected private key size"); }
+    RsaKeyReader reader=new RsaKeyReader(der.size());
+    int32 body=reader.next(der,48); if (reader.pos!=der.size()) { raise NativeRsaError.Input("trailing RSA key data"); }
+    reader.pos=body; int32 field=reader.integerStart(der);
+    if (reader.pos-field!=1 || der.get(field)!=0) { raise NativeRsaError.Input("only two-prime RSA private keys are supported"); }
+    int32 start=reader.integerStart(der); int32 bytes=reader.pos-start;
+    if ((bytes!=256 && bytes!=384 && bytes!=512) || der.get(start)<128) { raise NativeRsaError.Input("unsupported RSA modulus width"); }
+    SecretBytes mod=new SecretBytes(bytes); int32 i=0;
+    while (i<bytes) { mod.set(i,der.get(reader.pos-1-i)); i=i+1; }
+    field=reader.integerStart(der);
+    if (reader.pos-field!=3 || der.get(field)!=1 || der.get(field+1)!=0 || der.get(field+2)!=1) {
+        raise NativeRsaError.Input("RSA key requires e=65537");
+    }
+    SecretBytes d=new SecretBytes(bytes); reader.copyInt(der,d,1);
+    SecretBytes p=new SecretBytes(bytes/2); reader.copyInt(der,p,bytes/2);
+    SecretBytes q=new SecretBytes(bytes/2); reader.copyInt(der,q,bytes/2);
+    SecretBytes dp=new SecretBytes(bytes/2); reader.copyInt(der,dp,1);
+    SecretBytes dq=new SecretBytes(bytes/2); reader.copyInt(der,dq,1);
+    SecretBytes iq=new SecretBytes(bytes/2); reader.copyInt(der,iq,1);
+    if (reader.pos!=reader.last || p.get(p.size()-1)<128 || q.get(q.size()-1)<128 ||
+        cast<int32>(p.get(0))%2!=1 || cast<int32>(q.get(0))%2!=1 || rsSame(p,q,bytes/8)) {
+        raise NativeRsaError.Input("invalid two-prime RSA key shape");
+    }
+    SecretBytes phi=new SecretBytes(bytes); SecretBytes product=new SecretBytes(bytes+8);
+    i=0; while (i<bytes/8) { rsMla(product,i,p,rsWord(q,i),bytes/8); i=i+1; }
+    if (!rsSame(product,mod,bytes/4)) { raise NativeRsaError.Input("RSA factors do not match modulus"); }
+    SecretBytes rem=new SecretBytes(bytes/2); SecretBytes one=new SecretBytes(bytes/2); rsPut(one,0,1);
+    SecretBytes wide=new SecretBytes(bytes+8);
+    if (rsSubtract(rem,iq,0,p,bytes/8)==0) { raise NativeRsaError.Input("invalid RSA CRT coefficient"); }
+    i=0; while (i<bytes/8) { rsMla(wide,i,q,rsWord(iq,i),bytes/8); i=i+1; }
+    rsRemainder(rem,wide,bytes,p);
+    if (!rsSame(rem,one,bytes/8)) { raise NativeRsaError.Input("inconsistent RSA CRT coefficient"); }
+    if (rsSubtract(wide,d,0,mod,bytes/4)==0) { raise NativeRsaError.Input("private exponent exceeds modulus"); }
+    // Both factors odd, so subtracting one from each modifies only limb zero.
+    rsPut(p,0,rsWord(p,0)-1); rsPut(q,0,rsWord(q,0)-1); product.erase();
+    rsRemainder(rem,d,bytes,p);
+    if (!rsSame(rem,dp,bytes/8)) { raise NativeRsaError.Input("inconsistent first reduced exponent"); }
+    rsRemainder(rem,d,bytes,q);
+    if (!rsSame(rem,dq,bytes/8)) { raise NativeRsaError.Input("inconsistent second reduced exponent"); }
+    wide.erase(); rsMla(wide,0,d,65537,bytes/4);
+    rsRemainder(rem,wide,bytes+4,p);
+    if (!rsSame(rem,one,bytes/8)) { raise NativeRsaError.Input("private exponent fails first congruence"); }
+    rsRemainder(rem,wide,bytes+4,q);
+    if (!rsSame(rem,one,bytes/8)) { raise NativeRsaError.Input("private exponent fails second congruence"); }
+    i=0; while (i<bytes/8) { rsMla(product,i,p,rsWord(q,i),bytes/8); i=i+1; }
+    rsCopy(phi,product,bytes/4);
+    return new NativeTlsSigner(mod.transfer(),d.transfer(),phi.transfer(),new SecretBytes(bytes),new SecretBytes(bytes));
+}

@@ -1,0 +1,56 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+exception PositionSliceError { Size, Bounds, Allocation }
+
+struct PositionSlice {
+    private view<MemoryArena> backing;
+    private uint64 address;
+    private int32 capacity;
+    private int32 length;
+    private bool perObject;
+
+    constructor(view<MemoryArena> arena,int32 count,bool separate) {
+        this.backing=arena;
+        if (count<0 || count>268435454) { raise PositionSliceError.Size("position count exceeds arena extent"); }
+        this.capacity=count;
+        this.perObject=separate;
+        if (count>0) {
+            this.address=intrinsic_PositionSliceReserve(arena,count,separate);
+            if (this.address==0) { raise PositionSliceError.Allocation("position reservation failed"); }
+        }
+    }
+
+    void append(int32 x,int32 y) {
+        if (this.length>=this.capacity) { raise PositionSliceError.Bounds("position slice is full"); }
+        if (this.perObject) {
+            if (!intrinsic_PositionSliceNext(this.address,this.length)) {
+                raise PositionSliceError.Bounds("position reservation is full");
+            }
+        }
+        intrinsic_PositionSliceStore(this.address,this.length,x,y);
+        this.length=this.length+1;
+    }
+
+    void rewind() {
+        if (this.perObject) { raise PositionSliceError.Bounds("per-object reservations cannot rewind"); }
+        this.length=0;
+    }
+
+    private void checkInitialized(int32 index) {
+        if (index<0 || index>=this.length) { raise PositionSliceError.Bounds("position is not initialized"); }
+    }
+
+    int32 xAt(int32 index) {
+        this.checkInitialized(index);
+        return intrinsic_PositionSliceX(this.address,index);
+    }
+
+    int32 yAt(int32 index) {
+        this.checkInitialized(index);
+        return intrinsic_PositionSliceY(this.address,index);
+    }
+}
+
+int32 architecturePositionBatchInput(int32 field) {
+    return intrinsic_PositionBatchInput(field);
+}

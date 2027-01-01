@@ -1,0 +1,136 @@
+// SPDX-FileCopyrightText: The Mbed TLS Contributors
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT AND Apache-2.0
+// Adapted from Mbed TLS 3.6.7 library/rsa.c, specifically non-CRT private
+// exponent and base blinding, fault verification, PSS-SHA256 and MGF1.
+// See PROVENANCE.md for the precise upstream source and redistribution terms.
+
+
+
+Vector<uint8> rsTranscriptDigest(view<Vector<uint8>> transcript,bool clientRole) {
+    if (transcript.size()!=32) { raise NativeRsaError.Input("TLS requires a SHA-256 handshake digest"); }
+    Vector<uint8> signedMessage=new Vector<uint8>(); int32 i=0;
+    while (i<64) { signedMessage.push(32); i=i+1; }
+    string context="TLS 1.3, server CertificateVerify";
+    if (clientRole) { context="TLS 1.3, client CertificateVerify"; } i=0;
+    while (cast<int64>(i)<context.length) { signedMessage.push(cast<uint8>(context[i])); i=i+1; }
+    signedMessage.push(0); i=0; while (i<32) { signedMessage.push(transcript[i]); i=i+1; }
+    return x509Digest(signedMessage);
+}
+SecretBytes rsPssDigest(view<Vector<uint8>> digest,int32 bytes) {
+    if (digest.size()!=32 || (bytes!=256 && bytes!=384 && bytes!=512)) { raise NativeRsaError.Input("unsupported RSA-PSS input width"); }
+    SecretBytes salt=new SecretBytes(32); salt.randomize();
+    SecretBytes m=new SecretBytes(72); int32 i=0;
+    while (i<32) { m.set(8+i,digest[i]); m.set(40+i,salt.get(i)); i=i+1; }
+    SecretSha256 hash=newSecretSha256(); hash.update(m,0,72); SecretBytes h=hash.finish();
+    SecretBytes seed=new SecretBytes(36); SecretBytes em=new SecretBytes(bytes);
+    int32 db=bytes-33; em.set(db-33,1); i=0;
+    while (i<32) { seed.set(i,h.get(i)); em.set(db+i,h.get(i)); em.set(db-32+i,salt.get(i)); i=i+1; }
+    int32 pos=0; int32 ctr=0;
+    while (pos<db) {
+        seed.set(35,cast<uint8>(ctr)); SecretSha256 mgf=newSecretSha256();
+        mgf.update(seed,0,36); SecretBytes mask=mgf.finish(); i=0;
+        while (pos<db && i<32) {
+            em.set(pos,cast<uint8>(bit_xor(cast<uint32>(em.get(pos)),cast<uint32>(mask.get(i)))));
+            pos=pos+1; i=i+1;
+        }
+        ctr=ctr+1;
+    }
+    em.set(0,cast<uint8>(cast<uint32>(em.get(0))%128)); em.set(bytes-1,188);
+    return em.transfer();
+}
+SecretBytes rsPss(view<Vector<uint8>> transcript,int32 bytes) {
+    Vector<uint8> digest=rsTranscriptDigest(transcript,false);
+    return rsPssDigest(digest,bytes);
+}
+void rsReverse(view<SecretBytes> dst,view<SecretBytes> src) {
+    int32 n=src.size(); int32 j=0; while (j<n) { dst.set(j,src.get(n-1-j)); j=j+1; }
+}
+uint32 rsNotZero(view<SecretBytes> a) {
+    uint32 v=0; int32 i=0;
+    while (i<a.size()) { v=bit_or(v,cast<uint32>(a.get(i))); i=i+1; }
+    return bit_or(v,0-v)/2147483648;
+}
+// All numbers use little-endian limbs. A full-width non-CRT key avoids
+// conditional secret-prime reduction and CRT recombination in this port.
+struct NativeTlsSigner {
+    private SecretBytes modulus;
+    private SecretBytes exponent;
+    private SecretBytes phi;
+    private SecretBytes oneMont;
+    private SecretBytes rr;
+    private uint32 mm;
+    private int32 n;
+    constructor(SecretBytes modulus,SecretBytes exponent,SecretBytes phi,SecretBytes oneMont,SecretBytes rr) {
+        this.modulus=modulus.transfer(); this.exponent=exponent.transfer(); this.phi=phi.transfer();
+        this.oneMont=oneMont.transfer(); this.rr=rr.transfer();
+        int32 bytes=this.modulus.size();
+        if ((bytes!=256 && bytes!=384 && bytes!=512) || this.exponent.size()!=bytes || this.phi.size()!=bytes ||
+            this.modulus.get(bytes-1)<128 || cast<uint32>(this.modulus.get(0))%2!=1 ||
+            cast<uint32>(this.exponent.get(0))%2!=1 || cast<uint32>(this.phi.get(0))%2!=0 ||
+            rsNotZero(this.phi)==0) { raise NativeRsaError.Input("invalid fixed-width RSA key"); }
+        if (this.oneMont.size()!=bytes || this.rr.size()!=bytes) { raise NativeRsaError.Input("invalid RSA workspace"); }
+        this.oneMont.erase(); this.rr.erase(); this.n=bytes/4;
+        uint32 lo=rsWord(this.modulus,0); uint32 inv=lo; int32 i=0;
+        while (i<5) { inv=inv*(2-lo*inv); i=i+1; } this.mm=0-inv;
+        SecretBytes tmp=new SecretBytes(bytes);
+        rsPut(this.oneMont,0,1); i=0;
+        while (i<bytes*8) { rsDouble(this.oneMont,this.modulus,tmp,this.n); i=i+1; }
+        rsCopy(this.rr,this.oneMont,this.n); i=0;
+        while (i<bytes*8) { rsDouble(this.rr,this.modulus,tmp,this.n); i=i+1; }
+    }
+    bool matchesPublicModulus(view<Vector<uint8>> key) {
+        if (key.size()!=this.modulus.size()) { return false; }
+        uint32 delta=0; int32 i=0;
+        while (i<key.size()) {
+            delta=bit_or(delta,bit_xor(cast<uint32>(key[i]),cast<uint32>(this.modulus.get(key.size()-1-i)))); i=i+1;
+        }
+        return delta==0;
+    }
+    bool available() { return true; }
+    Vector<uint8> sign(view<Vector<uint8>> transcript) {
+        return this.signTranscript(transcript,false);
+    }
+    Vector<uint8> signClient(view<Vector<uint8>> transcript) {
+        return this.signTranscript(transcript,true);
+    }
+    private Vector<uint8> signTranscript(view<Vector<uint8>> transcript,bool clientRole) {
+        int32 n=this.n; int32 bytes=n*4;
+        Vector<uint8> digest=rsTranscriptDigest(transcript,clientRole);
+        SecretBytes em=rsPssDigest(digest,bytes);
+        SecretBytes base=new SecretBytes(bytes); rsReverse(base,em);
+        SecretBytes t=new SecretBytes((2*n+2)*4); SecretBytes diff=new SecretBytes(bytes);
+        SecretBytes vf=new SecretBytes(bytes); SecretBytes vi=new SecretBytes(bytes);
+        int32 attempt=0; bool ready=false;
+        while (attempt<64 && !ready) {
+            vf.randomize(); uint32 below=rsSubtract(diff,vf,0,this.modulus,n);
+            ready=bit_and(below,rsNotZero(vf))==1; attempt=attempt+1;
+        }
+        if (!ready) { raise NativeRsaError.Blinding("no admissible RSA blinding factor"); }
+        rsInverse(vi,vf,this.modulus,n);
+        rsMont(vf,vf,this.rr,this.modulus,this.mm,t,n);
+        rsMont(vi,vi,this.rr,this.modulus,this.mm,t,n);
+        rsMont(diff,vf,vi,this.modulus,this.mm,t,n);
+        if (!rsSame(diff,this.oneMont,n)) { raise NativeRsaError.Blinding("invalid blinding inverse"); }
+        rsPublicExp(diff,vi,this.modulus,this.mm,t,n);
+        rsMont(base,base,this.rr,this.modulus,this.mm,t,n);
+        rsMont(base,base,diff,this.modulus,this.mm,t,n);
+        // D' = D + random_224 * phi. Keep the complete fixed exponent width.
+        SecretBytes scalar=new SecretBytes(28); scalar.randomize();
+        if (rsNotZero(scalar)==0) { raise NativeRsaError.Blinding("empty exponent mask"); }
+        SecretBytes blinded=new SecretBytes((n+8)*4); rsCopy(blinded,this.exponent,n);
+        int32 i=0; while (i<7) { rsMla(blinded,i,this.phi,rsWord(scalar,i),n); i=i+1; }
+        SecretBytes result=new SecretBytes(bytes);
+        rsPrivateExp(result,base,blinded,this.oneMont,this.modulus,this.mm,t,n);
+        rsPublicExp(diff,result,this.modulus,this.mm,t,n);
+        if (!rsSame(diff,base,n)) { raise NativeRsaError.Fault("RSA private result failed public verification"); }
+        rsMont(result,result,vf,this.modulus,this.mm,t,n);
+        SecretBytes one=new SecretBytes(bytes); rsPut(one,0,1);
+        rsMont(result,result,one,this.modulus,this.mm,t,n);
+        Vector<uint8> signature=new Vector<uint8>(); signature.reserve(bytes);
+        Vector<uint8> publicModulus=new Vector<uint8>(); publicModulus.reserve(bytes);
+        i=bytes; while (i>0) { i=i-1; signature.push(result.get(i)); publicModulus.push(this.modulus.get(i)); }
+        x509VerifyPssDigest(publicModulus,digest,signature);
+        return signature.transfer();
+    }
+}

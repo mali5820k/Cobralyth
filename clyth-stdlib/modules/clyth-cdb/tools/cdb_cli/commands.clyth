@@ -1,0 +1,210 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import clyth-cdb
+import clyth-cli
+
+struct Entry {
+    string label;
+    string expression;
+    int32 line;
+    bool condition;
+    bool removed;
+}
+bool validCmd(string expr,view<Snapshot> snap) {
+    try { ReadExpression e=new ReadExpression(); e.evaluate(expr,snap); return true; }
+    catch (Exception error) { return false; }
+}
+// Keep registrations in stable slots. Removing an entry never renumbers it.
+struct Registry {
+    Vector<string> labels;
+    Vector<string> expressions;
+    Vector<int32> lines;
+    Vector<int32> removed;
+    int32 size() { return this.labels.size(); }
+    void add(view<Entry> e) {
+        this.labels.push(e.label); this.expressions.push(e.expression);
+        this.lines.push(e.line); this.removed.push(0);
+    }
+    Entry get(int32 i) {
+        Entry e=new Entry();
+        e.label=this.labels[i]; e.line=this.lines[i]; e.expression=this.expressions[i];
+        e.removed=this.removed[i]!=0;
+        e.condition=e.expression!="" && e.line!=0;
+        if (e.line<0) { e.line=0; }
+        return e;
+    }
+}
+// Query only the reporting thread's paused snapshot. The transport
+// already owns the formatted values. Never request live data on replay.
+bool livePathCmd(string path,string label,view<FileStream> stream,view<FileStream> commands) {
+    if (path.length==0 || path.length>2047) { return false; }
+    int64 i=0;
+    while (i<path.length) {
+        int32 ch=cast<int32>(path[i]);
+        if (!alphaCmd(ch) && !digitCmd(ch) && ch!=46 && ch!=91 && ch!=93) { return false; }
+        i=i+1;
+    }
+    commands.writeText("i"+path+"\n"); commands.flush();
+    string packet=lineCmd(stream);
+    int32 rows=0;
+    while (beginsCmd(packet,"+") || beginsCmd(packet,"=")) {
+        // A tracked aggregate can be large. Drain every packet, but show
+        // only its first eight fields unless explicitly expanded.
+        if (label=="" || rows<8) {
+            if (label!="" && rows==0) { emitText("    "); cdbPrint(label); emitText("   live   "); }
+            cdbPrint(packet.slice(1,packet.length-1));
+            if (packet[0]==61) { emitByte(10); }
+        }
+        if (packet[0]==61) { rows=rows+1; }
+        packet=lineCmd(stream);
+    }
+    if (label!="" && rows>8) { emitText("    More fields available with inspect\n"); }
+    if (packet==".") { return true; }
+    if (packet=="!") { emitText("Inspection limit reached. Some fields are unavailable.\n"); return true; }
+    if (packet!="?") { raise CdbError.Format("invalid object response"); }
+    return false;
+}
+
+struct Rules {
+    Map<string,int32> prior;
+    Registry points;
+    Registry tracked;
+    void printPoints(view<SourceMap> map) {
+        int32 i=0; bool any=false;
+        while (i<this.points.size()) {
+            Entry p=this.points.get(i);
+            if (!p.removed) {
+                emitText("Breakpoint "); emitNumber(i+1); emitText(" : ");
+                if (p.label!="") { cdbPrint(p.label); emitText("  "); }
+                cdbPrint(map.target(p.line));
+                if (p.condition) { emitText(" if "); cdbPrint(p.expression); }
+                emitByte(10); map.listing(p.line,false); any=true;
+            }
+            i=i+1;
+        }
+        if (!any) { emitText("No breakpoints.\n"); }
+    }
+    void showVars(view<Snapshot> snap,bool quiet,bool live,view<FileStream> stream,view<FileStream> commands) {
+        int32 i=0; bool any=false;
+        while (i<this.tracked.size()) {
+            Entry e=this.tracked.get(i);
+            if (!e.removed) {
+                ReadExpression v=new ReadExpression(); v.evaluate(e.expression,snap);
+                if (live && v.missing && !e.condition && livePathCmd(e.expression,e.label,stream,commands)) {
+                    any=true; i=i+1; continue;
+                }
+                emitText("    "); cdbPrint(e.label); emitText("   ");
+                if (!v.missing) { cdbPrint(v.kind); emitText("   "); }
+                emitText(v.display());
+                if (e.condition) { emitText("   stop if "); cdbPrint(e.expression); }
+                emitByte(10); any=true;
+            }
+            i=i+1;
+        }
+        if (!any && !quiet) { emitText("No tracked variables.\n"); }
+    }
+    void remove(bool point,string key,view<SourceMap> map) {
+        if (key=="") { raise CdbError.Format("give a name, number or target"); }
+        int32 hit= -1; int32 i=0;
+        if (point) {
+            while (i<this.points.size()) {
+                Entry p=this.points.get(i);
+                if (!p.removed && (p.label==key || cdbDecimal(i+1)==key || map.target(p.line)==key)) {
+                    if (hit>=0) { raise CdbError.Format("several breakpoints here. Use a number or name"); }
+                    hit=i;
+                }
+                i=i+1;
+            }
+            if (hit>=0) { this.points.removed[hit]=1; }
+        } else {
+            while (i<this.tracked.size()) {
+                if (this.tracked.removed[i]==0 && this.tracked.labels[i]==key) { hit=i; break; }
+                i=i+1;
+            }
+            if (hit>=0) { this.tracked.removed[hit]=1; }
+        }
+        if (hit<0) { raise CdbError.Format("no matching entry"); }
+        emitText("Removed "); cdbPrint(key); emitByte(10);
+    }
+    void change(bool point,string args,view<SourceMap> map,view<Snapshot> snap) {
+        bool conditional=false;
+        string rest=args;
+        if (!point && firstCmd(rest)=="--cond_stop") { conditional=true; rest=tailCmd(rest); }
+        string action=firstCmd(rest); rest=tailCmd(rest);
+        if (!conditional && (action=="rm" || action=="remove")) { this.remove(point,rest,map); return; }
+        if (action!="add" || rest=="") { raise CdbError.Format("use add [name] target or rm target"); }
+        Entry e=new Entry();
+        if (conditional || point) {
+            int64 at=locateText(" "+rest," if ");
+            if (at>=0) {
+                string origin=" "+rest;
+                e.expression=trimCmd(origin.slice(at+4,origin.length-at-4));
+                rest=trimCmd(origin.slice(0,at)); e.condition=true;
+            } else { if (conditional) { raise CdbError.Format("expected if (condition)"); } }
+        }
+        if (point) {
+            if (tailCmd(rest)!="") { e.label=firstCmd(rest); rest=tailCmd(rest); }
+            e.line=map.resolve(rest);
+            if (map.site(e.line)<0) { raise CdbError.Format("no executable statement here. Use breakpoint add and Tab"); }
+        } else {
+            if (conditional) { e.label=rest; }
+            else {
+                if (!validCmd(rest,snap) && tailCmd(rest)!="") { e.label=firstCmd(rest); rest=tailCmd(rest); }
+                e.expression=rest;
+            }
+        }
+        if (e.label!="" && !identifierCmd(e.label)) { raise CdbError.Format("place an identifier before the target"); }
+        if (!point || e.condition) {
+            ReadExpression test=new ReadExpression(); test.evaluate(e.expression,snap);
+            if (e.condition && !test.logical && !identifierCmd(e.expression)) { raise CdbError.Format("expected a boolean condition"); }
+        }
+        int32 i=0;
+        if (point) {
+            while (i<this.points.size()) {
+                Entry other=this.points.get(i);
+                if (!other.removed && ((other.label==e.label && e.label!="") ||
+                    (other.line==e.line && other.expression==e.expression))) { raise CdbError.Format("duplicate breakpoint or name"); }
+                i=i+1;
+            }
+            this.points.add(e); emitText("Breakpoint "); emitNumber(i+1); emitText(" at "); cdbPrint(map.target(e.line)); emitByte(10);
+        } else {
+            if (e.label=="") { e.label=e.expression; }
+            while (i<this.tracked.size()) {
+                if (this.tracked.removed[i]==0 && this.tracked.labels[i]==e.label) { raise CdbError.Format("duplicate variable name"); }
+                i=i+1;
+            }
+            if (e.condition) { e.line= -1; } this.tracked.add(e); emitText("Tracking "); cdbPrint(e.label); emitByte(10);
+        }
+    }
+    string stopAt(view<Snapshot> snap) {
+        string reason=""; int32 i=0;
+        while (i<this.tracked.size()) {
+            Entry e=this.tracked.get(i);
+            if (!e.removed && e.condition) {
+                ReadExpression expr=new ReadExpression(); expr.evaluate(e.expression,snap);
+                if (!expr.missing && !expr.invalid && expr.logical) {
+                    string key=cdbDecimal(i)+" "+cdbDecimal(snap.thread)+" "+cdbDecimal(snap.depth);
+                    view<Map<string,int32>> prev=this.prior;
+                    bool was=prev.contains_key(key) && prev.get(key)==snap.activation;
+                    if (expr.result!=0 && !was) { reason="Stopped at condition \""+e.label+"\""; }
+                    prev.put(key,cast<int32>(expr.result)*snap.activation);
+                }
+            }
+            i=i+1;
+        }
+        i=0;
+        while (i<this.points.size()) {
+            Entry p=this.points.get(i);
+            if (!p.removed && p.line==snap.line) {
+                bool hit=true;
+                if (p.condition) {
+                    ReadExpression expr=new ReadExpression(); expr.evaluate(p.expression,snap);
+                    hit=!expr.missing && !expr.invalid && expr.logical && expr.result!=0;
+                }
+                if (hit && reason=="") { reason=trimCmd("Breakpoint "+cdbDecimal(i+1)+" "+p.label); }
+            }
+            i=i+1;
+        }
+        return reason;
+    }
+}

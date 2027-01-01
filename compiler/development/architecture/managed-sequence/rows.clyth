@@ -1,0 +1,48 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: copy-by-default
+int32 dropTotal=0;
+
+struct Row : Protocols(Copyable<Row>) {
+    Vector<int32> payload;
+    int32 id;
+
+    Row deepCopy() {
+        Row clone=new Row();
+        view<Vector<int32>> source=this.payload;
+        clone.payload=source.deepCopy();
+        clone.id=this.id;
+        return clone.transfer();
+    }
+
+    void on_free() { dropTotal=dropTotal+this.id; }
+}
+
+struct Rows : Protocols(Copyable<Rows>,Indexable) {
+    private Vector<Row> entries;
+
+    void addDefault() { this.entries.push(new Row()); }
+    int32 size() { return this.entries.size(); }
+
+    view<Vector<Row>> values() {
+        backing_from this.entries;
+        return this.entries;
+    }
+
+    view<Row> on_read_index(int32 index) {
+        backing_from this.entries;
+        return this.entries[index];
+    }
+
+    // This fixture's writer edits a row's ID. Existing row identity is observable.
+    void on_write_index(int32 index,view<Row> value) {
+        this.entries[index].id=value.id;
+    }
+
+    Rows deepCopy() {
+        Rows clone=new Rows();
+        view<Vector<Row>> source=this.entries;
+        clone.entries=source.deepCopy();
+        return clone.transfer();
+    }
+}

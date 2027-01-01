@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+import c-openssl
+int32 main() {
+    ProcessControl process=new ProcessControl();
+    int32 port=0; int32 digit=0;
+    while (process.argumentByte(1,digit)>=0) {
+        port=10*port+process.argumentByte(1,digit)-48;
+        digit=digit+1;
+    }
+    Vector<uint8> root=new Vector<uint8>();
+    readBytes("ca.der",root);
+    OpenSslClientChannel channel=openSslConnectLoopback(port,5000,root,"loop.example.test",process.utcNow());
+    SecretBytes block=new SecretBytes(1024);
+    block.set(0,65); block.set(1023,66);
+    int32 i=0;
+    while (i<512) { channel.write(block); i=i+1; }
+    uint64 begin=monotonicNanos();
+    i=0;
+    while (i<16384) { channel.write(block); i=i+1; }
+    uint64 elapsed=monotonicNanos()-begin;
+    channel.closeWrite();
+    emitNumber(cast<int32>(elapsed/1000)); emitByte(10);
+    return 0;
+}

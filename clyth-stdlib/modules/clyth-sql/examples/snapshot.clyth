@@ -1,0 +1,11 @@
+import clyth-sql
+int32 main() {
+    SQLiteSnapshot db=new SQLiteSnapshot(readTextFile("books.db"));
+    SQLiteTable books=db.table("books");
+    int32 row=0;
+    while (row<books.count()) {
+        emitText(books.text(row,0)+"\n");
+        row=row+1;
+    }
+    return 0;
+}

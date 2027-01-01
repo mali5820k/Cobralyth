@@ -17,47 +17,99 @@
   </p>
 </div>
 
-# Clyth V1.0.0
+# Clyth v1.1.0
 
-Clyth is a statically typed, ahead-of-time compiled systems programming language with familiar C-like syntax, compiler-directed ownership, deterministic cleanup, and native code generation through LLVM.
+Clyth is a systems programming language that compiles to native code. I wanted to keep the parts of C I enjoy and let the compiler figure out when to free an object. Kite, the compiler’s ownership and optimization engine, checks which objects a program can still use and where to run their cleanup code.
 
-I started working on Clyth nearly five years ago with the idea that a compiler could take on more of the responsibility involved in managing memory and optimizing a program, without sacrificing the familiarity of C-like syntax or the performance of native code.
+## Copying and borrowing
 
-The original V0.5.0 Alpha compiler was written in C++ using LLVM's IR construction libraries. Over time, I moved away from that approach, developed a Go bootstrap compiler, designed my own intermediate representation and optimization architecture before lowering to LLVM IR textually via my own library, and eventually brought Clyth to the point where it could compile itself.
-
-The project began before I had access to AI-assisted development. I later made extensive use of AI throughout implementation, experimentation, review, and qualification. Clyth has gone through several architectural redesigns, some of which took months of work before I ultimately decided to abandon them and pursue a different approach.
-
-Clyth has always been a personal passion project, and V1.0.0 is the culmination of that work.
-
-## Release benchmarks
-
-[![Clyth V1.0.0 benchmark highlights](assets/presentation/release-overview.svg)](https://mali5820k.github.io/clyth-docs/#/docs/benchmarking)
-
-The results shown here come from the benchmark campaign documented in [Performance](#performance).
-
-[Explore the benchmarks](https://mali5820k.github.io/clyth-docs/#/docs/benchmarking) · [Read the release presentation (PDF)](assets/presentation/Clyth-V1.0.0.pdf)
-
-## Getting started
-
-The V1.0.0 SDK targets x86-64 Linux. Download the appropriate RPM, Debian package or relocatable binary archive from [Releases](https://github.com/mali5820k/Cobralyth/releases), along with the checksum manifest. The [installation guide](compiler/distribution/INSTALL.md) gives exact installation, upgrade and removal instructions for the selected release. The SDK includes the compiler, standard library, native toolchain, LSP, clythp and experimental CDB.
-
-### Hello, world!
-
-Save this as `main.clyth` (also available in [examples/hello](examples/hello/main.clyth)):
+If you assign a vector to a second name and change the first score, what happens to the original? Try this in a new project. Run `clyth new scores`, change into the `scores` directory and replace `main.clyth` with this program.
 
 ```clyth
 int32 main() {
-    FileStream console = new FileStream("/dev/stdout", "wb");
-    Vector<uint8> message = string_to_bytes("Hello, world!\n");
-    int32 written = console.write(message, 0, message.size());
-    console.close();
-    if (written != message.size()) { return 1; }
+    Vector<int32> scores = [5];
+    Vector<int32> editor = scores;
+    Vector<int32> snapshot = scores.deepCopy();
+    editor[0] = 12;
+    emitNumber(scores[0]);
+    emitByte(32);
+    emitNumber(editor[0]);
+    emitByte(32);
+    emitNumber(snapshot[0]);
+    emitByte(10);
+    return 0;
+}
+```
+
+Run `clyth build && ./app`. It prints **`5 12 5`**. The numbers show the original score, the editor’s score and the saved snapshot, in that order.
+
+New projects, standalone files and older projects without a setting use **copy-by-default**. When a type supports copying, ordinary assignment gives you an independent value. For Rust-style explicit borrowing, change the editor declaration to `Vector<int32> editor = view scores;`. Now the edit changes the original too. The program prints **`12 12 5`**. The snapshot stays at 5 because `deepCopy()` creates a separate vector.
+
+**Share-by-default is experimental.** If you’ve used Java or C# reference types, this will feel familiar. Restore the original program and set `ModuleSemantics` in the existing `Build` section of `project.json`.
+
+```json
+{
+  "Build": {
+    "ModuleSemantics": "share-by-default"
+  }
+}
+```
+
+Rebuild. The compiler prints warning `CLY3302`, and the program prints **`12 12 5`**. Here `editor = scores` gives the same vector another name. Use `"copy-by-default"` to switch back. Numbers, booleans, counted strings and fixed arrays keep value semantics in either mode.
+
+A module can override the project setting. Imported modules keep their own behavior. In copy mode, use `view<T>` for borrowed parameters and results. In share mode, Kite can infer the borrow for a helper that edits a vector and returns it. An explicit view can still allow writes.
+
+[Run both vector examples](compiler/development/architecture/examples/returned-views/) · [See which borrows Kite accepts](compiler/development/SHARING_LIMITS.md)
+
+## How Clyth started
+
+I started Clyth nearly five years ago. The v0.5.0 Alpha compiler was written in C++ and used LLVM’s IR construction libraries. I later wrote a bootstrap compiler in Go. Today the compiler is written in Clyth and can compile itself. It generates LLVM IR as text.
+
+I’ve spent months on approaches I eventually scrapped. One of the harder problems was figuring out when two names could safely refer to the same object. For v1.1.0 I kept copying as the default so you can see where a borrow starts.
+
+I started the project before I had access to AI coding tools. I’ve used them extensively since then to implement ideas, review changes and test the compiler.
+
+## v1.1.0 benchmarks
+
+The [benchmark guide](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html#workloads) explains what each test times. On December 27 the v1.1.0 SDK sustained **244,893 HTTP/1.1 requests/s** over 15 minutes. Its median over five one-minute HTTP/2 runs was **293,128 requests/s**. Both tests used plaintext loopback connections and a 13-byte response. See the [matched release comparison](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html#matched-http2) for hardware context, variation and limitations.
+
+### Published v1.0.0 benchmarks
+
+[![Clyth V1.0.0 benchmark highlights](assets/presentation/release-overview.svg)](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html)
+
+The results shown here come from the benchmark campaign documented in [Performance](#performance).
+
+[Explore the benchmarks](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html) · [Read the release presentation (PDF)](assets/presentation/Clyth-V1.0.0.pdf)
+
+## Getting started
+
+Download the [Linux SDK](https://github.com/mali5820k/Cobralyth/releases) for your machine and the accompanying `SHA256SUMS`. The portable archives support x86-64 and ARM64. ARM64 was tested under emulation. The desktop debugger, RPM and DEB packages are available on x86-64.
+
+On Linux x86-64, run these commands in the download directory. On ARM64, use `aarch64` in the archive name.
+
+```sh
+archive=clyth-1.1.0-linux-x86_64.tar.gz
+grep -F "  $archive" SHA256SUMS | sha256sum --check --strict - &&
+    tar -xzf "$archive"
+export PATH="$PWD/clyth-1.1.0/bin:$PATH"
+clyth version
+```
+
+Keep the extracted directory together. It contains the compiler, standard library, native toolchain, editor tools, package manager and debugger. See the [installation guide](https://mali5820k.github.io/clyth-docs/docs/getting-started.html) for package installation and the [v1.0.0 instructions](compiler/distribution/INSTALL.md) for the earlier release.
+
+### Hello, world!
+
+Save this as `main.clyth`. The built-in text output needs no import.
+
+```clyth
+int32 main() {
+    emitText("Hello, world!\n");
     return 0;
 }
 ```
 
 ```sh
-clythc build main.clyth -o hello
+clyth build main.clyth -o hello
 ./hello
 ```
 
@@ -65,13 +117,20 @@ clythc build main.clyth -o hello
 Hello, world!
 ```
 
+The [original bootstrap example](examples/hello/main.clyth) shows the lower-level byte stream operations supported by v1.0.0.
+
 ## Ownership and the compiler
 
-Clyth's approach to managed values is simple: **copy by default, view by opting in, transfer by intent.** The compiler determines storage placement and plans cleanup, rather than asking the developer to manually manage every allocation. There is no tracing garbage collector. Native interoperability still requires respecting the external ABI and its lifetime contracts.
+In share mode, suppose `other` still refers to the original vector. In this local example, setting `scores = null;` leaves `other` usable. Kite keeps one cleanup for the vector. In copy mode, an explicit view alone cannot keep an object alive after its owner is cleared. Clearing the vector’s elements with `scores.clear()` is a different operation and can invalidate views of those elements in either mode.
 
-Here is a small example from the [ownership conformance suite](tests/conformance/value-view.clyth):
+Both modes use compiler-directed storage placement and deterministic cleanup. An explicit transfer moves the responsibility for cleanup. There is no tracing garbage collector. Native interoperability still requires respecting the external ABI and its lifetime contracts.
+
+See the [LAEC-OG walkthrough](https://mali5820k.github.io/clyth-docs/docs/laec-og.html) for branch decisions, custom destructors and loop-carried borrows. The [local examples](compiler/development/SHARING_LIMITS.md) include both a safe loop outside the current proof and a read from a removed element.
+
+The [ownership conformance example](tests/conformance/value-view.clyth) uses copy mode.
 
 ```clyth
+// Copy-by-default project or standalone source file
 int32 main() {
     vector<int32> original = new vector<int32>();
     original.push(10);
@@ -87,9 +146,9 @@ int32 main() {
 }
 ```
 
-The copy is independent, the view refers to the original object, and the transfer changes ownership without requiring another independent copy. The compiler checks the lifetime relationships and emits cleanup for the resulting program.
+After the transfer, `moved` owns the vector. Writing 42 through `observed` changes `moved[0]`. The independent copy still holds 20.
 
-Kite is the semantic analysis and optimization engine. It operates on Core IR, with LAEC-OG (Lifetime-Aware Entanglement & Cleanup — Ownership Graph) resolving ownership and cleanup before LLVM lowering. The goal is to keep useful semantic information available long enough to remove work that would otherwise survive into native code.
+Kite is the semantic analysis and optimization engine. It operates on Core IR, with LAEC-OG (Lifetime-Aware Entanglement & Cleanup — Ownership Graph) resolving ownership and cleanup before LLVM lowering. For example, Kite can remove a copy when it can prove the program will never observe the difference.
 
 ```text
 Clyth source
@@ -101,7 +160,7 @@ Clyth source
     → Native executable (Zig/LLVM, musl, mimalloc)
 ```
 
-The standard library provides native collections, strings, sorting, hashing, JSON, filesystem operations, basic networking and pthread-backed Clythroutines. The shipped implementation also includes generic specialization, copy elimination, lookup reuse and locality-aware collection construction where the compiler can prove those transformations are appropriate. See the [conformance guide](compiler/CONFORMANCE.md) and [language documentation](https://mali5820k.github.io/clyth-docs/) for the language rules and examples.
+The standard library provides native collections, strings, sorting, hashing, JSON, filesystem operations, basic networking and pthread-backed Clythroutines. See the [conformance guide](compiler/CONFORMANCE.md) and [language documentation](https://mali5820k.github.io/clyth-docs/) for the language rules and examples.
 
 ### Arrays
 
@@ -115,15 +174,30 @@ copy[0] = 99;
 // scores[0] remains 10.
 ```
 
-Both declarations represent the same array type and follow the same ownership, copying, and bounds rules. The brackets belong to the type; C-style declarations such as `int32 scores[3]` are not supported. For collections that need to grow or shrink, use `Vector<T>`.
+Both declarations represent the same array type and follow the same ownership, copying, and bounds rules. The brackets belong to the type. C-style declarations such as `int32 scores[3]` are not supported. For collections that need to grow or shrink, use `Vector<T>`.
 
 See the [array example](examples/array-types/main.clyth) for more.
 
+### Native floating point
+
+Use `float32` for single precision and `float64` for double precision in either mode. The compiler lowers arithmetic and square roots to LLVM operations. Choose a width explicitly when mixing them.
+
+```clyth
+int32 main() {
+    float32 scale = 0.5f32;
+    float64 distance = floatSqrt(3.0 * 3.0 + 4.0 * 4.0);
+    if (distance * cast<float64>(scale) != 2.5) { return 1; }
+    return 0;
+}
+```
+
 ## Performance
 
-One of my primary goals with Clyth was to achieve native performance comparable to C and C++, while allowing developers to focus on writing their applications rather than manually optimizing every abstraction.
+I wanted to know how close Clyth could get to C and C++ using the collections and tools that come with the SDK.
 
-The benchmarks use Clyth's standard library and default production compiler configuration at the time of measurement. The suite covers eight languages: Clyth, C, C++, Rust, Go, Java, C# and JavaScript, with separate JIT and Native AOT measurements for C#. Matched native comparisons are kept separate from idiomatic library and framework comparisons.
+The benchmarks use Clyth's standard library and default production compiler configuration at the time of measurement. The suite covers Clyth, C, C++, Rust, Go, Java, C# and JavaScript. It measures C# with JIT and Native AOT separately. Matched native comparisons are kept separate from idiomatic library and framework comparisons.
+
+### Archived v1.0.0 charts
 
 ![Warm-kernel performance heatmap](assets/presentation/language-heatmap.svg)
 
@@ -135,7 +209,7 @@ The matched HTTP/2 throughput intervals overlap. The Vector lifecycle chart repr
 
 [Open the complete release presentation (PDF)](assets/presentation/Clyth-V1.0.0.pdf).
 
-See the [benchmark guide](benchmarks/README.md), [campaign methodology](benchmarks/CAMPAIGNS.md), [published data](benchmarks/results/latest.json) and [CSV summary](benchmarks/results/summary.csv). The figures above come from campaign `suite-20261207T053010576724Z`, measured before the array syntax frontend update. The campaign receipts identify the exact measured compiler; these are not new measurements of the updated build. The [website campaign explorer](https://mali5820k.github.io/clyth-docs/#/docs/benchmarking) provides the matching imported evidence.
+See the [benchmark guide](benchmarks/README.md) and [campaign methodology](benchmarks/CAMPAIGNS.md). Running the suite produces local results in `benchmarks/results/`. The figures above come from campaign `suite-20261207T053010576724Z`, measured before the array syntax frontend update. The campaign receipts identify the exact measured compiler; these are not new measurements of the updated build. The [website campaign explorer](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html) provides the matching imported evidence.
 
 <details>
 <summary>Benchmark test environment</summary>
@@ -157,24 +231,38 @@ These are my system settings; the campaign receipts contain the recorded measure
 
 </details>
 
-To run a fresh campaign from a prepared source checkout:
-
-```sh
-./benchmark.sh plan
-./benchmark.sh run
-```
+[Run the v1.1.0 benchmark campaign](benchmarks/CAMPAIGNS.md) from the source checkout. After `./build.sh`, run `./benchmark.sh smoke` to check Vector, HTTP/1.1 and HTTP/2 using the locally built SDK. Set `CLYTH_BENCH_SDK` only to select a different complete SDK.
 
 ## Developer tools and packages
 
-**CDB (Clyth De-Bugger) — Experimental.** CDB provides a graphical workbench and CLI for inspecting recorded execution, locals, threads and ownership transitions. Semantic recording currently requires explicit instrumentation. A compatible instrumented application can be replayed or rerun with changed inputs. Live native breakpoints and stepping use GDB and host LLVM tools. The desktop requires X11 or XWayland; its private musl graphics stack and fonts ship with the SDK. See the [CDB guide](ecosystem/cdb/README.md).
+**CDB (Clyth De-Bugger)** provides native source stops, a terminal inspector and a desktop workbench. The desktop displays recorded execution, locals, threads and ownership transitions. Use **Track** to follow a variable and the slider to revisit an observation. The SDK includes the X11/GLX backend and font atlas. Wayland supports shared memory out of the box and hardware acceleration with a compatible musl EGL runtime. See the [v1.1.0 workshop](compiler/development/architecture/cdb-workshop.md).
 
 ![CDB graphical workbench inspecting a recorded invoice](assets/presentation/cdb-workbench.png)
 
-*CDB desktop workbench at a recorded borrow event.*
+*CDB tracking the invoice total and quantity during a recorded ownership transfer.*
 
-**clythp** resolves dependencies from local or HTTPS registries, locks versions, checks source and license integrity, and installs packages for offline compilation. The compiler automatically discovers the project lockfile and builds its installed dependencies. It also works with manually downloaded source modules without clythp.
+### Using the SDK
 
-The [official registry](https://github.com/mali5820k/clythp-public-registry) keeps independently versioned packages separate from the core SDK. Configure its published index in `~/.clythp.json`:
+Use `clyth new report` to create a project. Inside the new directory, `clyth check` checks the source and `clyth build` creates `./app`. You can also call `clythc` and `clythp` directly.
+
+Strings, `Vector`, `List`, `Map` and `Set` need no imports. The SDK includes [17 modules](clyth-stdlib/README.md) that you can import offline. This program reads a name from a TOML string and prints `Orbit`.
+
+```clyth
+import clyth-parsers
+import clyth-logging
+
+int32 main() {
+    TomlDocument app = new TomlDocument("name = 'Orbit'");
+    stdout.println(app.value("name"));
+    return 0;
+}
+```
+
+Import `clyth-http` for HTTP. HTTPS uses OpenSSL. To call OpenSSL directly, import `c-openssl`. The `c-crypto` module exposes Mbed TLS and Monocypher bindings. The separate native `clyth-tls` implementation has no independent professional audit. A failed HTTPS connection never falls back to a different provider.
+
+### External packages
+
+The [package registry](https://github.com/mali5820k/clythp-public-registry) is for dependencies outside the SDK. To use it, add its index to the sources in `~/.clythp.json`.
 
 ```json
 {
@@ -185,29 +273,47 @@ The [official registry](https://github.com/mali5820k/clythp-public-registry) kee
 }
 ```
 
-To try the HTTP framework, run the following from a writable project directory:
+Run `clyth install NAME` for an external package. For a shared project, run `clyth lock NAME`, commit `clyth.lock` and run `clyth sync clyth.lock` on each machine. Use `clythp --offline verify clyth.lock` before an offline rebuild. SDK imports leave the lock alone. For manual builds, pass `--no-packages` and explicit `--module` bindings.
 
-```sh
-clythp lock web@0.1.1
-clythp sync clyth.lock
-clythp verify clyth.lock
-clythc build .clythp/current/web@0.1.1/examples/hello.clyth -o hello-http
-./hello-http
-```
+## CDB and command-line applications
 
-Keep the lock with your project to reproduce its dependency selection. H2O, HTTP routing, cryptography, TLS, GUI, graphics and serial communication are separately distributed packages. The complete offline ecosystem archive is also available through the release distribution. See the [package manager guide](ecosystem/clythp/README.md) and [ecosystem overview](ecosystem/README.md) for package-specific requirements.
+Run `cdb-desktop --demo invoice-session` to build the invoice recorder and open its source, ownership history, breakpoints and timeline. Replay checks the same input. Branching changes the input in a separate recording. Use `cdb tui invoice-session/ordinary.cdbt --at 13` for terminal navigation with arrows, mouse, tabs and a step prompt. Use `cdb explore invoice-session/ordinary.cdbt --once` for a pipe. Import `clyth-cli` for the same reusable panels, lists, focus controls and input events on Linux.
+
+Build with `clyth build --debug main.clyth -o app` and run `cdb run ./app`. The Linux x86-64 CLI and TUI are standalone. The application includes entry source by default. Opt out with `--no-source`. Set `breakpoint add entry main`, inspect `breakpoints` and type `start`. Add a computed value with `variable add sum (x + y)` or stop on a condition with `variable --cond_stop add atTen if (x == 10)`. See `help` for commands. This path reads prepared scalar observations. It uses a Linux adapter and the Clyth command loop without a runtime SDK, GDB or Python dependency.
+
+Use `cdb --record session.cdbt run ./app` with a new filename. Use `cdb replay session.cdbt` for recorded observations. The file can contain source and application data. For stops inside an import, add `--debug-module NAME` to the debug build. A live prompt pauses the program. Other threads display their last recorded values. The desktop compatibility path below still needs Python, its source and receipt. Use `cdb-debug --gdb PROGRAM` for foreign code.
+
+Use `cdb-debug --gui --line 11 ./quote` or `cdb-debug --tui --line 11 ./quote` for live stepping in the workshop. Both inspect the worker at its current stop and let you browse earlier observations. The desktop can enable and disable prepared breakpoints. The SDK starts an inspector for each pause. Return to the latest observation to resume. The program’s standard output is suppressed in these views.
+
+For an ordinary optimized executable use `cdb-build-debug native.clyth --symbols --watch 19:units --watch 21:due -o quote-opt`. CDB now considers complete statements automatically, follows checked calls across LLVM blocks and emits debug information for selected integer variables. Use `cdb-debug --lines quote-opt` and `cdb-debug --resolve quote-opt ADDRESS`. A constant can be shown directly. A register location needs the matching process state to determine its value. Optimized code may lose an entire statement. Keep the matching `.debug` and `.cdb.json` files privately. The Linux x86-64 builder requires Python 3.11+, compatible LLVM utilities and readelf. See `share/clyth/examples/cdb-workshop/README.md` in the installed SDK.
 
 ## Building from source
 
-### Preparing optional package sources
+### Build the complete v1.1.0 SDK
 
-The Go-seed compiler bootstrap uses the compiler, runtime and core standard library directly. To build SDK developer tools, run ecosystem tests, package the SDK, or prepare benchmarks from a Git checkout, first run:
+From a Linux x86-64 checkout, run the following in Bash. You do not need a Clyth installation, a registry checkout or a Git submodule.
+
+```sh
+./build.sh
+export PATH="$PWD/dist/clyth-1.1.0/bin:$PATH"
+clyth --version
+clyth new hello
+(cd hello && clyth build && ./app)
+```
+
+Expect `Clyth v1.1.0` and `Hello, world!`. The build includes the compiler, 17 standard modules, CLI, package manager, debugger and editor tools. Keep the whole `dist/clyth-1.1.0/` directory together when moving it. The separate `dist/clythc` is the frozen v1.0.0 **build host**.
+
+Install Python 3.12+, Go 1.23+, Bash, GNU build tools (including Make, patch, binutils, coreutils, findutils, grep and tar), file, xz, zip, Perl, LLVM with `opt` and `ld.lld`, and curl with CA certificates. Linux Landlock ABI 3+ is needed for the isolated bootstrap. The first build downloads the checksum-verified v1.0.0 tool archive. The repository carries the matching standard library source and pinned Zig toolchain. See the [build guide](compiler/development/README.md) for offline builds and the [standard library guide](clyth-stdlib/README.md) for module imports.
+
+### Preparing optional v1.0.0 package sources
+
+The older v1.0.0 workflows and the full source license audit need the archived inputs below. Skip it for the v1.1.0 compiler build and SDK-based benchmarks.
 
 ```sh
 python3 -B scripts/prepare-official-sources.py
 ```
 
-This restores ignored build inputs from checksum-pinned GitHub package releases. The pinned integration-source archive supplies SDK-specific fixtures, build adapters and notices. Place `clyth-1.0.0-integration-sources.tar.gz` in `artifacts/v1.0.0/` or pass `--sdk-source PATH`. Use `--offline` with the populated cache for repeat builds. Preparation runs outside benchmark timing. Applications installed from the SDK can use clythp directly.
+This restores ignored build inputs from checksum-pinned GitHub package releases. The pinned integration-source archive supplies SDK-specific fixtures, build adapters and notices. Place `clyth-1.0.0-integration-sources.tar.gz` in `.build/official-sources/` or pass `--sdk-source PATH`. Use `--offline` with the populated cache for repeat builds. Preparation runs outside benchmark timing. Applications installed from the SDK can use clythp directly.
 
 The [release qualification record](tests/release/V1_READINESS.md) identifies the public SDK, its validation and known limitations.
 
@@ -224,7 +330,7 @@ To prove that the bootstrap works in a source-only checkout, run `./build_bootst
 
 Run `dist/clythc --metadata` to inspect the compiler identity and frontend SHA-256. The release uses musl and mimalloc 3.7.1. See [development coverage and commands](compiler/development/README.md) for the separately maintained development SDK.
 
-### Install from a source checkout
+### Install the v1.0.0 bootstrap release from source
 
 Build the versioned RPM, Debian package, relocatable binary tarball and source archive with `python3 -B scripts/package-release.py`. All binary formats use the same qualified x86-64 Linux SDK. The [distribution guide](compiler/distribution/INSTALL.md) covers build prerequisites, verification, installation, upgrade and removal. For an installation from the checkout, run `./install.sh` to install the standalone compiler in `~/.local`.
 Use `PREFIX=/absolute/path ./install.sh` for a separate installation. Add
@@ -236,9 +342,11 @@ prefix to remove the selected installation.
 | Path | Contents |
 |---|---|
 | `compiler/seed-go/`, `compiler/bootstrap-lib/` | Minimal Go seed and its pinned bootstrap prelude |
-| `compiler/selfhost/`, `compiler/cli/`, `compiler/build/` | Qualified Clyth frontend, Kite optimization and lifetime verification, LLVM emission, public driver, build and release gates |
-| `compiler/development/` | Separately labeled development launcher and pinned SDK identity |
-| `stdlib/`, `runtime/` | Embedded compiler-owned Clyth library and required native ABI implementations |
+| `compiler/frontend/` | Current v1.1.0 Clyth compiler, Kite ownership analysis, optimization and LLVM emission |
+| `compiler/selfhost/`, `compiler/cli/`, `compiler/build/` | Frozen v1.0.0 host sources and bootstrap support |
+| `compiler/development/` | v1.1.0 compiler changes, qualification suites, SDK staging and release tooling |
+| [`clyth-stdlib/`](clyth-stdlib/) | Source for the v1.1.0 prelude and all 17 modules. The RPM, DEB and portable SDK ship the same library. |
+| `stdlib/`, `runtime/` | Pinned host library and native runtime inputs. The v1.1.0 build prepares its target separately. |
 | `lsp/` | Editor-independent language server and editor configurations |
 | `packages/native/` | Optional module build inputs and independently linked examples, restored where needed by the preparation script. |
 | `ecosystem/`, `packages/incubator/` | [Optional developer tools and source packages](ecosystem/README.md), with build and qualification instructions; remote package inputs are prepared as needed |
@@ -247,23 +355,25 @@ prefix to remove the selected installation.
 | `scripts/`, `compiler-support/` | Maintained toolchain wrappers, ABI auditing, release verification and pinned SDK payload |
 | `third-party/`, `licenses/` | Vendored sources, dependency checksums and attribution |
 | `historical/` | Source-only compiler recovery archives, earlier campaigns and ownership models |
-| `dist/`, `.build/` | Compiler releases and local build products |
+| `dist/`, `.build/` | Installed SDK and local build products |
+| `artifacts/` | Local files for the GitHub release, including the source archive and checksums |
 
 `compiler/seed`, `compiler/stdlib` and `compiler/conformance` retain their old names as relative links. The root build consumes the canonical paths. `module-src/runtime` preserves frozen translation references used for differential tests. Historical scripts, editor tooling and SDK payloads have separate entrypoints and lifecycles.
 
 ## Release boundaries and contributing
 
-The [release evidence](tests/release/README.md) describes the compiler's tested behavior. Native TLS and serial support remain experimental; the qualified OpenSSL providers are retained for production HTTPS and signing. Native TLS still needs broader security qualification and independent review, and physical Raspberry Pi/UART validation remains outstanding. ThinLTO is not enabled in the production pipeline; the [linking guide](compiler/distribution/LINKING.md) explains why. CDB replay is not arbitrary reverse native execution. Editor navigation and semantic error recovery also have documented limits.
+The [ownership tests](compiler/development/architecture/SHARING-QUALIFICATION.md) cover the v1.1.0 compiler. The [v1.0.0 test guide](tests/release/README.md) describes the earlier release. The v1.1.0 SDK uses [OpenSSL 4.1.1](compiler/development/architecture/openssl/README.md) for the HTTPS transport. Serial tests used pseudo-terminals and an emulated UART. Physical Raspberry Pi and serial hardware remain unverified. ThinLTO stays off by default. The [linking guide](compiler/distribution/LINKING.md) explains why. CDB replay is not arbitrary reverse native execution. Editor navigation and semantic error recovery also have documented limits.
 
 If you are interested in contributing, I would love to see what you build with Clyth. A small reproducer, expected behavior and a regression fixture are especially helpful when reporting compiler issues. The [diagnostics guide](compiler/DIAGNOSTICS.md) explains diagnostic codes and optimization remarks; the [conformance guide](compiler/CONFORMANCE.md) describes the supported language behavior.
 
-Useful checks from a built checkout:
+Useful checks from a built checkout follow. For the license audit, first [prepare the pinned v1.0.0 inputs](#preparing-optional-v100-package-sources). The audit reads the archives locally. To reuse a separate cache, pass `--cache /path/to/official-sources --sdk-integration /path/to/clyth-1.0.0-integration-sources.tar.gz` to `scripts/audit-licenses.py`.
 
 ```sh
-dist/clythc check tests/conformance/value-view.clyth
+dist/clyth-1.1.0/bin/clythc check tests/conformance/value-view.clyth
 ./scripts/test-lsp.sh
 python3 -B scripts/audit-licenses.py
-python3 -B tests/benchmarks/test_publication.py
+# After a benchmark campaign, or point CLYTH_BENCH_RESULTS at the smoke output
+python3 -B -m unittest discover -s tests/benchmarks
 ```
 
 ## Licensing & Implementation Provenance
@@ -289,3 +399,18 @@ Bug reports, feature requests, performance concerns, and support requests specif
 All applicable upstream copyrights, licensing terms, and implementation provenance are preserved and acknowledged.
 
 
+
+### Building for ARM64 on Linux x86-64
+
+To build the ARM64 SDK from source as well, install `qemu-aarch64-static` and `llvm-objcopy`. Supply the official Zig 0.16.0 ARM64 Linux archive. The build checks its digest before use. Choose a fresh ARM64 output directory.
+
+```bash
+./build.sh --arm64-zig zig-aarch64-linux-0.16.0.tar.xz --arm64-out dist/clyth-arm64
+python3 -B compiler/development/architecture/cross-aarch64.py \
+    --host-sdk dist/clyth-1.1.0 --target-sdk dist/clyth-arm64 main.clyth -o app-arm64
+qemu-aarch64-static ./app-arm64
+```
+
+Use a 64-bit Linux system on a Raspberry Pi 4. This path builds standalone programs with the bundled modules. The 32-bit ARM OpenSSL adapter is tested separately from the 64-bit SDK.
+
+To export a completed local benchmark run and rebuild the static site, use `./benchmark.sh export --id RUN_ID --export-dir ../clyth-docs`. The [campaign guide](benchmarks/CAMPAIGNS.md) covers the endurance results and validation.

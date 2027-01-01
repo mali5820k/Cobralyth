@@ -1,0 +1,139 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+module-semantics: share-by-default
+import clyth-gui
+import clyth-math
+
+exception PlotError { Range, Layout, Limit, Frame }
+
+void plotCheck(bool ok) {
+    if (!ok) { raise PlotError.Frame("Plot exceeds the GUI frame or geometry limits"); }
+}
+int32 plotSample(int32 low,int32 high,int32 i,int32 count) {
+    if (count<1 || i<0 || i>count || high<=low) { raise PlotError.Range("Expected an ordered range and valid sample index"); }
+    return mathRounded(cast<int64>(low)*cast<int64>(count-i)+cast<int64>(high)*cast<int64>(i),cast<int64>(count));
+}
+int32 plotScale(int32 value,int32 low,int32 high,int32 pixels) {
+    if (high<=low || pixels<1 || pixels>32765 || value<low || value>high) { raise PlotError.Range("Point outside axis"); }
+    return mathRounded((cast<int64>(value)-cast<int64>(low))*cast<int64>(pixels),cast<int64>(high)-cast<int64>(low));
+}
+struct PlotSeries {
+    Vector<int32> xs;
+    Vector<int32> ys;
+    void add(int32 x,int32 y) {
+        if (this.xs.size()>=1800) { raise PlotError.Limit("Use at most 1800 points per series"); }
+        this.xs.reserve(this.xs.size()+1); this.ys.reserve(this.ys.size()+1);
+        this.xs.push(x); this.ys.push(y);
+    }
+    void clear() { this.xs.clear(); this.ys.clear(); }
+}
+PlotSeries plotFunction(int32(int32) f,int32 low,int32 high,int32 steps) {
+    if (steps<1 || steps>1799 || high<=low) { raise PlotError.Range("Use 1 to 1799 intervals and increasing endpoints"); }
+    PlotSeries curve=new PlotSeries();
+    curve.xs.reserve(steps+1); curve.ys.reserve(steps+1);
+    int32 i=0;
+    while (i<=steps) {
+        int32 x=plotSample(low,high,i,steps);
+        curve.add(x,f(x)); i=i+1;
+    }
+    return curve;
+}
+Vector<int32> plotHistogram(view<Vector<int32>> values,int32 low,int32 high,int32 bins) {
+    if (bins<1 || bins>1800 || low>=high) { raise PlotError.Range("Invalid histogram range or bin count"); }
+    Vector<int32> frequencies=new Vector<int32>(); frequencies.resize(bins);
+    int32 i=0;
+    while (i<values.size()) {
+        int32 x=values[i];
+        if (x>=low && x<=high) {
+            int32 index=cast<int32>((cast<int64>(x)-cast<int64>(low))*cast<int64>(bins)/(cast<int64>(high)-cast<int64>(low)));
+            if (index==bins) { index=bins-1; }
+            frequencies[index]=frequencies[index]+1;
+        }
+        i=i+1;
+    }
+    return frequencies;
+}
+
+struct PlotChart {
+    int32 left; int32 top; int32 width; int32 height;
+    int32 xmin; int32 xmax; int32 ymin; int32 ymax;
+    void bounds(int32 x,int32 y,int32 w,int32 h) {
+        if (x<1 || y<1 || w<220 || h<130 || w>32000 || h>32000 || x>32765-w || y>32765-h) {
+            raise PlotError.Layout("Chart needs at least 220 by 130 logical pixels");
+        }
+        this.left=x+64; this.top=y+12; this.width=w-100; this.height=h-52;
+    }
+    void range(int32 x0,int32 x1,int32 y0,int32 y1) {
+        if (x0>=x1 || y0>=y1) { raise PlotError.Range("Each axis needs an increasing range"); }
+        this.xmin=x0; this.xmax=x1; this.ymin=y0; this.ymax=y1;
+    }
+    int32 pixelX(int32 x) { return this.left+plotScale(x,this.xmin,this.xmax,this.width); }
+    int32 pixelY(int32 y) { return this.top+this.height-plotScale(y,this.ymin,this.ymax,this.height); }
+    void axes(view<Vector<uint8>> frame,int32 columns,int32 rows,int32 decimals) {
+        if (columns<1 || columns>20 || rows<1 || rows>20 || this.width<1 || this.height<1) { raise PlotError.Layout("Set bounds and use 1 to 20 grid divisions"); }
+        int32 i=0;
+        while (i<=columns) {
+            int32 px=this.left+this.width*i/columns;
+            string label=mathText(plotSample(this.xmin,this.xmax,i,columns),decimals);
+            plotCheck(guiWidget(frame,"rule",0,px,this.top,1,this.height,"",0));
+            plotCheck(guiWidget(frame,"muted",0,px-14,this.top+this.height+7,86,22,label,0));
+            i=i+1;
+        }
+        i=0;
+        while (i<=rows) {
+            int32 py=this.top+this.height-this.height*i/rows;
+            string label=mathText(plotSample(this.ymin,this.ymax,i,rows),decimals);
+            plotCheck(guiWidget(frame,"rule",0,this.left,py,this.width,1,"",0));
+            plotCheck(guiWidget(frame,"muted",0,this.left-61,py-11,60,22,label,0));
+            i=i+1;
+        }
+        if (this.ymin<0 && this.ymax>0) { plotCheck(guiSwatch(frame,this.left,this.pixelY(0),this.width,1,5)); }
+    }
+    // A sample outside the selected window starts a gap. Never connect
+    // through an omitted observation or extrapolate across a discontinuity.
+    void series(view<Vector<uint8>> frame,view<PlotSeries> data,int32 ink,bool scatter) {
+        if (this.width<1 || this.xmin>=this.xmax || this.ymin>=this.ymax || ink<0 || ink>5) { raise PlotError.Layout("Set bounds, range and a palette index from 0 to 5"); }
+        if (data.xs.size()!=data.ys.size() || data.xs.size()>1800) { raise PlotError.Range("Mismatched or oversized series"); }
+        int32 i=0; bool previous=false; int32 lastX=0; int32 lastY=0;
+        while (i<data.xs.size()) {
+            int32 x=data.xs[i]; int32 y=data.ys[i];
+            if (x>=this.xmin && x<=this.xmax && y>=this.ymin && y<=this.ymax) {
+                int32 px=this.pixelX(x); int32 py=this.pixelY(y);
+                if (scatter) { plotCheck(guiPoint(frame,px,py,ink)); }
+                else { if (previous) { plotCheck(guiSegment(frame,lastX,lastY,px,py,ink)); } }
+                lastX=px; lastY=py; previous=true;
+            } else { previous=false; }
+            i=i+1;
+        }
+    }
+    void bars(view<Vector<uint8>> frame,view<Vector<int32>> counts,int32 ink) {
+        int32 n=counts.size();
+        if (n<1 || n>1800 || n>this.width/2 || this.ymin!=0 || this.ymax<=0 || this.xmin>=this.xmax || ink<0 || ink>5) {
+            raise PlotError.Layout("Bars need a zero baseline and at least two pixels per bin");
+        }
+        int32 i=0;
+        while (i<n) {
+            if (counts[i]<0) { raise PlotError.Range("Negative bin count"); }
+            int32 py=this.pixelY(mathInt(counts[i]));
+            int32 px=this.width*i/n;
+            int32 h=this.top+this.height-py;
+            if (h>0) { plotCheck(guiSwatch(frame,this.left+px,py,this.width*(i+1)/n-px-1,h,ink)); }
+            i=i+1;
+        }
+    }
+}
+
+// Sample in binary64. Only the completed points cross into chart coordinates.
+PlotSeries plotFunction64<F>(view<F> f,uint64 low,uint64 high,int32 steps) {
+    if (!f64Less(low,high) || steps<1 || steps>1799) { raise PlotError.Range("Check the domain and sample count"); }
+    PlotSeries data=new PlotSeries();
+    uint64 width=f64Sub(high,low);
+    int32 i=0;
+    while (i<=steps) {
+        uint64 x=f64Add(low,f64Mul(width,f64Ratio(cast<int64>(i),cast<int64>(steps))));
+        if (i==steps) { x=high; }
+        data.add(f64ToFixed(x),f64ToFixed(f.value(x)));
+        i=i+1;
+    }
+    return data;
+}

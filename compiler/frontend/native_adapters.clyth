@@ -1,0 +1,372 @@
+// SPDX-FileCopyrightText: 2022 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Checked host calls from compiler-owned intrinsic records. The scalar native
+// handle never appears in a public signature. Callbacks admit only verified
+// static functions and a scalar argument. File buffers never escape the call.
+int32 nativeAdapter(int32 name) {
+    if (named(name,"intrinsic_ThreadStart")) { return 1; }
+    if (named(name,"intrinsic_ThreadJoin")) { return 2; }
+    if (named(name,"intrinsic_ThreadDone")) { return 3; }
+    if (named(name,"intrinsic_ThreadRelease")) { return 4; }
+    if (named(name,"intrinsic_SecretFileRead")) { return 101; }
+    if (named(name,"intrinsic_UtcStamp")) { return 102; }
+    if (named(name,"intrinsic_FileOpen")) { return 5; }
+    if (named(name,"intrinsic_FileRead")) { return 6; }
+    if (named(name,"intrinsic_FileWrite")) { return 7; }
+    if (named(name,"intrinsic_FileFlush")) { return 8; }
+    if (named(name,"intrinsic_FileClose")) { return 9; }
+    if (named(name,"intrinsic_FileDispose")) { return 10; }
+    if (named(name,"intrinsic_MappedRead")) { return 11; }
+    return 0;
+}
+
+int32 emitNativeAdapter(int32 op) {
+    if (op>=11 && op<=13) {
+        int32 r=0;
+        int32 resource=0;
+        while (r<resourceName.size()) {
+            if (starts[resourceName[r]]<trustedLength()) {
+                if (op==11) { if (named(resourceName[r],"DMABuffer")) { resource=100+4*r; } }
+                else { if (named(resourceName[r],"MemoryArena")) { resource=100+4*r; } }
+            }
+            r=r+1;
+        }
+        if (resource==0) { return error("missing native buffer owner type"); }
+        int32 owner=ownedInit(resource+1);
+        need(44);
+        int32 index=expression(1);
+        require(currentType,scalar);
+        int32 extra=0;
+        int32 offset=0;
+        if (op==12 || op==13) {
+            need(44);
+            extra=expression(1);
+            require(currentType,scalar);
+        }
+        if (op==13) {
+            need(44);
+            offset=expression(1);
+            require(currentType,scalar);
+        }
+        need(41);
+        int32 address=fresh();
+        result(address);
+        emitText("load ptr,ptr ");
+        managedAddress(owner);
+        emitText("\n");
+        int32 value=fresh();
+        result(value);
+        if (op==11) { emitText("call i32 @clyth_arch_mapped_read(ptr "); }
+        if (op==12) { emitText("call i32 @clyth_arch_arena_reserve(ptr "); }
+        if (op==13) { emitText("call i32 @clyth_arch_arena_read(ptr "); }
+        reg(address);
+        emitText(",i32 ");
+        reg(index);
+        if (op==12 || op==13) {
+            emitText(",i32 ");
+            reg(extra);
+        }
+        if (op==13) {
+            emitText(",i32 ");
+            reg(offset);
+        }
+        emitText(")\n");
+        currentType=scalar;
+        return value;
+    }
+    if (op==1) {
+        int32 callback=callbackReference(need(1),callbackType);
+        need(44);
+        int32 arg=expression(1);
+        require(currentType,scalar);
+        need(41);
+        int32 value=fresh();
+        result(value);
+        emitText("call i64 @clyth_thread_start(ptr ");
+        reg(callback);
+        emitText(",i32 ");
+        reg(arg);
+        emitText(")\n");
+        failureEdge();
+        currentType=wide;
+        return value;
+    }
+    if (op==101) {
+        int32 path=expression(1);
+        require(currentType,textType);
+        need(44);
+        int32 address=expression(1);
+        require(currentType,wide);
+        need(44);
+        int32 capacity=expression(1);
+        require(currentType,scalar);
+        need(41);
+        path=rawText(path);
+        int32 value=fresh();
+        result(value);
+        emitText("call i32 @clyth_secret_read_file(ptr ");
+        reg(path);
+        emitText(",i64 ");
+        reg(address);
+        emitText(",i32 ");
+        reg(capacity);
+        emitText(")\n");
+        currentType=scalar;
+        return value;
+    }
+    if (op==102) {
+        int32 buf=ownedInit(byteVector+1);
+        need(41);
+        int32 value=fresh();
+        result(value);
+        emitText("call i32 @clyth_utc_stamp(ptr ");
+        managedAddress(buf);
+        emitText(")\n");
+        currentType=scalar;
+        return value;
+    }
+    if (op==5) {
+        int32 path=expression(1);
+        require(currentType,textType);
+        need(44);
+        int32 mode=expression(1);
+        require(currentType,textType);
+        need(41);
+        path=rawText(path);
+        mode=rawText(mode);
+        int32 value=fresh();
+        result(value);
+        emitText("call i64 @clyth_file_open(ptr ");
+        reg(path);
+        emitText(",ptr ");
+        reg(mode);
+        emitText(")\n");
+        failureEdge();
+        currentType=wide;
+        return value;
+    }
+    int32 handle=expression(1);
+    require(currentType,wide);
+    if (op==6) { return fileBufferCall(handle,false); }
+    if (op==7) { return fileBufferCall(handle,true); }
+    need(41);
+    if (op==4) { emitText("  call void @clyth_thread_release(i64 "); }
+    else { if (op==10) { emitText("  call void @clyth_file_dispose(i64 "); }
+        else {
+            int32 value=fresh();
+            result(value);
+            if (op==2) { emitText("call i32 @clyth_thread_join(i64 "); }
+            if (op==3) { emitText("call i32 @clyth_thread_done(i64 "); }
+            if (op==8) { emitText("call i32 @clyth_file_flush(i64 "); }
+            if (op==9) { emitText("call i32 @clyth_file_close(i64 "); }
+            reg(handle);
+            emitText(")\n");
+            if (op!=3) {
+                failureEdge();
+            }
+            currentType=scalar;
+            return value;
+        } }
+    reg(handle);
+    emitText(")\n");
+    currentType=voidType;
+    return 0;
+}
+
+int32 fileBufferCall(int32 handle,bool write) {
+    need(44);
+    int32 buf=ownedInit(byteVector+1);
+    need(44);
+    int32 offset=expression(1);
+    require(currentType,scalar);
+    need(44);
+    int32 count=expression(1);
+    require(currentType,scalar);
+    need(41);
+    int32 value=fresh();
+    result(value);
+    if (write) { emitText("call i32 @clyth_file_write(i64 "); }
+    else { emitText("call i32 @clyth_file_read(i64 "); }
+    reg(handle);
+    emitText(",ptr ");
+    managedAddress(buf);
+    emitText(",i32 ");
+    reg(offset);
+    emitText(",i32 ");
+    reg(count);
+    emitText(")\n");
+    failureEdge();
+    currentType=scalar;
+    return value;
+}
+
+int32 positionSliceOperation(int32 name) {
+    if (named(name,"intrinsic_PositionBatchInput")) {
+        int32 field=expression(1);
+        require(currentType,scalar);
+        need(41);
+        int32 value=fresh();
+        result(value);
+        emitText("call i32 @clyth_arch_position_batch_input(i32 ");
+        reg(field);
+        emitText(")\n");
+        currentType=scalar;
+        return value;
+    }
+    if (named(name,"intrinsic_PositionSliceReserve")) {
+        int32 r=0;
+        int32 kind=0;
+        while (r<resourceName.size()) {
+            int32 token=resourceName[r];
+            if (starts[token]<trustedLength() && named(token,"MemoryArena")) { kind=100+4*r; }
+            r=r+1;
+        }
+        if (kind==0) { return error("missing MemoryArena type"); }
+        int32 owner=ownedInit(kind+1);
+        need(44);
+        int32 count=expression(1);
+        require(currentType,scalar);
+        need(44);
+        int32 separate=expression(1);
+        require(currentType,truth);
+        need(41);
+        int32 arena=fresh();
+        result(arena);
+        emitText("load ptr,ptr ");
+        managedAddress(owner);
+        emitText("\n");
+        int32 address=fresh();
+        result(address);
+        emitText("call i64 @clyth_arch_position_slice_reserve(ptr ");
+        reg(arena);
+        emitText(",i32 ");
+        reg(count);
+        emitText(",i1 zeroext ");
+        reg(separate);
+        emitText(")\n");
+        mayChangeBacking[activeFunction]=1;
+        currentType=wide;
+        return address;
+    }
+    int32 address=expression(1);
+    require(currentType,wide);
+    need(44);
+    int32 index=expression(1);
+    require(currentType,scalar);
+    if (named(name,"intrinsic_PositionSliceNext")) {
+        need(41);
+        int32 ok=fresh();
+        result(ok);
+        emitText("call zeroext i1 @clyth_arch_position_slice_next(i64 ");
+        reg(address);
+        emitText(",i32 ");
+        reg(index);
+        emitText(")\n");
+        currentType=truth;
+        return ok;
+    }
+    bool write=named(name,"intrinsic_PositionSliceStore");
+    int32 x=0;
+    int32 y=0;
+    if (write) {
+        need(44);
+        x=expression(1);
+        require(currentType,scalar);
+        need(44);
+        y=expression(1);
+        require(currentType,scalar);
+    }
+    need(41);
+    int32 data=fresh();
+    result(data);
+    emitText("inttoptr i64 ");
+    reg(address);
+    emitText(" to ptr\n");
+    int32 offset=fresh();
+    result(offset);
+    emitText("sext i32 ");
+    reg(index);
+    emitText(" to i64\n");
+    int32 slot=fresh();
+    result(slot);
+    emitText("getelementptr [2 x i32],ptr ");
+    reg(data);
+    emitText(",i64 ");
+    reg(offset);
+    emitText(",i32 ");
+    if (named(name,"intrinsic_PositionSliceY")) {
+        emitText("1\n");
+    } else {
+        emitText("0\n");
+    }
+    if (write) {
+        emitText("  store i32 ");
+        reg(x);
+        emitText(",ptr ");
+        reg(slot);
+        emitText(",align 4\n");
+        int32 second=fresh();
+        result(second);
+        emitText("getelementptr i32,ptr ");
+        reg(slot);
+        emitText(",i32 1\n");
+        emitText("  store i32 ");
+        reg(y);
+        emitText(",ptr ");
+        reg(second);
+        emitText(",align 4\n");
+        currentType=voidType;
+        return 0;
+    }
+    int32 value=fresh();
+    result(value);
+    emitText("load i32,ptr ");
+    reg(slot);
+    emitText(",align 4\n");
+    currentType=scalar;
+    return value;
+}
+
+int32 resetPositionArena() {
+    need(40);
+    int32 local=findLocal(need(1));
+    need(41);
+    need(59);
+    if (local<scopeBegin || local<paramCount[activeFunction]) { return error("arena reset requires a local owner in this scope"); }
+    int32 kind=localType[local];
+    if (!owns(kind) || ordinary(kind) || kind<100) { return error("arena reset requires a MemoryArena owner"); }
+    int32 token=resourceName[(kind-100)/4];
+    if (starts[token]>=trustedLength() || !named(token,"MemoryArena")) { return error("arena reset requires a MemoryArena owner"); }
+    int32 site=liveSite(local);
+    endLifetime(site,kind);
+    int32 arena=fresh();
+    result(arena);
+    emitText("load ptr,ptr ");
+    managedAddress(site);
+    emitText("\n");
+    emitText("  call void @clyth_arch_arena_reset(ptr ");
+    reg(arena);
+    emitText(")\n");
+    mayChangeBacking[activeFunction]=1;
+    return 0;
+}
+
+int32 adapterDeclarations() {
+    netDeclarations();
+    emitText("declare ptr @clyth_arch_store_reserve(ptr,i64,i64,i32)\n");
+    emitText("declare void @clyth_arch_store_commit(ptr,ptr,ptr)\n");
+    emitText("declare i64 @clyth_arch_position_slice_reserve(ptr,i32,i1 zeroext)\n");
+    emitText("declare zeroext i1 @clyth_arch_position_slice_next(i64,i32)\n");
+    emitText("declare void @clyth_arch_arena_reset(ptr)\n");
+    emitText("declare i32 @clyth_arch_position_batch_input(i32)\n");
+    emitText("declare ptr @clyth_arch_arena_path(ptr,i32)\n");
+    emitText("declare ptr @clyth_arch_arena_position(ptr,i32,i32)\n");
+    emitText("declare i32 @clyth_arch_mapped_read(ptr,i32)\n");
+    emitText("declare i32 @clyth_arch_arena_reserve(ptr,i32,i32)\ndeclare i32 @clyth_arch_arena_read(ptr,i32,i32,i32)\n");
+    emitText("declare i64 @clyth_thread_start(ptr,i32)\ndeclare i32 @clyth_thread_done(i64)\n");
+    emitText("declare i32 @clyth_thread_join(i64)\ndeclare void @clyth_thread_release(i64)\n");
+    emitText("declare i64 @clyth_file_open(ptr,ptr)\ndeclare i32 @clyth_file_close(i64)\ndeclare i32 @clyth_file_flush(i64)\n");
+    emitText("declare i32 @clyth_secret_read_file(ptr,i64,i32)\ndeclare i32 @clyth_utc_stamp(ptr)\n");
+    emitText("declare void @clyth_file_dispose(i64)\ndeclare i32 @clyth_file_write(i64,ptr,i32,i32)\n");
+    return emitText("declare i32 @clyth_file_read(i64,ptr,i32,i32)\n");
+}

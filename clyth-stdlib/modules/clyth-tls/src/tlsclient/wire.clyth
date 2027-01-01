@@ -1,0 +1,155 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali
+// SPDX-License-Identifier: MIT
+// Original serialization and bounded decoding of RFC 8446 wire messages.
+
+
+
+
+exception TlsClientError { InvalidPeer, Transport, Closed }
+
+void tlsExpect(bool ok,string reason) {
+    if (!ok) { raise TlsClientError.InvalidPeer(reason); }
+}
+void tlsWidth(view<Vector<uint8>> out,int32 value,int32 width) {
+    if (width==3) { out.push(cast<uint8>(value/65536)); }
+    if (width>=2) { out.push(cast<uint8>((value/256)%256)); }
+    out.push(cast<uint8>(value%256));
+}
+int32 tlsNumber(view<Vector<uint8>> src,int32 at,int32 width) {
+    tlsExpect(at>=0 && width>0 && width<=3 && at<=src.size()-width,"truncated TLS length");
+    int32 value=0; int32 i=0;
+    while (i<width) { value=value*256+cast<int32>(src[at+i]); i=i+1; }
+    return value;
+}
+void tlsAppend(view<Vector<uint8>> dest,view<Vector<uint8>> src,int32 at,int32 count) {
+    tlsExpect(at>=0 && count>=0 && at<=src.size()-count,"TLS field exceeds its enclosing message");
+    int32 i=0; while (i<count) { dest.push(src[at+i]); i=i+1; }
+}
+Vector<uint8> tlsBytes(view<SecretBytes> secret,int32 count) {
+    Vector<uint8> result=new Vector<uint8>(); result.reserve(count);
+    int32 i=0; while (i<count) { result.push(secret.get(i)); i=i+1; }
+    return result.transfer();
+}
+SecretBytes tlsSecret(view<Vector<uint8>> data) {
+    SecretBytes value=new SecretBytes(data.size());
+    int32 i=0; while (i<data.size()) { value.set(i,data[i]); i=i+1; }
+    return value.transfer();
+}
+void tlsExtension(view<Vector<uint8>> output,int32 kind,view<Vector<uint8>> body) {
+    tlsWidth(output,kind,2); tlsWidth(output,body.size(),2); tlsAppend(output,body,0,body.size());
+}
+Vector<uint8> tlsFrame(int32 kind,view<Vector<uint8>> body) {
+    Vector<uint8> message=new Vector<uint8>(); tlsWidth(message,kind,1);
+    tlsWidth(message,body.size(),3); tlsAppend(message,body,0,body.size());
+    return message.transfer();
+}
+void tlsWrite(view<TlsTransport> dest,view<Vector<uint8>> wire) {
+    int32 pos=0;
+    while (pos<wire.size()) {
+        int32 n=dest.write(wire,pos,wire.size()-pos);
+        if (n<=0) { raise TlsClientError.Transport("peer write failed"); }
+        pos=pos+n;
+    }
+    dest.flush();
+}
+void tlsReadExact(view<TlsTransport> src,view<Vector<uint8>> output,int32 n) {
+    int32 pos=output.size(); int32 end=pos+n; output.reserve(end); while (output.size()<end) { output.push(0); }
+    while (pos<end) {
+        int32 count=src.read(output,pos,end-pos);
+        if (count<=0) { raise TlsClientError.Transport("unexpected end of TLS transport"); }
+        pos=pos+count;
+    }
+}
+Vector<uint8> tlsReadRecord(view<TlsTransport> src) {
+    Vector<uint8> wire=new Vector<uint8>(); tlsReadExact(src,wire,5);
+    int32 count=tlsNumber(wire,3,2);
+    int32 maximum=16384;
+    if (wire[0]==23) { maximum=16401; }
+    src.requirePeer(count<=maximum,22,"TLS record exceeds maximum length");
+    src.requirePeer(count>0 || wire[0]==23,50,"empty TLS record");
+    tlsReadExact(src,wire,count); return wire.transfer();
+}
+Vector<uint8> tlsPlainRecord(view<Vector<uint8>> message) {
+    Vector<uint8> record=new Vector<uint8>(); record.push(22); record.push(3); record.push(3);
+    tlsWidth(record,message.size(),2); tlsAppend(record,message,0,message.size()); return record.transfer();
+}
+int32 tlsTypeOffset(view<SecretBytes> inner) {
+    int32 pos=inner.size()-1;
+    while (pos>0 && inner.get(pos)==0) { pos=pos-1; }
+    return pos;
+}
+// Authentication failure has one wire description irrespective of which tag byte
+// differs. An incomplete ciphertext cannot carry an authenticated inner type.
+SecretBytes tlsOpenRecord(view<TlsTransport> stream,view<Tls13SuiteRecords> rx,view<Vector<uint8>> wire) {
+    stream.requirePeer(wire[0]==23,10,"expected protected TLS record");
+    if (wire.size()<22) { raise RecordError.Authentication("record authentication failed"); }
+    return rx.open(wire);
+}
+void tlsSendSealedAlert(view<TlsTransport> stream,view<Tls13SuiteRecords> writer,uint8 description) {
+    if (description==0 || !stream.canAlert()) { return; }
+    try {
+        SecretBytes alert=new SecretBytes(2); alert.set(0,2); alert.set(1,description);
+        Vector<uint8> wire=writer.seal(alert,21,0); stream.tryAlertWrite(wire);
+    } catch (Exception ignored) {}
+}
+void tlsAbortSealed(view<TlsTransport> stream,view<Tls13SuiteRecords> writer,uint8 description) {
+    tlsSendSealedAlert(stream,writer,description); stream.abort();
+}
+// A peer fatal alert is terminal and must never generate a reply. During
+// negotiation even an orderly peer closure cannot authenticate the handshake.
+void tlsHandshakeAlert(view<TlsTransport> stream,uint8 description) {
+    if (description!=90) { stream.requirePeer(false,0,"TLS peer closed the handshake with an alert"); }
+}
+struct TlsFlight {
+    private Vector<uint8> pending;
+    private int32 pos;
+
+    bool exhausted() { return this.pos==this.pending.size(); }
+    private bool ready(view<TlsTransport> input) {
+        if (this.pending.size()-this.pos<4) { return false; }
+        int32 n=tlsNumber(this.pending,this.pos+1,3);
+        input.requirePeer(n<=131072,80,"handshake exceeds supported certificate/message size");
+        return this.pending.size()-this.pos>=4+n;
+    }
+    private Vector<uint8> takeMessage(int32 kind,int32 alternate,view<TlsTransport> input) {
+        int32 actual=cast<int32>(this.pending[this.pos]);
+        input.requirePeer(actual==kind || actual==alternate,10,"unexpected TLS handshake message");
+        int32 n=4+tlsNumber(this.pending,this.pos+1,3);
+        Vector<uint8> msg=new Vector<uint8>(); tlsAppend(msg,this.pending,this.pos,n);
+        this.pos=this.pos+n;
+        if (this.pos==this.pending.size()) { this.pending.clear(); this.pos=0; }
+        return msg.transfer();
+    }
+    Vector<uint8> hello(view<TlsTransport> input) {
+        while (!this.ready(input)) {
+            Vector<uint8> r=tlsReadRecord(input);
+            if (r[0]==20) { input.requirePeer(r.size()==6 && r[5]==1,10,"invalid compatibility ChangeCipherSpec"); continue; }
+            if (r[0]==21) {
+                input.requirePeer(r.size()==7,50,"invalid plaintext alert length");
+                tlsHandshakeAlert(input,r[6]); continue;
+            }
+            input.requirePeer(r[0]==22 && r.size()<=16389,10,"expected plaintext ServerHello");
+            tlsAppend(this.pending,r,5,r.size()-5);
+        }
+        Vector<uint8> msg=this.takeMessage(2,2,input);
+        input.requirePeer(this.exhausted(),10,"unexpected bytes after ServerHello");
+        return msg.transfer();
+    }
+    Vector<uint8> nextEither(int32 expected,int32 alternate,view<TlsTransport> input,view<Tls13SuiteRecords> rx) {
+        while (!this.ready(input)) {
+            Vector<uint8> wire=tlsReadRecord(input);
+            if (wire[0]==20) {
+                input.requirePeer(wire.size()==6 && wire[5]==1,10,"invalid compatibility ChangeCipherSpec");
+            } else {
+                SecretBytes inner=tlsOpenRecord(input,rx,wire); int32 limit=tlsTypeOffset(inner);
+                if (inner.get(limit)==21) { tlsHandshakeAlert(input,inner.get(1)); continue; }
+                input.requirePeer(inner.get(limit)==22,10,"expected authenticated handshake");
+                int32 i=0; while (i<limit) { this.pending.push(inner.get(i)); i=i+1; }
+            }
+        }
+        return this.takeMessage(expected,alternate,input);
+    }
+    Vector<uint8> next(int32 expected,view<TlsTransport> input,view<Tls13SuiteRecords> rx) {
+        return this.nextEither(expected,expected,input,rx);
+    }
+}

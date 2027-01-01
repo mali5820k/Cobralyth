@@ -1,0 +1,143 @@
+// SPDX-FileCopyrightText: 2026 Muhammad H. Ali (mali5820k)
+// SPDX-License-Identifier: MIT
+// Original Clyth direct-CRL profile using RFC 5280 sections 5 and 6.3.
+// The existing DER reader and signature verifiers retain their source notices.
+struct X509DirectCrl {
+    X509PublicCert signedList;
+    int32 entriesStart;
+    int32 entriesEnd;
+}
+
+void pkixPositiveInteger(view<Vector<uint8>> raw,view<X509Field> f,bool allowZero) {
+    int32 size=f.end-f.body;
+    x509Require(size>0 && size<=20 && raw[f.body]<128,"invalid positive INTEGER");
+    if (raw[f.body]==0) {
+        x509Require((size==1 && allowZero) || (size>1 && raw[f.body+1]>=128),"zero or nonminimal INTEGER");
+    }
+}
+void pkixCrlExtensions(view<Vector<uint8>> raw,view<X509Field> wrapper,view<X509PublicCert> signedList) {
+    X509Reader context=new X509Reader(wrapper.body,wrapper.end);
+    X509Field sequence=context.field(raw,48); context.done();
+    X509Reader all=new X509Reader(sequence.body,sequence.end);
+    Set<string> seen=new Set<string>();
+    while (all.position<all.end) {
+        X509Field extension=all.field(raw,48);
+        X509Reader fields=new X509Reader(extension.body,extension.end);
+        X509Field type=fields.field(raw,6); string id=x509Oid(raw,type);
+        x509Require(seen.add(id),"duplicate CRL extension");
+        // The admitted AKI and CRL Number extensions are both noncritical.
+        X509Field value=fields.field(raw,4); fields.done();
+        X509Reader encoded=new X509Reader(value.body,value.end);
+        if (id=="551d23") {
+            X509Field sequenceId=encoded.field(raw,48);
+            X509Reader authority=new X509Reader(sequenceId.body,sequenceId.end);
+            X509Field key=authority.field(raw,128); authority.done();
+            x509Require(key.end>key.body && key.end-key.body<=64,"invalid CRL authority key identifier");
+            signedList.aki=key.body; signedList.akiSize=key.end-key.body;
+        } else {
+            x509Require(id=="551d14","CRL extension outside complete direct-issuer profile");
+            X509Field number=encoded.field(raw,2); pkixPositiveInteger(raw,number,true);
+        }
+        encoded.done();
+    }
+    x509Require(seen.contains("551d23") && seen.contains("551d14"),"CRL requires authority key identifier and CRL number");
+}
+void pkixRevocationReason(view<Vector<uint8>> raw,view<X509Field> extensions) {
+    X509Reader all=new X509Reader(extensions.body,extensions.end);
+    X509Field ext=all.field(raw,48); all.done();
+    X509Reader fields=new X509Reader(ext.body,ext.end);
+    X509Field type=fields.field(raw,6);
+    x509Require(x509Oid(raw,type)=="551d15","unsupported CRL entry scope or extension");
+    X509Field value=fields.field(raw,4); fields.done();
+    X509Reader encoded=new X509Reader(value.body,value.end); X509Field reason=encoded.field(raw,10); encoded.done();
+    x509Require(reason.end==reason.body+1 && raw[reason.body]<=10 && raw[reason.body]!=7 &&
+                raw[reason.body]!=8,"invalid or delta-only revocation reason");
+}
+X509DirectCrl pkixReadDirectCrl(view<Vector<uint8>> raw,view<X509Field> envelope,int64 utc) {
+    X509Reader sequence=new X509Reader(envelope.body,envelope.end);
+    X509Field tbs=sequence.field(raw,48); X509Field algorithm=sequence.field(raw,48);
+    X509Field signature=sequence.field(raw,3); sequence.done();
+    x509Require(signature.end-signature.body>=2 && raw[signature.body]==0,"empty or unaligned CRL signature");
+    X509Reader fields=new X509Reader(tbs.body,tbs.end);
+    X509Field version=fields.field(raw,2);
+    x509Require(version.end==version.body+1 && raw[version.body]==1,"a version two CRL is required");
+    X509Field inner=fields.field(raw,48);
+    x509Require(inner.end-inner.start==algorithm.end-algorithm.start &&
+                x509EqualRange(raw,inner.start,raw,algorithm.start,inner.end-inner.start),"inconsistent CRL signature algorithms");
+    X509Field issuer=fields.field(raw,48); x509Require(issuer.body<issuer.end,"empty CRL issuer"); x509Name(raw,issuer);
+    X509Field from=fields.field(raw,-1); X509Field until=fields.field(raw,-1);
+    int64 issued=x509Date(raw,from); int64 next=x509Date(raw,until);
+    x509Require(issued<=utc && utc<next,"CRL outside its signed update interval");
+    X509DirectCrl result=new X509DirectCrl();
+    X509PublicCert proof=new X509PublicCert();
+    proof.signedStart=tbs.start; proof.signedSize=tbs.end-tbs.start;
+    proof.signature=signature.body+1; proof.signatureSize=signature.end-proof.signature;
+    proof.signatureKind=x509SignatureAlgorithm(raw,algorithm);
+    proof.issuerStart=issuer.start; proof.issuerSize=issuer.end-issuer.start;
+    if (fields.position<fields.end && raw[fields.position]==48) {
+        X509Field revoked=fields.field(raw,48); result.entriesStart=revoked.body; result.entriesEnd=revoked.end;
+        X509Reader entries=new X509Reader(revoked.body,revoked.end);
+        x509Require(entries.position<entries.end,"empty revokedCertificates sequence must be omitted");
+        int32 count=0;
+        while (entries.position<entries.end) {
+            count=count+1; x509Require(count<=16384,"CRL entry limit exceeded");
+            X509Field entry=entries.field(raw,48); X509Reader parts=new X509Reader(entry.body,entry.end);
+            X509Field serial=parts.field(raw,2); pkixPositiveInteger(raw,serial,false);
+            X509Field date=parts.field(raw,-1); x509Require(x509Date(raw,date)<=issued,"revocation after CRL issue time");
+            if (parts.position<parts.end) { X509Field extensions=parts.field(raw,48); pkixRevocationReason(raw,extensions); }
+            parts.done();
+        }
+    }
+    X509Field wrapper=fields.field(raw,160); fields.done(); pkixCrlExtensions(raw,wrapper,proof);
+    result.signedList=proof.transfer(); return result;
+}
+// Require an ordinary direct-issuer, all-reasons distribution point. A CRL
+// issued by a delegated key or scoped to particular reasons is not evidence here.
+bool pkixDirectPoints(view<Vector<uint8>> bytes,view<X509PublicCert> cert) {
+    if (cert.crlPointsStart==0) { return true; }
+    X509Reader points=new X509Reader(cert.crlPointsStart,cert.crlPointsEnd); bool supported=false;
+    while (points.position<points.end) {
+        X509Field point=points.field(bytes,48); X509Reader fields=new X509Reader(point.body,point.end);
+        if (fields.position==fields.end || bytes[fields.position]!=160) { continue; }
+        X509Field context=fields.field(bytes,160);
+        if (fields.position!=fields.end) { continue; }
+        X509Reader name=new X509Reader(context.body,context.end);
+        if (name.position==name.end || bytes[name.position]!=160) { continue; }
+        X509Field full=name.field(bytes,160); name.done();
+        X509Reader names=new X509Reader(full.body,full.end); bool uri=false;
+        while (names.position<names.end) {
+            X509Field parsed=names.field(bytes,-1); if (parsed.tag!=134) { continue; }
+            bool ascii=parsed.end>parsed.body;
+            int32 i=parsed.body;
+            while (i<parsed.end) { if (bytes[i]<33 || bytes[i]>126) { ascii=false; } i=i+1; }
+            if (ascii) { uri=true; }
+        }
+        if (uri) { supported=true; }
+    }
+    return supported;
+}
+bool pkixCrlPermits(view<Vector<uint8>> certs,view<X509PublicCert> child,view<X509PublicCert> issuer,
+                    view<Vector<uint8>> raw,view<Vector<X509DirectCrl>> lists) {
+    if (!issuer.crlSign || issuer.skiSize==0 || !pkixDirectPoints(certs,child)) { return false; }
+    int32 count=0; int32 selected=0; int32 i=0;
+    while (i<lists.size()) {
+        view<X509DirectCrl> item=lists[i]; view<X509PublicCert> signer=item.signedList;
+        if (x509IssuerMatches(raw,signer,certs,issuer)) { selected=i; count=count+1; }
+        i=i+1;
+    }
+    // Refuse ambiguous snapshots. Select one full signed list per verified issuer.
+    if (count!=1) { return false; }
+    view<X509DirectCrl> list=lists[selected];
+    try { x509IssuedSignature(raw,list.signedList,certs,issuer); }
+    catch (X509Error.Signature bad) { return false; }
+    catch (X509Error.Profile unsupported) { return false; }
+    catch (X509Error.DER bad) { return false; }
+    X509Reader entries=new X509Reader(list.entriesStart,list.entriesEnd);
+    while (entries.position<entries.end) {
+        X509Field entry=entries.field(raw,48); X509Reader parts=new X509Reader(entry.body,entry.end);
+        X509Field serial=parts.field(raw,2);
+        if (serial.end-serial.body==child.serialSize &&
+            x509EqualRange(raw,serial.body,certs,child.serialStart,child.serialSize)) { return false; }
+    }
+    return true;
+}

@@ -1,0 +1,19 @@
+{
+  "abi": "v1-linux-musl",
+  "requiredCompilerFeatures": [
+    "approved-stdlib-records"
+  ],
+  "runtimeFeatures": [
+    "tcp-connect-ipv4",
+    "secret-file-read",
+    "utc-clock",
+    "linux-pidfd-children",
+    "linux-termios",
+    "dns-ipv4",
+    "linux-duplex-child",
+    "openssl-4.1",
+    "crypto-providers-1"
+  ],
+  "schema": 2,
+  "semantics": "v1-copy"
+}
