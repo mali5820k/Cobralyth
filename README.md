@@ -19,7 +19,7 @@
 
 # Clyth v1.1.0
 
-Clyth is a systems programming language that compiles to native code. I wanted to keep the parts of C I enjoy and let the compiler figure out when to free an object. Kite, the compiler’s ownership and optimization engine, checks which objects a program can still use and where to run their cleanup code.
+Clyth is a systems programming language that compiles to native code. Its C-style syntax pairs explicit control over data layout with automatic cleanup. Kite, the compiler’s ownership and optimization engine, checks which objects a program can still use and where to run their cleanup code.
 
 ## Copying and borrowing
 
@@ -63,15 +63,15 @@ A module can override the project setting. Imported modules keep their own behav
 
 ## How Clyth started
 
-I started Clyth nearly five years ago. The v0.5.0 Alpha compiler was written in C++ and used LLVM’s IR construction libraries. I later wrote a bootstrap compiler in Go. Today the compiler is written in Clyth and can compile itself. It generates LLVM IR as text.
+The v0.5.0 Alpha compiler used C++ and LLVM’s IR construction libraries. A bootstrap compiler written in Go followed. The current compiler is written in Clyth, compiles itself and emits LLVM IR as text.
 
-I’ve spent months on approaches I eventually scrapped. One of the harder problems was figuring out when two names could safely refer to the same object. For v1.1.0 I kept copying as the default so you can see where a borrow starts.
+One of the central design questions was how to make it clear when two names refer to the same object. Clyth v1.1.0 copies by default so that an explicit `view` marks the start of a borrow.
 
-I started the project before I had access to AI coding tools. I’ve used them extensively since then to implement ideas, review changes and test the compiler.
+Development began before the use of AI coding assistants on the project. Subsequent work has used these tools extensively for implementation, code review and compiler testing.
 
 ## v1.1.0 benchmarks
 
-The [benchmark guide](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html#workloads) explains what each test times. On December 27 the v1.1.0 SDK sustained **244,893 HTTP/1.1 requests/s** over 15 minutes. Its median over five one-minute HTTP/2 runs was **293,128 requests/s**. Both tests used plaintext loopback connections and a 13-byte response. See the [matched release comparison](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html#matched-http2) for hardware context, variation and limitations.
+The [benchmark guide](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html#workloads) explains what each test times. Clyth v1.1.0 sustained **244,893 HTTP/1.1 requests/s** over 15 minutes. Its median over five one-minute HTTP/2 runs was **293,128 requests/s**. Both tests used plaintext loopback connections and a 13-byte response. See the [matched release comparison](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html#matched-http2) for hardware context, variation and limitations.
 
 ### Published v1.0.0 benchmarks
 
@@ -193,8 +193,6 @@ int32 main() {
 
 ## Performance
 
-I wanted to know how close Clyth could get to C and C++ using the collections and tools that come with the SDK.
-
 The benchmarks use Clyth's standard library and default production compiler configuration at the time of measurement. The suite covers Clyth, C, C++, Rust, Go, Java, C# and JavaScript. It measures C# with JIT and Native AOT separately. Matched native comparisons are kept separate from idiomatic library and framework comparisons.
 
 ### Archived v1.0.0 charts
@@ -209,7 +207,7 @@ The matched HTTP/2 throughput intervals overlap. The Vector lifecycle chart repr
 
 [Open the complete release presentation (PDF)](assets/presentation/Clyth-V1.0.0.pdf).
 
-See the [benchmark guide](benchmarks/README.md) and [campaign methodology](benchmarks/CAMPAIGNS.md). Running the suite produces local results in `benchmarks/results/`. The figures above come from campaign `suite-20261207T053010576724Z`, measured before the array syntax frontend update. The campaign receipts identify the exact measured compiler; these are not new measurements of the updated build. The [website campaign explorer](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html) provides the matching imported evidence.
+See the [benchmark guide](benchmarks/README.md) and [campaign methodology](benchmarks/CAMPAIGNS.md). Running the suite produces local results in `benchmarks/results/`. The archived v1.0.0 charts use the compiler from before the array syntax update. The [benchmark explorer](https://mali5820k.github.io/clyth-docs/docs/benchmarking.html) links to the results and exact compiler identifiers for both releases.
 
 <details>
 <summary>Benchmark test environment</summary>
@@ -227,7 +225,7 @@ See the [benchmark guide](benchmarks/README.md) and [campaign methodology](bench
 | Filesystem | ext4 |
 | Measured SDK | V1.0.0 benchmark build; musl / mimalloc; ThinLTO disabled |
 
-These are my system settings; the campaign receipts contain the recorded measurement metadata.
+The campaign records include the hardware and software configuration for each measurement.
 
 </details>
 
@@ -364,7 +362,7 @@ prefix to remove the selected installation.
 
 The [ownership tests](compiler/development/architecture/SHARING-QUALIFICATION.md) cover the v1.1.0 compiler. The [v1.0.0 test guide](tests/release/README.md) describes the earlier release. The v1.1.0 SDK uses [OpenSSL 4.1.1](compiler/development/architecture/openssl/README.md) for the HTTPS transport. Serial tests used pseudo-terminals and an emulated UART. Physical Raspberry Pi and serial hardware remain unverified. ThinLTO stays off by default. The [linking guide](compiler/distribution/LINKING.md) explains why. CDB replay is not arbitrary reverse native execution. Editor navigation and semantic error recovery also have documented limits.
 
-If you are interested in contributing, I would love to see what you build with Clyth. A small reproducer, expected behavior and a regression fixture are especially helpful when reporting compiler issues. The [diagnostics guide](compiler/DIAGNOSTICS.md) explains diagnostic codes and optimization remarks; the [conformance guide](compiler/CONFORMANCE.md) describes the supported language behavior.
+When reporting a compiler issue, include a small reproducer, the expected behavior and a regression test if possible. The [diagnostics guide](compiler/DIAGNOSTICS.md) explains diagnostic codes and optimization remarks. The [conformance guide](compiler/CONFORMANCE.md) describes supported language behavior.
 
 Useful checks from a built checkout follow. For the license audit, first [prepare the pinned v1.0.0 inputs](#preparing-optional-v100-package-sources). The audit reads the archives locally. To reuse a separate cache, pass `--cache /path/to/official-sources --sdk-integration /path/to/clyth-1.0.0-integration-sources.tar.gz` to `scripts/audit-licenses.py`.
 

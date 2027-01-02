@@ -69,7 +69,7 @@ Each of eight languages runs one continuous process per workload, with three unt
 | Map | 5 minutes | Insert 16,384 integer pairs, verify all values by key and release the batch |
 | Set | 5 minutes | Insert 16,384 integers, verify all memberships and release the batch |
 
-The server uses one process on one logical CPU. Eight persistent loopback connections have one outstanding request each. The client uses four different physical cores. The application checks the status, protocol, body and connection count. The adapters are Clyth HTTP, C H2O, C++ Beast, Rust Hyper, Go net/http, Java Netty, C# Kestrel and Node.js HTTP. The shorter comparison covers additional frameworks, HTTP/2 and .NET Native AOT.
+The server uses one process on one logical CPU. Eight persistent loopback connections have one outstanding request each. The client uses four different physical cores. The application checks the status, protocol, body and connection count. The adapters are Clyth HTTP, C H2O, C++ Beast, Rust Hyper, Go net/http, Java Netty, C# Kestrel and Node.js HTTP. The four C# endurance workloads use .NET 11 RC3 tiered JIT. The shorter comparison covers additional frameworks, HTTP/2 and .NET Native AOT.
 
 Collections use the same single CPU. Each starts empty with default growth. The key at index i is `(i * 40503 + seed) & 16383`. The seed starts at 173 and advances after every batch. Map values are `i + 1`. Go uses a map with empty struct values for Set. Cleanup follows the runtime’s ordinary behavior without forcing GC. Rates include validation, instrumentation and normal reclamation during the interval. A per-second histogram supplies latency estimates. A single continuous run describes this machine and period, not variation between independent runs.
 
@@ -133,7 +133,7 @@ All 23 scheduled groups completed on the measured host. Five optional HTTP imple
 
 The four-second groups contain nine Vector lifecycle observations, five HTTP/1.1 observations and six HTTP/2 observations. Each configuration ran once. The six-block operation measurements below are medians at 16,384 elements, in ns per operation (lower is faster).
 
-| Operation and phase | Clyth | C++ | Rust |
+| Operation and phase | Clyth (ns/op) | C++ (ns/op) | Rust (ns/op) |
 |---|---:|---:|---:|
 | Vector growth, first timed kernel in a fresh process | 5.779 | 1.967 | 1.001 |
 | Vector growth, warmed kernel | 0.178 | 0.523 | 0.468 |
@@ -166,11 +166,11 @@ The Clyth HTTP/1.1 persistent listener and the HTTP/2 H2O adapter both use the S
 
 ## Export completed measurements to the documentation site
 
-Run this in the compiler checkout. Set `--export-dir` to the root of a local `clyth-docs` checkout. Replace the IDs with those printed by your completed runs. The command can publish either set of results independently.
+Run this in the compiler checkout. Set `--export-dir` to the root of a local `clyth-docs` checkout. Set `CAMPAIGN_ID` and `ENDURANCE_ID` to the IDs printed by your completed runs. The command can publish either set of results independently.
 
 ```bash
-./benchmark.sh export --id v1-1-0-http-20261225T083935Z \
-    --endurance-id v1-1-0-long-20261225T090419Z \
+./benchmark.sh export --id "$CAMPAIGN_ID" \
+    --endurance-id "$ENDURANCE_ID" \
     --export-dir ../clyth-docs
 ```
 
